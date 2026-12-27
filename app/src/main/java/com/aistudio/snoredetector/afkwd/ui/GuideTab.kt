@@ -239,8 +239,8 @@ fun GuideTab() {
                     Spacer(modifier = Modifier.height(8.dp))
                     BulletPoint("Detected snoring events")
                     BulletPoint("Time and duration of events")
-                    BulletPoint("Peak acoustic level (dB)")
-                    BulletPoint("Low-frequency ratio & frequency energy")
+                    BulletPoint("Intensity from light to very strong")
+                    BulletPoint("Measured values, under Details")
                     BulletPoint("Optional audio clips")
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -284,6 +284,7 @@ fun GuideTab() {
                 GuideSectionCard(sectionNumber = "+", title = "Listen, tag, tune and use a keyboard") {
                     listOf(
                         "Autoplay" to "In History, tap Autoplay to hear the recordings one after another. The list follows along. If you scroll away it stays where you are until you tap \"Back to current\". A phone call or unplugged headphones stop playback.",
+                        "Intensity" to "Each snore in History is light, moderate, strong or very strong. The grade depends on how far it rises above the background noise, how long it lasts and how it compares with your other snores of this and recent nights. So it still fits if the phone lies somewhere else. It is a guide to the most disturbing moments, not a medical rating.",
                         "Tags" to "In Stats, add tags such as \"Alcohol\" or \"Side sleeping\" to a night. Once you have nights with and without a tag, the app compares their average scores. A difference is a hint, not proof of a cause.",
                         "Near misses" to "If snores are missing from History, switch on \"Save near misses\" there. After the next night, mark which rejected sounds were snores. After three marks the app can suggest settings.",
                         "Weekly backup" to "Under Settings → General you can pick a folder for an automatic weekly backup. The newest four are kept.",

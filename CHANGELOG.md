@@ -13,6 +13,7 @@
 - Tags for nights, such as "Alcohol" or "Side sleeping", with a comparison of the average score with and without each tag (#14).
 - Automation Control: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
 - Setup Check: a 30-second test of the microphone and detection settings. If only the low-frequency ratio is too strict, it offers a value that fits.
+- Intensity grades in History: every snore is light, moderate, strong or very strong, shown in colour and text. The grade compares the snore with the background noise and with your other snores of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
 - Separate detection settings for Bluetooth microphones, which pick up less of the deep sound of a snore. They start with a lower low-frequency threshold (20% instead of 65%) and are used automatically while a Bluetooth microphone records.
 - Full-session recording (off by default): saves the complete audio of a session.
 - Monitoring sessions are now saved, with start, end, monitored time and summary values. Nights recorded before this update are grouped by date but have no score, because their monitored time was never recorded (#14).
@@ -28,6 +29,8 @@
 
 - The dashboard shows "–" instead of a made-up decibel value while monitoring is off (#36).
 - Bluetooth permission is only requested when you choose a Bluetooth microphone, and notification permission only once (#22).
+- Detection settings are easier to understand: every slider gets stricter to the right, says what each direction does and whether it is at its default. Further information opens with the info symbol.
+- The measured values of a snore are now under "Details" in History. The value called "Peak" was the average level, so there are now both.
 - The low-frequency threshold can be set down to 10% instead of 40%.
 - History and exported CSV files are grouped by monitoring session.
 - Smaller app: unused code and resources are removed from release builds.

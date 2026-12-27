@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.unit.height
+import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -21,13 +22,13 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Regression test for #10: on a 360dp-wide screen the title took the whole header row,
- * squeezing the "Always Active" badge to one character per line and making the card
+ * squeezing the "Always on" badge to one character per line and making the card
  * a full screen tall.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
-class ConfigureMethodCardLayoutTest {
+class ThresholdCardLayoutTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -39,28 +40,24 @@ class ConfigureMethodCardLayoutTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
             MyApplicationTheme {
-                ConfigureMethodCard(
-                    title = "1. Sound Volume (Amplitude dB)",
-                    thresholdType = "Minimum",
-                    comparisonSymbol = "≥",
-                    description = "Mandatory acoustic criterion (Value ≥ Threshold).",
-                    isActive = true,
-                    onActiveChange = {},
+                ThresholdCard(
+                    title = "2. Low Pitch (Zero-Crossing Rate)",
+                    purpose = "How deep a sound must be.",
+                    details = "Counts how often the sound wave changes direction.",
                     value = 55f,
+                    default = 55f,
                     onValueChange = {},
                     valueRange = 20f..100f,
-                    labelFormatter = { "${it.toInt()} dB" },
-                    defaultValueLabel = "55 dB",
-                    isToggleable = false,
+                    valueText = { "At least ${it.toInt()} dB" },
                     testTag = "card"
                 )
             }
             }
         }
 
-        val badge = composeTestRule.onNodeWithText("Always Active").getUnclippedBoundsInRoot()
+        val badge = composeTestRule.onNodeWithText("Always on").getUnclippedBoundsInRoot()
         assertTrue(
-            "Always Active badge wrapped: ${badge.width} x ${badge.height}",
+            "Always on badge wrapped: ${badge.width} x ${badge.height}",
             badge.width > badge.height * 2
         )
 

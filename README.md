@@ -33,6 +33,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Local Event Logging**
   Records detected snoring episodes with timestamps, peak sound volume (dB), duration, and acoustic metrics.
 
+* **Intensity Grades**
+  Marks every snore in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
+
 * **Setup Check**
   A 30-second test in Settings shows your background noise level and whether a test sound passes each detection criterion. Nothing is saved.
 

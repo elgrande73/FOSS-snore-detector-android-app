@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -69,6 +70,8 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         open(AppTab.HISTORY)
         waitFor("autoplay_button")
         check("history")
+        compose.onAllNodes(hasText("Details") and hasClickAction())[0].performClick()
+        check("history details")
         compose.onNodeWithTag("export_csv_button").performClick()
         check("export dialog")
         compose.onNodeWithText("Cancel").performClick()
@@ -85,7 +88,11 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
 
         open(AppTab.SETTINGS)
         check("settings")
-        compose.onNodeWithTag("dsp_section_header").performClick()
+        listOf("rms", "zcr", "band", "low_freq", "duration").forEach {
+            compose.onNodeWithTag("${it}_method_info").performClick()
+        }
+        check("detection settings")
+        compose.onNodeWithTag("dsp_section_header").performClick() // closes it
         compose.onNodeWithTag("schedule_section_header").performClick()
         compose.onNodeWithTag("general_section_header").performClick()
         check("general settings")

@@ -54,7 +54,7 @@ object AppTestData {
                 }
                 db.snoreDao().insertEvent(
                     SnoreEvent(
-                        timestamp = at, durationSeconds = 12.4, maxDb = 67f, maxRms = 0.0412f, meanZcr = 0.081f,
+                        timestamp = at, durationSeconds = 12.4 - 3 * (i % 4), maxDb = 57f + 5 * (i * 3 % 5), maxRms = 0.0012f * (1 + i * 3 % 5), meanZcr = 0.081f,
                         meanBandEnergy = 0.0312f, meanLowFreqRatio = 0.78f,
                         audioFilePath = clip?.absolutePath, sessionId = session
                     )

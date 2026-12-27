@@ -6,6 +6,14 @@ import android.annotation.SuppressLint
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.PaddingValues
+import com.aistudio.snoredetector.afkwd.data.IntensityGrader
+import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
+import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
+import com.aistudio.snoredetector.afkwd.ui.IntensityBadge
+import com.aistudio.snoredetector.afkwd.ui.SnoreEventDetails
+import com.aistudio.snoredetector.afkwd.ui.color
 import com.aistudio.snoredetector.afkwd.dsp.ThresholdTuner
 import com.aistudio.snoredetector.afkwd.service.DetectionProfile
 import com.aistudio.snoredetector.afkwd.ui.rememberAutoplayScroll
@@ -1202,6 +1210,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
 
     val recordedSessions by viewModel.recordedSessions.collectAsState()
     val sessions = remember(events, recordedSessions) { groupEventsIntoSessions(events, recordedSessions) }
+    val intensities = remember(sessions) { IntensityGrader.grade(sessions) }
     val listState = rememberLazyListState()
     val autoplayScroll = rememberAutoplayScroll(listState, sessions, playingEventId, isAutoplaying)
 
@@ -1546,10 +1555,11 @@ fun HistoryTab(viewModel: SnoreViewModel) {
                     modifier = Modifier.fillMaxSize().then(autoplayScroll.modifier).testTag("episode_list"),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    sessionItems(sessions) { item ->
+                    sessionItems(sessions, intensities) { item ->
                         val isSelected = selectedEventIds.contains(item.id)
                         SnoreEventCard(
                             event = item,
+                            intensity = intensities[item.id],
                             isPlaying = playingEventId == item.id,
                             isMultiSelectMode = isMultiSelectMode,
                             isSelected = isSelected,
@@ -2280,16 +2290,14 @@ fun SnoreEventCard(
     onShareAudioClick: () -> Unit = {},
     onExportAudioClick: () -> Unit = {},
     onDeleteClick: () -> Unit,
-    dateFormatter: SimpleDateFormat
+    dateFormatter: SimpleDateFormat,
+    intensity: SnoreIntensity? = null
 ) {
+    var showsDetails by rememberSaveable(event.id) { mutableStateOf(false) }
+    val gradeColor = intensity?.grade?.color()
     val hasAudio = !event.audioFilePath.isNullOrEmpty()
     val formattedDate = remember(event.timestamp) { dateFormatter.format(Date(event.timestamp)) }
-    val durationText = remember(event.durationSeconds) { "Duration: ${String.format(Locale.US, "%.1f", event.durationSeconds)}s" }
-    val peakDbText = remember(event.maxDb) { "Peak: ${event.maxDb.toInt()} dB" }
-    val maxRmsText = remember(event.maxRms) { String.format(Locale.US, "%.4f", event.maxRms) }
-    val meanZcrText = remember(event.meanZcr) { String.format(Locale.US, "%.3f", event.meanZcr) }
-    val bandEnergyText = remember(event.meanBandEnergy) { String.format(Locale.US, "%.4f", event.meanBandEnergy) }
-    val lowFreqRatioText = remember(event.meanLowFreqRatio) { "${(event.meanLowFreqRatio * 100).toInt()}%" }
+    val durationText = remember(event.durationSeconds) { String.format(Locale.getDefault(), "%.1f s", event.durationSeconds) }
 
     Card(
         modifier = Modifier
@@ -2306,7 +2314,12 @@ fun SnoreEventCard(
             if (isSelected || isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier
+                // A coloured edge that is easy to follow while scrolling
+                .drawBehind { if (gradeColor != null) drawRect(gradeColor, size = size.copy(width = 8.dp.toPx())) }
+                .padding(start = 20.dp, top = 12.dp, end = 12.dp, bottom = 6.dp)
+        ) {
             // Header: Selection Checkbox / Time and Action Buttons
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -2333,38 +2346,6 @@ fun SnoreEventCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(top = 2.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = durationText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.15f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = peakDbText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -2424,31 +2405,37 @@ fun SnoreEventCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Sub details metrics breakdown grid
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                AcousticLabel(
-                    title = "Max. RMS",
-                    value = maxRmsText
+                if (intensity != null) {
+                    IntensityBadge(
+                        intensity.grade,
+                        Modifier.align(Alignment.CenterVertically).testTag("intensity_${event.id}")
+                    )
+                }
+                Text(
+                    text = durationText,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
-                AcousticLabel(
-                    title = "Mean ZCR",
-                    value = meanZcrText
-                )
-                AcousticLabel(
-                    title = "Band Energy",
-                    value = bandEnergyText
-                )
-                AcousticLabel(
-                    title = "Low Freq.",
-                    value = lowFreqRatioText
-                )
+                TextButton(
+                    onClick = { showsDetails = !showsDetails },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier.testTag("event_details_${event.id}")
+                ) {
+                    Text("Details", fontSize = 13.sp)
+                    Icon(
+                        imageVector = if (showsDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (showsDetails) "Hide" else "Show",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
+            if (showsDetails) SnoreEventDetails(event, intensity, Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -2457,20 +2444,6 @@ fun SnoreEventCard(
 @Composable
 fun BorderStroke(width: androidx.compose.ui.unit.Dp, color: Color) = 
     remember(width, color) { androidx.compose.foundation.BorderStroke(width, color) }
-
-@Composable
-fun AcousticLabel(title: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = title, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-        Text(
-            text = value,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 1.dp)
-        )
-    }
-}
 
 @Composable
 fun SettingsSectionHeader(
@@ -2722,13 +2695,13 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "Detection Parameters & Acoustic Filters",
+                            text = "How detection works",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Configure the 4 digital signal processing (DSP) acoustic filters and the duration threshold. The sound volume (amplitude dB) criterion is always active and mandatory. A snore is logged when the amplitude threshold and all other enabled filters match simultaneously (Logical AND) for the required duration.",
+                            text = "A sound is logged as a snore when it passes every filter that is switched on, for long enough. Move a slider to the right to filter out more noise, or to the left to catch more snores. Tap the info symbol to learn more about a filter.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp)
@@ -2750,156 +2723,82 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 }
             }
 
-            // Method 1: Sound Volume (Amplitude dB) - Mandatory / Always Active
             item(key = "settings_rms_method") {
-                ConfigureMethodCard(
-                    title = "1. Sound Volume (Amplitude dB)",
-                    thresholdType = "Minimum threshold",
-                    comparisonSymbol = "≥",
-                    description = "Mandatory acoustic criterion (Value ≥ Threshold). This criterion is always active and cannot be disabled. Incoming audio must reach or exceed this decibel level to be considered for snoring detection. Normal quiet sleep acoustics are typically below 45 dB.",
-                    isActive = true,
-                    onActiveChange = { /* Always active */ },
+                ThresholdCard(
+                    title = "1. Sound Volume",
+                    purpose = "How loud a sound must be.",
+                    details = "Everything quieter is ignored. Set it a little above the background noise that \"Test your setup\" shows. If the phone lies farther away, snores arrive quieter, so move it to the left. The dB values are relative, not those of a sound level meter.",
                     value = rmsDbThreshold,
-                    onValueChange = { viewModel.updateRmsDbThreshold(it) },
+                    default = detectionProfile.defaults.rmsDbThreshold,
+                    onValueChange = viewModel::updateRmsDbThreshold,
                     valueRange = 40.0f..85.0f,
-                    labelFormatter = { "${it.toInt()} dB" },
-                    defaultValueLabel = "55 dB (Always Active)",
-                    isToggleable = false,
+                    valueText = { "At least ${it.roundToInt()} dB" },
                     testTag = "rms_method"
                 )
             }
 
-            // Method 2: Zero crossing rate
             item(key = "settings_zcr_method") {
-                ConfigureMethodCard(
-                    title = "2. Zero-Crossing Rate (Pitch)",
-                    thresholdType = "Maximum threshold",
-                    comparisonSymbol = "≤",
-                    description = "Maximum threshold (Value ≤ Threshold). Snoring is a low-pitched rumble with few zero-crossings. Sounds with higher frequencies (speech, whispers, hisses) exceed this limit and are filtered out.",
-                    isActive = useZcr,
-                    onActiveChange = { viewModel.updateUseZcr(it) },
+                ThresholdCard(
+                    title = "2. Low Pitch (Zero-Crossing Rate)",
+                    purpose = "How deep a sound must be.",
+                    details = "Counts how often the sound wave changes direction. A deep rumble does so rarely, while hissing, rustling and bright voices do so often. The number gets smaller as the filter gets stricter.",
                     value = zcrThreshold,
-                    onValueChange = { viewModel.updateZcrThreshold(it) },
-                    valueRange = 0.05f..0.35f,
-                    labelFormatter = { String.format("%.3f", it) },
-                    defaultValueLabel = "0.150 (Enabled)",
+                    default = detectionProfile.defaults.zcrThreshold,
+                    onValueChange = viewModel::updateZcrThreshold,
+                    valueRange = ThresholdTuner.ZCR_RANGE,
+                    valueText = { String.format(Locale.getDefault(), "At most %.3f", it) },
+                    higherIsStricter = false,
+                    isActive = useZcr,
+                    onActiveChange = viewModel::updateUseZcr,
                     testTag = "zcr_method"
                 )
             }
 
-            // Method 3: Core Snoring Band frequency energy
             item(key = "settings_band_method") {
-                ConfigureMethodCard(
-                    title = "3. Snoring Frequency Band Energy",
-                    thresholdType = "Minimum threshold",
-                    comparisonSymbol = "≥",
-                    description = "Minimum threshold (Value ≥ Threshold). Measures energy concentrated in the 100 Hz – 1,000 Hz human snoring frequency band. Filters out flat background ambient noise.",
-                    isActive = useBandEnergy,
-                    onActiveChange = { viewModel.updateUseBandEnergy(it) },
+                ThresholdCard(
+                    title = "3. Snoring Range (Band Energy)",
+                    purpose = "How much sound there must be between 100 and 1,000 Hz, where most snoring is.",
+                    details = "It rises and falls with the volume. At the default values, nearly every sound that passes the volume filter passes this one too, so it matters most when the volume threshold is low.",
                     value = bandEnergyThreshold,
-                    onValueChange = { viewModel.updateBandEnergyThreshold(it) },
-                    valueRange = 0.005f..0.04f,
-                    labelFormatter = { String.format("%.4f", it) },
-                    defaultValueLabel = "0.0150 (Enabled)",
+                    default = detectionProfile.defaults.bandEnergyThreshold,
+                    onValueChange = viewModel::updateBandEnergyThreshold,
+                    valueRange = ThresholdTuner.BAND_ENERGY_RANGE,
+                    valueText = { String.format(Locale.getDefault(), "At least %.4f", it) },
+                    isActive = useBandEnergy,
+                    onActiveChange = viewModel::updateUseBandEnergy,
                     testTag = "band_method"
                 )
             }
 
-            // Method 4: Low-Frequency Energy ratio
             item(key = "settings_low_freq_method") {
-                ConfigureMethodCard(
-                    title = "4. Low-Frequency Energy Ratio",
-                    thresholdType = "Minimum threshold",
-                    comparisonSymbol = "≥",
-                    description = "Minimum threshold (Value ≥ Threshold). Percentage of total sound energy located below 500 Hz. Deep airway snoring vibrations are concentrated in this low-frequency zone. Bluetooth microphones often weaken it, so they need a lower threshold.",
-                    isActive = useLowFreqRatio,
-                    onActiveChange = { viewModel.updateUseLowFreqRatio(it) },
+                ThresholdCard(
+                    title = "4. Deep Sound (Low-Frequency Ratio)",
+                    purpose = "How much of the sound must be below 500 Hz.",
+                    details = "This is often the strictest filter. Background hiss lowers the share, so a distant phone or a noisy room gives smaller numbers. If real snores are missing, move this slider to the left first. Bluetooth microphones weaken deep sounds and need a lower value.",
                     value = lowFreqRatioThreshold,
-                    onValueChange = { viewModel.updateLowFreqRatioThreshold(it) },
+                    default = detectionProfile.defaults.lowFreqRatioThreshold,
+                    onValueChange = viewModel::updateLowFreqRatioThreshold,
                     valueRange = ThresholdTuner.LOW_FREQ_RANGE,
-                    labelFormatter = { "${(it * 100).roundToInt()}%" },
-                    defaultValueLabel = "${(detectionProfile.defaults.lowFreqRatioThreshold * 100).roundToInt()}% (Enabled)",
+                    valueText = { "At least ${(it * 100).roundToInt()}%" },
+                    isActive = useLowFreqRatio,
+                    onActiveChange = viewModel::updateUseLowFreqRatio,
                     testTag = "low_freq_method"
                 )
             }
 
-            // Condition 5: Minimum Event Duration (Time Filter)
             item(key = "settings_duration_method") {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.testTag("duration_method")
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        TitleBadgeRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "5. Minimum Event Duration (Time Filter)",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "Time Condition",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        TitleBadgeRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Duration threshold (Continuous persistence)",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Default: 1.0s",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Text(
-                            text = "Minimum threshold (Duration ≥ Threshold). The sound must satisfy all active acoustic filters continuously for at least this duration to be logged as a snore incident. Filters out brief noises like coughs, bed creaks, or throat clearing.",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-                        SliderRow(label = "Min: Duration ≥ ${String.format("%.1f", minDurationSeconds)} s") { sliderModifier ->
-                            Slider(
-                                value = minDurationSeconds,
-                                onValueChange = { viewModel.updateMinDurationSeconds(it) },
-                                valueRange = 0.5f..3.0f,
-                                steps = 24, // 0.1s increments between 0.5s and 3.0s
-                                modifier = sliderModifier.testTag("duration_slider"),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                )
-                            )
-                        }
-                    }
-                }
+                ThresholdCard(
+                    title = "5. Minimum Duration",
+                    purpose = "How long a sound must go on.",
+                    details = "Measured from the first to the last matching moment. Pauses of up to 2.5 seconds count as part of it, so that the breaths of one snoring spell stay together. A longer time leaves out single coughs and creaks.",
+                    value = minDurationSeconds,
+                    default = detectionProfile.defaults.minDurationSeconds,
+                    onValueChange = viewModel::updateMinDurationSeconds,
+                    valueRange = 0.5f..3.0f,
+                    steps = 24, // 0.1s increments between 0.5s and 3.0s
+                    valueText = { String.format(Locale.getDefault(), "At least %.1f s", it) },
+                    testTag = "duration_method"
+                )
             }
 
             // Media Playback Suppression toggle
@@ -3725,171 +3624,3 @@ fun FormulaConditionRow(
         )
     }
 }
-
-/** A slider next to its value, or below it when the font is too large for both on one line. */
-@Composable
-private fun SliderRow(label: String, slider: @Composable (Modifier) -> Unit) {
-    val text = @Composable { modifier: Modifier ->
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = modifier
-        )
-    }
-    if (isNarrowForText()) {
-        text(Modifier)
-        slider(Modifier.fillMaxWidth())
-    } else {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            text(Modifier.width(140.dp))
-            slider(Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-fun ConfigureMethodCard(
-    title: String,
-    thresholdType: String,
-    comparisonSymbol: String,
-    description: String,
-    isActive: Boolean,
-    onActiveChange: (Boolean) -> Unit,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    valueRange: ClosedFloatingPointRange<Float>,
-    labelFormatter: (Float) -> String,
-    defaultValueLabel: String? = null,
-    isToggleable: Boolean = true,
-    testTag: String
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.testTag(testTag)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            val title = @Composable { modifier: Modifier ->
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                    modifier = modifier
-                )
-            }
-            // With large fonts the title needs the whole width, so the switch or badge moves below it
-            val isStacked = isNarrowForText()
-            if (isStacked) title(Modifier)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Title takes the remaining width and wraps; the switch/badge keeps its natural size (#10)
-                if (!isStacked) title(Modifier.weight(1f).padding(end = 8.dp))
-                if (isToggleable) {
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = onActiveChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.primary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Always Active",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Always Active",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Direction and type badge + Default value badge
-            TitleBadgeRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (!isToggleable) "Mandatory ($thresholdType: Value $comparisonSymbol Threshold)"
-                               else "$thresholdType (Value $comparisonSymbol Threshold)",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                    )
-                }
-
-                if (defaultValueLabel != null) {
-                    Text(
-                        text = "Default: $defaultValueLabel",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            
-            Text(
-                text = description,
-                fontSize = 11.sp,
-                color = if (isActive) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(vertical = 6.dp)
-            )
-
-            if (isActive) {
-                Spacer(modifier = Modifier.height(4.dp))
-                SliderRow(
-                    label = (if (comparisonSymbol == "≤") "Max" else "Min") + ": $comparisonSymbol ${labelFormatter(value)}"
-                ) { sliderModifier ->
-                    Slider(
-                        value = value,
-                        onValueChange = onValueChange,
-                        valueRange = valueRange,
-                        modifier = sliderModifier,
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-

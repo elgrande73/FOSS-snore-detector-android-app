@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -103,23 +104,19 @@ class SettingsNarrowLayoutTest {
     @Test
     fun methodCardThresholdBadgeIsNotSqueezed() {
         setLargeFontContent {
-            ConfigureMethodCard(
-                title = "1. Sound Volume (Amplitude dB)",
-                thresholdType = "Minimum",
-                comparisonSymbol = "≥",
-                description = "Mandatory acoustic criterion (Value ≥ Threshold).",
-                isActive = true,
-                onActiveChange = {},
+            ThresholdCard(
+                title = "2. Low Pitch (Zero-Crossing Rate)",
+                purpose = "How deep a sound must be.",
+                details = "Counts how often the sound wave changes direction.",
                 value = 55f,
+                default = 55f,
                 onValueChange = {},
                 valueRange = 20f..100f,
-                labelFormatter = { "${it.toInt()} dB" },
-                defaultValueLabel = "55 dB (Always Active)",
-                isToggleable = false,
+                valueText = { "At least ${it.toInt()} dB" },
                 testTag = "card"
             )
         }
 
-        assertNotSqueezed("Mandatory (Minimum: Value ≥ Threshold)")
+        assertNotSqueezed("Always on")
     }
 }
