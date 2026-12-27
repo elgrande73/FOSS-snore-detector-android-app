@@ -154,9 +154,17 @@ class BluetoothMediaStandbyTest {
         startSession(recordFullSession = true)
         waitUntil("the recording to start") { SessionRecordingStore.list(directory).isNotEmpty() }
 
+        waitUntil("the route to come up") { isRouteHeld() }
         shadow.setIsMusicActive(true)
+        shadow.setActivePlaybackConfigurationsFor(
+            listOf(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()),
+            true
+        )
+        ShadowLooper.idleMainLooper()
         waitUntil("the route to be released") { !isRouteHeld() }
         shadow.setIsMusicActive(false)
+        shadow.setActivePlaybackConfigurationsFor(emptyList(), true)
+        ShadowLooper.idleMainLooper()
         waitUntil("the route to be restored") { isRouteHeld() }
         Thread.sleep(SETTLE_MS)
 
