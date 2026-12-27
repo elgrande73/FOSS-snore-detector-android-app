@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -146,12 +147,28 @@ class BluetoothMediaStandbyTest {
         waitUntil("the route to come up") { isRouteHeld() }
     }
 
+    @Test
+    fun aFullSessionRecordingContinuesInOneFileAcrossAMediaPause() {
+        val directory = SessionRecordingStore.directory(context)
+        val shadow = shadowOf(audioManager)
+        startSession(recordFullSession = true)
+        waitUntil("the recording to start") { SessionRecordingStore.list(directory).isNotEmpty() }
+
+        shadow.setIsMusicActive(true)
+        waitUntil("the route to be released") { !isRouteHeld() }
+        shadow.setIsMusicActive(false)
+        waitUntil("the route to be restored") { isRouteHeld() }
+        Thread.sleep(SETTLE_MS)
+
+        assertEquals(1, SessionRecordingStore.list(directory).size)
+    }
+
     private fun yield(bluetooth: Boolean, pause: Boolean, media: Boolean) =
         SnoreDetectionService.shouldYieldBluetoothRoute(bluetooth, pause, media)
 
     private fun isRouteHeld() = audioManager.communicationDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
 
-    private fun startSession(ignoreDuringMediaPlayback: Boolean = true) {
+    private fun startSession(ignoreDuringMediaPlayback: Boolean = true, recordFullSession: Boolean = false) {
         val shadow = shadowOf(audioManager)
         shadow.setInputDevices(listOf(bluetoothMic))
         shadow.setAvailableCommunicationDevices(listOf(bluetoothMic))
@@ -159,6 +176,7 @@ class BluetoothMediaStandbyTest {
             .putExtra("audioInputId", bluetoothMic.id)
             .putExtra("audioInputName", "Sleep mask")
             .putExtra("ignoreDuringMediaPlayback", ignoreDuringMediaPlayback)
+            .putExtra("recordFullSession", recordFullSession)
         service = Robolectric.buildService(SnoreDetectionService::class.java, intent)
             .create()
             .startCommand(0, 1)

@@ -82,8 +82,8 @@ object BackupManager {
         "lowFreqRatioThreshold", "minDurationSeconds"
     )
     private val INT_SETTINGS = mapOf(
-        ScheduleSettings.KEY_START_MINUTE to 0 until 24 * 60,
-        ScheduleSettings.KEY_STOP_MINUTE to 0 until 24 * 60,
+        ScheduleSettings.KEY_START_MINUTE to (0 until 24 * 60),
+        ScheduleSettings.KEY_STOP_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_DURATION to
             ScheduleSettings.MIN_STOP_DURATION_MINUTES..ScheduleSettings.MAX_STOP_DURATION_MINUTES
     )

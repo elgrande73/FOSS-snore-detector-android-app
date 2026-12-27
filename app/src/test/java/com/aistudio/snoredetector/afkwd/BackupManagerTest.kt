@@ -1,5 +1,8 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
@@ -547,5 +550,34 @@ class BackupManagerTest {
             Thread.sleep(10)
         }
         assertTrue("Timed out", condition())
+    }
+
+    @Test
+    fun sessionsAndScheduleSurviveARoundTrip() = runBlocking {
+        val session = MonitoringSession(id = 5, startTime = 10, endTime = 20, monitoredMinutes = 300.0, snoreEventCount = 1)
+        db.sessionDao().insertSession(session)
+        db.snoreDao().insertEvent(event(1, null).copy(sessionId = 5))
+        val schedule = ScheduleSettings(
+            startReminderEnabled = true,
+            startMinuteOfDay = 1300,
+            startDays = setOf(2, 6),
+            autoStopEnabled = true,
+            stopMode = AutoStopMode.AFTER_DURATION,
+            stopDurationMinutes = 450
+        )
+        schedule.saveTo(prefs)
+        prefs.edit().putBoolean("recordFullSession", true).putBoolean("automationControlEnabled", true).commit()
+        val bytes = backupBytes()
+
+        db.sessionDao().deleteSessionsExcept(null)
+        db.sessionDao().insertSession(MonitoringSession(id = 9, startTime = 1, endTime = 2, monitoredMinutes = 1.0))
+        prefs.edit().clear().commit()
+        assertTrue(restore(bytes).success)
+
+        assertEquals(listOf(session), db.sessionDao().getAllSessionsOnce())
+        assertEquals(5L, db.snoreDao().getAllEvents().first().single().sessionId)
+        assertEquals(schedule, ScheduleSettings.load(prefs))
+        assertTrue(prefs.getBoolean("recordFullSession", false))
+        assertFalse("Opening the app to other apps is never restored", prefs.contains("automationControlEnabled"))
     }
 }

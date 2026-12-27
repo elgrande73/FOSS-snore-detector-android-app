@@ -1,5 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
@@ -351,5 +353,47 @@ class RunningSessionTest {
         }
         assertEquals(MonitoringInterruptions.ERROR_TYPE, log.errorType)
         assertTrue(log.diagnosticDetails.contains("BatteryOptimizationDisabled: true"))
+    }
+
+    @Test
+    fun resumedNightContinuesItsStoredRowInsteadOfAddingOne() = runBlocking {
+        val sessions = AppDatabase.getDatabase(app).sessionDao()
+        sessions.deleteSessionsExcept(null)
+        val startedAt = System.currentTimeMillis() - 3 * hour
+        val row = sessions.insertSession(
+            MonitoringSession(startTime = startedAt, endTime = startedAt + 2 * hour, monitoredMinutes = 120.0, backgroundDb = 33f)
+        )
+        microphoneReturning(40)
+        store.begin(startedAt)
+        store.linkRow(row)
+
+        start(Service.START_FLAG_REDELIVERY)
+        waitFor { SnoreDetectionService.activeSessionId.value == row && SnoreDetectionService.liveAnalysis.value != null }
+        controller?.destroy()
+        controller = null
+        waitFor { SnoreDetectionService.activeSessionId.value == null }
+
+        val stored = sessions.getAllSessionsOnce().single()
+        assertEquals(startedAt, stored.startTime)
+        assertTrue(stored.monitoredMinutes >= 120.0)
+        assertTrue(stored.endTime > startedAt + 2 * hour)
+    }
+
+    @Test
+    fun stopTimeThatPassedDuringTheGapEndsTheResumedSession() {
+        val now = System.currentTimeMillis()
+        val prefs = app.getSharedPreferences(ScheduleSettings.PREFS_NAME, Context.MODE_PRIVATE)
+        val stopAt = Calendar.getInstance().apply { timeInMillis = now - hour }
+        ScheduleSettings(
+            autoStopEnabled = true,
+            stopMinuteOfDay = stopAt.get(Calendar.HOUR_OF_DAY) * 60 + stopAt.get(Calendar.MINUTE)
+        ).saveTo(prefs)
+        store.begin(now - 4 * hour)
+        store.heartbeat(now - 2 * hour)
+
+        val service = start(Service.START_FLAG_REDELIVERY)
+        waitFor { shadowOf(service).isStoppedBySelf }
+
+        assertTrue(shadowOf(service).isStoppedBySelf)
     }
 }

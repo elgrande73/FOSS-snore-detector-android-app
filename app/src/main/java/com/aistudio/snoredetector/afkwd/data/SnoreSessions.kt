@@ -13,35 +13,46 @@ import kotlin.math.abs
 const val SESSION_GAP_MILLIS = 4L * 60L * 60L * 1000L
 
 /**
- * A run of consecutive snore events recorded close together, typically one night.
- * Sessions are inferred from the event timestamps because the database does not record
- * when monitoring started or stopped.
+ * The snore events of one night. [recorded] is the stored monitoring session they belong to. Events
+ * without one are grouped by the gaps between them, so their span is that of the events themselves.
  */
-data class SnoreSession(val events: List<SnoreEvent>) {
-    val startMillis: Long = events.minOf { it.timestamp }
-    val endMillis: Long = events.maxOf { it.timestamp }
+data class SnoreSession(val events: List<SnoreEvent>, val recorded: MonitoringSession? = null) {
+    private val firstEvent = events.minOf { it.timestamp }
+    private val lastEvent = events.maxOf { it.timestamp }
+    private val measured = recorded?.takeUnless { it.isBackfilled }
+
+    val startMillis: Long = measured?.startTime?.coerceAtMost(firstEvent) ?: firstEvent
+    val endMillis: Long = measured?.endTime?.coerceAtLeast(lastEvent) ?: lastEvent
 }
 
 /**
- * Splits [events], sorted by timestamp in either direction, wherever two neighbouring events
- * are more than [gapMillis] apart. The order of [events] is preserved.
+ * Splits [events], sorted by timestamp in either direction, into sessions: by the stored session
+ * where there is one, and wherever two neighbouring events without one are more than [gapMillis]
+ * apart. The order of [events] is preserved.
  */
 fun groupEventsIntoSessions(
     events: List<SnoreEvent>,
+    recorded: List<MonitoringSession> = emptyList(),
     gapMillis: Long = SESSION_GAP_MILLIS
 ): List<SnoreSession> {
-    val sessions = mutableListOf<SnoreSession>()
-    var current = mutableListOf<SnoreEvent>()
+    val recordedById = recorded.associateBy { it.id }
+    val groups = mutableListOf<MutableList<SnoreEvent>>()
+    // By ID, not by neighbour: a changed phone clock can interleave the events of two sessions
+    val groupById = mutableMapOf<Long, MutableList<SnoreEvent>>()
+    var ungrouped: MutableList<SnoreEvent>? = null
     for (event in events) {
-        val previous = current.lastOrNull()
-        if (previous != null && abs(event.timestamp - previous.timestamp) > gapMillis) {
-            sessions.add(SnoreSession(current))
-            current = mutableListOf()
+        val id = event.sessionId
+        if (id != null) {
+            groupById.getOrPut(id) { mutableListOf<SnoreEvent>().also(groups::add) }.add(event)
+            ungrouped = null
+        } else {
+            val current = ungrouped?.takeIf { abs(event.timestamp - it.last().timestamp) <= gapMillis }
+                ?: mutableListOf<SnoreEvent>().also(groups::add)
+            current.add(event)
+            ungrouped = current
         }
-        current.add(event)
     }
-    if (current.isNotEmpty()) sessions.add(SnoreSession(current))
-    return sessions
+    return groups.map { SnoreSession(it, recordedById[it.first().sessionId]) }
 }
 
 /**

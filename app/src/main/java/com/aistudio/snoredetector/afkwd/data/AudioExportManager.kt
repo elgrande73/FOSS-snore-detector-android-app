@@ -57,14 +57,14 @@ object AudioExportManager {
      * Session_Start holds the start of the event's session: comment lines are not part of the
      * CSV format and break many parsers, while a column lets tools filter or group by session.
      */
-    fun generateCsvContent(events: List<SnoreEvent>): String {
+    fun generateCsvContent(events: List<SnoreEvent>, sessions: List<MonitoringSession> = emptyList()): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
         csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Max_RMS,Mean_ZCR,Mean_BandEnergy,Mean_LowFreqRatio,AudioClip,Session_Start\n")
 
         val usedFileNames = mutableMapOf<String, Int>()
 
-        for (session in groupEventsIntoSessions(events)) {
+        for (session in groupEventsIntoSessions(events, sessions)) {
             val sessionStart = sdf.format(Date(session.startMillis))
             for (e in session.events) {
                 val formattedDate = sdf.format(Date(e.timestamp))
@@ -179,9 +179,14 @@ object AudioExportManager {
     /**
      * Exports CSV data directly to a user-chosen Document Uri.
      */
-    fun exportCsvToUri(context: Context, events: List<SnoreEvent>, destinationUri: Uri): Boolean {
+    fun exportCsvToUri(
+        context: Context,
+        events: List<SnoreEvent>,
+        destinationUri: Uri,
+        sessions: List<MonitoringSession> = emptyList()
+    ): Boolean {
         return try {
-            val csvText = generateCsvContent(events)
+            val csvText = generateCsvContent(events, sessions)
             context.contentResolver.openOutputStream(destinationUri)?.use { outStream ->
                 outStream.write(csvText.toByteArray(Charsets.UTF_8))
                 outStream.flush()
@@ -220,6 +225,7 @@ object AudioExportManager {
         includeCsv: Boolean = true,
         includeAudio: Boolean = true,
         nightlyCsv: String? = null,
+        sessions: List<MonitoringSession> = emptyList(),
         onProgress: ((current: Int, total: Int) -> Unit)? = null
     ): ExportSummary {
         var exportedAudio = 0
@@ -233,7 +239,7 @@ object AudioExportManager {
             ZipOutputStream(outputStream).use { zipOut ->
                 // 1. Optionally write CSV index file at the root of the ZIP
                 if (includeCsv) {
-                    val csvContent = generateCsvContent(events)
+                    val csvContent = generateCsvContent(events, sessions)
                     val csvEntry = ZipEntry("snoring_events.csv")
                     zipOut.putNextEntry(csvEntry)
                     zipOut.write(csvContent.toByteArray(Charsets.UTF_8))

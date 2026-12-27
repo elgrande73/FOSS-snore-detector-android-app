@@ -28,6 +28,7 @@ import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
@@ -69,6 +70,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     // Central state synchronization of DB SnoreEvents & ErrorLogs
     val hLogs: StateFlow<List<SnoreEvent>>
     val errorLogs: StateFlow<List<ErrorLog>>
+    val recordedSessions: StateFlow<List<MonitoringSession>>
     val nights: StateFlow<List<NightSummary>>
 
     // Media Player state
@@ -210,6 +212,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+        recordedSessions = repository.allSessions
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
         // Nights for the Statistics tab; a session still recording has no final numbers yet
         nights = combine(repository.allSessions, SnoreDetectionService.activeSessionId) { sessions, activeId ->
@@ -703,7 +708,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             _exportInProgress.value = true
             _exportProgressText.value = "Exporting CSV log..."
             val result = try {
-                AudioExportManager.exportCsvToUri(context, events, targetUri)
+                AudioExportManager.exportCsvToUri(context, events, targetUri, repository.getAllSessions())
             } catch (e: Exception) {
                 Log.e("SnoreVM", "CSV export failed", e)
                 ErrorLogger.log(
@@ -765,6 +770,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                     includeCsv = includeCsv,
                     includeAudio = includeAudio,
                     nightlyCsv = if (includeCsv) nightlyCsvFor(events) else null,
+                    sessions = repository.getAllSessions(),
                     onProgress = { current, total ->
                         _exportProgressText.value = "Exporting recording $current of $total..."
                     }
@@ -804,7 +810,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         if (events.isEmpty()) return null
         
         return try {
-            val csvContent = AudioExportManager.generateCsvContent(events)
+            val csvContent = AudioExportManager.generateCsvContent(events, recordedSessions.value)
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "Snore Detector Session Log")

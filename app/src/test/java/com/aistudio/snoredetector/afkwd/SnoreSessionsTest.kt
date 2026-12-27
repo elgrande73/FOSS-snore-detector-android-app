@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.SESSION_GAP_MILLIS
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -131,5 +132,31 @@ class SnoreSessionsTest {
         )
         val columns = lines[0].split(",").size
         assertTrue(lines.drop(1).all { line -> line.split(",").size == columns })
+    }
+
+    @Test
+    fun storedSessionsDecideTheGroupsAndTheirSpan() {
+        val recorded = listOf(
+            MonitoringSession(id = 1, startTime = night - hour, endTime = night + 9 * hour, monitoredMinutes = 600.0),
+            MonitoringSession(id = 2, startTime = night + 10 * hour, endTime = night + 11 * hour, monitoredMinutes = 60.0)
+        )
+        val events = listOf(
+            event(3, night + 10 * hour + 1).copy(sessionId = 2),
+            event(2, night + 8 * hour).copy(sessionId = 1), // a quiet stretch longer than the gap
+            event(1, night).copy(sessionId = 1)
+        )
+
+        val sessions = groupEventsIntoSessions(events, recorded)
+
+        assertEquals(listOf(listOf(3), listOf(2, 1)), sessions.map { s -> s.events.map { it.id } })
+        assertEquals(night - hour, sessions[1].startMillis)
+        assertEquals(night + 9 * hour, sessions[1].endMillis)
+    }
+
+    @Test
+    fun interleavedSessionsAreNotSplit() {
+        val events = listOf(1L, 2L, 1L).mapIndexed { i, id -> event(i, night - i).copy(sessionId = id) }
+
+        assertEquals(2, groupEventsIntoSessions(events).size)
     }
 }

@@ -1206,7 +1206,8 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     var pendingExportErrorLog by remember { mutableStateOf<ErrorLog?>(null) }
     var selectedErrorLogForDetails by remember { mutableStateOf<ErrorLog?>(null) }
 
-    val sessions = remember(events) { groupEventsIntoSessions(events) }
+    val recordedSessions by viewModel.recordedSessions.collectAsState()
+    val sessions = remember(events, recordedSessions) { groupEventsIntoSessions(events, recordedSessions) }
 
     // Active subset for export (either selected items or all items)
     val activeExportEvents = remember(events, isMultiSelectMode, selectedEventIds) {

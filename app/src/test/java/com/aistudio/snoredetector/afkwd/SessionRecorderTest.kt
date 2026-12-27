@@ -224,4 +224,24 @@ class SessionRecorderTest {
         assertEquals("1.4 GB", SessionRecordingStore.formatSize(12 * SessionRecordingStore.BYTES_PER_HOUR))
         assertTrue(recording.exportFileName.matches(Regex("SnoreDetector_Session_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.wav")))
     }
+
+    @Test
+    fun skippedTimeBecomesSilenceInTheSameFile() {
+        val directory = tempFolder.newFolder()
+        val recorder = recorder(directory)
+        recorder.start()
+
+        recorder.write(ShortArray(1024) { 5 })
+        Thread.sleep(300) // written before the pause begins
+        recorder.skip(1000)
+        recorder.write(ShortArray(1024) { 7 })
+        recorder.close()
+        recorder.awaitFinished(5000)
+
+        val samples = SessionRecordingStore.list(directory).single().file.samples()
+        assertEquals(1024 + 16000 + 1024, samples.size)
+        assertEquals(5, samples[1023].toInt())
+        assertEquals(0, samples[1024 + 8000].toInt())
+        assertEquals(7, samples.last().toInt())
+    }
 }

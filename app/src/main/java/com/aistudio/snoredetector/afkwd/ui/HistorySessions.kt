@@ -28,7 +28,7 @@ fun LazyListScope.sessionItems(
     eventContent: @Composable LazyItemScope.(SnoreEvent) -> Unit
 ) {
     sessions.forEachIndexed { index, session ->
-        item(key = "session_${session.startMillis}") {
+        item(key = "session_${session.events.first().id}") {
             SessionHeader(session = session, showDivider = index > 0)
         }
         items(session.events, key = { it.id }) { event ->

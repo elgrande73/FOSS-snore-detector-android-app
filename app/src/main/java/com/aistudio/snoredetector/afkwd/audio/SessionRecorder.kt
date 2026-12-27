@@ -105,7 +105,7 @@ class SessionRecorder(
             }
 
             val missing = droppedSamples.getAndSet(0L)
-            if (missing * 2 > freeBytes() - minFreeBytes) {
+            if (missing > 0L && missing * 2 > freeBytes() - minFreeBytes) {
                 onFailure("Full-session recording stopped early: less than ${SessionRecordingStore.formatSize(minFreeBytes)} of storage free", null)
                 return
             }
