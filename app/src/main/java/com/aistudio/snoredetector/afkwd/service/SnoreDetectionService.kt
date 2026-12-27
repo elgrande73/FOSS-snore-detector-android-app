@@ -90,7 +90,8 @@ class SnoreDetectionService : Service() {
     private var isFullSessionRecordingEnabled: Boolean = false
     private var selectedAudioInputId: Int = -1
     private var selectedAudioInputName: String = ""
-    private var currentConfig = DetectionConfig()
+    @Volatile private var currentConfig = DetectionConfig()
+    @Volatile private var configs: Map<DetectionProfile, DetectionConfig> = emptyMap()
     private var startTimeMillis: Long = 0L
     private var watchdogJob: Job? = null
     @Volatile private var sessionRecorder: SessionRecorder? = null
@@ -289,17 +290,11 @@ class SnoreDetectionService : Service() {
             selectedAudioInputId = it.getIntExtra("audioInputId", -1)
             selectedAudioInputName = it.getStringExtra("audioInputName") ?: ""
             
-            currentConfig = DetectionConfig(
-                useRms = true, // Amplitude dB criterion is mandatory and always enabled
-                useZcr = it.getBooleanExtra("useZcr", true),
-                useBandEnergy = it.getBooleanExtra("useBandEnergy", true),
-                useLowFreqRatio = it.getBooleanExtra("useLowFreqRatio", true),
-                rmsDbThreshold = it.getFloatExtra("rmsDbThreshold", 55.0f),
-                zcrThreshold = it.getFloatExtra("zcrThreshold", 0.15f),
-                bandEnergyThreshold = it.getFloatExtra("bandEnergyThreshold", 0.015f),
-                lowFreqRatioThreshold = it.getFloatExtra("lowFreqRatioThreshold", 0.65f),
-                minDurationSeconds = it.getFloatExtra("minDurationSeconds", 1.0f),
-                ignoreDuringMediaPlayback = it.getBooleanExtra("ignoreDuringMediaPlayback", true)
+            configs = DetectionProfile.entries.associateWith { profile -> profile.readFrom(it) }
+            // While recording, the microphone in use can differ from the selected one
+            val routed = if (isRecording.get()) runCatching { audioRecord?.routedDevice }.getOrNull() else null
+            useSettingsFor(
+                routed ?: AudioInputManager.findMatchingDeviceInfo(this, selectedAudioInputId, selectedAudioInputName)
             )
 
             // If audio capture is already running and the selected device configuration changed, restart capture with new hardware routing
@@ -527,6 +522,7 @@ class SnoreDetectionService : Service() {
             } else null
 
             val isBluetoothTarget = targetDeviceInfo != null && AudioInputManager.isBluetoothType(targetDeviceInfo.type)
+            useSettingsFor(targetDeviceInfo)
 
             // Stay off the Bluetooth link while media plays. Nothing is recorded here, the same state
             // as having no session, and the device is resolved again once the media has finished.
@@ -668,6 +664,7 @@ class SnoreDetectionService : Service() {
                     record.addOnRoutingChangedListener({ routedRecord ->
                         val currentRecord = routedRecord as? AudioRecord
                         val routed = currentRecord?.routedDevice
+                        if (routed != null) useSettingsFor(routed)
                         val eval = AudioInputManager.evaluateAudioRouting(
                             configuredId = selectedAudioInputId,
                             configuredName = selectedAudioInputName,
@@ -719,6 +716,7 @@ class SnoreDetectionService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val preferred = record.preferredDevice
                 val routed = record.routedDevice
+                if (routed != null) useSettingsFor(routed)
                 val eval = AudioInputManager.evaluateAudioRouting(
                     configuredId = selectedAudioInputId,
                     configuredName = selectedAudioInputName,
@@ -1425,6 +1423,11 @@ class SnoreDetectionService : Service() {
             }
             manager.createNotificationChannel(eventChannel)
         }
+    }
+
+    /** Detects with the settings made for [device], the microphone that is recording or about to. */
+    private fun useSettingsFor(device: AudioDeviceInfo?) {
+        configs[DetectionProfile.of(device)]?.let { currentConfig = it }
     }
 
     /**

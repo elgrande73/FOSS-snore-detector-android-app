@@ -46,6 +46,7 @@ import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.DetectionProfile
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import kotlinx.coroutines.Dispatchers
@@ -138,6 +139,14 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     // Full backup & restore progress; the Settings tab blocks input while this is non-null
     private val _backupProgressText = MutableStateFlow<String?>(null)
     val backupProgressText = _backupProgressText.asStateFlow()
+
+    /** Which set of detection settings the flows below show: the one for the microphone in use. */
+    private val _detectionProfile = MutableStateFlow(DetectionProfile.STANDARD)
+    val detectionProfile = _detectionProfile.asStateFlow()
+
+    /** The set the last setup check ran with, so that its suggestion isn't applied to the other one. */
+    private val _setupCheckProfile = MutableStateFlow(DetectionProfile.STANDARD)
+    val setupCheckProfile = _setupCheckProfile.asStateFlow()
 
     // Threshold Config State flows
     // Amplitude dB criterion is mandatory and always active (cannot be disabled)
@@ -321,6 +330,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     fun startSetupCheck() {
+        refreshDetectionProfile()
+        _setupCheckProfile.value = _detectionProfile.value
         setupCheck.start(
             DetectionConfig(
                 useRms = true,
@@ -343,6 +354,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         val devices = AudioInputManager.getAvailableInputDevices(context)
         _availableInputDevices.value = devices
         followReconnectedInput(devices)
+        refreshDetectionProfile()
     }
 
     /** A headset gets a new ID each time it connects. Its name still tells that it is the chosen one. */
@@ -363,6 +375,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             .putInt("selectedAudioInputId", device.id)
             .putString("selectedAudioInputName", device.name)
             .apply()
+        refreshDetectionProfile()
 
         // If background service is currently active, send updated intent to switch preferred device live
         if (SnoreDetectionService.isServiceRunning.value) {
@@ -389,7 +402,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateRmsDbThreshold(value: Float) {
         _rmsDbThreshold.value = value
-        prefs.edit().putFloat("rmsDbThreshold", value).apply()
+        prefs.edit().putFloat(_detectionProfile.value.key("rmsDbThreshold"), value).apply()
         // If the service is currently running, pass updated configuration intent immediately
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
@@ -398,7 +411,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateUseZcr(value: Boolean) {
         _useZcr.value = value
-        prefs.edit().putBoolean("useZcr", value).apply()
+        prefs.edit().putBoolean(_detectionProfile.value.key("useZcr"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -406,7 +419,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateZcrThreshold(value: Float) {
         _zcrThreshold.value = value
-        prefs.edit().putFloat("zcrThreshold", value).apply()
+        prefs.edit().putFloat(_detectionProfile.value.key("zcrThreshold"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -414,7 +427,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateUseBandEnergy(value: Boolean) {
         _useBandEnergy.value = value
-        prefs.edit().putBoolean("useBandEnergy", value).apply()
+        prefs.edit().putBoolean(_detectionProfile.value.key("useBandEnergy"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -422,7 +435,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateBandEnergyThreshold(value: Float) {
         _bandEnergyThreshold.value = value
-        prefs.edit().putFloat("bandEnergyThreshold", value).apply()
+        prefs.edit().putFloat(_detectionProfile.value.key("bandEnergyThreshold"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -430,7 +443,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateUseLowFreqRatio(value: Boolean) {
         _useLowFreqRatio.value = value
-        prefs.edit().putBoolean("useLowFreqRatio", value).apply()
+        prefs.edit().putBoolean(_detectionProfile.value.key("useLowFreqRatio"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -438,7 +451,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateLowFreqRatioThreshold(value: Float) {
         _lowFreqRatioThreshold.value = value
-        prefs.edit().putFloat("lowFreqRatioThreshold", value).apply()
+        prefs.edit().putFloat(_detectionProfile.value.key("lowFreqRatioThreshold"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -446,7 +459,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateMinDurationSeconds(value: Float) {
         _minDurationSeconds.value = value
-        prefs.edit().putFloat("minDurationSeconds", value).apply()
+        prefs.edit().putFloat(_detectionProfile.value.key("minDurationSeconds"), value).apply()
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
@@ -499,6 +512,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
      * Restore all DSP detection parameters and app preferences to their source-of-truth default values.
      */
     fun resetAllSettingsToDefaults() {
+        // First, so that the values below go to the set of the phone's own microphone
+        updateSelectedAudioInput(AudioInputDevice.DEFAULT_DEVICE)
+        prefs.edit().apply {
+            (DetectionProfile.BOOLEAN_SETTINGS + DetectionProfile.FLOAT_SETTINGS)
+                .forEach { remove(DetectionProfile.BLUETOOTH.key(it)) }
+        }.apply()
         val defaultConfig = com.aistudio.snoredetector.afkwd.dsp.DetectionConfig()
         updateUseRms(defaultConfig.useRms)
         updateRmsDbThreshold(defaultConfig.rmsDbThreshold)
@@ -516,7 +535,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         updateSaveNearMisses(false)
         updateMonitoringShortcut(KeyChord.DEFAULT_MONITORING)
         updateAutomationControlEnabled(false)
-        updateSelectedAudioInput(AudioInputDevice.DEFAULT_DEVICE)
         updateThemeMode(com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.SYSTEM)
         updateDynamicColor(true)
         updateScheduleSettings(ScheduleSettings())
@@ -1050,15 +1068,25 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Shows the settings for the microphone that is in use now. */
+    private fun refreshDetectionProfile() {
+        val profile = DetectionProfile.forInput(context, _selectedAudioInputId.value, _selectedAudioInputName.value)
+        val config = profile.load(prefs)
+        // Saving it makes the Bluetooth set independent the first time one is used
+        if (profile != DetectionProfile.STANDARD) profile.save(prefs, config)
+        _detectionProfile.value = profile
+        _rmsDbThreshold.value = config.rmsDbThreshold
+        _useZcr.value = config.useZcr
+        _zcrThreshold.value = config.zcrThreshold
+        _useBandEnergy.value = config.useBandEnergy
+        _bandEnergyThreshold.value = config.bandEnergyThreshold
+        _useLowFreqRatio.value = config.useLowFreqRatio
+        _lowFreqRatioThreshold.value = config.lowFreqRatioThreshold
+        _minDurationSeconds.value = config.minDurationSeconds
+    }
+
     private fun reloadSettingsFromPrefs() {
-        _rmsDbThreshold.value = prefs.getFloat("rmsDbThreshold", 55.0f)
-        _useZcr.value = prefs.getBoolean("useZcr", true)
-        _zcrThreshold.value = prefs.getFloat("zcrThreshold", 0.15f)
-        _useBandEnergy.value = prefs.getBoolean("useBandEnergy", true)
-        _bandEnergyThreshold.value = prefs.getFloat("bandEnergyThreshold", 0.015f)
-        _useLowFreqRatio.value = prefs.getBoolean("useLowFreqRatio", true)
-        _lowFreqRatioThreshold.value = prefs.getFloat("lowFreqRatioThreshold", 0.65f)
-        _minDurationSeconds.value = prefs.getFloat("minDurationSeconds", 1.0f)
+        refreshDetectionProfile()
         _saveAudioClips.value = prefs.getBoolean("saveAudioClips", true)
         _notifyOnSnore.value = prefs.getBoolean("notifyOnSnore", false)
         _ignoreDuringMediaPlayback.value = prefs.getBoolean("ignoreDuringMediaPlayback", true)

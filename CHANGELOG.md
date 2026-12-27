@@ -12,7 +12,8 @@
 - Weekly automatic backup to a folder you choose. The last 4 are kept (#18).
 - Tags for nights, such as "Alcohol" or "Side sleeping", with a comparison of the average score with and without each tag (#14).
 - Automation Control: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
-- Setup Check: a 30-second test of the microphone and detection settings.
+- Setup Check: a 30-second test of the microphone and detection settings. If only the low-frequency ratio is too strict, it offers a value that fits.
+- Separate detection settings for Bluetooth microphones, which pick up less of the deep sound of a snore. They start with a lower low-frequency threshold (20% instead of 65%) and are used automatically while a Bluetooth microphone records.
 - Full-session recording (off by default): saves the complete audio of a session.
 - Monitoring sessions are now saved, with start, end, monitored time and summary values. Nights recorded before this update are grouped by date but have no score, because their monitored time was never recorded (#14).
 - New Stats tab with a nightly snore score from 0 to 100 (lower is better), an explanation of how it is calculated, a chart over a week, month, 3 months or a year with a 7-day average, markers for app updates and setting changes, and a comparison of the last 30 days with the 30 days before (#14).
@@ -27,6 +28,7 @@
 
 - The dashboard shows "–" instead of a made-up decibel value while monitoring is off (#36).
 - Bluetooth permission is only requested when you choose a Bluetooth microphone, and notification permission only once (#22).
+- The low-frequency threshold can be set down to 10% instead of 40%.
 - History and exported CSV files are grouped by monitoring session.
 - Smaller app: unused code and resources are removed from release builds.
 

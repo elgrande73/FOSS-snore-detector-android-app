@@ -42,7 +42,9 @@ data class SetupCheckReport(
     val criteria: List<CriterionResult>,
     val verdict: SetupVerdict,
     /** Media was playing with "Pause Triggers During Media Playback" on, so detection was paused. */
-    val pausedForMedia: Boolean
+    val pausedForMedia: Boolean,
+    /** A lower ratio that would have logged the test sound, if nothing else stood in the way. */
+    val suggestedLowFreqRatio: Float? = null
 )
 
 /**
@@ -66,9 +68,7 @@ class SetupCheckAccumulator(
 ) {
     private val frames = ArrayList<AnalysisResult>()
     private var samplesSeen = 0L
-    private var eventStart: Float? = null
-    private var lastSnoreAt = 0f
-    private var longestEventSeconds = 0f
+    private val event = EventTimer()
     private var pausedForMedia = false
 
     val elapsedSeconds: Float
@@ -81,16 +81,50 @@ class SetupCheckAccumulator(
 
         val pausedNow = mediaPlaying && config.ignoreDuringMediaPlayback
         pausedForMedia = pausedForMedia || pausedNow
+        event.add(now, result.isSnoring, pausedNow)
+    }
 
-        if (pausedNow) {
-            eventStart = null
-        } else if (result.isSnoring) {
-            val start = eventStart ?: now.also { eventStart = it }
-            lastSnoreAt = now
-            longestEventSeconds = maxOf(longestEventSeconds, now - start)
-        } else if (now - lastSnoreAt >= EVENT_GAP_SECONDS) {
-            eventStart = null
+    /** Follows the same rules as the event state machine in SnoreDetectionService. */
+    private class EventTimer {
+        private var start: Float? = null
+        private var lastSnoreAt = 0f
+        var longestSeconds = 0f
+            private set
+
+        fun add(now: Float, isSnoring: Boolean, paused: Boolean) {
+            if (paused) {
+                start = null
+            } else if (isSnoring) {
+                val from = start ?: now.also { start = it }
+                lastSnoreAt = now
+                longestSeconds = maxOf(longestSeconds, now - from)
+            } else if (now - lastSnoreAt >= EVENT_GAP_SECONDS) {
+                start = null
+            }
         }
+    }
+
+    /**
+     * A low-frequency threshold a little below what the test sound reached, if that criterion alone
+     * kept it from being logged. Replaying the check confirms that it would then be logged.
+     */
+    private fun suggestLowFreqRatio(criteria: List<CriterionResult>, noiseReachesVolume: Boolean): Float? {
+        val failed = criteria.filter { it.status == CriterionStatus.FAIL && it.criterion != SetupCriterion.DURATION }
+        val reached = failed.singleOrNull()?.takeIf { it.criterion == SetupCriterion.LOW_FREQ_RATIO }?.measured
+        if (reached == null || pausedForMedia || noiseReachesVolume) return null
+
+        val percent = (reached * SUGGESTION_SHARE * 100).toInt()
+        val suggested = (percent / 100f).coerceAtLeast(ThresholdTuner.LOW_FREQ_RANGE.start)
+        if (suggested >= config.lowFreqRatioThreshold) return null
+
+        val candidate = config.copy(lowFreqRatioThreshold = suggested)
+        val replay = EventTimer()
+        val secondsPerFrame = elapsedSeconds / frames.size
+        frames.forEachIndexed { index, frame ->
+            val features = SoundFeatures(frame.db, frame.zcr, frame.bandEnergy, frame.lowFreqEnergyRatio)
+            replay.add(index * secondsPerFrame, features.meets(candidate), paused = false)
+        }
+        return suggested.takeIf { replay.longestSeconds >= config.minDurationSeconds }
     }
 
     fun report(): SetupCheckReport {
@@ -100,7 +134,7 @@ class SetupCheckAccumulator(
         val hasSignal = frames.any { it.rms > 0f }
         val soundFrames = frames.filter { it.db >= noiseFloor + TEST_SOUND_MARGIN_DB }
         val heardTestSound = hasSignal && soundFrames.size >= MIN_TEST_SOUND_FRAMES
-        val wouldLog = longestEventSeconds >= config.minDurationSeconds
+        val wouldLog = event.longestSeconds >= config.minDurationSeconds
 
         fun judge(
             criterion: SetupCriterion,
@@ -132,14 +166,15 @@ class SetupCheckAccumulator(
                     wouldLog -> CriterionStatus.PASS
                     else -> CriterionStatus.FAIL
                 },
-                measured = if (heardTestSound) longestEventSeconds else null,
+                measured = if (heardTestSound) event.longestSeconds else null,
                 threshold = config.minDurationSeconds
             )
         )
 
+        val noiseReachesVolume = hasSignal && noiseFloor >= config.rmsDbThreshold
         return SetupCheckReport(
             noiseFloorDb = noiseFloor,
-            noiseFloorReachesVolumeThreshold = hasSignal && noiseFloor >= config.rmsDbThreshold,
+            noiseFloorReachesVolumeThreshold = noiseReachesVolume,
             rmsDbThreshold = config.rmsDbThreshold,
             criteria = criteria,
             verdict = when {
@@ -149,7 +184,8 @@ class SetupCheckAccumulator(
                 wouldLog -> SetupVerdict.DETECTED
                 else -> SetupVerdict.NOT_DETECTED
             },
-            pausedForMedia = pausedForMedia
+            pausedForMedia = pausedForMedia,
+            suggestedLowFreqRatio = if (wouldLog) null else suggestLowFreqRatio(criteria, noiseReachesVolume)
         )
     }
 
@@ -165,5 +201,8 @@ class SetupCheckAccumulator(
 
         /** Same as the 2500 ms of silence that closes an event in SnoreDetectionService. */
         const val EVENT_GAP_SECONDS = 2.5f
+
+        /** Leaves room below the test sound, because real snores vary from breath to breath. */
+        const val SUGGESTION_SHARE = 0.8f
     }
 }

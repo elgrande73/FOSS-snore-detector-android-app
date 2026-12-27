@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
+import com.aistudio.snoredetector.afkwd.service.DetectionProfile
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
@@ -79,14 +80,11 @@ object BackupManager {
     // Left out on purpose: the selected microphone, whose ID only means something on one device, and
     // automation control, which opens the app to other apps and so is only ever switched on by hand.
     private val BOOLEAN_SETTINGS = listOf(
-        "useRms", "useZcr", "useBandEnergy", "useLowFreqRatio",
+        "useRms",
         "saveAudioClips", "notifyOnSnore", "ignoreDuringMediaPlayback", "dynamicColor",
         "recordFullSession", "saveNearMisses", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
-    )
-    private val FLOAT_SETTINGS = listOf(
-        "rmsDbThreshold", "zcrThreshold", "bandEnergyThreshold",
-        "lowFreqRatioThreshold", "minDurationSeconds"
-    )
+    ) + DetectionProfile.entries.flatMap { DetectionProfile.BOOLEAN_SETTINGS.map(it::key) }
+    private val FLOAT_SETTINGS = DetectionProfile.entries.flatMap { DetectionProfile.FLOAT_SETTINGS.map(it::key) }
     private val INT_SETTINGS = mapOf(
         ScheduleSettings.KEY_START_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_MINUTE to (0 until 24 * 60),

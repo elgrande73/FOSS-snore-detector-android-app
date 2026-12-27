@@ -42,6 +42,7 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SoundFeatures
 import com.aistudio.snoredetector.afkwd.dsp.ThresholdTuner
 import com.aistudio.snoredetector.afkwd.dsp.TuningSuggestion
+import com.aistudio.snoredetector.afkwd.service.DetectionProfile
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,19 +64,25 @@ fun NearMissList(viewModel: SnoreViewModel, dateFormatter: SimpleDateFormat, mod
     val useLow by viewModel.useLowFreqRatio.collectAsState()
     val low by viewModel.lowFreqRatioThreshold.collectAsState()
     val volume by viewModel.rmsDbThreshold.collectAsState()
+    val profile by viewModel.detectionProfile.collectAsState()
     val config = DetectionConfig(
         useZcr = useZcr, useBandEnergy = useBand, useLowFreqRatio = useLow,
         rmsDbThreshold = volume, zcrThreshold = zcr, bandEnergyThreshold = band, lowFreqRatioThreshold = low
     )
 
     val markedSnores = nearMisses.filter { it.label == NearMissLabel.SNORE.name }
-    val suggestion by produceState<TuningSuggestion?>(null, nearMisses, events, config) {
+    val suggestion by produceState<TuningSuggestion?>(null, nearMisses, events, config, profile) {
         value = withContext(Dispatchers.Default) {
             ThresholdTuner.suggest(
                 current = config,
                 markedSnores = markedSnores.map { it.features },
                 loggedSnores = events.map { it.features },
-                others = nearMisses.filter { it.label == NearMissLabel.NOT_SNORE.name }.map { it.features }
+                others = nearMisses.filter { it.label == NearMissLabel.NOT_SNORE.name }.map { it.features },
+                minLowFreq = if (profile == DetectionProfile.BLUETOOTH) {
+                    ThresholdTuner.LOW_FREQ_RANGE.start
+                } else {
+                    ThresholdTuner.MIN_LOW_FREQ_STANDARD
+                }
             )
         }
     }

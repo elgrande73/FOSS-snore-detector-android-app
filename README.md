@@ -19,7 +19,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Optional immediate Android notification when a snoring incident is confirmed, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
   
 * **Audio Input Selection** 
-  Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls.
+  Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls, and has its own detection settings.
 
 * **Screen-Free Start and Stop**
   Optional Automation Control setting lets apps such as Tasker or MacroDroid start and stop monitoring, for example from a button, a timer, or a Bluetooth device. See [Automation](#-automation).

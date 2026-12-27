@@ -31,17 +31,25 @@ object ThresholdTuner {
     // The ranges of the sliders in Settings
     val ZCR_RANGE = 0.05f..0.35f
     val BAND_ENERGY_RANGE = 0.005f..0.04f
-    val LOW_FREQ_RANGE = 0.40f..0.90f
+    val LOW_FREQ_RANGE = 0.10f..0.90f
+
+    /**
+     * How far a suggestion goes down for microphones that pick up deep sound. Near misses don't say
+     * which microphone heard them, and ones from a headset would make the others far too lenient.
+     */
+    const val MIN_LOW_FREQ_STANDARD = 0.40f
 
     private const val MARGIN = 0.05f
     private const val MAX_STEPS = 12
 
-    /** @param snores marked near misses plus logged snores. @param others marked as not snoring. */
+    /** @param snores marked near misses plus logged snores. @param others marked as not snoring.
+     * @param minLowFreq lowest low-frequency ratio to suggest. */
     fun suggest(
         current: DetectionConfig,
         markedSnores: List<SoundFeatures>,
         loggedSnores: List<SoundFeatures>,
-        others: List<SoundFeatures>
+        others: List<SoundFeatures>,
+        minLowFreq: Float = MIN_LOW_FREQ_STANDARD
     ): TuningSuggestion? {
         if (markedSnores.size < MIN_MARKED_SNORES) return null
 
@@ -52,7 +60,7 @@ object ThresholdTuner {
             it.coerceIn(BAND_ENERGY_RANGE).takeIf { v -> v < current.bandEnergyThreshold }
         }
         val lowSteps = steps(current.useLowFreqRatio, current.lowFreqRatioThreshold, markedSnores.map { it.lowFreqRatio * (1 - MARGIN) }) {
-            it.coerceIn(LOW_FREQ_RANGE).takeIf { v -> v < current.lowFreqRatioThreshold }
+            it.coerceIn(minLowFreq..LOW_FREQ_RANGE.endInclusive).takeIf { v -> v < current.lowFreqRatioThreshold }
         }
 
         var best = current

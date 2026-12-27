@@ -96,6 +96,8 @@ class BackupManagerTest {
         db.errorLogDao().insertLog(ErrorLog(id = 7, errorType = "TEST", message = "kept", diagnosticDetails = "d"))
         prefs.edit()
             .putFloat("rmsDbThreshold", 62.5f)
+            .putFloat("bluetooth_lowFreqRatioThreshold", 0.17f)
+            .putBoolean("bluetooth_useZcr", false)
             .putFloat("zcrThreshold", 0.15f)
             .putBoolean("useZcr", false)
             .putString("themeMode", "DARK")
@@ -204,6 +206,8 @@ class BackupManagerTest {
         assertEquals("kept", db.errorLogDao().getAllLogs().first().single().message)
 
         assertEquals(62.5f, prefs.getFloat("rmsDbThreshold", 0f), 0f)
+        assertEquals(0.17f, prefs.getFloat("bluetooth_lowFreqRatioThreshold", 0f), 0f)
+        assertFalse(prefs.getBoolean("bluetooth_useZcr", true))
         assertEquals(0.15f, prefs.getFloat("zcrThreshold", 0f), 0f)
         assertFalse(prefs.getBoolean("useZcr", true))
         assertEquals("DARK", prefs.getString("themeMode", null))

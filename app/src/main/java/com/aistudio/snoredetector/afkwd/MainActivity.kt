@@ -6,6 +6,8 @@ import android.annotation.SuppressLint
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import com.aistudio.snoredetector.afkwd.dsp.ThresholdTuner
+import com.aistudio.snoredetector.afkwd.service.DetectionProfile
 import com.aistudio.snoredetector.afkwd.ui.rememberAutoplayScroll
 import com.aistudio.snoredetector.afkwd.ui.isNarrowForText
 import com.aistudio.snoredetector.afkwd.ui.eventAtListIndex
@@ -166,6 +168,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -981,7 +984,7 @@ fun LiveSpectrumDiagnosticsSection(
             MetricRow(
                 label = "Low Frequency Ratio (<500 Hz)",
                 value = "${(analysis.lowFreqEnergyRatio * 100).toInt()}%",
-                thresholdStr = ">= ${(lowFreqRatioThreshold * 100).toInt()}%",
+                thresholdStr = ">= ${(lowFreqRatioThreshold * 100).roundToInt()}%",
                 isMet = analysis.lowFreqThresholdMet,
                 isActive = useLowFreqRatio
             )
@@ -2635,6 +2638,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
 
     val availableInputDevices by viewModel.availableInputDevices.collectAsState()
     val selectedAudioInputId by viewModel.selectedAudioInputId.collectAsState()
+    val detectionProfile by viewModel.detectionProfile.collectAsState()
     val selectedAudioInputName by viewModel.selectedAudioInputName.collectAsState()
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
     val activeInputDeviceName by SnoreDetectionService.activeInputDeviceName.collectAsState()
@@ -2729,6 +2733,19 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp)
                         )
+                        Text(
+                            text = if (detectionProfile == DetectionProfile.BLUETOOTH) {
+                                "These values are for Bluetooth microphones, because one is in use. Other microphones have their own."
+                            } else {
+                                "These values are for the phone's microphone, USB and wired ones. Bluetooth microphones have their own, shown here while one is selected and connected."
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .testTag("detection_profile")
+                        )
                     }
                 }
             }
@@ -2794,14 +2811,14 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                     title = "4. Low-Frequency Energy Ratio",
                     thresholdType = "Minimum threshold",
                     comparisonSymbol = "≥",
-                    description = "Minimum threshold (Value ≥ Threshold). Percentage of total sound energy located below 500 Hz. Deep airway snoring vibrations are concentrated in this low-frequency zone.",
+                    description = "Minimum threshold (Value ≥ Threshold). Percentage of total sound energy located below 500 Hz. Deep airway snoring vibrations are concentrated in this low-frequency zone. Bluetooth microphones often weaken it, so they need a lower threshold.",
                     isActive = useLowFreqRatio,
                     onActiveChange = { viewModel.updateUseLowFreqRatio(it) },
                     value = lowFreqRatioThreshold,
                     onValueChange = { viewModel.updateLowFreqRatioThreshold(it) },
-                    valueRange = 0.40f..0.90f,
-                    labelFormatter = { "${(it * 100).toInt()}%" },
-                    defaultValueLabel = "65% (Enabled)",
+                    valueRange = ThresholdTuner.LOW_FREQ_RANGE,
+                    labelFormatter = { "${(it * 100).roundToInt()}%" },
+                    defaultValueLabel = "${(detectionProfile.defaults.lowFreqRatioThreshold * 100).roundToInt()}% (Enabled)",
                     testTag = "low_freq_method"
                 )
             }
@@ -3633,7 +3650,7 @@ fun DspFormulaCard(
                         FormulaConditionRow(
                             isFirst = false,
                             label = "Low-Freq Ratio (<500Hz)",
-                            condition = "≥ ${(lowFreqRatioThreshold * 100).toInt()}%",
+                            condition = "≥ ${(lowFreqRatioThreshold * 100).roundToInt()}%",
                             direction = "Minimum threshold"
                         )
                     }

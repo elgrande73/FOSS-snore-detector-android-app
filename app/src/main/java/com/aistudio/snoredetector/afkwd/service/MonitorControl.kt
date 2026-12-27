@@ -60,14 +60,8 @@ object MonitorControl {
                 prefs.getString("selectedAudioInputName", AudioInputDevice.PHONE_MIC.name) ?: AudioInputDevice.PHONE_MIC.name
             )
             putExtra("useRms", true) // Amplitude dB criterion is mandatory and always enabled
-            putExtra("rmsDbThreshold", prefs.getFloat("rmsDbThreshold", 55.0f))
-            putExtra("useZcr", prefs.getBoolean("useZcr", true))
-            putExtra("zcrThreshold", prefs.getFloat("zcrThreshold", 0.15f))
-            putExtra("useBandEnergy", prefs.getBoolean("useBandEnergy", true))
-            putExtra("bandEnergyThreshold", prefs.getFloat("bandEnergyThreshold", 0.015f))
-            putExtra("useLowFreqRatio", prefs.getBoolean("useLowFreqRatio", true))
-            putExtra("lowFreqRatioThreshold", prefs.getFloat("lowFreqRatioThreshold", 0.65f))
-            putExtra("minDurationSeconds", prefs.getFloat("minDurationSeconds", 1.0f))
+            // Both sets, because the microphone can change while monitoring
+            DetectionProfile.entries.forEach { it.putInto(this, it.load(prefs)) }
             putExtra("ignoreDuringMediaPlayback", prefs.getBoolean("ignoreDuringMediaPlayback", true))
         }
     }

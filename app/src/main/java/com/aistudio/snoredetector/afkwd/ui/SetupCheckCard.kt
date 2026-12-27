@@ -38,6 +38,7 @@ import com.aistudio.snoredetector.afkwd.dsp.CriterionStatus
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
 import com.aistudio.snoredetector.afkwd.dsp.SetupCriterion
 import com.aistudio.snoredetector.afkwd.dsp.SetupVerdict
+import com.aistudio.snoredetector.afkwd.service.DetectionProfile
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.util.Locale
@@ -67,6 +68,10 @@ fun StopSetupCheckWhenLeaving(onLeave: () -> Unit) {
 fun SetupCheckCard(viewModel: SnoreViewModel) {
     val state by viewModel.setupCheck.state.collectAsState()
     val isMonitoring by SnoreDetectionService.isServiceRunning.collectAsState()
+    val useLowFreq by viewModel.useLowFreqRatio.collectAsState()
+    val lowFreqThreshold by viewModel.lowFreqRatioThreshold.collectAsState()
+    val profile by viewModel.detectionProfile.collectAsState()
+    val checkedProfile by viewModel.setupCheckProfile.collectAsState()
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -78,7 +83,10 @@ fun SetupCheckCard(viewModel: SnoreViewModel) {
         isMonitoring = isMonitoring,
         onStart = viewModel::startSetupCheck,
         onStop = viewModel.setupCheck::stop,
-        onRequestPermission = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+        onRequestPermission = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+        lowFreqThreshold = lowFreqThreshold.takeIf { useLowFreq && profile == checkedProfile },
+        isBluetooth = checkedProfile == DetectionProfile.BLUETOOTH,
+        onUseLowFreqThreshold = viewModel::updateLowFreqRatioThreshold
     )
 }
 
@@ -88,7 +96,11 @@ fun SetupCheckCardContent(
     isMonitoring: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    onRequestPermission: () -> Unit
+    onRequestPermission: () -> Unit,
+    /** The current low-frequency threshold, or null if the check's suggestion no longer applies. */
+    lowFreqThreshold: Float? = null,
+    isBluetooth: Boolean = false,
+    onUseLowFreqThreshold: (Float) -> Unit = {}
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -111,7 +123,18 @@ fun SetupCheckCardContent(
 
             when (state) {
                 is SetupCheckState.Running -> RunningContent(state, onStop)
-                is SetupCheckState.Finished -> ReportContent(state.report)
+                is SetupCheckState.Finished -> {
+                    ReportContent(state.report)
+                    val suggested = state.report.suggestedLowFreqRatio
+                    if (suggested != null && lowFreqThreshold != null) {
+                        LowFreqSuggestion(
+                            suggested = suggested,
+                            isApplied = lowFreqThreshold <= suggested,
+                            isBluetooth = isBluetooth,
+                            onUse = { onUseLowFreqThreshold(suggested) }
+                        )
+                    }
+                }
                 is SetupCheckState.Failed -> Hint(problemText(state.problem), isError = true)
                 SetupCheckState.Idle -> Hint(
                     "Records for ${SetupCheckController.DURATION_SECONDS} seconds with the selected microphone and " +
@@ -202,6 +225,31 @@ private fun ReportContent(report: SetupCheckReport) {
     }
     if (report.verdict != SetupVerdict.NO_SIGNAL) {
         report.criteria.forEach { CriterionRow(it) }
+    }
+}
+
+@Composable
+private fun LowFreqSuggestion(suggested: Float, isApplied: Boolean, isBluetooth: Boolean, onUse: () -> Unit) {
+    val percent = format(suggested * 100, "%.0f%%")
+    if (isApplied) {
+        Hint(
+            "The Low-Frequency Ratio threshold is now low enough for this sound. Run the check again to confirm.",
+            modifier = Modifier.testTag("setup_check_suggestion_applied")
+        )
+        return
+    }
+    Hint(
+        "Only the Low-Frequency Ratio kept this sound from being logged. A threshold of $percent would let it " +
+            "through, but also more sounds that aren't snoring." +
+            if (isBluetooth) " Bluetooth microphones often weaken the deep part of a snore." else ""
+    )
+    OutlinedButton(
+        onClick = onUse,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("setup_check_use_suggestion")
+    ) {
+        Text("Use $percent")
     }
 }
 

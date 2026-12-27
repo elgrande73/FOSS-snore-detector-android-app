@@ -330,7 +330,7 @@ fun GuideTab() {
                     )
                     MetricExplanationItem(
                         title = "Low-Frequency Energy Ratio",
-                        description = "Compares energy below 500 Hz with total spectral energy. Deep airway snoring vibrations are concentrated in this low-frequency zone."
+                        description = "Compares energy below 500 Hz with total spectral energy. Deep airway snoring vibrations are concentrated in this low-frequency zone. Bluetooth microphones often weaken it, so the app keeps separate detection settings for them."
                     )
                     MetricExplanationItem(
                         title = "Event Duration",

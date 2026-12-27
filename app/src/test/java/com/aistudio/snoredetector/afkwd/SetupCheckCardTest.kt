@@ -285,4 +285,25 @@ class SetupCheckCardTest {
 
         assertEquals(AudioRecord.STATE_UNINITIALIZED, live.record.get()?.state)
     }
+
+    @Test
+    fun theSuggestedRatioCanBeUsedWithOneTap() {
+        var threshold by mutableStateOf<Float?>(0.65f)
+        composeTestRule.setContent {
+            MyApplicationTheme {
+                SetupCheckCardContent(
+                    SetupCheckState.Finished(report.copy(suggestedLowFreqRatio = 0.22f)), false, {}, {}, {},
+                    lowFreqThreshold = threshold, isBluetooth = true, onUseLowFreqThreshold = { threshold = it }
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Use 22%").performClick()
+
+        assertEquals(0.22f, threshold!!, 0f)
+        composeTestRule.onNodeWithTag("setup_check_use_suggestion").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertExists()
+
+        threshold = null // the other kind of microphone is in use now
+        composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertDoesNotExist()
+    }
 }

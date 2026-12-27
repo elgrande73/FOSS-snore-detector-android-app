@@ -298,4 +298,33 @@ class SetupCheckAccumulatorTest {
     fun anEmptyCheckStillProducesAReport() {
         assertEquals(SetupVerdict.NO_SIGNAL, SetupCheckAccumulator(DetectionConfig()).report().verdict)
     }
+
+    /** 10 s of quiet, 3 s of [sound] and 5 s of quiet, analysed frame by frame. */
+    private fun suggestionFor(
+        sound: AnalysisResult,
+        config: DetectionConfig = DetectionConfig(),
+        quiet: AnalysisResult = analysis(),
+        media: Boolean = false
+    ): Float? = SetupCheckAccumulator(config).apply {
+        repeat(seconds(10f)) { add(quiet, FRAME) }
+        repeat(seconds(3f)) { add(sound, FRAME, mediaPlaying = media) }
+        repeat(seconds(5f)) { add(quiet, FRAME) }
+    }.report().suggestedLowFreqRatio
+
+    @Test
+    fun aLowerLowFrequencyRatioIsSuggestedWhenItAloneFails() {
+        assertEquals(0.22f, suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.28f))!!, 0f)
+        assertEquals("Never below the slider", 0.10f, suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.11f))!!, 0f)
+    }
+
+    @Test
+    fun nothingIsSuggestedWhenALowerRatioWouldNotHelp() {
+        assertNull("Below what can be set", suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.06f)))
+        assertNull("Hiss fails the pitch too", suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.28f, zcr = 0.3f)))
+        assertNull("Too quiet", suggestionFor(analysis(db = 53f, lowFreq = 0.28f)))
+        assertNull("Paused for media", suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.28f), media = true))
+        assertNull("Background is as loud", suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.28f), quiet = analysis(db = 58f)))
+        assertNull("Too short", suggestionFor(analysis(db = SNORE_DB, lowFreq = 0.28f), DetectionConfig(minDurationSeconds = 3.5f)))
+        assertNull("Already logged", suggestionFor(analysis(db = SNORE_DB, isSnoring = true)))
+    }
 }
