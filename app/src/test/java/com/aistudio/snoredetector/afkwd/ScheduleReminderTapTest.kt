@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -29,6 +30,8 @@ class ScheduleReminderTapTest {
     @After
     fun tearDown() {
         controller?.pause()?.stop()?.destroy()
+        // Compose hands over its last state changes on the main thread. Left waiting, they block it for good.
+        ShadowLooper.idleMainLooper()
     }
 
     private fun launch(intent: Intent): ActivityController<MainActivity> =

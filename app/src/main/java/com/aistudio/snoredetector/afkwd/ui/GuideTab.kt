@@ -1,5 +1,9 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.aistudio.snoredetector.afkwd.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import com.aistudio.snoredetector.afkwd.SnoreAlertWarning
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -257,6 +261,8 @@ fun GuideTab() {
                         lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SnoreAlertWarning()
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -271,6 +277,27 @@ fun GuideTab() {
                         lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            item(key = "guide_section_more") {
+                GuideSectionCard(sectionNumber = "+", title = "Listen, tag, tune and use a keyboard") {
+                    listOf(
+                        "Autoplay" to "In History, tap Autoplay to hear the recordings one after another. The list follows along. If you scroll away it stays where you are until you tap \"Back to current\". A phone call or unplugged headphones stop playback.",
+                        "Tags" to "In Stats, add tags such as \"Alcohol\" or \"Side sleeping\" to a night. Once you have nights with and without a tag, the app compares their average scores. A difference is a hint, not proof of a cause.",
+                        "Near misses" to "If snores are missing from History, switch on \"Save near misses\" there. After the next night, mark which rejected sounds were snores. After three marks the app can suggest settings.",
+                        "Weekly backup" to "Under Settings → General you can pick a folder for an automatic weekly backup. The newest four are kept.",
+                        "Keyboard" to "Ctrl+M starts and stops monitoring, Ctrl+1 to Ctrl+5 switch screens, and Tab with Enter reaches everything else. In History, Space plays, N and P move, and A is autoplay. Press ? for the full list. You can change the start/stop shortcut in Settings."
+                    ).forEach { (title, text) ->
+                        Text(text = title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            text = text,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+                        )
+                    }
                 }
             }
 
@@ -602,10 +629,9 @@ fun GuideTab() {
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
                                 text = "Snore Detector",
@@ -707,7 +733,8 @@ fun GuideSectionCard(
                         Text(
                             text = sectionNumber,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = cappedSp(14f, maxScale = 1.2f),
+                            lineHeight = cappedSp(18f, maxScale = 1.2f),
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }

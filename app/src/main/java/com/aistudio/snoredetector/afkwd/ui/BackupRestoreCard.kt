@@ -1,5 +1,9 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import java.text.DateFormat
+import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.HorizontalDivider
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,6 +154,8 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            WeeklyBackupSection(viewModel)
         }
     }
 
@@ -207,5 +213,74 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
             },
             confirmButton = {}
         )
+    }
+}
+
+@Composable
+private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
+    val context = LocalContext.current.applicationContext
+    val state by viewModel.weeklyBackup.collectAsState()
+    LaunchedEffect(Unit) { viewModel.refreshWeeklyBackup() } // a backup may have run since
+
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
+        if (folder != null) {
+            viewModel.enableWeeklyBackup(folder) { error ->
+                Toast.makeText(context, error ?: "Weekly backup is on. The first one is saved.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    LabelledSwitch(
+        text = "Weekly automatic backup",
+        checked = state.folder != null,
+        onCheckedChange = { if (it) folderLauncher.launch(null) else viewModel.disableWeeklyBackup() },
+        testTag = "weekly_backup_switch"
+    )
+    Text(
+        text = "Saves a backup once a week to a folder you pick and keeps the newest ${WeeklyBackup.KEEP}. Nothing is uploaded, unless another app syncs that folder.",
+        fontSize = 11.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (state.folder != null) {
+        LabelledSwitch(
+            text = "Include recordings in weekly backups",
+            checked = state.includeRecordings,
+            onCheckedChange = viewModel::updateWeeklyBackupRecordings,
+            testTag = "weekly_backup_recordings_switch"
+        )
+        Text(
+            text = if (state.lastSuccessMillis == 0L) {
+                "No weekly backup saved yet."
+            } else {
+                "Last saved: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(state.lastSuccessMillis))}"
+            },
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        state.lastError?.let {
+            Text(
+                text = "The last attempt failed: $it. The app tries again every day.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        TextButton(onClick = { folderLauncher.launch(state.folder) }) { Text("Change folder") }
+    }
+}
+
+@Composable
+private fun LabelledSwitch(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, testTag: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(testTag))
     }
 }

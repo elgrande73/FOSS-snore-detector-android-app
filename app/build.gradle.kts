@@ -24,8 +24,8 @@ android {
     applicationId = "com.aistudio.snoredetector.afkwd"
     minSdk = 24
     targetSdk = 35
-    versionCode = 3
-    versionName = "1.1.1"
+    versionCode = 4
+    versionName = "2.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -63,6 +63,16 @@ android {
     }
 
     debug {
+    }
+
+    // For trying a version before its release: built like the release, but installed next to it.
+    // Signed with the debug key of the computer that builds it.
+    create("beta") {
+        initWith(getByName("release"))
+        applicationIdSuffix = ".beta"
+        versionNameSuffix = "-beta1"
+        signingConfig = signingConfigs.getByName("debug")
+        matchingFallbacks += "release"
     }
   }
   compileOptions {

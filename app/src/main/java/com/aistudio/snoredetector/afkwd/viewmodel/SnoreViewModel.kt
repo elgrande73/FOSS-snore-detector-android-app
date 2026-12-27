@@ -83,6 +83,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     // Media Player state
     private val clipPlayer = ClipPlayer(context) { stopAudio() }
     private var lastPlayedEventId: Int? = null
+
+    /** Whether the playback keys have a list to work on. Set by the History screen. */
+    var isEpisodeListOpen = false
     private val _playingEventId = MutableStateFlow<Int?>(null)
     val playingEventId = _playingEventId.asStateFlow()
 
@@ -531,7 +534,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Turns autoplay on or off. It goes on from the recording that is playing, else it starts with
-     * the first one that has audio at or below [startAt].
+     * the first one that has audio at or below [startAt], or below the last played one.
      */
     fun toggleAutoplay(startAt: SnoreEvent? = null) {
         if (_isAutoplaying.value) {
@@ -543,7 +546,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val events = hLogs.value
-        val first = startAt?.takeIf(PlaybackOrder::hasAudio) ?: PlaybackOrder.neighbour(events, startAt?.id) ?: return
+        val start = startAt ?: events.firstOrNull { it.id == lastPlayedEventId }
+        val first = start?.takeIf(PlaybackOrder::hasAudio) ?: PlaybackOrder.neighbour(events, start?.id) ?: return
         _isAutoplaying.value = true
         playEvent(first)
     }

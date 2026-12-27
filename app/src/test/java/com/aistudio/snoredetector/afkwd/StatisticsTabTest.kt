@@ -78,7 +78,7 @@ class StatisticsTabTest {
         show(NightStats.summarize(listOf(night(1, 480.0)), utc))
 
         composeTestRule.onNodeWithText("15.0 of 60 points").assertDoesNotExist()
-        composeTestRule.onNodeWithText("How is this calculated?").performClick()
+        composeTestRule.onNodeWithText("How is this calculated?").performScrollTo().performClick()
         composeTestRule.onNodeWithText("15.0 of 60 points").assertExists()
     }
 

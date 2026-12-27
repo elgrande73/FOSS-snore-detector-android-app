@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import com.aistudio.snoredetector.afkwd.SettingTitleWithDefault
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,22 +48,7 @@ fun AutomationSettingsCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit)
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Automation Control",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "(Default: Disabled)",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    SettingTitleWithDefault(title = "Automation Control", defaultLabel = "(Default: Disabled)")
                     Text(
                         text = "Let automation apps such as Tasker or MacroDroid start and stop monitoring, using your saved settings. While this is on, any app on this phone can do the same.",
                         fontSize = 11.sp,

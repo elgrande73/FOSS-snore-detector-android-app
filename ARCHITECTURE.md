@@ -145,6 +145,11 @@ graph TB
 | **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score; noon-to-noon night grouping; moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `summarize()` |
 | **`AudioExportManager`**| Java Zip / SAF | Streams database records and audio files into standardized ZIP and CSV formats via `DocumentUri`. | `ZipOutputStream`, `FileProvider` |
 | **`BackupManager`** | Java Zip / SAF / Room | Writes and restores full backups: a ZIP with a database snapshot, optional clips and a `backup.json` manifest with the settings. Restore validates the file and migrates a copy of the database, then replaces existing data in one transaction; a bad file changes nothing. | `ZipInputStream`, `Room`, `org.json` |
+| **`WeeklyBackup` / `WeeklyBackupJob`** | JobScheduler / SAF | Writes a backup to the user's folder when the last one is a week old, and deletes only its own files beyond the newest 4. | `JobService`, `DocumentsContract` |
+| **`NearMissTracker` / `ThresholdTuner`** | Pure Kotlin | Finds sounds that were loud enough but failed other criteria, and suggests thresholds from the ones the user marked as snoring. | `NearMissDao` |
+| **`ClipPlayer` / `PlaybackOrder`** | MediaPlayer / Pure Kotlin | Plays one clip at a time with audio focus and stops when headphones are unplugged. The order skips events without audio. | `MediaPlayer`, `AudioManager` |
+| **`Shortcuts` / `KeyChord` / `FocusRing`** | Pure Kotlin / Compose | Map key presses to actions, store the configurable start/stop shortcut, and outline the focused control while a keyboard is used. | `dispatchKeyEvent()` |
+| **`AppNavigation` / `AdaptiveLayout`** | Compose | Bottom bar, or a side rail on low or wide windows. Shared helpers that stack or wrap content at large font sizes. | `AppTab` |
 
 ---
 
@@ -435,6 +440,9 @@ graph TD
 | **Monitoring Sessions** | SQLite (`monitoring_sessions` table) | **Persistent**: Cleared with the snoring history. Deleting an event recalculates its session. Sessions rebuilt from pre-v3 events have no monitored time and therefore no score. | **Only via User-Initiated SAF Export or Backup** |
 | **Full-Session Recordings (.wav, opt-in)**| App Internal Storage (`noBackupFilesDir/session_recordings/`, excluded from backups)| **Bounded**: Last 3 kept, oldest deleted when a new recording starts; written by `SessionRecorder` on its own thread, stops below 500 MB free. | **Only via User-Initiated SAF Export** |
 | **Setup Check Audio** | RAM only (analysis results, no samples kept) | **Transient**: Discarded when the check ends. | **Never** |
+| **Near Misses (opt-in)** | SQLite (`near_misses` table) and clips in App Internal Storage | **Bounded**: At most 200 unreviewed. Marked ones stay until deleted. | **Only via User-Initiated Backup** |
+| **Night Tags** | SQLite (`tags` column of `monitoring_sessions`) | **Persistent**: Deleted with the session. | **Only via User-Initiated Export or Backup** |
+| **Weekly Backups (opt-in)** | Folder chosen by the user | **Bounded**: Last 4 kept. | **Wherever that folder is synced** |
 | **System Error Logs** | SQLite (`error_logs` table) | **Persistent**: Anonymized local logs for on-device diagnostics. | **Only via User-Initiated Share/Export or Backup** |
 | **DSP Preferences** | `SharedPreferences` | **Persistent**: Maintained across app updates. | **Via User-Initiated Backup, and Android Auto Backup if enabled on the device** (the only app data allowed in `backup_rules.xml` / `data_extraction_rules.xml`) |
 

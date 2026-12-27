@@ -16,7 +16,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Live audio analysis computing Sound Volume (dB from RMS), Zero-Crossing Rate (ZCR / Pitch), Snoring Frequency Band Energy (100 Hz – 1,000 Hz), and Low-Frequency Spectral Ratio (<500 Hz)
   
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
-  Optional immediate Android notification when a snoring incident is confirmed, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools.
+  Optional immediate Android notification when a snoring incident is confirmed, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
   
 * **Audio Input Selection** 
   Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls.
@@ -39,17 +39,45 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Audio Clip Capturing**
   Option to record and save short `.wav` clips of snoring episodes for playback directly within the app history.
 
+* **Autoplay**
+  Plays the recordings in History one after another, highlighting the current one and scrolling along.
+
+* **Keyboard Support**
+  Start and stop monitoring, switch screens and play recordings from a keyboard. See [Keyboard Shortcuts](#%EF%B8%8F-keyboard-shortcuts).
+
+* **Any Font and Screen Size**
+  Layouts adapt to fonts up to 200%, small and large phones, foldables, tablets and landscape.
+
+* **Near Misses (Optional)**
+  Review sounds that were loud enough but not counted as snoring. Once you have marked three as snoring, the app suggests detection settings that fit them.
+
 * **Nightly Score & Trends**
-  A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. It summarises recorded sound and is not a medical diagnosis.
+  A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarises recorded sound and is not a medical diagnosis.
 
 * **Full-Session Recording (Optional)**
   Off by default. Save the complete audio of a session (about 115 MB per hour) to analyse it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
 
 * **Data Export & Sovereignty**
-  Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone. Android's cloud backup only ever receives your settings.
+  Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.
 
 * **Modern Material 3 UI**
   Built with Jetpack Compose following the Sleek Interface theme, edge-to-edge layout, and dark/light adaptive design.
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Keys | Action |
+| :--- | :--- |
+| `Ctrl+M` | Start or stop monitoring. Can be changed in **Settings → Keyboard Shortcuts** |
+| `Ctrl+1` … `Ctrl+5` | Dashboard, History, Stats, Settings, Guide |
+| `Space` | History: play or stop |
+| `N` / `P` | History: next or previous recording |
+| `A` | History: autoplay on or off |
+| `Tab`, arrows, `Enter` | Move to a control and press it |
+| `?` | List the shortcuts |
+
+Shortcuts work while the app is on screen. To start monitoring from a key or Bluetooth button at any other time, let a key-remapping app send the intents below.
 
 ---
 

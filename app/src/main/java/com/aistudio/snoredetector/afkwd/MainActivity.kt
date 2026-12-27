@@ -1,5 +1,35 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.aistudio.snoredetector.afkwd
 
+import android.annotation.SuppressLint
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import com.aistudio.snoredetector.afkwd.ui.rememberAutoplayScroll
+import com.aistudio.snoredetector.afkwd.ui.isNarrowForText
+import com.aistudio.snoredetector.afkwd.ui.eventAtListIndex
+import com.aistudio.snoredetector.afkwd.ui.cappedSp
+import com.aistudio.snoredetector.afkwd.ui.ShortcutListDialog
+import com.aistudio.snoredetector.afkwd.ui.NearMissList
+import com.aistudio.snoredetector.afkwd.ui.LabelValueRow
+import com.aistudio.snoredetector.afkwd.ui.KeyboardShortcutsCard
+import com.aistudio.snoredetector.afkwd.ui.AppTab
+import com.aistudio.snoredetector.afkwd.ui.AppNavigation
+import com.aistudio.snoredetector.afkwd.ui.AppIcons
+import com.aistudio.snoredetector.afkwd.keyboard.Shortcuts
+import com.aistudio.snoredetector.afkwd.keyboard.ShortcutAction
+import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
+import com.aistudio.snoredetector.afkwd.keyboard.FocusRing
+import com.aistudio.snoredetector.afkwd.data.BackupManager
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.heightIn
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -50,7 +80,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -74,12 +103,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -146,53 +172,29 @@ class MainActivity : ComponentActivity() {
     private val viewModel: SnoreViewModel by viewModels()
     private var startMonitoringOnResume = false
 
+    // Held here rather than in the composition, because keyboard shortcuts reach the activity first
+    private var selectedTab by mutableStateOf(AppTab.DASHBOARD)
+    private var isShortcutListOpen by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not on rotation or restore: those bring back the reminder's intent, but no new tap
         startMonitoringOnResume = savedInstanceState == null && ScheduleAlarms.isStartMonitoringIntent(intent)
+        savedInstanceState?.getString(STATE_TAB)?.let { name -> // survives rotation (#11)
+            selectedTab = AppTab.entries.firstOrNull { it.name == name } ?: AppTab.DASHBOARD
+        }
         enableEdgeToEdge()
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
             val dynamicColor by viewModel.dynamicColor.collectAsState()
+            val monitoringShortcut by viewModel.monitoringShortcut.collectAsState()
 
             MyApplicationTheme(
                 themeMode = themeMode,
                 dynamicColor = dynamicColor
             ) {
-                var selectedTab by rememberSaveable { mutableStateOf(0) } // survives rotation (#11)
                 val context = LocalContext.current
-                
-                // Permission Request Logic
-                var hasMicPermission by remember {
-                    mutableStateOf(
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
-                    )
-                }
-
-                var hasNotificationPermission by remember {
-                    mutableStateOf(
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            ) == PackageManager.PERMISSION_GRANTED
-                        } else true
-                    )
-                }
-
-                var hasBluetoothPermission by remember {
-                    mutableStateOf(
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.BLUETOOTH_CONNECT
-                            ) == PackageManager.PERMISSION_GRANTED
-                        } else true
-                    )
-                }
+                var hasMicPermission by remember { mutableStateOf(isGranted(context, Manifest.permission.RECORD_AUDIO)) }
 
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
@@ -200,125 +202,109 @@ class MainActivity : ComponentActivity() {
                     hasMicPermission = permissionAfterResult(
                         permissions, Manifest.permission.RECORD_AUDIO, hasMicPermission
                     )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        hasNotificationPermission = permissionAfterResult(
-                            permissions, Manifest.permission.POST_NOTIFICATIONS, hasNotificationPermission
-                        )
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        hasBluetoothPermission = permissionAfterResult(
-                            permissions, Manifest.permission.BLUETOOTH_CONNECT, hasBluetoothPermission
-                        )
-                    }
                     viewModel.refreshAvailableInputDevices()
                 }
 
-                // Auto request on launch
+                // The microphone is needed for everything, notifications only for alerts, so those are
+                // asked for once. Bluetooth is asked for when a Bluetooth microphone is chosen.
                 LaunchedEffect(Unit) {
-                    val list = mutableListOf<String>()
-                    if (!hasMicPermission) list.add(Manifest.permission.RECORD_AUDIO)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
-                        list.add(Manifest.permission.POST_NOTIFICATIONS)
+                    val missing = buildList {
+                        if (!hasMicPermission) add(Manifest.permission.RECORD_AUDIO)
+                        if (shouldAskForNotifications(context)) add(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothPermission) {
-                        list.add(Manifest.permission.BLUETOOTH_CONNECT)
-                    }
-                    if (list.isNotEmpty()) {
-                        permissionLauncher.launch(list.toTypedArray())
-                    }
+                    if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
                 }
 
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    bottomBar = {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 8.dp,
-                            modifier = Modifier.testTag("app_bottom_bar")
-                        ) {
-                            NavigationBarItem(
-                                selected = selectedTab == 0,
-                                onClick = { selectedTab = 0 },
-                                label = { Text("Dashboard", fontWeight = FontWeight.SemiBold) },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Home,
-                                        contentDescription = "Dashboard"
-                                    )
-                                }
-                            )
-                            NavigationBarItem(
-                                selected = selectedTab == 1,
-                                onClick = { selectedTab = 1 },
-                                label = { Text("History", fontWeight = FontWeight.SemiBold) },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.List,
-                                        contentDescription = "History Log"
-                                    )
-                                }
-                            )
-                            NavigationBarItem(
-                                selected = selectedTab == 4,
-                                onClick = { selectedTab = 4 },
-                                label = { Text("Stats", fontWeight = FontWeight.SemiBold) },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Default.DateRange,
-                                        contentDescription = "Statistics"
-                                    )
-                                },
-                                modifier = Modifier.testTag("nav_statistics_tab")
-                            )
-                            NavigationBarItem(
-                                selected = selectedTab == 2,
-                                onClick = { selectedTab = 2 },
-                                label = { Text("Settings", fontWeight = FontWeight.SemiBold) },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Settings,
-                                        contentDescription = "Configurations"
-                                    )
-                                }
-                            )
-                            NavigationBarItem(
-                                selected = selectedTab == 3,
-                                onClick = { selectedTab = 3 },
-                                label = { Text("Guide", fontWeight = FontWeight.SemiBold) },
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Info,
-                                        contentDescription = "User Guide"
-                                    )
-                                },
-                                modifier = Modifier.testTag("nav_guide_tab")
-                            )
-                        }
-                    }
-                ) { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                            .padding(innerPadding)
-                    ) {
+                FocusRing {
+                    AppNavigation(selected = selectedTab, onSelect = { selectedTab = it }) {
                         if (!hasMicPermission) {
                             PermissionExplanationScreen {
                                 permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
                             }
                         } else {
                             when (selectedTab) {
-                                0 -> DashboardTab(viewModel)
-                                1 -> HistoryTab(viewModel)
-                                2 -> SettingsTab(viewModel)
-                                3 -> GuideTab()
-                                4 -> StatisticsTab(viewModel)
+                                AppTab.DASHBOARD -> DashboardTab(viewModel)
+                                AppTab.HISTORY -> HistoryTab(viewModel)
+                                AppTab.STATISTICS -> StatisticsTab(viewModel)
+                                AppTab.SETTINGS -> SettingsTab(viewModel)
+                                AppTab.GUIDE -> GuideTab()
                             }
                         }
                     }
                 }
+                if (isShortcutListOpen) {
+                    ShortcutListDialog(monitoringShortcut) { isShortcutListOpen = false }
+                }
             }
         }
+    }
+
+    private var hasChosenFocus = false
+    private var isSpaceDown = false
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_TAB, selectedTab.name)
+    }
+
+    @SuppressLint("RestrictedApi") // Overriding this framework method is public API; lint reports it by mistake
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val action = Shortcuts.beforeFocus(KeyChord.of(event), viewModel.monitoringShortcut.value)
+            ?: return playWithSpace(event) || super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) perform(action)
+        return true // the release too, or the focused control would get half a key press
+    }
+
+    /**
+     * The first key press after touching the screen makes Android focus some control. Space would
+     * press that one, although nobody chose it, so until focus was moved with a key Space plays.
+     */
+    private fun playWithSpace(event: KeyEvent): Boolean {
+        if (event.keyCode in FOCUS_KEYS) hasChosenFocus = true
+        if (event.keyCode != KeyEvent.KEYCODE_SPACE || hasChosenFocus) return false
+        val action = Shortcuts.afterFocus(KeyChord.of(event), null, viewModel.isEpisodeListOpen) ?: return false
+        // That first press never gets here, because Android uses it up. Only its release does.
+        val isRelease = event.action == KeyEvent.ACTION_UP
+        if (if (isRelease) !isSpaceDown else event.repeatCount == 0) perform(action)
+        isSpaceDown = !isRelease
+        return true
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        hasChosenFocus = false
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** Only gets the keys that the focused control did not use. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val action = Shortcuts.afterFocus(
+            KeyChord.of(event), event.unicodeChar.toChar(), viewModel.isEpisodeListOpen
+        ) ?: return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) perform(action)
+        return true
+    }
+
+    private fun perform(action: ShortcutAction) {
+        when (action) {
+            ShortcutAction.TOGGLE_MONITORING -> toggleMonitoring()
+            ShortcutAction.SHOW_HELP -> isShortcutListOpen = true
+            ShortcutAction.TAB_1, ShortcutAction.TAB_2, ShortcutAction.TAB_3, ShortcutAction.TAB_4, ShortcutAction.TAB_5 ->
+                selectedTab = AppTab.entries[action.ordinal - ShortcutAction.TAB_1.ordinal]
+            ShortcutAction.PLAY_OR_STOP -> viewModel.playOrStop()
+            ShortcutAction.NEXT -> viewModel.playNeighbour(1)
+            ShortcutAction.PREVIOUS -> viewModel.playNeighbour(-1)
+            ShortcutAction.AUTOPLAY -> viewModel.toggleAutoplay()
+        }
+    }
+
+    private fun toggleMonitoring() {
+        val message = when {
+            !isGranted(this, Manifest.permission.RECORD_AUDIO) -> "Allow the microphone first"
+            SnoreDetectionService.isServiceRunning.value -> "Monitoring stopped"
+            else -> "Monitoring started"
+        }
+        if (isGranted(this, Manifest.permission.RECORD_AUDIO)) viewModel.toggleMonitoring()
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -332,13 +318,31 @@ class MainActivity : ComponentActivity() {
         if (startMonitoringOnResume) {
             startMonitoringOnResume = false
             // Waits for onResume because the microphone service must start while the app is visible
-            val hasMicPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-            if (hasMicPermission && !SnoreDetectionService.isServiceRunning.value) {
+            if (isGranted(this, Manifest.permission.RECORD_AUDIO) && !SnoreDetectionService.isServiceRunning.value) {
                 viewModel.startServiceDetection()
             }
         }
     }
+}
+
+        private val FOCUS_KEYS = setOf(
+            KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
+        )
+private const val STATE_TAB = "selectedTab"
+private const val PREF_NOTIFICATIONS_ASKED = "notificationPermissionAsked"
+
+private fun isGranted(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+/** True the first time only. A "no" is an answer, and the snore alert switch asks again if needed. */
+private fun shouldAskForNotifications(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    if (isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) return false
+    val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
+    if (prefs.getBoolean(PREF_NOTIFICATIONS_ASKED, false)) return false
+    prefs.edit().putBoolean(PREF_NOTIFICATIONS_ASKED, true).apply()
+    return true
 }
 
 /**
@@ -356,6 +360,7 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -389,10 +394,10 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .heightIn(min = 50.dp)
                 .testTag("request_permission_button")
         ) {
-            Text("Grant Microphone Access", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Grant Microphone Access", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
 }
@@ -439,13 +444,13 @@ fun DashboardTab(viewModel: SnoreViewModel) {
     ) {
         // App Title Header
         item(key = "dashboard_header") {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    TitleBadgeRow {
                         Text(
                             text = "Snore Detector",
                             fontSize = 22.sp,
@@ -453,7 +458,6 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                             color = MaterialTheme.colorScheme.onBackground,
                             fontFamily = FontFamily.SansSerif
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
@@ -478,6 +482,7 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                 // Status Indicator
                 Box(
                     modifier = Modifier
+                        .align(Alignment.CenterVertically)
                         .clip(RoundedCornerShape(32.dp))
                         .background(
                             if (isRunning) {
@@ -627,7 +632,7 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("dashboard_stop_button"),
                     shape = RoundedCornerShape(28.dp)
                 ) {
@@ -639,11 +644,11 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("dashboard_start_button"),
                     shape = RoundedCornerShape(28.dp)
                 ) {
-                    Text("START BEDROOM SNORE MONITOR", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("START BEDROOM SNORE MONITOR", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -658,7 +663,10 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
-                AmplitudeGraph(points = timelineData)
+                AmplitudeGraph(
+                    points = timelineData,
+                    emptyText = if (isRunning) "Waiting for the first measurements." else "No sessions yet. Your first night will show up here."
+                )
                 Text(
                     text = "X-axis: Timeline progress | Y-axis: relative decibel peaks. Red regions indicate intervals satisfying current snoring criteria.",
                     fontSize = 11.sp,
@@ -696,10 +704,10 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = "Audio Input Routing",
@@ -738,42 +746,12 @@ fun DashboardTab(viewModel: SnoreViewModel) {
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Configured input:",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = configuredDisplay,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Active input:",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = activeDisplay,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isFallback) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        LabelValueRow("Configured input:", configuredDisplay)
+                        LabelValueRow(
+                            label = "Active input:",
+                            value = activeDisplay,
+                            valueColor = if (isFallback) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -784,7 +762,11 @@ fun DashboardTab(viewModel: SnoreViewModel) {
 @Composable
 fun DecibelMeterSection(isRunning: Boolean, isCurrentlySnoring: Boolean) {
     val rawAnalysisResult by SnoreDetectionService.liveAnalysis.collectAsState()
-    val currentDb = rawAnalysisResult?.db ?: 30.0f
+    // No reading while idle: a made-up number would look like a measurement (#36)
+    val currentDb = rawAnalysisResult?.db?.takeIf { isRunning }
+    // Smaller in landscape and on cover screens, so that the button below it stays in reach
+    val dialSize = LocalConfiguration.current.let { minOf(it.screenWidthDp * 0.65f, it.screenHeightDp * 0.4f) }
+        .coerceIn(160f, 240f).dp
 
     val arcTrackColor = MaterialTheme.colorScheme.surfaceVariant
     val arcPrimaryColor = MaterialTheme.colorScheme.primary
@@ -795,7 +777,7 @@ fun DecibelMeterSection(isRunning: Boolean, isCurrentlySnoring: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Card(
-            modifier = Modifier.size(240.dp),
+            modifier = Modifier.size(dialSize),
             shape = CircleShape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -805,7 +787,7 @@ fun DecibelMeterSection(isRunning: Boolean, isCurrentlySnoring: Boolean) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize()
             ) {
-                Canvas(modifier = Modifier.size(190.dp)) {
+                Canvas(modifier = Modifier.size(dialSize - 50.dp)) {
                     // Track Arc background
                     drawArc(
                         color = arcTrackColor,
@@ -815,10 +797,10 @@ fun DecibelMeterSection(isRunning: Boolean, isCurrentlySnoring: Boolean) {
                         style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
                     )
                     // Dynamic active sweep mapping from 30dB (silent) to 110dB (loud)
-                    val normalizedRatio = ((currentDb - 30f).coerceAtLeast(0f) / 80f)
+                    val normalizedRatio = (((currentDb ?: 0f) - 30f).coerceAtLeast(0f) / 80f)
                     val sweepAngle = (normalizedRatio * 270f).coerceIn(0f, 270f)
                     
-                    drawArc(
+                    if (sweepAngle > 0f) drawArc(
                         color = if (isCurrentlySnoring) arcErrorColor else arcPrimaryColor,
                         startAngle = 135f,
                         sweepAngle = sweepAngle,
@@ -833,14 +815,14 @@ fun DecibelMeterSection(isRunning: Boolean, isCurrentlySnoring: Boolean) {
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "${currentDb.toInt()}",
-                        fontSize = 48.sp,
+                        text = currentDb?.toInt()?.toString() ?: "–",
+                        fontSize = cappedSp(48f, maxScale = 1.3f),
                         fontWeight = FontWeight.Black,
                         color = if (isCurrentlySnoring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "DECIBELS (dB)",
-                        fontSize = 11.sp,
+                        text = if (currentDb == null) "NOT MONITORING" else "DECIBELS (dB)",
+                        fontSize = cappedSp(11f, maxScale = if (dialSize < 200.dp) 1f else 1.3f),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 1.sp
@@ -874,9 +856,12 @@ fun ActiveSessionStatsSection(
         }
     }
 
-    Row(
+    val isStacked = isNarrowForText()
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        maxItemsInEachRow = if (isStacked) 1 else 2
     ) {
         // Active duration
         Card(
@@ -1092,12 +1077,16 @@ fun MetricRow(
 }
 
 @Composable
-fun AmplitudeGraph(points: List<AmplitudePoint>, modifier: Modifier = Modifier) {
+fun AmplitudeGraph(
+    points: List<AmplitudePoint>,
+    modifier: Modifier = Modifier,
+    emptyText: String = "No sessions yet."
+) {
     if (points.isEmpty()) {
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(180.dp)
+                .heightIn(min = 180.dp)
                 .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(28.dp))
                 .border(1.dp, MaterialTheme.colorScheme.outline, shape = RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
@@ -1111,7 +1100,7 @@ fun AmplitudeGraph(points: List<AmplitudePoint>, modifier: Modifier = Modifier) 
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "No metrics logged in this session.",
+                    text = emptyText,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
@@ -1194,11 +1183,13 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     val exportProgressText by viewModel.exportProgressText.collectAsState()
     val exportSummary by viewModel.exportSummary.collectAsState()
     val minDurationSeconds by viewModel.minDurationSeconds.collectAsState()
+    val nearMisses by viewModel.nearMisses.collectAsState()
+    val isAutoplaying by viewModel.isAutoplaying.collectAsState()
 
     val context = LocalContext.current
     val dateSdf = remember { SimpleDateFormat("EEEE, MMM dd — hh:mm:ss a", Locale.getDefault()) }
 
-    var historyTabFilter by rememberSaveable { mutableStateOf(0) } // 0 = Episodes, 1 = Error Logs
+    var historyTabFilter by rememberSaveable { mutableStateOf(0) } // 0 = Episodes, 1 = Error Logs, 2 = Near misses
     var showExportDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showClearErrorsDialog by remember { mutableStateOf(false) }
@@ -1208,6 +1199,8 @@ fun HistoryTab(viewModel: SnoreViewModel) {
 
     val recordedSessions by viewModel.recordedSessions.collectAsState()
     val sessions = remember(events, recordedSessions) { groupEventsIntoSessions(events, recordedSessions) }
+    val listState = rememberLazyListState()
+    val autoplayScroll = rememberAutoplayScroll(listState, sessions, playingEventId, isAutoplaying)
 
     // Active subset for export (either selected items or all items)
     val activeExportEvents = remember(events, isMultiSelectMode, selectedEventIds) {
@@ -1300,20 +1293,25 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Category switch chips (only displayed if error logs exist in database)
-        if (errorLogs.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = historyTabFilter == 0,
-                    onClick = { historyTabFilter = 0 },
-                    label = { Text("Episodes (${events.size})") },
-                    modifier = Modifier.testTag("filter_episodes_tab")
-                )
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = historyTabFilter == 0,
+                onClick = { historyTabFilter = 0 },
+                label = { Text("Episodes (${events.size})") },
+                modifier = Modifier.testTag("filter_episodes_tab")
+            )
+            FilterChip(
+                selected = historyTabFilter == 2,
+                onClick = { historyTabFilter = 2 },
+                label = { Text("Near misses (${nearMisses.size})") },
+                modifier = Modifier.testTag("filter_near_misses_tab")
+            )
+            if (errorLogs.isNotEmpty()) {
                 FilterChip(
                     selected = historyTabFilter == 1,
                     onClick = { historyTabFilter = 1 },
@@ -1328,7 +1326,9 @@ fun HistoryTab(viewModel: SnoreViewModel) {
         }
 
         // Show Error Logs View if chosen
-        if (historyTabFilter == 1 && errorLogs.isNotEmpty()) {
+        if (historyTabFilter == 2) {
+            NearMissList(viewModel, dateSdf, Modifier.weight(1f))
+        } else if (historyTabFilter == 1 && errorLogs.isNotEmpty()) {
             // Error logs top action bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1384,11 +1384,14 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             }
         } else {
             // Standard Snoring Episodes View
+            DisposableEffect(Unit) {
+                viewModel.isEpisodeListOpen = true
+                onDispose { viewModel.isEpisodeListOpen = false }
+            }
             // Top Action Bar
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 if (isMultiSelectMode) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1439,12 +1442,24 @@ fun HistoryTab(viewModel: SnoreViewModel) {
                         }
                     }
                 } else {
-                    Text(
-                        text = "Tracked Episodes (${events.size})",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                    if (events.any { !it.audioFilePath.isNullOrEmpty() }) {
+                        FilterChip(
+                            selected = isAutoplaying,
+                            onClick = {
+                                viewModel.toggleAutoplay(eventAtListIndex(sessions, listState.firstVisibleItemIndex))
+                            },
+                            label = { Text(if (isAutoplaying) "Stop autoplay" else "Autoplay") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isAutoplaying) AppIcons.Stop else Icons.Default.PlayArrow,
+                                    contentDescription = null
+                                )
+                            },
+                            modifier = Modifier.testTag("autoplay_button")
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
 
                     if (events.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1522,8 +1537,10 @@ fun HistoryTab(viewModel: SnoreViewModel) {
                     }
                 }
             } else {
+                Box(modifier = Modifier.weight(1f)) {
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().then(autoplayScroll.modifier).testTag("episode_list"),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     sessionItems(sessions) { item ->
@@ -1557,6 +1574,18 @@ fun HistoryTab(viewModel: SnoreViewModel) {
                             dateFormatter = dateSdf
                         )
                     }
+                }
+                if (isAutoplaying && !autoplayScroll.isFollowing) {
+                    Button(
+                        onClick = autoplayScroll::backToCurrent,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 8.dp)
+                            .testTag("back_to_current_button")
+                    ) {
+                        Text("Back to current")
+                    }
+                }
                 }
             }
         }
@@ -1978,14 +2007,13 @@ fun ErrorLogCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             // Header: Error Type Badge + Timestamp + Actions
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                Column {
+                    FlowRow(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Box(
@@ -2029,10 +2057,10 @@ fun ErrorLogCard(
                     // Export to .txt
                     IconButton(
                         onClick = onExportTxtClick,
-                        modifier = Modifier.size(32.dp).testTag("export_error_log_${log.id}")
+                        modifier = Modifier.size(44.dp).testTag("export_error_log_${log.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Share,
+                            imageVector = AppIcons.Save,
                             contentDescription = "Export Error Log (.txt)",
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -2041,10 +2069,10 @@ fun ErrorLogCard(
                     // Share .txt
                     IconButton(
                         onClick = onShareTxtClick,
-                        modifier = Modifier.size(32.dp).testTag("share_error_log_${log.id}")
+                        modifier = Modifier.size(44.dp).testTag("share_error_log_${log.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Info,
+                            imageVector = Icons.Default.Share,
                             contentDescription = "Share Error Log",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2053,7 +2081,7 @@ fun ErrorLogCard(
                     // Delete error log
                     IconButton(
                         onClick = onDeleteClick,
-                        modifier = Modifier.size(32.dp).testTag("delete_error_log_${log.id}")
+                        modifier = Modifier.size(44.dp).testTag("delete_error_log_${log.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -2221,7 +2249,7 @@ fun ErrorLogDetailsDialog(
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onShareTxt) {
                     Text("Share Text")
                 }
@@ -2264,25 +2292,25 @@ fun SnoreEventCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("snore_event_card_${event.id}")
-            .clickable(enabled = isMultiSelectMode) { onSelectionToggle() },
+            .then(if (isMultiSelectMode) Modifier.clickable { onSelectionToggle() } else Modifier)
+            .semantics { if (isPlaying) stateDescription = "Playing" },
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant
+            containerColor = if (isPlaying) MaterialTheme.colorScheme.primaryContainer else if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant
         ),
         shape = RoundedCornerShape(24.dp),
         border = BorderStroke(
-            1.dp,
-            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            if (isPlaying) 3.dp else 1.dp,
+            if (isSelected || isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             // Header: Selection Checkbox / Time and Action Buttons
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isMultiSelectMode) {
@@ -2302,8 +2330,9 @@ fun SnoreEventCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.padding(top = 2.dp)
                         ) {
                             Box(
@@ -2319,7 +2348,6 @@ fun SnoreEventCard(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
@@ -2342,10 +2370,10 @@ fun SnoreEventCard(
                     if (hasAudio) {
                         IconButton(
                             onClick = onPlayClick,
-                            modifier = Modifier.size(32.dp).testTag("play_button_${event.id}")
+                            modifier = Modifier.size(44.dp).testTag("play_button_${event.id}")
                         ) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Default.Warning else Icons.Default.PlayArrow,
+                                imageVector = if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow,
                                 contentDescription = if (isPlaying) "Stop Recording" else "Play Recording",
                                 tint = if (isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -2355,7 +2383,7 @@ fun SnoreEventCard(
                         // Share single audio
                         IconButton(
                             onClick = onShareAudioClick,
-                            modifier = Modifier.size(32.dp).testTag("share_audio_button_${event.id}")
+                            modifier = Modifier.size(44.dp).testTag("share_audio_button_${event.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
@@ -2368,10 +2396,10 @@ fun SnoreEventCard(
                         // Direct save/export single audio
                         IconButton(
                             onClick = onExportAudioClick,
-                            modifier = Modifier.size(32.dp).testTag("export_audio_button_${event.id}")
+                            modifier = Modifier.size(44.dp).testTag("export_audio_button_${event.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = AppIcons.Save,
                                 contentDescription = "Save Audio File",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
@@ -2381,7 +2409,7 @@ fun SnoreEventCard(
 
                     IconButton(
                         onClick = onDeleteClick,
-                        modifier = Modifier.size(32.dp).testTag("delete_button_${event.id}")
+                        modifier = Modifier.size(44.dp).testTag("delete_button_${event.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -2396,9 +2424,10 @@ fun SnoreEventCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Sub details metrics breakdown grid
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 AcousticLabel(
                     title = "Max. RMS",
@@ -2534,7 +2563,6 @@ fun SettingsSectionHeader(
 }
 
 /** Keeps a title and its badge on one line when they fit, and moves the badge below when they don't (#10). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TitleBadgeRow(
     modifier: Modifier = Modifier,
@@ -2565,6 +2593,23 @@ internal fun SettingTitleWithDefault(title: String, defaultLabel: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** Always visible next to the snore alert switch, on or off, so that nobody finds out at 3 a.m. */
+@Composable
+fun SnoreAlertWarning(modifier: Modifier = Modifier) {
+    Text(
+        text = "⚠ May disturb your sleep. Alerts can wake you or your partner. This is not a treatment for snoring.",
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("snore_alert_warning")
+    )
 }
 
 @Composable
@@ -2604,6 +2649,38 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     var isScheduleExpanded by rememberSaveable { mutableStateOf(false) }
     var isGeneralExpanded by rememberSaveable { mutableStateOf(false) }
     val scheduleSettings by viewModel.scheduleSettings.collectAsState()
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(context, "Alerts need the notification permission. You can allow it in Android's settings.", Toast.LENGTH_LONG).show()
+        }
+    }
+    // Android 12+ needs a permission to use a Bluetooth microphone; everyone else is never asked (#22)
+    var pendingBluetoothDevice by remember { mutableStateOf<AudioInputDevice?>(null) }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val device = pendingBluetoothDevice
+        pendingBluetoothDevice = null
+        if (granted && device != null) {
+            viewModel.refreshAvailableInputDevices()
+            viewModel.updateSelectedAudioInput(device)
+        } else if (!granted) {
+            Toast.makeText(context, "A Bluetooth microphone needs the Nearby devices permission", Toast.LENGTH_LONG).show()
+        }
+    }
+    val selectInputDevice: (AudioInputDevice) -> Unit = { device ->
+        if (device.isBluetooth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !isGranted(context, Manifest.permission.BLUETOOTH_CONNECT)
+        ) {
+            pendingBluetoothDevice = device
+            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            viewModel.updateSelectedAudioInput(device)
+        }
+    }
 
     StopSetupCheckWhenLeaving(onLeave = viewModel.setupCheck::stop)
 
@@ -2738,10 +2815,9 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                     modifier = Modifier.testTag("duration_method")
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
+                        TitleBadgeRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "5. Minimum Event Duration (Time Filter)",
@@ -2764,12 +2840,11 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                             }
                         }
 
-                        Row(
+                        TitleBadgeRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "Duration threshold (Continuous persistence)",
@@ -2792,25 +2867,13 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Min: Duration ≥ ${String.format("%.1f", minDurationSeconds)} s",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.width(140.dp)
-                            )
+                        SliderRow(label = "Min: Duration ≥ ${String.format("%.1f", minDurationSeconds)} s") { sliderModifier ->
                             Slider(
                                 value = minDurationSeconds,
                                 onValueChange = { viewModel.updateMinDurationSeconds(it) },
                                 valueRange = 0.5f..3.0f,
                                 steps = 24, // 0.1s increments between 0.5s and 3.0s
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("duration_slider"),
+                                modifier = sliderModifier.testTag("duration_slider"),
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -3036,25 +3099,23 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                                 val isSelected = (selectedAudioInputId == device.id) ||
                                     (selectedAudioInputId == -1 && device.id == -1)
 
-                                Row(
+                                FlowRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            viewModel.updateSelectedAudioInput(device)
+                                            selectInputDevice(device)
                                         }
                                         .padding(horizontal = 12.dp, vertical = 10.dp)
                                         .testTag("audio_input_device_${device.id}"),
-                                    verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
                                     ) {
                                         RadioButton(
                                             selected = isSelected,
-                                            onClick = { viewModel.updateSelectedAudioInput(device) },
+                                            onClick = { selectInputDevice(device) },
                                             colors = RadioButtonDefaults.colors(
                                                 selectedColor = MaterialTheme.colorScheme.primary
                                             )
@@ -3176,6 +3237,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth().testTag("notify_on_snore_card")
                 ) {
+                    Column {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3194,7 +3256,14 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                         }
                         Switch(
                             checked = notifyOnSnore,
-                            onCheckedChange = { viewModel.updateNotifyOnSnore(it) },
+                            onCheckedChange = { enabled ->
+                                viewModel.updateNotifyOnSnore(enabled)
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !isGranted(context, Manifest.permission.POST_NOTIFICATIONS)
+                                ) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = MaterialTheme.colorScheme.primary,
                                 checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
@@ -3202,7 +3271,14 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                             modifier = Modifier.testTag("notify_on_snore_switch")
                         )
                     }
+                    SnoreAlertWarning(modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp))
+                    }
                 }
+            }
+
+            item(key = "settings_keyboard_shortcuts") {
+                val shortcut by viewModel.monitoringShortcut.collectAsState()
+                KeyboardShortcutsCard(shortcut, viewModel::updateMonitoringShortcut)
             }
 
             // Opt-in for starting and stopping monitoring from automation apps
@@ -3222,10 +3298,9 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                     modifier = Modifier.fillMaxWidth().testTag("theme_settings_card")
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
+                        TitleBadgeRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "Appearance & Theming",
@@ -3253,7 +3328,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 6.dp),
@@ -3592,13 +3667,14 @@ fun FormulaConditionRow(
     condition: String,
     direction: String
 ) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (!isFirst) {
             Box(
                 modifier = Modifier
+                    .align(Alignment.CenterVertically)
                     .clip(RoundedCornerShape(4.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .padding(horizontal = 5.dp, vertical = 1.dp)
@@ -3610,35 +3686,49 @@ fun FormulaConditionRow(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
-        } else {
-            Spacer(modifier = Modifier.width(36.dp))
         }
-
         Text(
-            text = "( $label ",
+            text = buildAnnotatedString {
+                append("( $label ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
+                    append(condition)
+                }
+                append(" )")
+            },
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
-        Text(
-            text = condition,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = " )",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.weight(1f))
         Text(
             text = direction,
             fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
+    }
+}
+
+/** A slider next to its value, or below it when the font is too large for both on one line. */
+@Composable
+private fun SliderRow(label: String, slider: @Composable (Modifier) -> Unit) {
+    val text = @Composable { modifier: Modifier ->
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = modifier
+        )
+    }
+    if (isNarrowForText()) {
+        text(Modifier)
+        slider(Modifier.fillMaxWidth())
+    } else {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            text(Modifier.width(140.dp))
+            slider(Modifier.weight(1f))
+        }
     }
 }
 
@@ -3665,21 +3755,25 @@ fun ConfigureMethodCard(
         modifier = Modifier.testTag(testTag)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
+            val title = @Composable { modifier: Modifier ->
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                    modifier = modifier
+                )
+            }
+            // With large fonts the title needs the whole width, so the switch or badge moves below it
+            val isStacked = isNarrowForText()
+            if (isStacked) title(Modifier)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Title takes the remaining width and wraps; the switch/badge keeps its natural size (#10)
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
-                )
+                if (!isStacked) title(Modifier.weight(1f).padding(end = 8.dp))
                 if (isToggleable) {
                     Switch(
                         checked = isActive,
@@ -3748,9 +3842,7 @@ fun ConfigureMethodCard(
                         text = "Default: $defaultValueLabel",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -3764,24 +3856,14 @@ fun ConfigureMethodCard(
 
             if (isActive) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Min: $comparisonSymbol ${labelFormatter(value)}".let {
-                            if (comparisonSymbol == "≤") "Max: $comparisonSymbol ${labelFormatter(value)}" else it
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.width(125.dp)
-                    )
+                SliderRow(
+                    label = (if (comparisonSymbol == "≤") "Max" else "Min") + ": $comparisonSymbol ${labelFormatter(value)}"
+                ) { sliderModifier ->
                     Slider(
                         value = value,
                         onValueChange = onValueChange,
                         valueRange = valueRange,
-                        modifier = Modifier.weight(1f),
+                        modifier = sliderModifier,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,

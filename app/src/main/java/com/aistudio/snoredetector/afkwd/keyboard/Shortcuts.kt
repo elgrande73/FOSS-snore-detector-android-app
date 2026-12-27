@@ -22,6 +22,11 @@ data class KeyChord(
             ((ctrl || alt) && (keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_SPACE) &&
                 !(ctrl && !alt && !shift && keyCode in TEXT_EDITING_KEYS))
 
+    /** A key that stands for something by itself, unlike Ctrl, Tab or Enter. */
+    val isTyped: Boolean
+        get() = keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ||
+            keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_SPACE
+
     companion object {
         private val FUNCTION_KEYS = KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12
 
@@ -78,8 +83,8 @@ object Shortcuts {
     }
 
     /**
-     * Plain keys, used only when the focused control did not want them. So Space still presses a
-     * focused button, and letters typed into a text field stay there.
+     * Plain keys, used only when the focused control did not want them, so that letters typed into a
+     * text field stay there.
      */
     fun afterFocus(chord: KeyChord, typedCharacter: Char?, isHistoryOpen: Boolean): ShortcutAction? = when {
         chord.ctrl || chord.alt -> null

@@ -1,5 +1,15 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import com.aistudio.snoredetector.afkwd.data.TagComparison
+import com.aistudio.snoredetector.afkwd.data.NightTags
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -7,7 +17,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,6 +122,7 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
     StatisticsContent(
         nights = nights,
         today = NightStats.nightEpochDay(System.currentTimeMillis()),
+        onTagsChange = viewModel::setNightTags,
         onExportCsv = { csvLauncher.launch("snore_nightly_summaries.csv") }
     )
 }
@@ -120,14 +130,30 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
 /**
  * The tab's content. [today] is the night number of the current date; the trend windows end on it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatisticsContent(
     nights: List<NightSummary>,
     today: Long,
+    onTagsChange: (NightSummary, Set<String>) -> Unit = { _, _ -> },
     onExportCsv: () -> Unit
 ) {
     var period by rememberSaveable { mutableStateOf(TrendPeriod.MONTH) }
     var includeShort by rememberSaveable { mutableStateOf(false) }
+
+    var editedNight by rememberSaveable { mutableStateOf<Long?>(null) }
+    nights.firstOrNull { it.epochDay == editedNight }?.let { night ->
+        TagDialog(
+            title = formatNight(night.epochDay, "EEE d MMM"),
+            current = night.tags,
+            known = nights.flatMap { it.tags }.toSet(),
+            onSave = {
+                onTagsChange(night, it)
+                editedNight = null
+            },
+            onDismiss = { editedNight = null }
+        )
+    }
 
     val trend = remember(nights, includeShort) { NightStats.trendNights(nights, includeShort) }
     val average = remember(trend) { NightStats.movingAverage(trend) }
@@ -160,14 +186,11 @@ fun StatisticsContent(
                 )
             }
         } else {
-            LastNightCard(lastNight)
+            LastNightCard(lastNight, onEditTags = { editedNight = lastNight.epochDay })
 
             StatsCard {
                 SectionTitle("Score over time")
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TrendPeriod.entries.forEach { option ->
                         FilterChip(
                             selected = period == option,
@@ -210,7 +233,8 @@ fun StatisticsContent(
             }
 
             ComparisonCard(comparison)
-            RecentNightsCard(nights)
+            TagComparisonCard(remember(trend) { NightStats.compareTags(trend) })
+            RecentNightsCard(nights, onEditTags = { editedNight = it.epochDay })
 
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) {
                 Text("Export nightly summaries (CSV)")
@@ -247,15 +271,16 @@ private fun CaptionText(text: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ValueRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             text = label,
+            modifier = Modifier.padding(end = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.width(12.dp))
         Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -267,7 +292,7 @@ private fun statusNote(status: NightStatus): String? = when (status) {
 }
 
 @Composable
-private fun LastNightCard(night: NightSummary) {
+private fun LastNightCard(night: NightSummary, onEditTags: () -> Unit) {
     var showFormula by rememberSaveable { mutableStateOf(false) }
 
     StatsCard {
@@ -299,6 +324,11 @@ private fun LastNightCard(night: NightSummary) {
             "Loudness",
             night.breakdown?.loudnessAboveBackgroundDb?.let { "${one(it)} dB above background" } ?: "Not available"
         )
+
+        ValueRow("Tags", night.tags.sorted().joinToString(", ").ifEmpty { "None" })
+        OutlinedButton(onClick = onEditTags, modifier = Modifier.testTag("edit_tags_button")) {
+            Text(if (night.tags.isEmpty()) "Add tags" else "Edit tags")
+        }
 
         night.breakdown?.let { breakdown ->
             Row(
@@ -461,25 +491,29 @@ private fun ScoreTrendChart(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChartLegend(showMarkerKey: Boolean) {
     val lineColor = MaterialTheme.colorScheme.primary
     val dotColor = lineColor.copy(alpha = 0.45f)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(modifier = Modifier.size(12.dp)) {
-                drawCircle(dotColor, radius = 3.dp.toPx())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(modifier = Modifier.size(12.dp)) {
+                    drawCircle(dotColor, radius = 3.dp.toPx())
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                CaptionText("Each night")
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            CaptionText("Each night")
-            Spacer(modifier = Modifier.width(16.dp))
-            Canvas(modifier = Modifier.size(width = 18.dp, height = 12.dp)) {
-                val y = size.height / 2
-                drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(modifier = Modifier.size(width = 18.dp, height = 12.dp)) {
+                    val y = size.height / 2
+                    drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                CaptionText("${NightStats.MOVING_AVERAGE_DAYS}-day average")
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            CaptionText("${NightStats.MOVING_AVERAGE_DAYS}-day average")
         }
         if (showMarkerKey) {
             CaptionText("A: app updated. S: detection settings changed.")
@@ -522,14 +556,105 @@ private fun ComparisonCard(comparison: PeriodComparison) {
 }
 
 @Composable
-private fun RecentNightsCard(nights: List<NightSummary>) {
+private fun TagComparisonCard(comparisons: List<TagComparison>) {
+    if (comparisons.isEmpty()) return
+    StatsCard {
+        SectionTitle("Tags and score")
+        comparisons.forEach { tag ->
+            Column(modifier = Modifier.testTag("tag_comparison_${tag.tag}")) {
+                Text(tag.tag, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                ValueRow("With", "${one(tag.averageWith)} (${nightCount(tag.nightsWith)})")
+                ValueRow("Without", "${one(tag.averageWithout)} (${nightCount(tag.nightsWithout)})")
+            }
+        }
+        CaptionText("Average scores, lower means less snoring. A few nights can differ by chance, and a difference does not show what caused it.")
+    }
+}
+
+private fun nightCount(count: Int) = if (count == 1) "1 night" else "$count nights"
+
+@Composable
+private fun RecentNightsCard(nights: List<NightSummary>, onEditTags: (NightSummary) -> Unit) {
     StatsCard {
         SectionTitle("Recent nights")
+        CaptionText("Tap a night to add tags.")
         nights.takeLast(RECENT_NIGHTS_SHOWN).asReversed().forEach { night ->
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = "Edit tags") { onEditTags(night) }
+                    .padding(vertical = 6.dp)
+            ) {
                 ValueRow(formatNight(night.epochDay, "EEE d MMM"), night.score?.toString() ?: "–")
+                if (night.tags.isNotEmpty()) CaptionText(night.tags.sorted().joinToString(", "))
                 statusNote(night.status)?.let { CaptionText(it) }
             }
         }
+    }
+}
+
+@Composable
+private fun TagDialog(
+    title: String,
+    current: Set<String>,
+    known: Set<String>,
+    onSave: (Set<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selected by remember { mutableStateOf(current) }
+    var typed by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("tag_dialog"),
+        title = { Text("Tags for $title", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            TagPicker(
+                offered = (NightTags.SUGGESTED + known.sorted() + selected).distinct(),
+                selected = selected,
+                onSelectedChange = { selected = it },
+                typed = typed,
+                onTypedChange = { typed = it }
+            )
+        },
+        confirmButton = {
+            // A tag typed but not added is still meant to be saved
+            TextButton(onClick = { onSave(selected + setOfNotNull(NightTags.clean(typed))) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TagPicker(
+    offered: List<String>,
+    selected: Set<String>,
+    onSelectedChange: (Set<String>) -> Unit,
+    typed: String,
+    onTypedChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            offered.forEach { tag ->
+                FilterChip(
+                    selected = tag in selected,
+                    onClick = { onSelectedChange(if (tag in selected) selected - tag else selected + tag) },
+                    label = { Text(tag) }
+                )
+            }
+        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { onTypedChange(it.take(NightTags.MAX_LENGTH)) },
+            label = { Text("Your own tag") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                onSelectedChange(selected + setOfNotNull(NightTags.clean(typed)))
+                onTypedChange("")
+            }),
+            modifier = Modifier.fillMaxWidth().testTag("custom_tag_field")
+        )
     }
 }
