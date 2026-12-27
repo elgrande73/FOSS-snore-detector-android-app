@@ -40,6 +40,9 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SnoreAnalyzer
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import kotlinx.coroutines.CancellationException
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleTime
+import com.aistudio.snoredetector.afkwd.schedule.StopPlan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -81,15 +85,17 @@ class SnoreDetectionService : Service() {
     private var selectedAudioInputName: String = ""
     private var currentConfig = DetectionConfig()
     private var startTimeMillis: Long = 0L
+    private var watchdogJob: Job? = null
+    @Volatile private var stopPlan: StopPlan? = null
 
     // The stored session spans capture restarts, so it belongs to the service, not the read loop
     private val sessionTracker = SessionTracker()
     @Volatile private var sessionId: Long? = null
     @Volatile private var resumedRowId: Long? = null
+    private var resumedFromMillis: Long? = null
     private lateinit var sessionStore: RunningSessionStore
     @Volatile
     private var isSessionOpen = false
-    private var watchdogJob: Job? = null
 
     // Set after a system restart until real audio arrives. Android 11+ can start a service from the
     // background without giving it the microphone, which would pass for a quiet night.
@@ -112,12 +118,13 @@ class SnoreDetectionService : Service() {
 
         const val NOTIFICATION_ID = 54321
         const val EVENT_NOTIFICATION_ID = 54322
+        const val SAFETY_STOP_NOTIFICATION_ID = 54324
         const val CHANNEL_ID = "snore_detector_service_channel"
         const val STOPPED_NOTIFICATION_ID = 54323
         const val CHANNEL_EVENT_ID = "snore_detector_events_channel"
 
         // Duration of background operation limit: 12 Hours
-        internal const val LIMIT_DURATION_MS = 12 * 60 * 60 * 1000L
+        internal const val LIMIT_DURATION_MS = ScheduleTime.SAFETY_LIMIT_MS
 
         // ~10 seconds of 64 ms frames. Real microphones are never digitally silent for this long.
         private const val SILENT_RESTART_FRAME_LIMIT = 156
@@ -268,23 +275,49 @@ class SnoreDetectionService : Service() {
         // Start real-time audio capturing & analysis
         startAudioCapture()
 
-        // Setup automatic 12-hour timeout monitor and session heartbeat.
-        // Every settings change lands here too, so replace the previous monitor instead of adding one.
-        watchdogJob?.cancel()
+        // Every settings change while running arrives here too, so the plan always follows the settings
+        updateStopPlan()
+        startWatchdog()
+
+        return START_REDELIVER_INTENT
+    }
+
+    /**
+     * Recomputes when this session ends. After a system restart the time is seen from the moment the
+     * old process died, so a stop time that passed in the gap ends the session now, not tomorrow.
+     */
+    private fun updateStopPlan() {
+        val seenFrom = resumedFromMillis ?: System.currentTimeMillis()
+        resumedFromMillis = null
+        stopPlan = ScheduleTime.stopPlan(
+            ScheduleSettings.load(applicationContext),
+            startTimeMillis,
+            seenFrom,
+            TimeZone.getDefault()
+        )
+    }
+
+    /** One loop per session: writes the heartbeat and stops the session when [stopPlan] is due. */
+    private fun startWatchdog() {
+        if (watchdogJob != null) return
         watchdogJob = serviceScope.launch {
             while (isActive) {
-                delay(30000) // check every 30 seconds
-                sessionStore.heartbeat(System.currentTimeMillis())
-                val elapsed = System.currentTimeMillis() - startTimeMillis
-                if (elapsed >= LIMIT_DURATION_MS) {
-                    Log.d(TAG, "12-hour recording limit reached. Stopping automatically.")
+                val plan = stopPlan ?: break
+                val now = System.currentTimeMillis()
+                sessionStore.heartbeat(now)
+                val remaining = plan.stopAtMillis - now
+                if (remaining <= 0) {
+                    Log.d(TAG, "Automatic stop reached (safety limit: ${plan.isSafetyLimit}).")
+                    if (plan.isSafetyLimit) {
+                        sendSafetyStopNotification()
+                    }
                     stopSelf()
                     break
                 }
+                // Wake at least every 30 seconds to pick up changed settings or a changed clock
+                delay(remaining.coerceIn(1000L, 30000L))
             }
         }
-
-        return START_REDELIVER_INTENT
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -339,6 +372,7 @@ class SnoreDetectionService : Service() {
                 startTimeMillis = session.startedAt
                 _sessionStartTime.value = session.startedAt
                 resumedRowId = session.rowId
+                resumedFromMillis = session.lastActiveAt
                 awaitingAudioAfterRestart = true
             }
             is SessionStart.Refuse -> {
@@ -1141,6 +1175,41 @@ class SnoreDetectionService : Service() {
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(EVENT_NOTIFICATION_ID, notification)
+    }
+
+    /**
+     * Tells the user why the session ended. Stays silent on the low-importance channel: it is
+     * information for the morning, not worth waking someone up for.
+     */
+    private fun sendSafetyStopNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "POST_NOTIFICATIONS permission not granted; skipping safety limit notification")
+            return
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            3,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Snore Detector")
+            .setContentText("Monitoring stopped after 12 hours (safety limit)")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(SAFETY_STOP_NOTIFICATION_ID, notification)
     }
 
     private fun buildNotification(text: String): Notification {

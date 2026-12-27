@@ -119,6 +119,7 @@ import com.aistudio.snoredetector.afkwd.data.groupEventsIntoSessions
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.dsp.AmplitudePoint
 import androidx.core.content.ContextCompat
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.GuideTab
 import com.aistudio.snoredetector.afkwd.ui.StatisticsTab
@@ -126,6 +127,7 @@ import com.aistudio.snoredetector.afkwd.ui.sessionItems
 import com.aistudio.snoredetector.afkwd.ui.MonitoringReliabilityBanner
 import com.aistudio.snoredetector.afkwd.ui.MonitoringReliabilityCard
 import com.aistudio.snoredetector.afkwd.ui.rememberMonitoringReliabilityState
+import com.aistudio.snoredetector.afkwd.ui.ScheduleSettingsCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -137,9 +139,12 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
 
     private val viewModel: SnoreViewModel by viewModels()
+    private var startMonitoringOnResume = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not on rotation or restore: those bring back the reminder's intent, but no new tap
+        startMonitoringOnResume = savedInstanceState == null && ScheduleAlarms.isStartMonitoringIntent(intent)
         enableEdgeToEdge()
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
@@ -307,6 +312,25 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        startMonitoringOnResume = ScheduleAlarms.isStartMonitoringIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (startMonitoringOnResume) {
+            startMonitoringOnResume = false
+            // Waits for onResume because the microphone service must start while the app is visible
+            val hasMicPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            if (hasMicPermission && !SnoreDetectionService.isServiceRunning.value) {
+                viewModel.startServiceDetection()
             }
         }
     }
@@ -2570,7 +2594,9 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     var showResetSettingsDialog by remember { mutableStateOf(false) }
 
     var isDspExpanded by rememberSaveable { mutableStateOf(true) }
+    var isScheduleExpanded by rememberSaveable { mutableStateOf(false) }
     var isGeneralExpanded by rememberSaveable { mutableStateOf(false) }
+    val scheduleSettings by viewModel.scheduleSettings.collectAsState()
 
     LazyColumn(
         modifier = Modifier
@@ -2840,6 +2866,23 @@ fun SettingsTab(viewModel: SnoreViewModel) {
 
         item(key = "settings_monitoring_reliability") {
             MonitoringReliabilityCard()
+        }
+
+        item(key = "section_schedule_header") {
+            SettingsSectionHeader(
+                title = "Schedule & Auto-Stop",
+                subtitle = "Bedtime reminder and automatic stop",
+                icon = Icons.Default.DateRange,
+                expanded = isScheduleExpanded,
+                onToggle = { isScheduleExpanded = !isScheduleExpanded },
+                testTag = "schedule_section_header"
+            )
+        }
+
+        if (isScheduleExpanded) {
+            item(key = "settings_schedule_card") {
+                ScheduleSettingsCard(scheduleSettings, viewModel::updateScheduleSettings)
+            }
         }
 
         // =========================================================================
