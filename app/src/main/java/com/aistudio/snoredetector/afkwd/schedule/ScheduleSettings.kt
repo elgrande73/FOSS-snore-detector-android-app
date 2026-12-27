@@ -50,13 +50,13 @@ data class ScheduleSettings(
         )
         val ALL_DAYS: Set<Int> = WEEK_DAYS.toSet()
 
-        private const val KEY_START_ENABLED = "scheduleStartReminderEnabled"
-        private const val KEY_START_MINUTE = "scheduleStartMinuteOfDay"
-        private const val KEY_START_DAYS = "scheduleStartDays"
-        private const val KEY_STOP_ENABLED = "scheduleAutoStopEnabled"
-        private const val KEY_STOP_MODE = "scheduleStopMode"
-        private const val KEY_STOP_MINUTE = "scheduleStopMinuteOfDay"
-        private const val KEY_STOP_DURATION = "scheduleStopDurationMinutes"
+        internal const val KEY_START_ENABLED = "scheduleStartReminderEnabled"
+        internal const val KEY_START_MINUTE = "scheduleStartMinuteOfDay"
+        internal const val KEY_START_DAYS = "scheduleStartDays"
+        internal const val KEY_STOP_ENABLED = "scheduleAutoStopEnabled"
+        internal const val KEY_STOP_MODE = "scheduleStopMode"
+        internal const val KEY_STOP_MINUTE = "scheduleStopMinuteOfDay"
+        internal const val KEY_STOP_DURATION = "scheduleStopDurationMinutes"
 
         fun load(context: Context): ScheduleSettings =
             load(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))

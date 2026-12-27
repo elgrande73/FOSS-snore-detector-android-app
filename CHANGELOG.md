@@ -9,6 +9,11 @@
 - Nightly summaries can be exported as CSV and are included in the full ZIP export as `nightly_summaries.csv` (#14).
 - New "Schedule & Auto-Stop" section in Settings (#13): a reminder notification on selected days that starts monitoring with one tap, and an automatic stop at a set time or after a duration. Android doesn't allow apps to turn on the microphone from the background, so monitoring can't start without that tap.
 - The app now sends a notification when a session ends at the 12-hour safety limit.
+- Settings > Backup & Restore: save your history, error logs, settings and optionally recordings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. A damaged or wrong file is refused and leaves your data untouched (#18).
+
+### Changes
+
+- Android's automatic cloud backup now only includes settings, never your history or recordings (#18).
 
 ### Fixes
 

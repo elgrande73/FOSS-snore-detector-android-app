@@ -46,7 +46,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Off by default. Save the complete audio of a session (about 115 MB per hour) to analyse it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
 
 * **Data Export & Sovereignty**
-  Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation.
+  Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone. Android's cloud backup only ever receives your settings.
 
 * **Modern Material 3 UI**
   Built with Jetpack Compose following the Sleek Interface theme, edge-to-edge layout, and dark/light adaptive design.

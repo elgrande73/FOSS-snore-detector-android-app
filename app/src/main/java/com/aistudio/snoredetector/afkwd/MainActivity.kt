@@ -132,6 +132,7 @@ import com.aistudio.snoredetector.afkwd.ui.ScheduleSettingsCard
 import com.aistudio.snoredetector.afkwd.ui.SessionRecordingCard
 import com.aistudio.snoredetector.afkwd.ui.SetupCheckCard
 import com.aistudio.snoredetector.afkwd.ui.StopSetupCheckWhenLeaving
+import com.aistudio.snoredetector.afkwd.ui.BackupRestoreCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -3369,6 +3370,10 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                         }
                     }
                 }
+            }
+
+            item(key = "settings_backup_card") {
+                BackupRestoreCard(viewModel)
             }
 
             // About & Version Information
