@@ -33,6 +33,7 @@
 ### Fixes
 
 - Monitoring that was interrupted overnight is reported and resumed where Android allows it, and the dashboard explains how to keep the phone from stopping it.
+- A chosen Bluetooth microphone is now used even if its name contains "phone", such as "Headphones". Android can give a Bluetooth microphone the name of the phone, so on a Fairphone the built-in microphone was always used instead.
 - Allowing one permission no longer makes the app forget another one (#22).
 - The Bluetooth microphone is released while media playback pauses detection.
 - The snore in progress when monitoring stops is now saved instead of being dropped.

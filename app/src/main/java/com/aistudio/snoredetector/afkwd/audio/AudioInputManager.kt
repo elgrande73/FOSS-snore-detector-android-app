@@ -303,18 +303,8 @@ object AudioInputManager {
                 }
 
                 // 4. Extract clean display name
-                val rawName = device.productName?.toString()?.trim()
                 val address = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) device.address ?: "" else ""
-
-                val displayName = when {
-                    isUsb && !rawName.isNullOrBlank() && rawName != "Android" && !isGenericVendorLabel(rawName) -> rawName
-                    isUsb -> "USB Audio Microphone"
-                    isBt && !rawName.isNullOrBlank() && rawName != "Android" && !isGenericVendorLabel(rawName) -> rawName
-                    isBt -> "Bluetooth Microphone (${getDeviceTypeName(type)})"
-                    isWired && !rawName.isNullOrBlank() && rawName != "Android" && !isGenericVendorLabel(rawName) -> rawName
-                    isWired -> "Wired Headset Microphone"
-                    else -> getDeviceTypeName(type)
-                }
+                val displayName = displayName(device, audioManager)
 
                 logDeviceDetails(device, "ACCEPTED: Selectable input candidate -> \"$displayName\"")
 
@@ -368,6 +358,39 @@ object AudioInputManager {
         return false
     }
 
+    /** The name shown for an external microphone. Selections are stored with it, so it also finds them again. */
+    private fun displayName(device: AudioDeviceInfo, audioManager: AudioManager?): String {
+        val type = device.type
+        return ownName(device)
+            ?: (if (isBluetoothType(type)) speakerName(device, audioManager) else null)
+            ?: when {
+                isUsbType(type) -> "USB Audio Microphone"
+                isBluetoothType(type) -> "Bluetooth Microphone (${getDeviceTypeName(type)})"
+                isWiredType(type) -> "Wired Headset Microphone"
+                else -> getDeviceTypeName(type)
+            }
+    }
+
+    /**
+     * The name of the accessory itself, or null if Android only has a placeholder. For a device
+     * without a name, Android returns the name of the phone, such as "Fairphone 6".
+     */
+    private fun ownName(device: AudioDeviceInfo): String? =
+        device.productName?.toString()?.trim()?.takeUnless {
+            it.isBlank() || isGenericVendorLabel(it) || it.equals(Build.MODEL, ignoreCase = true)
+        }
+
+    /** A Bluetooth headset can have a name as a speaker but none as a microphone. */
+    private fun speakerName(device: AudioDeviceInfo, audioManager: AudioManager?): String? {
+        val speakers = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
+            .filter { isBluetoothType(it.type) && ownName(it) != null }
+        val sameAddress = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !device.address.isNullOrBlank()) {
+            speakers.firstOrNull { it.address == device.address }
+        } else null
+        // Without a matching address only a single headset can be meant
+        return (sameAddress ?: speakers.distinctBy(::ownName).singleOrNull())?.let(::ownName)
+    }
+
     /**
      * Check if a product name is just a generic fallback label rather than a specific peripheral name.
      */
@@ -377,26 +400,27 @@ object AudioInputManager {
     }
 
     /**
-     * Check if the target configuration represents the default Built-in Phone Microphone.
+     * Whether the phone's own microphone was chosen. An external device always has its own ID, so its
+     * name is not looked at: "Fairphone 6" and "Headphones" contain "phone" too.
      */
-    fun isPhoneMicrophoneSelection(targetId: Int, targetName: String): Boolean {
-        return targetId == -1 ||
-                targetName.isBlank() ||
-                targetName.equals(AudioInputDevice.PHONE_MIC.name, ignoreCase = true) ||
-                targetName.equals("Phone microphone", ignoreCase = true) ||
-                targetName.equals("Default (Phone Microphone)", ignoreCase = true) ||
-                targetName.contains("Phone", ignoreCase = true) ||
-                targetName.contains("Built-in", ignoreCase = true)
-    }
+    fun isPhoneMicrophoneSelection(targetId: Int, targetName: String): Boolean =
+        targetId == AudioInputDevice.PHONE_MIC.id ||
+            targetName.isBlank() ||
+            targetName.equals(AudioInputDevice.PHONE_MIC.name, ignoreCase = true) ||
+            targetName.equals("Default (Phone Microphone)", ignoreCase = true)
 
     /**
      * Evaluates whether the active audio hardware routing represents a normal resolution of the
      * user's requested logical device or a genuine fallback to a different device.
+     *
+     * @param targetDevice the device that was found for the selection. Its ID changes with every
+     * connection, so the ID stored with the selection can be outdated.
      */
     fun evaluateAudioRouting(
         configuredId: Int,
         configuredName: String,
-        routedDevice: AudioDeviceInfo?
+        routedDevice: AudioDeviceInfo?,
+        targetDevice: AudioDeviceInfo? = null
     ): AudioRoutingEvaluation {
         val isConfiguredPhoneMic = isPhoneMicrophoneSelection(configuredId, configuredName)
         val configuredDisplayName = if (isConfiguredPhoneMic) {
@@ -436,15 +460,7 @@ object AudioInputManager {
         val isRoutedUsb = isUsbType(routedType)
         val isRoutedWired = isWiredType(routedType)
 
-        val routedPeripheralDisplayName = when {
-            isRoutedUsb && routedProductName.isNotBlank() && routedProductName != "Android" && !isGenericVendorLabel(routedProductName) -> routedProductName
-            isRoutedUsb -> "USB Audio Microphone"
-            isRoutedBt && routedProductName.isNotBlank() && routedProductName != "Android" && !isGenericVendorLabel(routedProductName) -> routedProductName
-            isRoutedBt -> "Bluetooth Microphone (${getDeviceTypeName(routedType)})"
-            isRoutedWired && routedProductName.isNotBlank() && routedProductName != "Android" && !isGenericVendorLabel(routedProductName) -> routedProductName
-            isRoutedWired -> "Wired Headset Microphone"
-            else -> routedProductName.takeIf { it.isNotBlank() } ?: routedTypeName
-        }
+        val routedPeripheralDisplayName = displayName(routedDevice, audioManager = null)
 
         if (isConfiguredPhoneMic) {
             // User requested Phone Microphone
@@ -471,11 +487,14 @@ object AudioInputManager {
             }
         } else {
             // User requested a specific external peripheral (Bluetooth, USB, Wired headset)
-            val isDirectIdMatch = routedDevice.id == configuredId
-            val isCategoryMatch = (configuredDisplayName.contains("Bluetooth", ignoreCase = true) && isRoutedBt) ||
+            val isDirectIdMatch = !isRoutedBuiltIn && (routedDevice.id == configuredId || routedDevice.id == targetDevice?.id)
+            val isTargetBt = targetDevice != null && isBluetoothType(targetDevice.type)
+            // The phone microphone can have the same product name as a nameless accessory
+            val isCategoryMatch = !isRoutedBuiltIn && ((isTargetBt && isRoutedBt) ||
+                    (configuredDisplayName.contains("Bluetooth", ignoreCase = true) && isRoutedBt) ||
                     (configuredDisplayName.contains("USB", ignoreCase = true) && isRoutedUsb) ||
                     (configuredDisplayName.contains("Wired", ignoreCase = true) && isRoutedWired) ||
-                    (routedProductName.isNotBlank() && routedProductName.equals(configuredDisplayName, ignoreCase = true))
+                    (routedProductName.isNotBlank() && routedProductName.equals(configuredDisplayName, ignoreCase = true)))
 
             if (isDirectIdMatch || isCategoryMatch) {
                 return AudioRoutingEvaluation(
@@ -537,13 +556,7 @@ object AudioInputManager {
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
 
-            val isPhoneMicRequested = targetId == -1 ||
-                    targetName.isBlank() ||
-                    targetName.equals(AudioInputDevice.PHONE_MIC.name, ignoreCase = true) ||
-                    targetName.equals("Phone microphone", ignoreCase = true) ||
-                    targetName.equals("Default (Phone Microphone)", ignoreCase = true) ||
-                    targetName.contains("Phone", ignoreCase = true) ||
-                    targetName.contains("Built-in", ignoreCase = true)
+            val isPhoneMicRequested = isPhoneMicrophoneSelection(targetId, targetName)
 
             // 1. If explicit Phone / Built-in microphone was requested
             if (isPhoneMicRequested) {
@@ -556,8 +569,12 @@ object AudioInputManager {
                 return null
             }
 
+            // Android reuses IDs and gives nameless accessories the phone's name, so an accessory that
+            // was asked for must never be matched with the built-in microphone
+            val accessories = devices.filter { it.isSource && !isBuiltInType(it.type) }
+
             // 2. Try matching by system device ID
-            val matchById = devices.firstOrNull { it.isSource && it.id == targetId }
+            val matchById = accessories.firstOrNull { it.id == targetId }
             if (matchById != null) {
                 logDeviceDetails(matchById, "MATCHED by ID ($targetId)")
                 return matchById
@@ -565,13 +582,13 @@ object AudioInputManager {
 
             // 3. Fallback: match by productName, typeDescription, or peripheral category
             if (targetName.isNotBlank()) {
-                val matchByName = devices.firstOrNull {
-                    it.isSource && (
-                        it.productName?.toString()?.equals(targetName, ignoreCase = true) == true ||
-                        getDeviceTypeName(it.type).equals(targetName, ignoreCase = true) ||
-                        (isUsbType(it.type) && targetName.contains("USB", ignoreCase = true)) ||
+                val matchByName = accessories.firstOrNull {
+                    displayName(it, audioManager).equals(targetName, ignoreCase = true) ||
+                        it.productName?.toString()?.trim().equals(targetName, ignoreCase = true) ||
+                        getDeviceTypeName(it.type).equals(targetName, ignoreCase = true)
+                } ?: accessories.firstOrNull {
+                    (isUsbType(it.type) && targetName.contains("USB", ignoreCase = true)) ||
                         (isBluetoothType(it.type) && targetName.contains("Bluetooth", ignoreCase = true))
-                    )
                 }
                 if (matchByName != null) {
                     logDeviceDetails(matchByName, "MATCHED by Name (\"$targetName\") -> id=${matchByName.id}")

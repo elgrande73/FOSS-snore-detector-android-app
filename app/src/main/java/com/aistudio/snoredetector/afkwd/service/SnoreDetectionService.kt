@@ -671,7 +671,8 @@ class SnoreDetectionService : Service() {
                         val eval = AudioInputManager.evaluateAudioRouting(
                             configuredId = selectedAudioInputId,
                             configuredName = selectedAudioInputName,
-                            routedDevice = routed
+                            routedDevice = routed,
+                            targetDevice = targetDeviceInfo
                         )
                         val addressStr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && routed != null) routed.address ?: "N/A" else "N/A"
                         Log.i(
@@ -721,7 +722,8 @@ class SnoreDetectionService : Service() {
                 val eval = AudioInputManager.evaluateAudioRouting(
                     configuredId = selectedAudioInputId,
                     configuredName = selectedAudioInputName,
-                    routedDevice = routed ?: preferred ?: targetDeviceInfo
+                    routedDevice = routed ?: preferred ?: targetDeviceInfo,
+                    targetDevice = targetDeviceInfo
                 )
 
                 Log.i(
@@ -1452,7 +1454,8 @@ class SnoreDetectionService : Service() {
                     val eval = AudioInputManager.evaluateAudioRouting(
                         configuredId = deviceId,
                         configuredName = deviceName,
-                        routedDevice = currentRouted ?: activePreferred ?: targetDevice
+                        routedDevice = currentRouted ?: activePreferred ?: targetDevice,
+                        targetDevice = targetDevice
                     )
 
                     val channelCountsStr = targetDevice.channelCounts.let { if (it.isEmpty()) "Standard/All" else it.joinToString(", ") }

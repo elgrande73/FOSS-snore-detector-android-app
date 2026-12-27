@@ -342,6 +342,18 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAvailableInputDevices() {
         val devices = AudioInputManager.getAvailableInputDevices(context)
         _availableInputDevices.value = devices
+        followReconnectedInput(devices)
+    }
+
+    /** A headset gets a new ID each time it connects. Its name still tells that it is the chosen one. */
+    private fun followReconnectedInput(devices: List<AudioInputDevice>) {
+        val id = _selectedAudioInputId.value
+        if (id == AudioInputDevice.PHONE_MIC.id || devices.any { it.id == id }) return
+        val match = AudioInputManager.findMatchingDeviceInfo(context, id, _selectedAudioInputName.value) ?: return
+        val device = devices.firstOrNull { it.id == match.id } ?: return
+        _selectedAudioInputId.value = device.id
+        _selectedAudioInputName.value = device.name
+        prefs.edit().putInt("selectedAudioInputId", device.id).putString("selectedAudioInputName", device.name).apply()
     }
 
     fun updateSelectedAudioInput(device: AudioInputDevice) {
