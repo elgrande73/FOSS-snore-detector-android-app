@@ -132,6 +132,7 @@ graph TB
 | **`RunningSession`** | SharedPreferences | Persists the running session with a 30 s heartbeat so a killed process leaves evidence. A system restart resumes the session, continuing its `monitoring_sessions` row, or reports it; gaps go to the dashboard and to `error_logs` as `MONITORING_INTERRUPTED`. | `decideSessionStart()`, `MonitoringInterruptions` |
 | **`ScheduleAlarms` / `ScheduleReceiver`** | AlarmManager | Schedules the start reminder notification and restores it after reboot, update, and clock or time zone changes. | `setExactAndAllowWhileIdle()`, `BroadcastReceiver` |
 | **`ScheduleTime`** | Pure Kotlin | Calculates the next reminder and when a session has to stop, across midnight and daylight saving. | `nextStartMillis()`, `stopPlan()` |
+| **`MonitorControl`** / **`MonitorControlActivity`** | Activity / SharedPreferences | Builds the service start intent from saved settings for the UI and automation apps. The invisible exported activity accepts start and stop actions once the user opts in. | `ACTION_START_MONITORING`, `ACTION_STOP_MONITORING` |
 | **`AudioInputManager`** | Android HAL API | Probes physical microphone endpoints, initiates Bluetooth SCO / `setCommunicationDevice`, handles fallback to built-in mic. | `AudioManager.getDevices()`, `AudioDeviceInfo` |
 | **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
 | **`SetupCheckController`** | Coroutines | Runs the 30-second setup check from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
@@ -338,6 +339,8 @@ stateDiagram-v2
    A `microphone` foreground service must be started while the app is visible or from a user action on a notification. An alarm does not qualify: Android 14+ throws a `SecurityException`, and Android 11 to 13 start the service without microphone access. The schedule therefore posts a reminder, and tapping it opens `MainActivity`, which starts the service in `onResume()`.
 5. **Automatic Stop**:
    The service works out its stop moment with `ScheduleTime.stopPlan()` at start and after every settings change, and stops itself no later than 12 hours after the session began. No alarm is involved: the WakeLock keeps the timer running.
+6. **Starting Without The UI**:
+   A microphone foreground service may only start while the app is in the foreground: API 31+ refuses background starts and API 30+ withholds the microphone from them. `MonitorControlActivity` is therefore an activity rather than a broadcast receiver. It is resumed for a moment, showing over the lock screen and turning the screen on if needed, starts the service from `onResume()`, and finishes. Stop requests need none of this and finish in `onCreate()`.
 
 ---
 
@@ -480,6 +483,7 @@ graph TD
 ### Security & Privacy Verifications
 - **Complete Air-Gap Isolation**: The `android.permission.INTERNET` permission is **explicitly omitted from `AndroidManifest.xml`**. The app cannot transmit data to the network.
 - **Service Isolation**: `SnoreDetectionService` is configured with `android:exported="false"`, preventing other applications from binding to or hijacking the audio recording pipeline.
+- **Automation Boundary**: `MonitorControlActivity` is exported so that automation apps can reach it, and does nothing unless the user enables Automation Control (off by default, and turned off by "Restore All Defaults"). It accepts only the start and stop actions, ignores the caller's extras so sessions always use saved settings, and returns no data. Monitoring still shows its ongoing notification.
 - **Sandboxed Storage**: All SQLite data and `.wav` audio snippets are stored in internal private app storage (`context.filesDir`), inaccessible to non-root applications.
 - **Export via Content URIs**: Shared audio files use standard Android `FileProvider` with temporary single-target URI grants (`FLAG_GRANT_READ_URI_PERMISSION`).
 
