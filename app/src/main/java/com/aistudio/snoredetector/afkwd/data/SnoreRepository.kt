@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd.data
 import android.util.Log
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import java.io.File
 
 /**
  * Repository Pattern separating data layers from VM & Service logic.
@@ -10,12 +11,14 @@ import kotlinx.coroutines.flow.emptyFlow
 class SnoreRepository(
     private val snoreDao: SnoreDao,
     private val errorLogDao: ErrorLogDao? = null,
-    private val sessionDao: SessionDao? = null
+    private val sessionDao: SessionDao? = null,
+    private val nearMissDao: NearMissDao? = null
 ) {
 
     val allEvents: Flow<List<SnoreEvent>> = snoreDao.getAllEvents()
     val allErrorLogs: Flow<List<ErrorLog>> = errorLogDao?.getAllLogs() ?: emptyFlow()
     val allSessions: Flow<List<MonitoringSession>> = sessionDao?.getAllSessions() ?: emptyFlow()
+    val allNearMisses: Flow<List<NearMiss>> = nearMissDao?.getAll() ?: emptyFlow()
 
     suspend fun insertEvent(event: SnoreEvent): Long {
         return snoreDao.insertEvent(event)
@@ -30,6 +33,7 @@ class SnoreRepository(
     /** Clears events and sessions; [activeSessionId] survives so the running night still saves. */
     suspend fun clearHistory(activeSessionId: Long? = null) {
         snoreDao.deleteAllEvents()
+        nearMissDao?.deleteAll()
         sessionDao?.deleteSessionsExcept(activeSessionId)
         if (activeSessionId != null) sessionDao?.refreshSession(activeSessionId, null)
     }
@@ -44,6 +48,26 @@ class SnoreRepository(
     }
 
     suspend fun getAllSessions(): List<MonitoringSession> = sessionDao?.getAllSessionsOnce() ?: emptyList()
+
+    suspend fun setTags(sessionIds: List<Long>, tags: Set<String>) {
+        sessionDao?.setTags(sessionIds, NightTags.format(tags))
+    }
+
+    /** Saves [nearMiss] and drops the oldest unreviewed ones, with their clips, beyond [MAX_UNREVIEWED_NEAR_MISSES]. */
+    suspend fun insertNearMiss(nearMiss: NearMiss) {
+        val dao = nearMissDao ?: return
+        dao.insert(nearMiss)
+        dao.getSurplus(MAX_UNREVIEWED_NEAR_MISSES).forEach { deleteNearMiss(it) }
+    }
+
+    suspend fun labelNearMiss(id: Long, label: NearMissLabel?) {
+        nearMissDao?.setLabel(id, label?.name)
+    }
+
+    suspend fun deleteNearMiss(nearMiss: NearMiss) {
+        nearMiss.audioFilePath?.let { File(it).delete() }
+        nearMissDao?.deleteById(nearMiss.id)
+    }
 
     suspend fun insertErrorLog(log: ErrorLog): Long {
         return try {
@@ -69,5 +93,8 @@ class SnoreRepository(
             Log.e("SnoreRepository", "Failed to clear error logs", e)
         }
     }
-}
 
+    companion object {
+        const val MAX_UNREVIEWED_NEAR_MISSES = 200
+    }
+}

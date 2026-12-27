@@ -24,7 +24,9 @@ data class NightSummary(
     val appVersion: String?,
     val detectionSettings: String?,
     val status: NightStatus,
-    val breakdown: ScoreBreakdown?
+    val breakdown: ScoreBreakdown?,
+    val sessionIds: List<Long> = emptyList(),
+    val tags: Set<String> = emptySet()
 ) {
     val score: Int? get() = breakdown?.score
 }
@@ -34,6 +36,30 @@ data class TrendPoint(val epochDay: Long, val value: Double)
 enum class ChangeKind { APP_UPDATE, SETTINGS }
 
 data class ChangeMarker(val epochDay: Long, val kind: ChangeKind)
+
+data class TagComparison(
+    val tag: String,
+    val averageWith: Double,
+    val nightsWith: Int,
+    val averageWithout: Double,
+    val nightsWithout: Int
+)
+
+/** Short notes on a night, such as "Alcohol". Stored one per line, so a tag can contain commas. */
+object NightTags {
+    const val MAX_LENGTH = 30
+    val SUGGESTED = listOf("Alcohol", "Side sleeping", "Mouth guard", "Nasal spray", "Cold")
+
+    fun parse(stored: String?): Set<String> =
+        stored?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    fun format(tags: Set<String>): String? =
+        tags.mapNotNull(::clean).distinct().sorted().joinToString("\n").ifEmpty { null }
+
+    /** A tag as typed by the user, or null if nothing is left of it. */
+    fun clean(input: String): String? =
+        input.replace(Regex("\\s+"), " ").trim().take(MAX_LENGTH).trim().ifEmpty { null }
+}
 
 data class PeriodComparison(
     val recentAverage: Double?,
@@ -133,7 +159,9 @@ object NightStats {
                 null
             } else {
                 SnoreScore.calculate(monitoredMinutes, snoreMinutes, eventCount, longest, loudness)
-            }
+            },
+            sessionIds = sessions.map { it.id },
+            tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet()
         )
     }
 
@@ -182,6 +210,22 @@ object NightStats {
             }
         }
         return markers
+    }
+
+    /** The average score of the nights with and without each tag, for tags that have both. */
+    fun compareTags(nights: List<NightSummary>): List<TagComparison> {
+        val scored = nights.filter { it.score != null }
+        return scored.flatMap { it.tags }.distinct().sorted().mapNotNull { tag ->
+            val (with, without) = scored.partition { tag in it.tags }
+            if (without.isEmpty()) return@mapNotNull null
+            TagComparison(
+                tag = tag,
+                averageWith = with.mapNotNull { it.score }.average(),
+                nightsWith = with.size,
+                averageWithout = without.mapNotNull { it.score }.average(),
+                nightsWithout = without.size
+            )
+        }
     }
 
     /** Compares the [days] up to and including [today] with the [days] before that. */

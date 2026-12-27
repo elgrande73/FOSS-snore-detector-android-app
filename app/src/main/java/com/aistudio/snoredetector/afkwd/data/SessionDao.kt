@@ -25,6 +25,9 @@ interface SessionDao {
     @Query("SELECT * FROM snore_events WHERE sessionId = :sessionId")
     suspend fun getEventsForSession(sessionId: Long): List<SnoreEvent>
 
+    @Query("UPDATE monitoring_sessions SET tags = :tags WHERE id IN (:ids)")
+    suspend fun setTags(ids: List<Long>, tags: String?)
+
     @Insert
     suspend fun insertSession(session: MonitoringSession): Long
 

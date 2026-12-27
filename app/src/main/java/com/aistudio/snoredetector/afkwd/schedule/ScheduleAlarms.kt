@@ -30,7 +30,7 @@ object ScheduleAlarms {
 
     const val ACTION_START_REMINDER = "com.aistudio.snoredetector.afkwd.action.START_REMINDER"
     const val ACTION_START_MONITORING = "com.aistudio.snoredetector.afkwd.action.START_MONITORING"
-    const val REMINDER_NOTIFICATION_ID = 54324
+    const val REMINDER_NOTIFICATION_ID = 54325
     const val CHANNEL_REMINDER_ID = "snore_detector_schedule_channel"
 
     /** Replaces any pending reminder with the next one after [afterMillis] according to the saved settings. */

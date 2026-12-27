@@ -14,14 +14,14 @@ import java.util.TimeZone
  * Schema history:
  * - v1 (app 1.0.0): snore_events
  * - v2 (app 1.1.0): + error_logs
- * - v3: + monitoring_sessions, snore_events.sessionId
+ * - v3: + monitoring_sessions, near_misses, snore_events.sessionId
  *
  * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS].
  * There is deliberately no destructive fallback: a missing migration fails loudly
  * instead of silently wiping the user's snoring history.
  */
 @Database(
-    entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class],
+    entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, NearMiss::class],
     version = 3,
     exportSchema = true
 )
@@ -29,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun snoreDao(): SnoreDao
     abstract fun errorLogDao(): ErrorLogDao
     abstract fun sessionDao(): SessionDao
+    abstract fun nearMissDao(): NearMissDao
 
     companion object {
         const val DATABASE_NAME = "snore_detector_database"
@@ -48,7 +49,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /** v2 -> v3: adds monitoring_sessions and links existing events to rebuilt nightly sessions. */
+        /** v2 -> v3: adds monitoring_sessions and near_misses, and links existing events to rebuilt nightly sessions. */
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -65,7 +66,20 @@ abstract class AppDatabase : RoomDatabase() {
                         "`backgroundDb` REAL, " +
                         "`appVersion` TEXT, " +
                         "`detectionSettings` TEXT, " +
-                        "`isBackfilled` INTEGER NOT NULL)"
+                        "`isBackfilled` INTEGER NOT NULL, " +
+                        "`tags` TEXT)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `near_misses` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`timestamp` INTEGER NOT NULL, " +
+                        "`durationSeconds` REAL NOT NULL, " +
+                        "`meanDb` REAL NOT NULL, " +
+                        "`meanZcr` REAL NOT NULL, " +
+                        "`meanBandEnergy` REAL NOT NULL, " +
+                        "`meanLowFreqRatio` REAL NOT NULL, " +
+                        "`audioFilePath` TEXT, " +
+                        "`label` TEXT)"
                 )
                 db.execSQL("ALTER TABLE `snore_events` ADD COLUMN `sessionId` INTEGER")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_snore_events_sessionId` ON `snore_events` (`sessionId`)")

@@ -29,7 +29,8 @@ data class MonitoringSession(
     val backgroundDb: Float? = null,           // Median level of the non-snoring audio
     val appVersion: String? = null,
     val detectionSettings: String? = null,     // See DetectionConfig.toSnapshot()
-    val isBackfilled: Boolean = false
+    val isBackfilled: Boolean = false,
+    val tags: String? = null                   // One per line, see NightTags
 )
 
 /** Values the service knows about a running session; event summaries come from the database. */

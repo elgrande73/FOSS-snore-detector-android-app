@@ -23,6 +23,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.MainActivity
+import com.aistudio.snoredetector.afkwd.dsp.NearMissTracker
+import com.aistudio.snoredetector.afkwd.dsp.NearMissCandidate
+import com.aistudio.snoredetector.afkwd.data.NearMiss
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.MediaPlaybackDetector
@@ -57,6 +60,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
@@ -158,6 +162,8 @@ class SnoreDetectionService : Service() {
         private const val MEDIA_STANDBY_GRACE_MS = 5000L
 
         const val NOTIFICATION_ID = 54321
+        private const val SAMPLE_RATE = 16000
+        const val PREF_SAVE_NEAR_MISSES = "saveNearMisses"
         const val EVENT_NOTIFICATION_ID = 54322
         const val SAFETY_STOP_NOTIFICATION_ID = 54324
         const val CHANNEL_ID = "snore_detector_service_channel"
@@ -228,7 +234,7 @@ class SnoreDetectionService : Service() {
         
         // Initialize local Room repository
         val database = AppDatabase.getDatabase(applicationContext)
-        repository = SnoreRepository(database.snoreDao(), database.errorLogDao(), database.sessionDao())
+        repository = SnoreRepository(database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.nearMissDao())
         sessionStore = RunningSessionStore(applicationContext)
 
         // Acquire WakeLock to hold CPU running continuously overnight
@@ -507,7 +513,7 @@ class SnoreDetectionService : Service() {
      */
     private fun CoroutineScope.launchCapture(resumingAfterMediaStandby: Boolean): Job =
         launch(Dispatchers.Default) {
-            val sampleRate = 16000
+            val sampleRate = SAMPLE_RATE
             val channelConfig = AudioFormat.CHANNEL_IN_MONO
             val audioFormat = AudioFormat.ENCODING_PCM_16BIT
 
@@ -771,6 +777,7 @@ class SnoreDetectionService : Service() {
             var lastPlaybackPollMillis = 0L
             var lastSessionCheckpointMillis = System.currentTimeMillis()
             var yieldedToMedia = false
+            val nearMissTracker = NearMissTracker()
 
             // One file per microphone. A Bluetooth pass that only made room for media continues the same
             // file: otherwise every podcast would push an older night out of the kept recordings.
@@ -926,6 +933,13 @@ class SnoreDetectionService : Service() {
                             accumulatedTimelinePoints.removeAt(0)
                         }
                         _currentSessionData.value = ArrayList(accumulatedTimelinePoints)
+                    }
+
+                    if (isMediaActive || !isSaveNearMissesEnabled()) {
+                        nearMissTracker.reset()
+                    } else {
+                        nearMissTracker.onFrame(currentMillis, frameSamples, result, currentConfig.minDurationSeconds)
+                            ?.let { candidate -> launch { saveNearMiss(candidate) } }
                     }
 
                     // --- SNORE DETECTOR DEBOUNCE STATE MACHINE ---
@@ -1113,6 +1127,40 @@ class SnoreDetectionService : Service() {
                 launchCapture(resumingAfterMediaStandby = true)
             }
         }
+
+    /** Read on every use, so the switch in Settings works during a session. */
+    private fun isSaveNearMissesEnabled(): Boolean =
+        getSharedPreferences(MonitorControl.PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_SAVE_NEAR_MISSES, false)
+
+    private suspend fun saveNearMiss(candidate: NearMissCandidate) {
+        try {
+            val path = if (isSaveClipsEnabled && candidate.frames.isNotEmpty()) {
+                val dir = File(applicationContext.filesDir, "snore_clips").apply { mkdirs() }
+                File(dir, "near_miss_${candidate.startMillis}.wav")
+                    .also { WavWriter.saveWavFile(it, SAMPLE_RATE, candidate.frames) }
+                    .absolutePath
+            } else null
+            repository.insertNearMiss(
+                NearMiss(
+                    timestamp = candidate.startMillis,
+                    durationSeconds = candidate.durationSeconds,
+                    meanDb = candidate.features.db,
+                    meanZcr = candidate.features.zcr,
+                    meanBandEnergy = candidate.features.bandEnergy,
+                    meanLowFreqRatio = candidate.features.lowFreqRatio,
+                    audioFilePath = path
+                )
+            )
+        } catch (e: IOException) {
+            ErrorLogger.log(
+                context = applicationContext,
+                errorType = "AUDIO_CLIP_SAVE_ERROR",
+                message = "Failed to save a near miss: ${e.message}",
+                throwable = e,
+                component = "WavWriter"
+            )
+        }
+    }
 
     private suspend fun ensureSessionStarted() {
         if (sessionId != null) return

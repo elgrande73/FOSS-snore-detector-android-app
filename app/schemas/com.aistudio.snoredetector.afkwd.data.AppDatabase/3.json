@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "e74ec3eb5ab50b5c45f46afa1277f9b1",
+    "identityHash": "6c47866f6a407a939879a5a81fc65d47",
     "entities": [
       {
         "tableName": "snore_events",
@@ -135,7 +135,7 @@
       },
       {
         "tableName": "monitoring_sessions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startTime` INTEGER NOT NULL, `endTime` INTEGER NOT NULL, `monitoredMinutes` REAL NOT NULL, `snoreEventCount` INTEGER NOT NULL, `totalSnoreMinutes` REAL NOT NULL, `longestEpisodeSeconds` REAL NOT NULL, `avgPeakDb` REAL, `maxPeakDb` REAL, `backgroundDb` REAL, `appVersion` TEXT, `detectionSettings` TEXT, `isBackfilled` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startTime` INTEGER NOT NULL, `endTime` INTEGER NOT NULL, `monitoredMinutes` REAL NOT NULL, `snoreEventCount` INTEGER NOT NULL, `totalSnoreMinutes` REAL NOT NULL, `longestEpisodeSeconds` REAL NOT NULL, `avgPeakDb` REAL, `maxPeakDb` REAL, `backgroundDb` REAL, `appVersion` TEXT, `detectionSettings` TEXT, `isBackfilled` INTEGER NOT NULL, `tags` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -209,6 +209,75 @@
             "columnName": "isBackfilled",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "tags",
+            "columnName": "tags",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "near_misses",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `durationSeconds` REAL NOT NULL, `meanDb` REAL NOT NULL, `meanZcr` REAL NOT NULL, `meanBandEnergy` REAL NOT NULL, `meanLowFreqRatio` REAL NOT NULL, `audioFilePath` TEXT, `label` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationSeconds",
+            "columnName": "durationSeconds",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanDb",
+            "columnName": "meanDb",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanZcr",
+            "columnName": "meanZcr",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanBandEnergy",
+            "columnName": "meanBandEnergy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanLowFreqRatio",
+            "columnName": "meanLowFreqRatio",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "audioFilePath",
+            "columnName": "audioFilePath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -221,7 +290,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e74ec3eb5ab50b5c45f46afa1277f9b1')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6c47866f6a407a939879a5a81fc65d47')"
     ]
   }
 }

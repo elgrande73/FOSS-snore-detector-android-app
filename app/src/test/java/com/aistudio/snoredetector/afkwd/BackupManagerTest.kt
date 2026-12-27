@@ -1,5 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.data.NearMissLabel
+import com.aistudio.snoredetector.afkwd.data.NearMiss
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
@@ -579,5 +581,27 @@ class BackupManagerTest {
         assertEquals(schedule, ScheduleSettings.load(prefs))
         assertTrue(prefs.getBoolean("recordFullSession", false))
         assertFalse("Opening the app to other apps is never restored", prefs.contains("automationControlEnabled"))
+    }
+
+    @Test
+    fun nearMissesTagsAndShortcutSurviveARoundTrip() = runBlocking {
+        val clip = File(clipsDir, "near_miss_1.wav").apply { writeBytes(clipBytes) }
+        val miss = NearMiss(3, 100, 2.0, 60f, 0.2f, 0.02f, 0.7f, clip.absolutePath, NearMissLabel.SNORE.name)
+        db.nearMissDao().insert(miss)
+        db.sessionDao().insertSession(MonitoringSession(id = 5, startTime = 10, endTime = 20, monitoredMinutes = 3.0, tags = "Alcohol"))
+        prefs.edit().putString(BackupManager.SHORTCUT_SETTING, "Alt+S").putBoolean("saveNearMisses", true).commit()
+        val bytes = backupBytes()
+
+        db.nearMissDao().deleteAll()
+        clip.delete()
+        prefs.edit().clear().commit()
+        assertTrue(restore(bytes).success)
+
+        val restored = db.nearMissDao().getAllOnce().single()
+        assertEquals(miss.copy(audioFilePath = restored.audioFilePath), restored)
+        assertArrayEquals(clipBytes, File(restored.audioFilePath!!).readBytes())
+        assertEquals("Alcohol", db.sessionDao().getAllSessionsOnce().single().tags)
+        assertEquals("Alt+S", prefs.getString(BackupManager.SHORTCUT_SETTING, null))
+        assertTrue(prefs.getBoolean("saveNearMisses", false))
     }
 }

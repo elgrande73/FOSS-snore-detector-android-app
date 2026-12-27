@@ -1,5 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
+import org.junit.Assert.assertTrue
+import com.aistudio.snoredetector.afkwd.data.NightTags
 import com.aistudio.snoredetector.afkwd.data.ChangeKind
 import com.aistudio.snoredetector.afkwd.data.ChangeMarker
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
@@ -260,5 +262,34 @@ class NightStatsTest {
             ),
             NightStats.changeMarkers(nights)
         )
+    }
+
+    @Test
+    fun tagsAreComparedOnlyWhenThereAreNightsWithAndWithoutThem() {
+        fun night(day: Long, hours: Double, tags: String?) = MonitoringSession(
+            id = day, startTime = day * 86_400_000L + 79_200_000L, endTime = day * 86_400_000L + 90_000_000L,
+            monitoredMinutes = 480.0, snoreEventCount = 10, totalSnoreMinutes = hours * 60, tags = tags
+        )
+        val utc = TimeZone.getTimeZone("UTC")
+        val nights = NightStats.summarize(
+            listOf(night(100, 2.0, "Alcohol\nEarplugs"), night(101, 0.5, "Earplugs"), night(102, 1.0, "Alcohol\nEarplugs")), utc
+        )
+
+        val comparison = NightStats.compareTags(nights).single()
+
+        assertEquals("Alcohol", comparison.tag)
+        assertEquals(2, comparison.nightsWith)
+        assertEquals(1, comparison.nightsWithout)
+        assertTrue(comparison.averageWith > comparison.averageWithout)
+        assertEquals(setOf("Alcohol", "Earplugs"), nights.first().tags)
+    }
+
+    @Test
+    fun tagTextIsCleanedAndStoredOnePerLine() {
+        assertEquals("Red wine, 2 glasses", NightTags.clean("  Red   wine,\n2 glasses "))
+        assertEquals(null, NightTags.clean("  "))
+        assertEquals(NightTags.MAX_LENGTH, NightTags.clean("x".repeat(99))!!.length)
+        assertEquals(setOf("A, b", "C"), NightTags.parse(NightTags.format(setOf("C", "A, b"))))
+        assertEquals(null, NightTags.format(emptySet()))
     }
 }

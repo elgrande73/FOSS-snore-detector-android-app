@@ -1,0 +1,97 @@
+package com.aistudio.snoredetector.afkwd.keyboard
+
+import android.view.KeyEvent
+
+/** A key with modifiers. Shown and stored as "Ctrl+Shift+M". */
+data class KeyChord(
+    val keyCode: Int,
+    val ctrl: Boolean = false,
+    val alt: Boolean = false,
+    val shift: Boolean = false
+) {
+    override fun toString(): String = buildString {
+        if (ctrl) append("Ctrl+")
+        if (alt) append("Alt+")
+        if (shift) append("Shift+")
+        append(keyName(keyCode) ?: "?")
+    }
+
+    /** The start/stop shortcut works on every screen, so a bare letter or a key used for navigation can't be one. */
+    val isAllowedForMonitoring: Boolean
+        get() = keyCode in FUNCTION_KEYS ||
+            ((ctrl || alt) && (keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_SPACE) &&
+                !(ctrl && !alt && !shift && keyCode in TEXT_EDITING_KEYS))
+
+    companion object {
+        private val FUNCTION_KEYS = KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12
+
+        // Select all, copy, paste, cut, undo
+        private val TEXT_EDITING_KEYS = setOf(
+            KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_Z
+        )
+
+        val DEFAULT_MONITORING = KeyChord(KeyEvent.KEYCODE_M, ctrl = true)
+
+        private val NAMED_KEYS =
+            (KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) + FUNCTION_KEYS + KeyEvent.KEYCODE_SPACE
+
+        private fun keyName(keyCode: Int): String? = when (keyCode) {
+            in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('A' + (keyCode - KeyEvent.KEYCODE_A)).toString()
+            in FUNCTION_KEYS -> "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
+            KeyEvent.KEYCODE_SPACE -> "Space"
+            else -> null
+        }
+
+        fun of(event: KeyEvent) =
+            KeyChord(event.keyCode, event.isCtrlPressed, event.isAltPressed, event.isShiftPressed)
+
+        fun parse(text: String?): KeyChord? {
+            val parts = text?.split("+") ?: return null
+            val code = NAMED_KEYS.firstOrNull { keyName(it) == parts.last() } ?: return null
+            val modifiers = parts.dropLast(1)
+            return KeyChord(code, "Ctrl" in modifiers, "Alt" in modifiers, "Shift" in modifiers)
+        }
+    }
+}
+
+enum class ShortcutAction {
+    TOGGLE_MONITORING, SHOW_HELP,
+    TAB_1, TAB_2, TAB_3, TAB_4, TAB_5,
+    PLAY_OR_STOP, NEXT, PREVIOUS, AUTOPLAY
+}
+
+/** Decides which action a key press stands for. Pure, so that every combination can be tested. */
+object Shortcuts {
+    private val TAB_ACTIONS = listOf(
+        ShortcutAction.TAB_1, ShortcutAction.TAB_2, ShortcutAction.TAB_3, ShortcutAction.TAB_4, ShortcutAction.TAB_5
+    )
+
+    /**
+     * Shortcuts that win over the focused control: they need Ctrl, Alt or a function key, which no
+     * control uses. Checked before the key reaches the screen.
+     */
+    fun beforeFocus(chord: KeyChord, monitoring: KeyChord): ShortcutAction? = when {
+        chord == monitoring -> ShortcutAction.TOGGLE_MONITORING
+        chord.ctrl && !chord.alt && !chord.shift && chord.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_5 ->
+            TAB_ACTIONS[chord.keyCode - KeyEvent.KEYCODE_1]
+        else -> null
+    }
+
+    /**
+     * Plain keys, used only when the focused control did not want them. So Space still presses a
+     * focused button, and letters typed into a text field stay there.
+     */
+    fun afterFocus(chord: KeyChord, typedCharacter: Char?, isHistoryOpen: Boolean): ShortcutAction? = when {
+        chord.ctrl || chord.alt -> null
+        // By character: the key that produces "?" differs between keyboard layouts
+        typedCharacter == '?' -> ShortcutAction.SHOW_HELP
+        !isHistoryOpen || chord.shift -> null
+        else -> when (chord.keyCode) {
+            KeyEvent.KEYCODE_SPACE -> ShortcutAction.PLAY_OR_STOP
+            KeyEvent.KEYCODE_N -> ShortcutAction.NEXT
+            KeyEvent.KEYCODE_P -> ShortcutAction.PREVIOUS
+            KeyEvent.KEYCODE_A -> ShortcutAction.AUTOPLAY
+            else -> null
+        }
+    }
+}

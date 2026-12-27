@@ -10,11 +10,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import com.aistudio.snoredetector.afkwd.BuildConfig
+import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -57,6 +60,9 @@ object BackupManager {
 
     const val PREFERENCES_NAME = "snore_detector_preferences"
 
+    // A weekly backup can come due while the user makes or restores one; both use the same temporary files
+    private val mutex = Mutex()
+
     private const val FORMAT_VERSION = 1
     private const val APP_ID = "snore-detector"
     private const val MANIFEST_ENTRY = "backup.json"
@@ -75,7 +81,7 @@ object BackupManager {
     private val BOOLEAN_SETTINGS = listOf(
         "useRms", "useZcr", "useBandEnergy", "useLowFreqRatio",
         "saveAudioClips", "notifyOnSnore", "ignoreDuringMediaPlayback", "dynamicColor",
-        "recordFullSession", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
+        "recordFullSession", "saveNearMisses", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
     )
     private val FLOAT_SETTINGS = listOf(
         "rmsDbThreshold", "zcrThreshold", "bandEnergyThreshold",
@@ -88,6 +94,7 @@ object BackupManager {
             ScheduleSettings.MIN_STOP_DURATION_MINUTES..ScheduleSettings.MAX_STOP_DURATION_MINUTES
     )
     private const val THEME_SETTING = "themeMode"
+    const val SHORTCUT_SETTING = "monitoringShortcut"
     private val ENUM_SETTINGS = mapOf(
         THEME_SETTING to ThemeMode.entries.map { it.name },
         ScheduleSettings.KEY_STOP_MODE to AutoStopMode.entries.map { it.name }
@@ -105,7 +112,7 @@ object BackupManager {
             val output = context.contentResolver.openOutputStream(destinationUri, "wt")
                 ?: return BackupResult(false, errorMessage = "Cannot open output destination")
             output.use {
-                writeBackup(context, AppDatabase.getDatabase(context), preferences(context), it, includeRecordings, onProgress)
+                mutex.withLock { writeBackup(context, AppDatabase.getDatabase(context), preferences(context), it, includeRecordings, onProgress) }
             }
         } catch (e: CancellationException) {
             throw e
@@ -125,7 +132,7 @@ object BackupManager {
             val input = context.contentResolver.openInputStream(sourceUri)
                 ?: return BackupResult(false, errorMessage = "Cannot open the selected file")
             input.use {
-                restoreBackup(context, AppDatabase.getDatabase(context), preferences(context), it, onProgress)
+                mutex.withLock { restoreBackup(context, AppDatabase.getDatabase(context), preferences(context), it, onProgress) }
             }
         } catch (e: CancellationException) {
             throw e
@@ -150,10 +157,11 @@ object BackupManager {
         val events = database.snoreDao().getAllEvents().first()
         val logs = database.errorLogDao().getAllLogs().first()
         val sessions = database.sessionDao().getAllSessionsOnce()
+        val nearMisses = database.nearMissDao().getAllOnce()
         var recordingCount = 0
 
         try {
-            writeSnapshotDatabase(context, events, logs, sessions)
+            writeSnapshotDatabase(context, events, logs, sessions, nearMisses)
 
             val zipOut = ZipOutputStream(output)
             zipOut.putNextEntry(ZipEntry(DATABASE_ENTRY))
@@ -162,9 +170,10 @@ object BackupManager {
 
             if (includeRecordings) {
                 val usedNames = mutableSetOf<String>()
-                events.forEachIndexed { index, event ->
-                    onProgress?.invoke(index + 1, events.size)
-                    val clip = event.audioFilePath?.let { File(it) }
+                val clipPaths = events.map { it.audioFilePath } + nearMisses.map { it.audioFilePath }
+                clipPaths.forEachIndexed { index, path ->
+                    onProgress?.invoke(index + 1, clipPaths.size)
+                    val clip = path?.let { File(it) }
                     if (clip != null && clip.isFile && clip.length() > 0L && usedNames.add(clip.name)) {
                         zipOut.putNextEntry(ZipEntry(AUDIO_PREFIX + clip.name))
                         FileInputStream(clip).use { it.copyTo(zipOut) }
@@ -201,7 +210,8 @@ object BackupManager {
         context: Context,
         events: List<SnoreEvent>,
         logs: List<ErrorLog>,
-        sessions: List<MonitoringSession>
+        sessions: List<MonitoringSession>,
+        nearMisses: List<NearMiss>
     ) {
         context.deleteDatabase(SNAPSHOT_DB_NAME)
         val snapshot = stagingDatabase(context, SNAPSHOT_DB_NAME)
@@ -211,6 +221,7 @@ object BackupManager {
                 events.forEach { snapshot.snoreDao().insertEvent(it) }
                 logs.forEach { snapshot.errorLogDao().insertLog(it) }
                 sessions.forEach { snapshot.sessionDao().insertSession(it) }
+                nearMisses.forEach { snapshot.nearMissDao().insert(it) }
             }
         } finally {
             snapshot.close()
@@ -254,12 +265,15 @@ object BackupManager {
 
             checkDatabaseFile(stagedDb, database.openHelper.readableDatabase.version)
             val staged = stagingDatabase(context, RESTORE_DB_NAME)
-            val (events, logs, sessions) = try {
-                Triple(
-                    staged.snoreDao().getAllEvents().first(),
-                    staged.errorLogDao().getAllLogs().first(),
-                    staged.sessionDao().getAllSessionsOnce()
-                )
+            val events: List<SnoreEvent>
+            val logs: List<ErrorLog>
+            val sessions: List<MonitoringSession>
+            val nearMisses: List<NearMiss>
+            try {
+                events = staged.snoreDao().getAllEvents().first()
+                logs = staged.errorLogDao().getAllLogs().first()
+                sessions = staged.sessionDao().getAllSessionsOnce()
+                nearMisses = staged.nearMissDao().getAllOnce()
             } finally {
                 staged.close()
             }
@@ -269,18 +283,20 @@ object BackupManager {
 
             // Paths in the file come from another install, or from anywhere if it was tampered with,
             // so the only ones kept are those of clips that were just extracted.
-            val restoredEvents = events.map { event ->
-                val clip = event.audioFilePath?.let { File(stagingDir, File(it).name) }
-                event.copy(audioFilePath = clip?.takeIf { it.isFile }?.absolutePath)
-            }
+            fun restoredPath(path: String?) =
+                path?.let { File(stagingDir, File(it).name) }?.takeIf { it.isFile }?.absolutePath
+            val restoredEvents = events.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
+            val restoredNearMisses = nearMisses.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
 
             database.withTransaction {
                 database.snoreDao().deleteAllEvents()
                 database.errorLogDao().deleteAllLogs()
                 database.sessionDao().deleteSessionsExcept(null)
+                database.nearMissDao().deleteAll()
                 restoredEvents.forEach { database.snoreDao().insertEvent(it) }
                 logs.forEach { database.errorLogDao().insertLog(it) }
                 sessions.forEach { database.sessionDao().insertSession(it) }
+                restoredNearMisses.forEach { database.nearMissDao().insert(it) }
             }
             committed = true
 
@@ -389,6 +405,7 @@ object BackupManager {
         FLOAT_SETTINGS.forEach { key -> (saved[key] as? Float)?.let { json.put(key, it.toString().toDouble()) } }
         INT_SETTINGS.keys.forEach { key -> (saved[key] as? Int)?.let { json.put(key, it) } }
         ENUM_SETTINGS.keys.forEach { key -> (saved[key] as? String)?.let { json.put(key, it) } }
+        (saved[SHORTCUT_SETTING] as? String)?.let { json.put(SHORTCUT_SETTING, it) }
         (saved[DAYS_SETTING] as? Set<*>)?.let { days ->
             json.put(DAYS_SETTING, JSONArray(days.mapNotNull { it.toString().toIntOrNull() }.sorted()))
         }
@@ -414,6 +431,10 @@ object BackupManager {
         ENUM_SETTINGS.filterKeys(json::has).forEach { (key, names) ->
             settings[key] = (json.get(key) as? String)?.takeIf { it in names } ?: throw invalid
         }
+        if (json.has(SHORTCUT_SETTING)) {
+            settings[SHORTCUT_SETTING] = (json.get(SHORTCUT_SETTING) as? String)
+                ?.takeIf { KeyChord.parse(it)?.isAllowedForMonitoring == true } ?: throw invalid
+        }
         if (json.has(DAYS_SETTING)) {
             val days = json.get(DAYS_SETTING) as? JSONArray ?: throw invalid
             settings[DAYS_SETTING] = (0 until days.length()).map { index ->
@@ -427,7 +448,8 @@ object BackupManager {
     @SuppressLint("ApplySharedPref") // already off the main thread; must be on disk before reporting success
     private fun applySettings(prefs: SharedPreferences, settings: Map<String, Any>) {
         val editor = prefs.edit()
-        (BOOLEAN_SETTINGS + FLOAT_SETTINGS + INT_SETTINGS.keys + ENUM_SETTINGS.keys + DAYS_SETTING).forEach { editor.remove(it) }
+        (BOOLEAN_SETTINGS + FLOAT_SETTINGS + INT_SETTINGS.keys + ENUM_SETTINGS.keys + DAYS_SETTING + SHORTCUT_SETTING)
+            .forEach { editor.remove(it) }
         settings.forEach { (key, value) ->
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)

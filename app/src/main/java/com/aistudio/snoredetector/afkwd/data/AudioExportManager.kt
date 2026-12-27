@@ -92,7 +92,7 @@ object AudioExportManager {
         csvBuilder.append(
             "Night,Start,End,Sessions,Monitored_Minutes,Snore_Events,Snore_Minutes,Snore_Index_Min_Per_Hour," +
                 "Episodes_Per_Hour,Longest_Episode_Seconds,Avg_Peak_dB,Max_Peak_dB,Background_dB," +
-                "Above_Background_dB,Score,Status,App_Version,Detection_Settings\n"
+                "Above_Background_dB,Score,Status,App_Version,Detection_Settings,Tags\n"
         )
         fun decimal(value: Double?) = value?.let { String.format(Locale.US, "%.2f", it) } ?: ""
 
@@ -117,7 +117,8 @@ object AudioExportManager {
                     b?.score ?: "",
                     n.status.name,
                     n.appVersion ?: "",
-                    "\"${n.detectionSettings ?: ""}\""
+                    "\"${n.detectionSettings ?: ""}\"",
+                    "\"${n.tags.sorted().joinToString("; ").replace("\"", "\"\"")}\""
                 ).joinToString(",")
             ).append('\n')
         }
