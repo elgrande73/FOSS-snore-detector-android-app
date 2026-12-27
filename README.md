@@ -36,6 +36,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Nightly Score & Trends**
   A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. It summarises recorded sound and is not a medical diagnosis.
 
+* **Full-Session Recording (Optional)**
+  Off by default. Save the complete audio of a session (about 115 MB per hour) to analyse it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
+
 * **Data Export & Sovereignty**
   Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation.
 

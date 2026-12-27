@@ -427,6 +427,7 @@ graph TD
 | **Snore Incidents (Metrics)**| SQLite (`snore_events` table) | **Persistent**: Retained until user deletes manually or clears app data. | **Only via User-Initiated SAF Export** |
 | **Audio Incident Clips (.wav)**| App Internal Storage (`filesDir/snore_recordings/`)| **Persistent**: Retained until user deletes records or toggles saving off. | **Only via User-Initiated SAF / Share Intent** |
 | **Monitoring Sessions** | SQLite (`monitoring_sessions` table) | **Persistent**: Cleared with the snoring history. Deleting an event recalculates its session. Sessions rebuilt from pre-v3 events have no monitored time and therefore no score. | **Only via User-Initiated SAF Export** |
+| **Full-Session Recordings (.wav, opt-in)**| App Internal Storage (`noBackupFilesDir/session_recordings/`, excluded from backups)| **Bounded**: Last 3 kept, oldest deleted when a new recording starts; written by `SessionRecorder` on its own thread, stops below 500 MB free. | **Only via User-Initiated SAF Export** |
 | **System Error Logs** | SQLite (`system_error_logs` table) | **Persistent**: Anonymized local logs for on-device diagnostics. | **Only via User-Initiated Share/Export** |
 | **DSP Preferences** | `SharedPreferences` | **Persistent**: Maintained across app updates. | **Never** |
 

@@ -128,6 +128,7 @@ import com.aistudio.snoredetector.afkwd.ui.MonitoringReliabilityBanner
 import com.aistudio.snoredetector.afkwd.ui.MonitoringReliabilityCard
 import com.aistudio.snoredetector.afkwd.ui.rememberMonitoringReliabilityState
 import com.aistudio.snoredetector.afkwd.ui.ScheduleSettingsCard
+import com.aistudio.snoredetector.afkwd.ui.SessionRecordingCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -3148,6 +3149,11 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                         )
                     }
                 }
+            }
+
+            // Opt-in recording of the complete session
+            item(key = "settings_session_recording") {
+                SessionRecordingCard(viewModel)
             }
 
             // Real-Time Snoring Event Notifications toggle (for smartwatches / Gadgetbridge / companion devices)

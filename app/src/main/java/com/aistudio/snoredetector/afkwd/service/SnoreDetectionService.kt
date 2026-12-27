@@ -26,11 +26,13 @@ import com.aistudio.snoredetector.afkwd.MainActivity
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.MediaPlaybackDetector
+import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
 import com.aistudio.snoredetector.afkwd.data.SessionTracker
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
@@ -81,11 +83,14 @@ class SnoreDetectionService : Service() {
     // Service parameters
     private var isSaveClipsEnabled: Boolean = true
     private var isNotifyOnSnoreEnabled: Boolean = false
+    private var isFullSessionRecordingEnabled: Boolean = false
     private var selectedAudioInputId: Int = -1
     private var selectedAudioInputName: String = ""
     private var currentConfig = DetectionConfig()
     private var startTimeMillis: Long = 0L
     private var watchdogJob: Job? = null
+    @Volatile private var sessionRecorder: SessionRecorder? = null
+    @Volatile private var recorderPausedAtMillis: Long = 0L
     @Volatile private var stopPlan: StopPlan? = null
 
     // The stored session spans capture restarts, so it belongs to the service, not the read loop
@@ -274,6 +279,7 @@ class SnoreDetectionService : Service() {
         intent?.let {
             isSaveClipsEnabled = it.getBooleanExtra("saveAudioClips", true)
             isNotifyOnSnoreEnabled = it.getBooleanExtra("notifyOnSnore", false)
+            isFullSessionRecordingEnabled = it.getBooleanExtra("recordFullSession", false)
             selectedAudioInputId = it.getIntExtra("audioInputId", -1)
             selectedAudioInputName = it.getStringExtra("audioInputName") ?: ""
             
@@ -766,6 +772,27 @@ class SnoreDetectionService : Service() {
             var lastSessionCheckpointMillis = System.currentTimeMillis()
             var yieldedToMedia = false
 
+            // One file per microphone. A Bluetooth pass that only made room for media continues the same
+            // file: otherwise every podcast would push an older night out of the kept recordings.
+            val continuedRecorder = sessionRecorder.takeIf { resumingAfterMediaStandby }
+            continuedRecorder?.skip(System.currentTimeMillis() - recorderPausedAtMillis)
+            val recorder = continuedRecorder ?: if (isFullSessionRecordingEnabled) {
+                SessionRecorder(
+                    directory = SessionRecordingStore.directory(applicationContext),
+                    sampleRate = sampleRate,
+                    onFailure = { message, cause ->
+                        ErrorLogger.log(
+                            context = applicationContext,
+                            errorType = "SESSION_RECORDING_ERROR",
+                            message = message,
+                            throwable = cause,
+                            component = "SessionRecorder"
+                        )
+                    }
+                ).also { it.start() }
+            } else null
+            sessionRecorder = recorder
+
             try {
                 ensureSessionStarted()
 
@@ -821,6 +848,7 @@ class SnoreDetectionService : Service() {
                     }
 
                     val frameSamples = audioBuffer.copyOf(readResult)
+                    recorder?.write(frameSamples)
                     
                     // Run signal processing algorithms
                     val result = snoreAnalyzer.analyze(frameSamples, currentConfig)
@@ -1013,6 +1041,9 @@ class SnoreDetectionService : Service() {
                         }
                 }
             } finally {
+                // First: the suspending database insert below throws once this job is cancelled
+                if (yieldedToMedia) recorderPausedAtMillis = System.currentTimeMillis() else recorder?.close()
+
                 if (isSnoringActive && snoreBlocksCount > 0) {
                     val durationSec = (snoreLastDetectedTime - snoreStartTime) / 1000.0
                     if (durationSec >= currentConfig.minDurationSeconds) {
@@ -1202,6 +1233,9 @@ class SnoreDetectionService : Service() {
         audioRecord = null
         recordingJob?.cancel()
         recordingJob = null
+        // A pass waiting for media to end has no read loop that could close it
+        sessionRecorder?.close()
+        sessionRecorder = null
     }
 
     private fun stopAudioCapture() {
