@@ -18,6 +18,11 @@ fun formatDuration(seconds: Double): String {
     }
 }
 
+/** For longer texts: no line ends in the middle of "4 h 31 min". */
+fun String.withWholeDurations(): String = replace(SPACE_IN_DURATION, "\u00A0")
+
+private val SPACE_IN_DURATION = Regex("(?<=\\d) (?=(?:h|min|s)\\b)|(?<=\\d h|\\d min) (?=\\d)")
+
 /**
  * How long a night was, and how much of it was snoring and how much was not. Rounded in such a way that
  * they also add up as they are shown.

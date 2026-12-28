@@ -119,7 +119,7 @@ class HistoryScreenTest {
             node.children.forEach(::add)
         }
         add(compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode())
-    }
+    }.replace('\u00A0', ' ')
 
     private fun night(index: Int) = "night_${nights[index].sessions.first().startMillis}"
     private fun toggle(index: Int) = "toggle_night_${nights[index].sessions.first().startMillis}"

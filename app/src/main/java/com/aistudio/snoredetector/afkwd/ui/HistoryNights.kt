@@ -139,7 +139,7 @@ fun nightLines(context: Context, resources: Resources, night: HistoryNight, inte
             else -> resources.getString(R.string.snoring_and_without, durations.snoring, durations.quiet)
         },
         if (events.isEmpty()) null else episodesAndScore(resources, night, intensities)
-    )
+    ).map { it.withWholeDurations() }
 }
 
 /** For example "8 episodes, 2 strong, snore score 13". */

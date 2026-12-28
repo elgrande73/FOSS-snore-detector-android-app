@@ -9,6 +9,7 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.ui.formatDuration
+import com.aistudio.snoredetector.afkwd.ui.withWholeDurations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
@@ -333,6 +334,7 @@ class SessionRecorderTest {
     fun durationsSizesAndNamesAreReadable() {
         assertEquals("42 min", formatDuration(42 * 60.0))
         assertEquals("Seconds only matter for short times", listOf("59 s", "4 min 10 s", "53 min", "1 h"), listOf(59.0, 250.0, 3173.0, 3590.0).map(::formatDuration))
+        assertEquals("No line ends in them", "8:15 PM to 9:05 PM, 4_h_31_min and 8_min_2_s of 12 nights", "8:15 PM to 9:05 PM, 4 h 31 min and 8 min 2 s of 12 nights".withWholeDurations().replace('\u00A0', '_'))
         assertEquals("120 MB", SessionRecordingStore.formatSize(8 * SessionRecordingStore.BYTES_PER_HOUR))
         assertEquals("1.4 GB", SessionRecordingStore.formatSize(1_382_400_000))
         val parts = listOf(SoundPart(File("0.aac"), 0L, 3_600_000L), SoundPart(File("3600000.aac"), 3_600_000L, 7_200_000L))
