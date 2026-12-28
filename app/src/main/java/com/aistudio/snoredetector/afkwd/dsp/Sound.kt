@@ -1,6 +1,6 @@
 package com.aistudio.snoredetector.afkwd.dsp
 
-/** The three criteria a sound has to meet to count as a snore. A higher value is always stricter. */
+/** The three criteria a sound has to meet to count as a snore, and what makes an episode of snores. A higher minimum is always stricter. */
 data class DetectionConfig(
     /** How far the loudest moment has to rise above the room's background, in dB. */
     val minLoudness: Float = 7f,
@@ -8,6 +8,8 @@ data class DetectionConfig(
     val minLikeness: Float = 55f,
     /** How many similar sounds have to come in a row, this one included. At 1, single sounds count. See [SeriesCounter]. */
     val minSeries: Int = 3,
+    /** An episode is over when no snore came for this many seconds. */
+    val maxBreak: Int = 30,
     /** Suspends detection while this phone plays media. */
     val ignoreDuringMediaPlayback: Boolean = true
 )

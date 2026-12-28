@@ -24,12 +24,13 @@ class SnoreMonitorTest {
         val sounds = ArrayList<Sound>()
         val snoringSeconds = ArrayList<Double>()
 
-        fun play(samples: ShortArray) = apply {
+        fun play(samples: ShortArray, from: Long = 0) = apply {
+            val offset = from
             val buffer = ShortArray(1024)
             for (from in 0..samples.size - 1024 step 1024) {
                 samples.copyInto(buffer, 0, from, from + 1024)
                 val second = from / 16000.0
-                monitor.process(buffer, 1024, (from + 1024) / 16L)
+                monitor.process(buffer, 1024, offset + (from + 1024) / 16L)
                 if (monitor.reading.isSnoring) snoringSeconds += second
                 sounds += monitor.takeSounds()
                 monitor.takeEpisodes().forEach { updates += it; updateTimes += second }
@@ -56,6 +57,23 @@ class SnoreMonitorTest {
         assertTrue(first.snores.size >= 14)
         assertEquals(134_000.0, second.startMillis.toDouble(), 300.0)
         assertEquals(2, night.finish().episodes.size)
+    }
+
+    /** Whoever changes in the middle of an episode when it is over must not lose a snore or get one twice. */
+    @Test
+    fun theEndOfAnEpisodeCanChangeWhileMonitoring() {
+        val samples = TestSounds(320.0).snoring(10.0, 60.0).snoring(80.0, 130.0).snoring(175.0, 225.0).samples()
+        val changed = 1720 * 1024 // after 110 seconds, in the second part
+        val expected = night().play(samples).finish().sounds.filter { it.isSnore }.map { it.startMillis }
+        for ((before, after) in listOf(30 to 10, 10 to 60, 60 to 10, 20 to 60)) {
+            val monitor = SnoreMonitor(DetectionConfig(maxBreak = before))
+            val night = Night(monitor).play(samples.copyOfRange(0, changed))
+            monitor.config = DetectionConfig(maxBreak = after)
+            night.play(samples.copyOfRange(changed, samples.size), from = changed / 16L).finish()
+            val absorbed = night.updates.flatMap { it.absorbed }
+            val snores = night.updates.filter { it.number !in absorbed }.groupBy { it.number }.values.flatMap { it.last().episode.snores }.map { it.startMillis }
+            assertEquals("$before to $after", expected, snores.sorted())
+        }
     }
 
     @Test

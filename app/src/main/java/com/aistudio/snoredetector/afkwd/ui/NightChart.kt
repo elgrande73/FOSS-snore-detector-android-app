@@ -218,22 +218,7 @@ fun NightChart(view: NightChartState, sounds: List<TracePoint>, state: String, m
             Canvas(Modifier.matchParentSize().graphicsLayer()) {
                 val scale = TimeScale(window, 0f, size.width)
                 val section = view.section
-                if (section.endMillis >= window.first && section.startMillis <= window.last) {
-                    // Most episodes are thinner than a line
-                    val from = scale.x(section.startMillis)
-                    val until = scale.x(section.endMillis)
-                    val widening = ((MIN_FRAME.toPx() - (until - from)) / 2).coerceAtLeast(0f)
-                    // Open where the section goes on outside of the chart
-                    val edge = LINE_WIDTH.toPx() / 2
-                    val left = if (from < 0) -MIN_FRAME.toPx() else maxOf(from - widening, edge)
-                    val right = if (until > size.width) size.width + MIN_FRAME.toPx() else minOf(until + widening, size.width - edge)
-                    clipRect {
-                        val corner = Offset(left, edge)
-                        val frame = Size(right - left, size.height - 2 * edge)
-                        drawRoundRect(colors.primary.copy(alpha = if (isFocused) 0.35f else 0.12f), corner, frame, CornerRadius(4.dp.toPx()))
-                        drawRoundRect(colors.primary, corner, frame, CornerRadius(4.dp.toPx()), style = Stroke(LINE_WIDTH.toPx()))
-                    }
-                }
+                drawFrame(colors.primary, scale.x(section.startMillis), scale.x(section.endMillis), fill = if (isFocused) 0.35f else 0.12f)
                 val at = view.place
                 if (view.canPlay(section) && at in window) {
                     val foot = Offset(scale.x(at), size.height - STRIP_HEIGHT.toPx() / 2)
@@ -287,5 +272,27 @@ fun NightLegend(night: HistoryNight, modifier: Modifier = Modifier) {
             NightSwatch(color)
             Text(stringResource(color.label), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/**
+ * Around what is selected. Open where that goes on outside of the chart.
+ *
+ * @param from where it begins, @param until where it ends, both in pixels and maybe outside
+ * @param left where the chart begins
+ * @param fill how visible its background is, from 0 to 1
+ */
+fun DrawScope.drawFrame(color: Color, from: Float, until: Float, left: Float = 0f, fill: Float = 0f) {
+    if (until < left || from > size.width) return
+    // Most episodes are thinner than a line
+    val widening = ((MIN_FRAME.toPx() - (until - from)) / 2).coerceAtLeast(0f)
+    val edge = LINE_WIDTH.toPx() / 2
+    val start = if (from < left) left - MIN_FRAME.toPx() else maxOf(from - widening, left + edge)
+    val end = if (until > size.width) size.width + MIN_FRAME.toPx() else minOf(until + widening, size.width - edge)
+    clipRect(left = left) {
+        val corner = Offset(start, edge)
+        val frame = Size(end - start, size.height - 2 * edge)
+        if (fill > 0) drawRoundRect(color.copy(alpha = fill), corner, frame, CornerRadius(4.dp.toPx()))
+        drawRoundRect(color, corner, frame, CornerRadius(4.dp.toPx()), style = Stroke(LINE_WIDTH.toPx()))
     }
 }

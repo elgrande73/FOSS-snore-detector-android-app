@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 
 /** @param text paragraphs. A line that starts with "- " becomes a bullet, and "Word: " at the start of one is set in bold. */
-class GuideSection(@param:StringRes val title: Int, @param:StringRes val text: Int)
+class GuideSection(@param:StringRes val title: Int, @param:StringRes val text: Int, val picture: (@Composable () -> Unit)? = null)
 
 @Composable
 fun GuideTab() {
@@ -52,7 +52,10 @@ fun GuideTab() {
                 isExpanded = isExpanded,
                 onToggle = { isExpanded = !isExpanded },
                 testTag = "guide_section_$index",
-                details = { GuideText(stringResource(section.text)) }
+                details = {
+                    GuideText(stringResource(section.text))
+                    section.picture?.invoke()
+                }
             ) { SettingTitle(stringResource(section.title)) }
         }
     }
@@ -77,7 +80,7 @@ private fun GuideText(text: String) {
 
 val GUIDE = listOf(
     GuideSection(R.string.guide_first_steps, R.string.guide_first_steps_text),
-    GuideSection(R.string.guide_recognition, R.string.guide_recognition_text),
+    GuideSection(R.string.guide_recognition, R.string.guide_recognition_text) { EpisodePicture() },
     GuideSection(R.string.guide_decibels, R.string.guide_decibels_text),
     GuideSection(R.string.guide_results, R.string.guide_results_text),
     GuideSection(R.string.guide_recordings, R.string.guide_recordings_text),

@@ -92,6 +92,7 @@ object BackupManager {
     private val FLOAT_SETTINGS = listOf(DetectionSettings.MIN_LOUDNESS, DetectionSettings.MIN_LIKENESS)
     private val INT_SETTINGS = mapOf(
         DetectionSettings.MIN_SERIES to DetectionSettings.SERIES_RANGE,
+        DetectionSettings.MAX_BREAK to DetectionSettings.BREAKS.first()..DetectionSettings.BREAKS.last(),
         RecordingSettings.SECONDS to RecordingSettings.SECONDS_RANGE,
         ScheduleSettings.KEY_START_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_MINUTE to (0 until 24 * 60),

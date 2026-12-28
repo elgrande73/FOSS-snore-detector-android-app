@@ -73,6 +73,7 @@ fun DetectionConfig.toSnapshot(): String = listOf(
     "minLoudness=$minLoudness",
     "minLikeness=$minLikeness",
     "minSeries=$minSeries",
+    "maxBreak=$maxBreak",
     "ignoreMedia=$ignoreDuringMediaPlayback"
 ).joinToString(";")
 
@@ -84,6 +85,8 @@ fun parseDetectionSnapshot(text: String?): DetectionConfig? {
         minLikeness = values["minLikeness"]?.toFloatOrNull() ?: return null,
         // Betas 5 to 8 didn't count the sound itself
         minSeries = values["minSeries"]?.toIntOrNull() ?: values["minRepeats"]?.toIntOrNull()?.plus(1) ?: return null,
+        // Up to beta 19 it was always the same
+        maxBreak = values["maxBreak"]?.toIntOrNull() ?: 30,
         ignoreDuringMediaPlayback = values["ignoreMedia"].toBoolean()
     )
 }

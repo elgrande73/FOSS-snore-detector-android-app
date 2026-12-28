@@ -6,20 +6,25 @@ import androidx.annotation.StringRes
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SoundSplitter
+import kotlin.math.abs
 
 /**
- * Stores the three detection criteria and hands them to the monitoring service. The same values
+ * Stores the three detection criteria and what ends an episode, and hands them to the monitoring service. The same values
  * apply to every microphone, because the criteria compare sounds with the room and with each other.
  */
 object DetectionSettings {
     const val MIN_LOUDNESS = "minLoudness"
     const val MIN_LIKENESS = "minLikeness"
     const val MIN_SERIES = "minSeries"
+    const val MAX_BREAK = "maxBreak"
     const val IGNORE_MEDIA = "ignoreDuringMediaPlayback"
 
     val LOUDNESS_RANGE = SoundSplitter.START_DB..24f
     val LIKENESS_RANGE = 20f..90f
     val SERIES_RANGE = 1..6
+
+    /** For [DetectionConfig.maxBreak]. Below ten seconds, two slow breaths would be two episodes. */
+    val BREAKS = listOf(10, 20, 30, 60)
 
     val DEFAULTS = DetectionConfig()
 
@@ -27,6 +32,7 @@ object DetectionSettings {
         minLoudness = prefs.getFloat(MIN_LOUDNESS, DEFAULTS.minLoudness).coerceIn(LOUDNESS_RANGE),
         minLikeness = prefs.getFloat(MIN_LIKENESS, DEFAULTS.minLikeness).coerceIn(LIKENESS_RANGE),
         minSeries = prefs.getInt(MIN_SERIES, DEFAULTS.minSeries).coerceIn(SERIES_RANGE),
+        maxBreak = prefs.getInt(MAX_BREAK, DEFAULTS.maxBreak).let { saved -> BREAKS.minBy { abs(it - saved) } },
         ignoreDuringMediaPlayback = prefs.getBoolean(IGNORE_MEDIA, DEFAULTS.ignoreDuringMediaPlayback)
     )
 
@@ -34,6 +40,7 @@ object DetectionSettings {
         .putFloat(MIN_LOUDNESS, config.minLoudness)
         .putFloat(MIN_LIKENESS, config.minLikeness)
         .putInt(MIN_SERIES, config.minSeries)
+        .putInt(MAX_BREAK, config.maxBreak)
         .putBoolean(IGNORE_MEDIA, config.ignoreDuringMediaPlayback)
         .apply()
 
@@ -41,12 +48,14 @@ object DetectionSettings {
         .putExtra(MIN_LOUDNESS, config.minLoudness)
         .putExtra(MIN_LIKENESS, config.minLikeness)
         .putExtra(MIN_SERIES, config.minSeries)
+        .putExtra(MAX_BREAK, config.maxBreak)
         .putExtra(IGNORE_MEDIA, config.ignoreDuringMediaPlayback)
 
     fun readFrom(intent: Intent) = DetectionConfig(
         minLoudness = intent.getFloatExtra(MIN_LOUDNESS, DEFAULTS.minLoudness),
         minLikeness = intent.getFloatExtra(MIN_LIKENESS, DEFAULTS.minLikeness),
         minSeries = intent.getIntExtra(MIN_SERIES, DEFAULTS.minSeries),
+        maxBreak = intent.getIntExtra(MAX_BREAK, DEFAULTS.maxBreak),
         ignoreDuringMediaPlayback = intent.getBooleanExtra(IGNORE_MEDIA, DEFAULTS.ignoreDuringMediaPlayback)
     )
 
@@ -79,6 +88,7 @@ enum class DetectionPreset(
     BALANCED(R.string.balanced, R.string.balanced_text, DetectionSettings.DEFAULTS.minLoudness, DetectionSettings.DEFAULTS.minLikeness, DetectionSettings.DEFAULTS.minSeries),
     LOUD_ONLY(R.string.loud_only, R.string.loud_only_text, 12f, 60f, 4);
 
+    /** When an episode is over is another matter, and stays as it is. */
     fun applyTo(config: DetectionConfig) =
         config.copy(minLoudness = minLoudness, minLikeness = minLikeness, minSeries = minSeries)
 

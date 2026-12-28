@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -51,6 +53,30 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
             config = config,
             onChange = onChange
         )
+    }
+    item(key = "episode_end") {
+        SettingCard("episode_end") {
+            SettingTitle(stringResource(R.string.episode_end))
+            SettingText(stringResource(R.string.episode_end_text))
+            BreakChips(config, onChange, hasTitle = false)
+        }
+    }
+}
+
+/** After how many seconds without a snore an episode is over. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BreakChips(config: DetectionConfig, onChange: (DetectionConfig) -> Unit, hasTitle: Boolean = true) {
+    Column {
+        if (hasTitle) Text(stringResource(R.string.episode_over_after), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (seconds in DetectionSettings.BREAKS) FilterChip(
+                selected = seconds == config.maxBreak,
+                onClick = { onChange(config.copy(maxBreak = seconds)) },
+                label = { Text(stringResource(R.string.seconds, seconds)) },
+                modifier = Modifier.testTag("break_$seconds")
+            )
+        }
     }
 }
 

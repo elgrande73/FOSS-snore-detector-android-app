@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.HeardEpisode
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -67,8 +68,9 @@ class ChartData(
     val gaps: List<LongRange> = emptyList(),
     /** Where [config] did not apply all the time: the settings in use, and when. */
     val settings: List<Pair<LongRange, DetectionConfig>> = emptyList(),
-    /** Every episode from its first to its last snore. */
-    val episodes: List<LongRange> = emptyList()
+    val episodes: List<HeardEpisode> = emptyList(),
+    /** The one that the selected sound is in. */
+    val episode: HeardEpisode? = null
 )
 
 private fun TracePoint.value(criterion: Criterion): Float = when (criterion) {
@@ -143,10 +145,20 @@ fun CriterionPanel(
                 drawAxis(axis, scale, colors.outlineVariant)
                 clipRect(left = scale.left - OTHER_DOT.toPx(), right = size.width + OTHER_DOT.toPx()) {
                     for (gap in data.gaps) hatch(colors.outline.copy(alpha = 0.5f), scale.x(gap.first).coerceAtLeast(scale.left), scale.x(gap.last).coerceAtMost(scale.right), size.height)
-                    for (episode in data.episodes) {
-                        val from = scale.x(episode.first).coerceAtLeast(scale.left)
-                        val to = scale.x(episode.last).coerceAtMost(scale.right)
-                        if (to > from) drawRect(colors.error.copy(alpha = 0.12f), Offset(from, 0f), Size(to - from, size.height))
+                    fun fill(range: LongRange, alpha: Float) {
+                        val from = scale.x(range.first).coerceAtLeast(scale.left)
+                        val to = scale.x(range.last).coerceAtMost(scale.right)
+                        if (to > from) drawRect(colors.error.copy(alpha = alpha), Offset(from, 0f), Size(to - from, size.height))
+                    }
+                    for (episode in data.episodes) if (episode.range.last >= data.window.first && episode.range.first <= data.window.last) {
+                        // Lighter in its breaks
+                        var at = episode.range.first
+                        for (rest in episode.breaks) {
+                            fill(at..rest.first, 0.14f)
+                            fill(rest, 0.05f)
+                            at = rest.last
+                        }
+                        fill(at..episode.range.last, 0.14f)
                     }
                     val (snores, others) = data.visible().partition { it.isSnore }
                     fun dots(sounds: List<TracePoint>, color: Color, diameter: Dp) {
@@ -175,8 +187,10 @@ fun CriterionPanel(
             }
             // On its own, so that the dots don't have to be drawn again for every step of the line
             if (line != null) Canvas(Modifier.matchParentSize().graphicsLayer()) {
+                val scale = TimeScale(data.window, axis.width.toFloat(), size.width)
+                data.episode?.let { drawFrame(colors.primary, scale.x(it.range.first), scale.x(it.range.last), left = axis.width.toFloat()) }
                 val at = line.place?.takeIf { it in data.window } ?: return@Canvas
-                val x = TimeScale(data.window, axis.width.toFloat(), size.width).x(at)
+                val x = scale.x(at)
                 drawLine(colors.primary, Offset(x, 0f), Offset(x, size.height), LINE_WIDTH.toPx())
             }
         }

@@ -87,27 +87,29 @@ fun SelectionBox(
     }
     Surface(Modifier.fillMaxWidth().testTag("selected_$kind"), shape = RoundedCornerShape(16.dp), color = colors.surface) {
         Column(Modifier.padding(4.dp)) {
-            // The buttons must not move from one to the next. So they are at the top, and the text has as much room as it
+            // The buttons must not move from one to the next. So they are at the top, and the texts have as much room as they
             // ever needed: at the end of a page, everything moves down when something gets lower
-            Row(Modifier.heightIn(min = height).onSizeChanged { height = maxOf(height, with(density) { it.height.toDp() }) }.padding(top = 4.dp)) {
-                FilledIconButton(onClick = selection::playOrPause, enabled = isPlaying || canPlay, modifier = Modifier.testTag("play_night_button")) {
-                    Icon(if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow, contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play))
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp, end = 8.dp, top = 4.dp)
-                        .semantics(mergeDescendants = true) {}
-                ) {
-                    if (title != null) Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.testTag("${kind}_title"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (color != null) NightSwatch(color, Modifier.padding(top = 4.dp))
-                        Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = if (isProblem) colors.error else colors.onSurfaceVariant, modifier = Modifier.testTag("${kind}_text"))
+            Column(Modifier.heightIn(min = height).onSizeChanged { height = maxOf(height, with(density) { it.height.toDp() }) }) {
+                Row(Modifier.heightIn(min = TWO_LINES).padding(top = 4.dp)) {
+                    FilledIconButton(onClick = selection::playOrPause, enabled = isPlaying || canPlay, modifier = Modifier.testTag("play_night_button")) {
+                        Icon(if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow, contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play))
                     }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp, end = 8.dp, top = 4.dp)
+                            .semantics(mergeDescendants = true) {}
+                    ) {
+                        if (title != null) Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.testTag("${kind}_title"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (color != null) NightSwatch(color, Modifier.padding(top = 4.dp))
+                            Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = if (isProblem) colors.error else colors.onSurfaceVariant, modifier = Modifier.testTag("${kind}_text"))
+                        }
+                    }
+                    if (!isNarrow) arrowButtons()
                 }
-                if (!isNarrow) arrowButtons()
+                if (note != null) SettingText(note, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
-            if (note != null) SettingText(note, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow {
                 if (isNarrow) arrowButtons()
                 actions()

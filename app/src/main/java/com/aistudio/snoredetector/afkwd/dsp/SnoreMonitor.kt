@@ -156,7 +156,7 @@ class SnoreMonitor(
     private fun judge(): List<Sound> {
         val snores = ArrayList<Sound>()
         val config = judgedBy
-        for (found in sounds.findEpisodes(isLikeSnore = { it.isSnore || it.isLikeSnore(config) }, isRepeated = { it.isSnore || it.series >= config.minSeries })) {
+        for (found in sounds.findEpisodes(config.maxBreak, isLikeSnore = { it.isSnore || it.isLikeSnore(config) }, isRepeated = { it.isSnore || it.series >= config.minSeries })) {
             for (sound in found) if (!sound.isSnore) {
                 sound.isSnore = true
                 snores += sound
@@ -219,15 +219,15 @@ class SnoreMonitor(
     /** Whether no snore can belong to it any more. */
     private fun isOver(episode: OpenEpisode): Boolean {
         val passed = now - episode.endMillis
-        // Until then, a sound that began in the pause can be going on
-        if (passed < PAUSE_SECONDS * 1000L + SoundSplitter.LONGEST_MILLIS) return false
+        // Until then, a sound that began in the break can be going on
+        if (passed < config.maxBreak * 1000L + SoundSplitter.LONGEST_MILLIS) return false
         if (passed > DECIDED_SECONDS * 1000L) return true
-        // Sounds like a snore that began in the pause can still turn out to be snoring, with those that follow them
+        // Sounds like a snore that began in the break can still turn out to be snoring, with those that follow them
         var before: Sound? = null
         for (sound in sounds) {
             if (sound.startMillis <= episode.endMillis || !sound.isLikeSnore(config)) continue
             val isNext = before != null && sound.startMillis - before.startMillis <= BREATH_SECONDS * 1000L
-            if (!isNext && sound.startMillis - episode.endMillis >= PAUSE_SECONDS * 1000L) break
+            if (!isNext && sound.startMillis - episode.endMillis >= config.maxBreak * 1000L) break
             if (!SeriesCounter.isSettled(sound, now)) return false
             before = sound
         }

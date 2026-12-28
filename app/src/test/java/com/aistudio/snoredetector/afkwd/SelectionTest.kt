@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
@@ -97,6 +98,8 @@ class SelectionTest {
 
     private fun tap(tag: String) {
         if (!exists(tag)) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag(tag))
+        // It can be there but behind the bar at the bottom. What is above the list can't scroll
+        runCatching { compose.onNodeWithTag(tag).performScrollTo() }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
     }

@@ -54,7 +54,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
-import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
@@ -352,7 +351,7 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         NightFigures(night)
         val trace = loadTrace(viewModel, night.sessions)
         // Whoever got no sound from the microphone can't know whether there was snoring
-        if (night.events.isNotEmpty()) SettingText(episodeCounts(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
+        if (night.events.isNotEmpty()) SettingText(snoringInWords(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
         else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
         LongGaps(night)
         NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids ->
@@ -416,9 +415,3 @@ private fun NoSnoring(night: HistoryNight, trace: NightTrace?, viewModel: SnoreV
     }
     SettingText(texts.map { stringResource(it) }.joinToString(" "), Modifier.testTag("no_snoring_text"))
 }
-
-/** For example "2 very strong", for the grades that are worth a look. */
-fun strongCounts(resources: Resources, grades: List<IntensityGrade>): List<String> =
-    listOf(IntensityGrade.VERY_STRONG to R.string.very_strong_count, IntensityGrade.STRONG to R.string.strong_count).mapNotNull { (grade, text) ->
-        grades.count { it == grade }.takeIf { it > 0 }?.let { resources.getString(text, it) }
-    }

@@ -18,15 +18,8 @@ interface HeardSound {
     fun isLikeSnore(config: DetectionConfig) = loudness >= config.minLoudness && likeness >= config.minLikeness
 }
 
-/** Two slow breaths, or one that made no sound in between. */
+/** Two slow breaths, or one that made no sound in between. Without a snore for longer, there is a break. */
 const val BREATH_SECONDS = 10
-
-/**
- * An episode is over when no snore came for this long. Breathing pauses last 24 seconds on average, and
- * snoring that they interrupt is still one episode. With less than half a minute the number of episodes
- * grows quickly, with more it hardly changes. See ARCHITECTURE.md.
- */
-const val PAUSE_SECONDS = 30
 
 /** How far back an episode can begin before there are enough similar sounds. In real nights it was never more than a minute. */
 const val LOOK_BACK_SECONDS = 80
@@ -41,10 +34,15 @@ const val DECIDED_SECONDS = 180
  * @receiver sounds in the order in which they began
  */
 fun <T : HeardSound> List<T>.findEpisodes(config: DetectionConfig): List<List<T>> =
-    findEpisodes(isLikeSnore = { it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
+    findEpisodes(config.maxBreak, isLikeSnore = { it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
 
-/** @param isRepeated only asked for sounds that are like a snore */
-fun <T : HeardSound> List<T>.findEpisodes(isLikeSnore: (T) -> Boolean, isRepeated: (T) -> Boolean): List<List<T>> {
+/**
+ * @param maxBreak for how many seconds no snore can come before the episode is over. Breathing pauses last
+ *     24 seconds on average, and with 30 the snoring that they interrupt is still one episode. With less, the
+ *     number of episodes grows quickly, with more it hardly changes. See ARCHITECTURE.md.
+ * @param isRepeated only asked for sounds that are like a snore
+ */
+fun <T : HeardSound> List<T>.findEpisodes(maxBreak: Int, isLikeSnore: (T) -> Boolean, isRepeated: (T) -> Boolean): List<List<T>> {
     val sounds = filter(isLikeSnore)
     val episodes = ArrayList<MutableList<T>>()
     var end = 0 // behind the last snore of the last episode
@@ -59,7 +57,7 @@ fun <T : HeardSound> List<T>.findEpisodes(isLikeSnore: (T) -> Boolean, isRepeate
             // Then all of them are snores, also those before and after
             val start = (first..repeated).first { sounds[repeated].startMillis - sounds[it].startMillis <= LOOK_BACK_SECONDS * 1000L }
             val before = episodes.lastOrNull()
-            if (before != null && sounds[start].startMillis - before.last().endMillis < PAUSE_SECONDS * 1000L) before += sounds.subList(end, last + 1)
+            if (before != null && sounds[start].startMillis - before.last().endMillis < maxBreak * 1000L) before += sounds.subList(end, last + 1)
             else episodes += sounds.subList(start, last + 1).toMutableList()
             end = last + 1
         }
@@ -67,3 +65,7 @@ fun <T : HeardSound> List<T>.findEpisodes(isLikeSnore: (T) -> Boolean, isRepeate
     }
     return episodes
 }
+
+/** Where no snore came for a while although the episode of these snores went on. The sound alone can't tell why. */
+fun <T : HeardSound> List<T>.breaks(): List<LongRange> =
+    zipWithNext { before, after -> before.endMillis..after.startMillis }.filter { it.last - it.first >= BREATH_SECONDS * 1000L }

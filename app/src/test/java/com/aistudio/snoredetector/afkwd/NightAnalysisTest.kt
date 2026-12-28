@@ -197,17 +197,24 @@ class NightAnalysisTest {
         scenario.onActivity { model.movePlayLine(trace.points[episode - 4].startMillis - 250, night.sound) }
         compose.waitForIdle()
         compose.onNodeWithTag("delete_night_button").performScrollTo()
-        fun arrow() = compose.onNodeWithTag("next_sound_button").fetchSemanticsNode().positionInRoot.y
+        fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+        val results = ArrayList<Float>()
+        val isInEpisode = HashSet<Boolean>()
         press("next_sound_button")
         press("previous_sound_button")
         val lines = HashSet<Int>()
         val places = List(45) {
             press("next_sound_button")
             lines += text("sound_title").length / 20
-            arrow()
+            results += place("try_settings_result")
+            isInEpisode += "Episode " in textsIn("selected_sound")
+            place("next_sound_button")
         }
         assertTrue("Short and long texts", lines.size > 1)
         assertEquals(places.toString(), 1, places.distinct().size)
+        // What the box says about an episode comes and goes. Once there was room for it, nothing below it moves either
+        assertEquals(results.toString(), 1, results.dropWhile { it < results.max() }.distinct().size)
+        assertEquals(setOf(true, false), isInEpisode)
     }
 
     @Test
@@ -223,9 +230,36 @@ class NightAnalysisTest {
     }
 
     @Test
+    fun aSnoreSaysWhatItsEpisodeIsLike() {
+        val episode = night.entries.filterIsInstance<NightEntry.Snoring>()[1]
+        val snores = trace.points.filter { it.isSnore && it.startMillis in episode.event.timestamp - 100..episode.event.endMillis }
+        scenario.onActivity { model.movePlayLine(snores[1].startMillis - 250, night.sound) }
+        compose.waitForIdle()
+        assertTrue(textsIn("selected_sound"), "Episode " in textsIn("selected_sound") && ": ${snores.size} snores without a break. After it, no snore came for 30 s." in textsIn("selected_sound").replace('\u00a0', ' '))
+        screenshot("episode")
+        // The sounds outside of it have none
+        scenario.onActivity { model.movePlayLine(trace.points.last { it.startMillis < episode.startMillis - 30_000 }.startMillis - 250, night.sound) }
+        compose.waitForIdle()
+        assertFalse("Episode " in textsIn("selected_sound"))
+    }
+
+    @Test
+    fun theEndOfAnEpisodeCanBeTriedToo() {
+        press("break_60")
+        assertEquals("Nothing changes until somebody says so", 30, model.detection.value.maxBreak)
+        press("break_10")
+        screenshot("break")
+        press("use_tried_settings_button")
+        assertEquals(DetectionConfig(maxBreak = 10), model.detection.value)
+        press("preset_LOUD_ONLY")
+        press("use_tried_settings_button")
+        assertEquals("A preset has nothing to do with it", 10, model.detection.value.maxBreak)
+    }
+
+    @Test
     fun otherSettingsShowAtOnceWhatTheyWouldFind() {
         val recorded = text("try_settings_result")
-        assertTrue(recorded, recorded.startsWith("8 episodes\n"))
+        assertTrue(recorded, recorded.startsWith("8 min 32 s of snoring\n8 episodes\n"))
         compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
         // A sound that is too little like a snore
         val sound = trace.points.first { !it.isSnore && it.loudness >= 12f && it.likeness in 40f..54f && it.series >= 3 }

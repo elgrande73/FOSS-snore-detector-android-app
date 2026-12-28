@@ -83,7 +83,7 @@ class LanguageTest {
 
     @Test
     fun anAmericanPhoneShowsAmericanTimesAndNumbers() {
-        assertEquals("Thu, Nov 5, 2020\n11:00 PM – 6:00 AM, 7 h monitored\n10 min of snoring, 6 h 50 min without\n1 episode, snore score 2", describe())
+        assertEquals("Thu, Nov 5, 2020\n11:00 PM – 6:00 AM, 7 h monitored\n10 min of snoring (2%), 6 h 50 min without\nUp to 10 min at a stretch, snore score 2", describe())
         assertEquals("55%", Criterion.LIKENESS.format(context.resources, 55f))
         val text = scoreExplanation(context.resources, SnoreScore.calculate(480.0, 48.0, 20.0)!!)
         assertTrue(text, "Here: 10.0%." in text && "20 dB above the room, so 1.3 times" in text)
@@ -94,7 +94,7 @@ class LanguageTest {
     @Config(sdk = [34], qualifiers = "de-rDE")
     fun aGermanPhoneShowsGermanTimesAndNumbers() {
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
-        assertEquals("Do., 5. Nov. 2020\n23:00 – 06:00, 7 h gemessen\n10 min Schnarchen, 6 h 50 min ohne\n1 Schnarchphase, Schnarch-Score 2", describe())
+        assertEquals("Do., 5. Nov. 2020\n23:00 – 06:00, 7 h gemessen\n10 min Schnarchen (2 %), 6 h 50 min ohne\nBis zu 10 min am Stück, Schnarch-Score 2", describe())
         assertEquals("55\u00a0%", Criterion.LIKENESS.format(context.resources, 55f))
         assertEquals("Lautstärke: ab 7 dB über der Umgebung", Criterion.LOUDNESS.titleWithLimit(context.resources, 7f))
         assertTrue("Hier: 10,0\u00a0%." in scoreExplanation(context.resources, SnoreScore.calculate(480.0, 48.0, 20.0)!!))

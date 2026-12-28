@@ -2,6 +2,8 @@ package com.aistudio.snoredetector.afkwd
 
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
@@ -71,16 +73,36 @@ class SessionTimelineTest {
         )
         val events = listOf(SnoreEvent(1, 0, 39.999, 50f, sessionId = 1), SnoreEvent(2, 70_000, 1.0, 50f, sessionId = 1))
         val night = NightTrace.of(listOf(SnoreSession(events, session(1, 0))), mapOf(1L to Trace(0, sounds, emptyList())))
-        fun NightTrace.describe() = episodes.map { episode -> episode to points.count { it.isSnore && it.startMillis in episode } } to snoreCount
+        fun NightTrace.describe() = episodes.map { it.range to it.snores.size } to snoreCount
         assertEquals(listOf(0L..39_999L to 4, 70_000L..71_000L to 1) to 5, night.describe())
         assertEquals("The settings that were in use", night.describe(), night.with(DetectionConfig()).describe())
         assertEquals(listOf(0L..39_999L to 5, 70_000L..83_000L to 2) to 7, night.with(DetectionConfig(minLikeness = 45f, minSeries = 2)).describe())
         assertEquals(emptyList<Any>() to 0, night.with(DetectionConfig(minLoudness = 20f)).describe())
+        // In the first one, no snore came for 26 seconds. With another limit, that ends it or joins all of them
+        assertEquals(listOf(listOf(9_000L..38_999L), emptyList()), night.episodes.map { it.breaks })
+        assertEquals(listOf(0L..9_000L to 3, 38_999L..39_999L to 1, 70_000L..71_000L to 1) to 5, night.with(DetectionConfig(maxBreak = 20)).describe())
+        assertEquals(listOf(0L..71_000L to 5) to 5, night.with(DetectionConfig(maxBreak = 60)).describe())
+        val called = NightTrace.of(listOf(SnoreSession(events, session(1, 0).copy(gaps = SessionGap.encode(listOf(SessionGap(80_000, 200_000, Gap.CALL)))))), mapOf(1L to Trace(0, sounds, emptyList())))
+        assertEquals("A call came nine seconds after the second one", listOf(false, true), called.episodes.map { called.isCut(it, 30) })
+        assertEquals(listOf(false, false), night.episodes.map { night.isCut(it, 30) })
         // Whoever deletes an episode says that it was no snoring
         val deleted = NightTrace.of(listOf(SnoreSession(events.take(1), session(1, 0))), mapOf(1L to Trace(0, sounds, emptyList())))
         assertEquals(listOf(0L..39_999L to 4) to 4, deleted.describe())
         assertEquals(Rejection.DELETED, deleted.points[5].rejection)
         assertEquals("With other settings neither", deleted.describe(), deleted.with(DetectionConfig(minSeries = 3)).describe())
+    }
+
+    @Test
+    fun everySnoreBelongsToItsEpisodeAlsoTheFirstOne() {
+        // As the service hears them. Stored, the sounds begin at a tenth of a second
+        val heard = listOf(snore(52_690), snore(56_480), snore(60_275))
+        val trace = TraceCodec.decode(TraceCodec.encode(Trace(0, heard, emptyList())))!!
+        assertEquals(52_600L, trace.points.first().startMillis)
+        val night = NightTrace.of(listOf(SnoreSession(listOf(SnoreEvent(1, 52_690, 8.585, 50f, sessionId = 1)), session(1, 0))), mapOf(1L to trace))
+        val episode = night.episodes.single()
+        assertEquals(3, episode.snores.size)
+        assertEquals(listOf(episode, episode, episode), trace.points.map { night.episodeAt(it.startMillis) })
+        assertEquals(listOf(null, null), listOf(52_000L, 62_000L).map(night::episodeAt))
     }
 
     @Test

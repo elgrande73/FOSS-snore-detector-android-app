@@ -109,6 +109,8 @@ class HistoryScreenTest {
 
     private fun tap(tag: String) {
         scrollTo(tag)
+        // It can be there but behind the bar at the bottom. What is above the list can't scroll
+        runCatching { compose.onNodeWithTag(tag).performScrollTo() }
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
     }
@@ -136,11 +138,11 @@ class HistoryScreenTest {
         val shown = NightDurations.of(night)
         assertEquals("8 min 32 s", shown.snoring)
         assertEquals("6 h 25 min", shown.monitored)
-        for (text in listOf(shown.snoring, shown.monitored, "8 episodes, 4 strong", "|${night.summary!!.score}|")) assertTrue("$text in $dashboard", dashboard.contains(text))
+        for (text in listOf(shown.snoring, shown.monitored, "2% of the time, up to 2 min 4 s at a stretch, 4 strong episodes", "|${night.summary!!.score}|")) assertTrue("$text in $dashboard", dashboard.contains(text))
 
         openHistory()
         val history = texts(night(0))
-        for (text in listOf("${shown.monitored} monitored", "${shown.snoring} of snoring, ${shown.quiet} without", "8 episodes, 4 strong", "snore score ${night.summary!!.score}")) {
+        for (text in listOf("${shown.monitored} monitored", "${shown.snoring} of snoring (2%), ${shown.quiet} without", "Up to 2 min 4 s at a stretch, 4 strong episodes, snore score ${night.summary!!.score}")) {
             assertTrue("$text in $history", history.contains(text))
         }
         assertTrue("The reason why it is not eight hours", history.contains("Not monitored, 1 h 35 min (paused for media)"))

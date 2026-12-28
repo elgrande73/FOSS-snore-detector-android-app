@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.CreateRecording
+import com.aistudio.snoredetector.afkwd.data.HeardEpisode
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightSound
@@ -140,7 +141,7 @@ private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorde
     var triedSnapshot by rememberSaveable(shown.key) { mutableStateOf<String?>(null) }
     val tried = remember(triedSnapshot) { parseDetectionSnapshot(triedSnapshot) }
     val night = remember(recorded, tried) { tried?.let(recorded::with) ?: recorded }
-    val overview = remember(shown, night, tried) { if (tried == null) shown else shown.with(night.episodes) }
+    val overview = remember(shown, night, tried) { if (tried == null) shown else shown.with(night.episodes.map { it.range }) }
     // The rest of the settings has nothing to do with the criteria
     val config = (tried ?: recorded.settingsAt(visible.middle) ?: current).copy(ignoreDuringMediaPlayback = current.ignoreDuringMediaPlayback)
     val onTry = { config: DetectionConfig -> triedSnapshot = config.toSnapshot() }
@@ -153,9 +154,11 @@ private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorde
         onDispose { viewModel.nightPlayers -= selection }
     }
     val sound by remember(selection) { derivedStateOf { selection.sound } }
-    val data = ChartData(night.points, visible.window, config, sound, night.gaps, if (tried == null) recorded.settings else emptyList(), night.episodes)
+    val episode by remember(selection) { derivedStateOf { selection.episode } }
+    val data = ChartData(night.points, visible.window, config, sound, night.gaps, if (tried == null) recorded.settings else emptyList(), night.episodes, episode)
 
-    // The charts get what the rest leaves of the screen. Only once: they must not move because a text needs another line
+    // The charts get what the rest leaves of the screen. Only once: they must not move because a text needs another line.
+    // What people can scroll to appears after that, so that it doesn't make the charts smaller
     val density = LocalDensity.current
     var panelHeight by remember(viewport, density) { mutableStateOf<Dp?>(null) }
     val fitting = Modifier.onSizeChanged { size ->
@@ -191,9 +194,12 @@ private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorde
                 slider(Modifier)
             }
         }
-        SelectedSound(selection, sound, config)
+        val hasCharts = panelHeight != null
+        SelectedSound(selection, sound, config, episode?.takeIf { hasCharts }?.let { aboutEpisode(it, night, (tried ?: recorded.settingsAt(it.range.last) ?: config).maxBreak) })
+        // Before the choices, so that whoever moves a slider sees it without scrolling
+        Found(shown, overview, night, recorded, isInUse = config == current, onReset = { triedSnapshot = null }, onUse = { viewModel.updateDetection(config) })
         PresetChips(config, onTry)
-        Found(recorded, night, isTried = tried != null, isInUse = config == current, onReset = { triedSnapshot = null }, onUse = { viewModel.updateDetection(config) })
+        if (hasCharts) BreakChips(config, onTry)
     }
 }
 
@@ -238,6 +244,9 @@ private class SoundSelection(
             return listOfNotNull(last, sounds.getOrNull(after(at + 50))).minByOrNull { abs(it.startMillis - at) }?.takeIf { abs(it.startMillis - at) <= REACH_MILLIS }
         }
 
+    /** The one that the selected sound is in, or the line if there is none. */
+    val episode: HeardEpisode? get() = if (!hasLine || gap != null) null else (sound?.startMillis ?: line.place?.plus(LEAD_MILLIS))?.let(night::episodeAt)
+
     fun select(sound: TracePoint) {
         val at = (sound.startMillis - LEAD_MILLIS).coerceIn(night.limits)
         viewModel.movePlayLine(at, line.sound)
@@ -264,9 +273,13 @@ private class SoundSelection(
     }
 }
 
-/** Whether the sound at the play line counted and why, or why the app did not listen there. */
+/**
+ * Whether the sound at the play line counted and why, or why the app did not listen there.
+ *
+ * @param episode what there is to say about the episode it belongs to
+ */
 @Composable
-private fun SelectedSound(selection: SoundSelection, sound: TracePoint?, config: DetectionConfig) {
+private fun SelectedSound(selection: SoundSelection, sound: TracePoint?, config: DetectionConfig, episode: String?) {
     val line = selection.line
     val time = rememberTimeFormat(0)
     val second by remember(line) { derivedStateOf { line.place?.let { it / 1000 * 1000 } } }
@@ -284,10 +297,33 @@ private fun SelectedSound(selection: SoundSelection, sound: TracePoint?, config:
             else -> stringResource(if (selection.hasSounds) R.string.analysis_hint else R.string.no_sounds)
         },
         color = pause?.let(NightColor::of) ?: sound?.let { if (it.isSnore) NightColor.SNORING else NightColor.QUIET },
-        arrows = R.string.previous_sound to R.string.next_sound, isProblem = pause?.isProblem == true
+        arrows = R.string.previous_sound to R.string.next_sound, isProblem = pause?.isProblem == true, note = episode
     ) {
         if (isOutside) SelectionAction(R.string.show_line, "show_line_button", selection.window::showLine)
     }
+}
+
+/**
+ * How an episode came about: "Episode 23:31 – 23:40, 9 min 4 s: 109 snores and 5 breaks, the longest 18 s.
+ * After it, no snore came for 30 s."
+ */
+@Composable
+private fun aboutEpisode(episode: HeardEpisode, night: NightTrace, maxBreak: Int): String {
+    val resources = currentResources()
+    val time = rememberTimeFormat(Long.MAX_VALUE)
+    val times = listOf(episode.range.first, episode.range.last).map(time).distinct().joinToString(" – ")
+    val length = formatDuration((episode.range.last - episode.range.first) / 1000.0)
+    // Version 1 did not note the sounds
+    if (episode.snores.isEmpty()) return resources.getString(R.string.about_episode, times, length).withWholeDurations()
+    val snores = resources.count(R.plurals.snore_count, episode.snores.size)
+    val longest = episode.breaks.maxOfOrNull { it.last - it.first }?.let { formatDuration(it / 1000.0) }
+    val content = when (episode.breaks.size) {
+        0 -> resources.getString(R.string.snores_without_break, snores)
+        1 -> resources.getString(R.string.snores_and_break, snores, longest)
+        else -> resources.getString(R.string.snores_and_breaks, snores, episode.breaks.size, longest)
+    }
+    val end = if (night.isCut(episode, maxBreak)) resources.getString(R.string.episode_cut) else resources.getString(R.string.episode_over, maxBreak)
+    return "${resources.getString(R.string.about_episode_with, times, length, content)} $end".withWholeDurations()
 }
 
 /** From the values themselves, so that it fits other settings too. */
@@ -303,15 +339,28 @@ private fun verdict(resources: Resources, sound: TracePoint, config: DetectionCo
     return resources.getString(R.string.not_counted_because, resources.getString(reason).afterColon())
 }
 
-/** What these settings find in the whole night, with the way to keep them. */
+/**
+ * What these settings find in the whole night, with the way to keep them.
+ *
+ * @param before the night as it was recorded, @param shown as these settings see it. Both are the same if nothing else was tried
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Found(recorded: NightTrace, night: NightTrace, isTried: Boolean, isInUse: Boolean, onReset: () -> Unit, onUse: () -> Unit) {
+private fun Found(before: HistoryNight, shown: HistoryNight, night: NightTrace, recorded: NightTrace, isInUse: Boolean, onReset: () -> Unit, onUse: () -> Unit) {
     val resources = currentResources()
-    fun count(@PluralsRes unit: Int, now: Int, before: Int) = resources.count(unit, now).let { if (isTried) resources.getString(R.string.try_result, it, before) else it }
+    val isTried = night !== recorded
+    /** With what it was, if that is something else. */
+    fun change(now: String, was: String, before: String) = if (now == was) now else resources.getString(R.string.try_result, now, before)
+    fun count(@PluralsRes unit: Int, now: Int, before: Int) = change(resources.count(unit, now), resources.count(unit, before), before.toString())
+    val (time, timeBefore) = listOf(shown, before).map { formatDuration(it.snoringSeconds) }
+    val lines = listOf(
+        change(resources.getString(R.string.of_snoring, time), resources.getString(R.string.of_snoring, timeBefore), timeBefore),
+        count(R.plurals.episode_count, night.episodes.size, recorded.episodes.size),
+        count(R.plurals.snore_count, night.snoreCount, recorded.snoreCount)
+    )
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
-            count(R.plurals.episode_count, night.episodes.size, recorded.episodes.size) + "\n" + count(R.plurals.snore_count, night.snoreCount, recorded.snoreCount),
+            lines.joinToString("\n") { it.withWholeDurations() },
             fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .align(Alignment.CenterVertically)

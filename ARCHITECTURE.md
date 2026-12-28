@@ -214,17 +214,19 @@ flowchart LR
 
 **Ten seconds between two sounds.** It is the same time as within a series of similar sounds: two slow breaths, or one that made no sound in between. In two real nights it leads back at most a minute before there are enough similar sounds. The limit is 80 seconds, so that everything is decided after three minutes.
 
-**Half a minute between two episodes.** Two things speak for that time:
+**30 seconds without a snore end an episode.** The user can choose 10, 20 or 60 seconds instead (`DetectionConfig.maxBreak`), and try them on any night. Two things speak for 30:
 
 - Breathing pauses last [24 seconds on average](https://pmc.ncbi.nlm.nih.gov/articles/PMC8314913). Snoring that they interrupt should stay together.
-- In real nights the number of entries grows quickly below half a minute, and changes little above it:
+- In real nights the number of entries grows quickly below that, and changes little above it:
 
-| Pause | Night A, entries per 8 hours | Night C |
+| Break | Night A, entries per 8 hours | Night C |
 | ---: | ---: | ---: |
 | 10 s | 271 | 134 |
 | 20 s | 117 | 106 |
 | **30 s** | **87** | **98** |
 | 60 s | 50 | 87 |
+
+The number of snores hardly changes, and the time with snoring by less than a fifth. In the first of these nights there is five times as much snoring as in the second one, but not more episodes. So the app says how much of a night was snoring and how long the longest episode was, and leaves the number of episodes to the analysis and the table.
 
 That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it.
 
@@ -683,7 +685,7 @@ graph TD
 ### 12. Glossary of Terms
 - **DSP:** Digital Signal Processing.
 - **dB(A):** Sound level weighted by how well the ear hears each frequency.
-- **Episode:** Snores that follow each other without a pause of half a minute. One entry in History.
+- **Episode:** Snores that follow each other without a break of 30 seconds, or the time that the user has chosen. One entry in History.
 - **Snoring time:** The length of all episodes, each from its first snore to its last one.
 - **Monitored time:** The time from start to stop without the times in which the app did not listen. It is the sum of the time with and without snoring.
 - **Pause:** The app does not listen on purpose, because media plays or there is a call.

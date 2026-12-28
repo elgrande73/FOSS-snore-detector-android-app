@@ -85,8 +85,12 @@
     <string name="no_snoring_detected">No snoring was detected.</string>
     <string name="no_snoring_analysis">The analysis shows why, and you can try other settings there.</string>
     <string name="no_snoring_record">To hear the sounds too, choose “Whole nights” in Settings under “Recordings”.</string>
-    <string name="very_strong_count">%1$d very strong</string>
-    <string name="strong_count">%1$d strong</string>
+    <!-- How much of a night was snoring, for example "12% of the time" -->
+    <string name="share_of_time">%1$s of the time</string>
+    <!-- The longest episode of a night -->
+    <string name="longest_stretch">up to %1$s at a stretch</string>
+    <!-- For example "3 very strong and 4 strong episodes" -->
+    <string name="very_strong_and">%1$d very strong and %2$s</string>
     <string name="loudest_snore">Loudest snore</string>
 
     <!-- How a sound does on the criteria. After a colon, the first letter of limits and reasons is made lower case -->
@@ -112,6 +116,15 @@
     <string name="last_sound">Last sound</string>
     <string name="no_sound_yet">Nothing has stood out from the room yet.</string>
     <string name="counted_as_snore">Counted as a snore.</string>
+    <!-- For example: Episode 23:31 – 23:40, 9 min 4 s. -->
+    <string name="about_episode">Episode %1$s, %2$s.</string>
+    <!-- For example: Episode 23:31 – 23:40, 9 min 4 s: 109 snores and 5 breaks, the longest 18 s. -->
+    <string name="about_episode_with">Episode %1$s, %2$s: %3$s.</string>
+    <string name="snores_without_break">%1$s without a break</string>
+    <string name="snores_and_break">%1$s and a break of %2$s</string>
+    <string name="snores_and_breaks">%1$s and %2$d breaks, the longest %3$s</string>
+    <string name="episode_over">After it, no snore came for %1$d s.</string>
+    <string name="episode_cut">It ended because the app stopped listening.</string>
     <string name="counted_in_episode">Counted as a snore, because it belongs to an episode.</string>
     <string name="episode_deleted">You deleted its episode</string>
     <string name="not_a_snore_because">Not a snore: %1$s.</string>
@@ -137,8 +150,8 @@
     <string name="filter_snoring">Snoring</string>
     <!-- For example: 22:52 - 06:21, 7 h 29 min monitored -->
     <string name="span_monitored">%1$s, %2$s monitored</string>
-    <!-- Two lengths of time that add up to the time that was monitored -->
-    <string name="snoring_and_without">%1$s of snoring, %2$s without</string>
+    <!-- Two lengths of time that add up to the time that was monitored, and the share of the first one -->
+    <string name="snoring_and_without">%1$s of snoring (%2$s), %3$s without</string>
     <!-- For example: 22:52 - 06:21, 35 min switched off. For so long, there was no monitoring in between -->
     <string name="switched_off_for">%1$s, %2$s switched off</string>
     <string name="show_entries">Open this night</string>
@@ -237,7 +250,7 @@
     <string name="position_of">%1$s of %2$s</string>
     <string name="try_button">Try other settings</string>
     <!-- What other settings find compared with what was found: "12 episodes instead of 9" -->
-    <string name="try_result">%1$s instead of %2$d</string>
+    <string name="try_result">%1$s instead of %2$s</string>
     <string name="in_use">In use</string>
 
     <!-- Problems -->
@@ -397,6 +410,11 @@
     <string name="likeness_details" formatted="false">Every sound starts at 100% and loses points for what speaks against a snore:\n• Loudness and tone jump around, as in speech or movement: up to 100\n• A clear pitch, as in a voice or a hum: up to 60\n• Much longer than a breath: up to 80, or much shorter: up to 40\n• Quiet and without deep sound, as in breathing: up to 60</string>
     <string name="repetition_purpose">How many similar sounds have to come in a row.</string>
     <string name="repetition_details">Snores come back with every breath and sound alike. A cough, a creak or a word doesn\'t. Each sound has to start within %1$d seconds of the one before. As soon as there are enough, all of them count, the first ones too, and with them everything close by that is like a snore.\n\nWith each step more, about four times fewer other sounds get through, and it takes one breath longer until snoring is noticed.</string>
+    <string name="episode_end">When an episode is over</string>
+    <string name="episode_end_text">Without a snore for this long, an episode is over. After a shorter break it goes on, and you can hear the break in its recording. This changes how many episodes there are and how long they are, but hardly how many snores count.</string>
+    <!-- Above a choice of 10, 20, 30 and 60 s -->
+    <string name="episode_over_after">An episode is over after</string>
+    <string name="seconds">%1$d s</string>
     <string name="default_value">Default</string>
     <string name="details_with_default">%1$s\n\nDefault: %2$s</string>
     <string name="stricter_than_default">Stricter than default</string>
@@ -593,6 +611,14 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <plurals name="strong_episode_count">
+        <item quantity="one">%1$d strong episode</item>
+        <item quantity="other">%1$d strong episodes</item>
+    </plurals>
+    <plurals name="very_strong_episode_count">
+        <item quantity="one">%1$d very strong episode</item>
+        <item quantity="other">%1$d very strong episodes</item>
+    </plurals>
     <plurals name="snore_count">
         <item quantity="one">%1$d snore</item>
         <item quantity="other">%1$d snores</item>
@@ -691,6 +717,11 @@
         Settings, Snore detection has three presets: \"Sensitive\" also finds quiet snoring, \"Balanced\" fits most people, and \"Loud only\" counts nothing but loud and regular snoring. Each criterion also has its own slider. If other sounds are counted, raise Repetition first: each step lets about four times fewer through.\n
         To find out what fits, try the presets on your own nights: tap \"Try other settings\" on the dashboard or in History.
     </string>
+    <string name="picture_episode">From single sounds to an episode</string>
+    <string name="picture_near">Sounds that are like a snore belong together if each of them starts within 10 seconds of the one before.</string>
+    <string name="picture_repeated">Three similar ones in a row are snoring. Then all of them count, these first ones too.</string>
+    <string name="picture_break">A break. If it is shorter than 30 seconds, the episode goes on.</string>
+    <string name="picture_over">After 30 seconds without a snore, the episode is over. It lasts from its first snore to its last one. In Settings you can choose another time.</string>
     <string name="guide_decibels">Decibels</string>
     <string name="guide_decibels_text">
         The app shows loudness as the ear hears it, dB(A). A quiet bedroom has about 30 dB, whispering 40 dB and a conversation 60 dB. Ten more sound twice as loud.\n
@@ -701,10 +732,10 @@
     <string name="guide_results_text">
         - Night chart: Shows a night from start to end, the last one on the dashboard and every one in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
         - History: The newest night is open, the others are small and open with a tap. \"List\" shows the same nights as rows, without a gap from start to stop. There you choose whether to see everything, only the snoring or only the time without it, play all episodes one after another, or select several to delete or export them.\n
-        - Episodes: Snores without a pause of half a minute are one episode. It lasts from the first snore to the last one, like its recording.\n
+        - Episodes: An episode lasts from its first snore to its last one, like its recording. It is over when no snore came for 30 seconds, or for the time you choose in Settings. How many there are says less about a night than how much of it was snoring and how long the longest one was.\n
         - Not monitored: While media plays and during calls, the microphone is off, so nothing is measured or recorded. A tap says how long that was, and why. It doesn\'t count for the score. If the reason is red, something went wrong: the microphone gave no sound, or the app was not running.\n
-        - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background. Tap a sound to see its values, or go from sound to sound with the arrows.\n
-        - Trying other settings: The slider below each chart moves its dashed line, and you see at once what would have been found in that night. Nothing changes until you tap \"Apply\".\n
+        - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background, which is lighter where no snore came for ten seconds or more. Tap a sound to see its values, or go from sound to sound with the arrows.\n
+        - Trying other settings: The slider below each chart moves its dashed line, and you see at once what would have been found in that night. Below them you choose a preset, and when an episode is over. Nothing changes until you tap \"Apply\".\n
         - Looking closer: Choose how much of the night the analysis shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the charts to move through the night, or tap a place in the small chart above them.\n
         - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n

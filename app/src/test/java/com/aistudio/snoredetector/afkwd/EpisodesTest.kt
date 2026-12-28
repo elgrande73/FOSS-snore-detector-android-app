@@ -5,7 +5,9 @@ import com.aistudio.snoredetector.afkwd.dsp.EpisodeUpdate
 import com.aistudio.snoredetector.afkwd.dsp.HeardSound
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.breaks
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,6 +53,19 @@ class EpisodesTest {
         assertEquals("But it can go on for any time", listOf("0-159: 34"), episodes("0! 4! 8! " + (9..154 step 5).joinToString(" ") + " 158"))
     }
 
+    @Test
+    fun theUserChoosesWhenAnEpisodeIsOver() {
+        // Without a snore for 12, 25 and 51 seconds
+        val night = night("0! 4! 8! 21! 25! 29! 55! 59! 63! 115! 119! 123!")
+        fun starts(maxBreak: Int) = night.findEpisodes(config.copy(maxBreak = maxBreak)).map { it.first().startMillis / 1000 }
+        assertEquals(listOf(0L, 21L, 55L, 115L), starts(10))
+        assertEquals(listOf(0L, 55L, 115L), starts(20))
+        assertEquals(listOf(0L, 115L), starts(30))
+        assertEquals(listOf(0L), starts(60))
+        assertEquals("The analysis shows all of them", listOf(9L..21L, 30L..55L, 64L..115L), night.breaks().map { it.first / 1000..it.last / 1000 })
+        assertEquals("Two breaths are no break", emptyList<LongRange>(), night("0! 4! 13! 22!").breaks())
+    }
+
     private fun randomNight(random: Random, sounds: Int): List<Heard> {
         var time = 0L
         return List(sounds) {
@@ -64,16 +79,16 @@ class EpisodesTest {
         for (seed in 1..300) {
             val random = Random(seed)
             val night = randomNight(random, 120)
-            val config = DetectionConfig(random.nextInt(6, 14).toFloat(), random.nextInt(30, 70).toFloat(), random.nextInt(1, 6))
+            val config = DetectionConfig(random.nextInt(6, 14).toFloat(), random.nextInt(30, 70).toFloat(), random.nextInt(1, 6), DetectionSettings.BREAKS.random(random))
             val episodes = night.findEpisodes(config)
             val name = "seed $seed, $config"
             for (snores in episodes) {
                 assertTrue(name, snores.all { it.isLikeSnore(config) })
                 assertTrue("$name: one of them is repeated", snores.any { it.series >= config.minSeries })
                 assertEquals("$name: nothing in between is left out", night.filter { it.isLikeSnore(config) && it.startMillis in snores.first().startMillis..snores.last().startMillis }, snores)
-                assertTrue("$name: no long pause", snores.zipWithNext { a, b -> b.startMillis - a.endMillis }.all { it < 30_000 })
+                assertTrue("$name: no long pause", snores.zipWithNext { a, b -> b.startMillis - a.endMillis }.all { it < config.maxBreak * 1000L })
             }
-            episodes.zipWithNext { a, b -> assertTrue("$name: a pause between two of them", b.first().startMillis - a.last().endMillis >= 30_000) }
+            episodes.zipWithNext { a, b -> assertTrue("$name: a pause between two of them", b.first().startMillis - a.last().endMillis >= config.maxBreak * 1000L) }
             assertTrue("$name: every repeated one counts", episodes.flatten().containsAll(night.filter { it.isLikeSnore(config) && it.series >= config.minSeries }))
             // Whoever makes a setting stricter never gets more
             for (stricter in listOf(config.copy(minLoudness = config.minLoudness + 3), config.copy(minLikeness = config.minLikeness + 10), config.copy(minSeries = config.minSeries + 1))) {
@@ -98,7 +113,7 @@ class EpisodesTest {
                 }
                 at += if (random.nextInt(9) == 0) random.nextDouble(12.0, 45.0) else random.nextDouble(3.0, 9.0)
             }
-            val config = DetectionConfig(minSeries = random.nextInt(1, 5))
+            val config = DetectionConfig(minSeries = random.nextInt(1, 5), maxBreak = DetectionSettings.BREAKS[seed % 4])
             val monitor = SnoreMonitor(config)
             val heard = ArrayList<Sound>()
             val updates = ArrayList<EpisodeUpdate>()

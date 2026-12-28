@@ -39,7 +39,7 @@
 ### Changes
 
 - Decibels now follow human hearing, like those of a sound level meter (dB(A)). Deep rumble that nobody hears no longer counts, so a quiet bedroom reads about 30 dB instead of 50 to 60. Phones differ in how sensitive their microphones are, so the app corrects its readings with the faint hiss that every microphone has itself. The values can still be off by about 5 dB. Entries from older versions keep their old values.
-- Snores that follow each other without a pause of half a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. An episode lasts from its first snore to its last one, and that is exactly what its recording has, with everything in between.
+- Snores that follow each other without a break of 30 seconds are now one entry with their number, instead of hundreds of short ones. You can choose 10, 20 or 60 seconds instead, and try them on any night. The analysis shows the breaks inside an episode, and says how many there were and how long the longest one was. It appears with the first snore and grows while the snoring goes on. An episode lasts from its first snore to its last one, and that is exactly what its recording has, with everything in between.
 - Music on wired or USB headphones no longer pauses detection, because the microphone can't hear it.
 - Snoring is noticed with the third snore in a row, about ten seconds after it began. The first ones then count too. With a lower repetition it takes less, and at 1 every single sound counts.
 - Your old detection settings are not carried over, because the filters they belong to no longer exist.

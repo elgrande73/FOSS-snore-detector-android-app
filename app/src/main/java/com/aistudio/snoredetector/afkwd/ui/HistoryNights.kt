@@ -42,12 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** A night in History: the same numbers as on the dashboard, and a small chart. A tap opens or closes it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -133,18 +136,45 @@ fun nightLines(context: Context, resources: Resources, night: HistoryNight, inte
             // The microphone gave no sound, which is another matter
             night.monitoredSeconds == 0.0 -> null
             events.isEmpty() -> resources.getString(R.string.no_snoring_detected)
-            else -> resources.getString(R.string.snoring_and_without, durations.snoring, durations.quiet)
+            else -> resources.getString(R.string.snoring_and_without, durations.snoring, snoringShare(resources, night), durations.quiet)
         },
         if (events.isEmpty()) null else episodesAndScore(resources, night, intensities)
     ).map { it.withWholeDurations() }
 }
 
-/** For example "8 episodes, 2 strong, snore score 13". */
+/** For example "Up to 8 min at a stretch, 2 strong episodes, snore score 13". */
 private fun episodesAndScore(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): String =
-    episodeCounts(resources, night, intensities) + night.summary?.score?.let { ", ${resources.getString(R.string.figure_score)} $it" }.orEmpty()
+    (episodesInWords(resources, night, intensities) + listOfNotNull(night.summary?.score?.let { "${resources.getString(R.string.figure_score)} $it" }))
+        .joinToString(", ").replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
-fun episodeCounts(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): String = night.events.let { events ->
-    (listOf(resources.count(R.plurals.episode_count, events.size)) + strongCounts(resources, events.mapNotNull { intensities[it.id]?.grade })).joinToString(", ")
+/**
+ * What the snoring of a night was like: "12% of the time, up to 8 min at a stretch, 2 strong episodes". How
+ * many episodes there were is no part of it, see CONCEPT.md.
+ */
+fun snoringInWords(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): String = (
+    listOfNotNull(if (night.isComplete) resources.getString(R.string.share_of_time, snoringShare(resources, night)) else null) + episodesInWords(resources, night, intensities)
+    ).joinToString(", ").replaceFirstChar { it.titlecase(Locale.getDefault()) }.withWholeDurations()
+
+private fun episodesInWords(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): List<String> {
+    val longest = night.entries.maxOf { if (it is NightEntry.Snoring) it.seconds else 0.0 }
+    val grades = night.events.mapNotNull { intensities[it.id]?.grade }
+    val veryStrong = grades.count { it == IntensityGrade.VERY_STRONG }
+    val strong = grades.count { it == IntensityGrade.STRONG }
+    return listOfNotNull(
+        resources.getString(R.string.longest_stretch, formatDuration(longest)),
+        when {
+            veryStrong > 0 && strong > 0 -> resources.getString(R.string.very_strong_and, veryStrong, resources.count(R.plurals.strong_episode_count, strong))
+            veryStrong > 0 -> resources.count(R.plurals.very_strong_episode_count, veryStrong)
+            strong > 0 -> resources.count(R.plurals.strong_episode_count, strong)
+            else -> null
+        }
+    )
+}
+
+/** How much of the monitored time was snoring. A little is not nothing. */
+private fun snoringShare(resources: Resources, night: HistoryNight): String {
+    val percent = 100 * night.snoringSeconds / night.monitoredSeconds
+    return (if (percent < 1) "<" else "") + resources.getString(R.string.percent, percent.roundToInt().coerceAtLeast(1))
 }
 
 /** Time without snoring or without listening. It is less important than the episodes around it, so it takes less room. */
