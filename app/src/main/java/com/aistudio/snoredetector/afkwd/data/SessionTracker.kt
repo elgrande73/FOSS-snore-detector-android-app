@@ -1,55 +1,90 @@
 package com.aistudio.snoredetector.afkwd.data
 
+import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.rejection
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+
 /**
- * Follows a running session frame by frame: how much audio was really monitored, and how loud the
- * room was when nobody snored. A session can span several capture runs (the microphone can be
- * re-routed overnight), so this lives as long as the service rather than the recording loop.
- *
- * Levels go into a histogram because a median ignores door slams and costs a few bytes all night.
+ * Follows a running session: how much audio was really monitored, how loud the room was, and every
+ * sound with its values. A session can span several capture runs (the microphone can be re-routed
+ * overnight), so this lives as long as the service rather than the recording loop.
  */
 class SessionTracker {
     private var monitoredMs = 0.0
-    private val quietFrames = IntArray(MAX_DB + 1)
+    private val roomLevels = IntArray(MAX_DB + 1)
+
+    private var traceStart = 0L
+    private val points = ArrayList<TracePoint>()
+    private val roomDb = ArrayList<Float>()
 
     /**
+     * @param roomDb level of the room without the sounds in it.
      * @param isPaused detection was not really listening: media standby, or the input delivered
      *                 only zero samples.
      */
-    fun onFrame(durationMs: Double, db: Float, isSnoring: Boolean, isPaused: Boolean) {
+    @Synchronized
+    fun onAudio(durationMs: Double, nowMillis: Long, roomDb: Float, isPaused: Boolean) {
+        if (traceStart == 0L) traceStart = nowMillis
+        // Minutes without monitoring are filled with 0, so that every entry stands for its minute
+        val minute = ((nowMillis - traceStart) / Trace.ROOM_STEP_MILLIS).toInt()
+        while (this.roomDb.size < minute.coerceAtMost(MAX_MINUTES)) this.roomDb += 0f
         if (isPaused) return
         monitoredMs += durationMs
-        if (!isSnoring) quietFrames[db.toInt().coerceIn(0, MAX_DB)]++
+        roomLevels[roomDb.toInt().coerceIn(0, MAX_DB)]++
+        if (this.roomDb.size == minute && minute < MAX_MINUTES) this.roomDb += roomDb
     }
 
-    /**
-     * Continues a session that a killed process left behind. The quiet frames are gone, so the
-     * stored median stands in for all of them.
-     */
-    fun restore(monitoredMinutes: Double, backgroundDb: Float?) {
+    @Synchronized
+    fun onSounds(sounds: List<Sound>, config: DetectionConfig) {
+        if (traceStart == 0L) traceStart = sounds.firstOrNull()?.startMillis ?: return
+        for (sound in sounds) {
+            if (points.size >= MAX_POINTS) return
+            points += TracePoint(
+                sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.repeats, sound.rejection(config)
+            )
+        }
+    }
+
+    /** Continues a session that a killed process left behind. */
+    @Synchronized
+    fun restore(monitoredMinutes: Double, backgroundDb: Float?, trace: Trace?) {
         monitoredMs += monitoredMinutes * 60_000.0
+        // The levels are gone, so the stored median stands in for all of them
         if (backgroundDb != null) {
-            quietFrames[backgroundDb.toInt().coerceIn(0, MAX_DB)] += (monitoredMinutes * 60_000.0 / FRAME_MS).toInt()
+            roomLevels[backgroundDb.toInt().coerceIn(0, MAX_DB)] += (monitoredMinutes * 60_000.0 / FRAME_MS).toInt()
+        }
+        if (trace != null && points.isEmpty()) {
+            traceStart = trace.startMillis
+            points += trace.points
+            roomDb.clear()
+            roomDb += trace.roomDb
         }
     }
 
     val monitoredMinutes: Double
-        get() = monitoredMs / 60_000.0
+        @Synchronized get() = monitoredMs / 60_000.0
 
-    /** Median level of the non-snoring frames, or null if there were none. */
+    /** Median level of the room, or null if nothing was monitored. */
     val backgroundDb: Float?
-        get() {
-            val total = quietFrames.sumOf { it.toLong() }
+        @Synchronized get() {
+            val total = roomLevels.sumOf { it.toLong() }
             if (total == 0L) return null
             var seen = 0L
-            quietFrames.forEachIndexed { db, count ->
+            roomLevels.forEachIndexed { db, count ->
                 seen += count
                 if (seen * 2 >= total) return db.toFloat()
             }
             return null
         }
 
+    /** Everything heard so far, or null if there was nothing. */
+    @Synchronized
+    fun trace(): Trace? = if (points.isEmpty() && roomDb.isEmpty()) null else Trace(traceStart, points.toList(), roomDb.toList())
+
     private companion object {
         const val FRAME_MS = 64.0 // 1024 samples at 16 kHz
-        const val MAX_DB = 120 // Top of the SnoreAnalyzer dB scale
+        const val MAX_DB = 120
+        const val MAX_POINTS = 60_000
+        const val MAX_MINUTES = 24 * 60
     }
 }

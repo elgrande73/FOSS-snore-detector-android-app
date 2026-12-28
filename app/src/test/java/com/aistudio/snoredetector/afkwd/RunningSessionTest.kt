@@ -291,9 +291,9 @@ class RunningSessionTest {
         store.begin(System.currentTimeMillis() - 3 * hour)
 
         val service = start(Service.START_FLAG_REDELIVERY)
-        waitFor { SnoreDetectionService.liveAnalysis.value != null }
+        waitFor { SnoreDetectionService.liveReading.value != null }
 
-        assertNotNull(SnoreDetectionService.liveAnalysis.value)
+        assertNotNull(SnoreDetectionService.liveReading.value)
         assertFalse(shadowOf(service).isStoppedBySelf)
         assertNotNull(store.activeSession())
     }
@@ -303,7 +303,7 @@ class RunningSessionTest {
         microphoneReturning(0)
 
         val service = start(flags = 0)
-        waitFor { (SnoreDetectionService.liveAnalysis.value != null) }
+        waitFor { (SnoreDetectionService.liveReading.value != null) }
         Thread.sleep(300)
 
         assertFalse(shadowOf(service).isStoppedBySelf)
@@ -368,7 +368,7 @@ class RunningSessionTest {
         store.linkRow(row)
 
         start(Service.START_FLAG_REDELIVERY)
-        waitFor { SnoreDetectionService.activeSessionId.value == row && SnoreDetectionService.liveAnalysis.value != null }
+        waitFor { SnoreDetectionService.activeSessionId.value == row && SnoreDetectionService.liveReading.value != null }
         controller?.destroy()
         controller = null
         waitFor { SnoreDetectionService.activeSessionId.value == null }

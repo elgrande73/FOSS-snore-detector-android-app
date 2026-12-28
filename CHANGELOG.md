@@ -8,13 +8,14 @@
 - Autoplay in History: plays one recording after another, highlights the current one and scrolls along. If you scroll away, "Back to current" takes you back. Playback stops for calls, other players and unplugged headphones.
 - Layouts for large fonts (up to 200%) and for small, large, foldable and landscape screens.
 - The snore notification setting now warns that alerts can disturb your sleep.
-- Near misses (optional): sounds that were loud enough but not counted as snoring are saved in History, where you can mark them as snoring or not. After three marked snores the app suggests detection settings that fit them (#9).
+- Near misses (optional): sounds that came close to counting as a snore are saved in History with the reason, and you can mark them as snoring or not. After three marked snores the app suggests detection settings that fit them (#9).
 - Weekly automatic backup to a folder you choose. The last 4 are kept (#18).
 - Tags for nights, such as "Alcohol" or "Side sleeping", with a comparison of the average score with and without each tag (#14).
 - Automation Control: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
-- Setup Check: a 30-second test of the microphone and detection settings. If only the low-frequency ratio is too strict, it offers a value that fits.
-- Intensity grades in History: every snore is light, moderate, strong or very strong, shown in colour and text. The grade compares the snore with the background noise and with your other snores of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
-- Separate detection settings for Bluetooth microphones, which pick up less of the deep sound of a snore. They start with a lower low-frequency threshold (20% instead of 65%) and are used automatically while a Bluetooth microphone records.
+- New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds follow like breaths do. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Presets from "Sensitive" to "Strict" and one slider per criterion replace the old settings. The same values fit every microphone (#9).
+- The dashboard shows the last sound and how it did on each criterion.
+- Setup Check: a 40-second test of the microphone and detection settings. If a single criterion is in the way, it offers settings that fit.
+- Intensity grades in History: every snoring episode is light, moderate, strong or very strong, shown in colour and text. The grade compares it with the background noise and with your other snoring of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
 - Full-session recording (off by default): saves the complete audio of a session.
 - Monitoring sessions are now saved, with start, end, monitored time and summary values. Nights recorded before this update are grouped by date but have no score, because their monitored time was never recorded (#14).
 - New Stats tab with a nightly snore score from 0 to 100 (lower is better), an explanation of how it is calculated, a chart over a week, month, 3 months or a year with a 7-day average, markers for app updates and setting changes, and a comparison of the last 30 days with the 30 days before (#14).
@@ -25,13 +26,16 @@
 
 ### Changes
 
+- Decibels now follow human hearing, like those of a sound level meter (dB(A)). Deep rumble that nobody hears no longer counts, so a quiet bedroom reads about 30 dB instead of 50 to 60. Phones differ, so the values are still estimates. Entries from older versions keep their old values.
+- Snores that follow each other without a pause of ten seconds are now one entry with their number, instead of many short ones. Its recording is taken around the loudest snore.
+- A snore is confirmed up to 40 seconds after it happens, because similar ones have to follow. Snore alerts come that much later.
+- Your old detection settings are not carried over, because the filters they belong to no longer exist.
+- The CSV export has new columns for the new values and no longer contains the old ones.
 - Android's automatic cloud backup now only includes settings, never your history or recordings (#18).
-
 - The dashboard shows "–" instead of a made-up decibel value while monitoring is off (#36).
 - Bluetooth permission is only requested when you choose a Bluetooth microphone, and notification permission only once (#22).
-- Detection settings are easier to understand: every slider gets stricter to the right, says what each direction does and whether it is at its default. Further information opens with the info symbol.
-- The measured values of a snore are now under "Details" in History. The value called "Peak" was the average level, so there are now both.
-- The low-frequency threshold can be set down to 10% instead of 40%.
+- Every detection slider gets stricter to the right and says what each direction does and whether it is at its default. Further information opens with the info symbol.
+- The measured values of an episode are now under "Details" in History. The value called "Peak" was the average level, so there are now both.
 - History and exported CSV files are grouped by monitoring session.
 - Smaller app: unused code and resources are removed from release builds.
 

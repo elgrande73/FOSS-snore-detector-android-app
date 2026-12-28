@@ -6,15 +6,15 @@ import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import com.aistudio.snoredetector.afkwd.dsp.SoundFeatures
 import kotlinx.coroutines.flow.Flow
 
 /** The user's verdict on a [NearMiss]. */
 enum class NearMissLabel { SNORE, NOT_SNORE }
 
 /**
- * A sound that was loud and long enough to be a snore but failed another detection criterion.
+ * A sound that was loud enough and came close to counting as a snore.
  * Saved only when the user opts in, because it is often not snoring at all, for example speech.
+ * The values from version 2.0 on are null for sounds that an early test version saved.
  */
 @Immutable
 @Entity(tableName = "near_misses")
@@ -22,17 +22,17 @@ data class NearMiss(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val timestamp: Long,                       // Start time (Epoch Millis)
     val durationSeconds: Double,
-    val meanDb: Float,
-    val meanZcr: Float,
-    val meanBandEnergy: Float,
-    val meanLowFreqRatio: Float,
+    val meanDb: Float,                         // Average level in dB
+    val meanZcr: Float = 0f,                   // Unused since 2.0
+    val meanBandEnergy: Float = 0f,            // Unused since 2.0
+    val meanLowFreqRatio: Float = 0f,          // Unused since 2.0
     val audioFilePath: String? = null,
-    val label: String? = null                  // NearMissLabel name, null until reviewed
-) {
-    val features: SoundFeatures get() = SoundFeatures(meanDb, meanZcr, meanBandEnergy, meanLowFreqRatio)
-}
-
-val SnoreEvent.features: SoundFeatures get() = SoundFeatures(maxDb, meanZcr, meanBandEnergy, meanLowFreqRatio)
+    val label: String? = null,                 // NearMissLabel name, null until reviewed
+    val aboveRoomDb: Float? = null,            // The three criteria: loudness, ...
+    val likeness: Float? = null,               // ... likeness 0..100 ...
+    val repeats: Int? = null,                  // ... and similar sounds nearby
+    val reason: String? = null                 // Rejection name: what stopped it from counting
+)
 
 @Dao
 interface NearMissDao {

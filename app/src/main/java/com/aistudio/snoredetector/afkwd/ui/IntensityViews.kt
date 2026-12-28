@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
-import com.aistudio.snoredetector.afkwd.data.loudestDb
 import java.util.Locale
 
 /** Dark on light or light on dark, both with enough contrast to read the text on them. */
@@ -75,15 +74,14 @@ fun IntensityBadge(grade: IntensityGrade, modifier: Modifier = Modifier) {
 fun SnoreEventDetails(event: SnoreEvent, intensity: SnoreIntensity?, modifier: Modifier = Modifier) {
     fun number(pattern: String, value: Float) = String.format(Locale.getDefault(), pattern, value)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        intensity?.aboveRoomDb?.let { LabelValueRow("Louder than the room by", number("%.0f dB", it)) }
+        event.snoreCount?.let { LabelValueRow("Snores", it.toString()) }
         LabelValueRow("Average level", number("%.0f dB", event.maxDb))
         LabelValueRow("Loudest moment", number("%.0f dB", event.loudestDb))
-        LabelValueRow("Pitch (zero-crossing rate, lower is deeper)", number("%.3f", event.meanZcr))
-        LabelValueRow("Energy in the snoring range", number("%.4f", event.meanBandEnergy))
-        LabelValueRow("Share of deep sound", number("%.0f%%", event.meanLowFreqRatio * 100))
+        intensity?.aboveRoomDb?.let { LabelValueRow("Louder than the room by", number("%.0f dB", it)) }
+        event.likeness?.let { LabelValueRow("Snore likeness", number("%.0f%%", it)) }
         if (intensity != null) {
             Text(
-                text = "The grade depends on how far the snore rises above the room, how long it lasts, and how it compares with your other snores of this and recent nights.",
+                text = "The grade depends on how far the snoring rises above the room, how long it goes on, and how it compares with your other snoring of this and recent nights.",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

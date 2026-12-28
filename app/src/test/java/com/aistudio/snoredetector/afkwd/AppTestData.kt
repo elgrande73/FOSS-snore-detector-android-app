@@ -11,6 +11,9 @@ import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NearMiss
 import com.aistudio.snoredetector.afkwd.data.NearMissLabel
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.toSnapshot
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
@@ -43,7 +46,7 @@ object AppTestData {
                 MonitoringSession(
                     startTime = start, endTime = start + 8 * hour, monitoredMinutes = 480.0,
                     snoreEventCount = EVENTS_PER_NIGHT, totalSnoreMinutes = 12.0 + 20 * night,
-                    longestEpisodeSeconds = 42.5, avgPeakDb = 66f, maxPeakDb = 78f, backgroundDb = 38f,
+                    longestEpisodeSeconds = 42.5, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f, detectionSettings = DetectionConfig().toSnapshot(),
                     appVersion = "2.0.0", tags = if (night == 1) "Alcohol\nSide sleeping" else null
                 )
             )
@@ -54,8 +57,8 @@ object AppTestData {
                 }
                 db.snoreDao().insertEvent(
                     SnoreEvent(
-                        timestamp = at, durationSeconds = 12.4 - 3 * (i % 4), maxDb = 57f + 5 * (i * 3 % 5), maxRms = 0.0012f * (1 + i * 3 % 5), meanZcr = 0.081f,
-                        meanBandEnergy = 0.0312f, meanLowFreqRatio = 0.78f,
+                        timestamp = at, durationSeconds = 124.4 - 40 * (i % 4), maxDb = 43f + 4 * (i * 3 % 5), peakDb = 49f + 4 * (i * 3 % 5),
+                        aboveRoomDb = 11f + 4 * (i * 3 % 5), likeness = 72f + 3 * i, snoreCount = 30 - 9 * (i % 4),
                         audioFilePath = clip?.absolutePath, sessionId = session
                     )
                 )
@@ -64,11 +67,11 @@ object AppTestData {
         repeat(4) {
             db.nearMissDao().insert(
                 NearMiss(
-                    timestamp = now - it * hour, durationSeconds = 3.2, meanDb = 63f, meanZcr = 0.19f,
-                    meanBandEnergy = 0.021f, meanLowFreqRatio = 0.58f,
-                    audioFilePath = File(clips, "none.wav").path,
-                    label = if (it < 3) NearMissLabel.SNORE.name else NearMissLabel.NOT_SNORE.name
-                ).let { miss -> if (it == 3) miss.copy(meanZcr = 0.34f, meanLowFreqRatio = 0.42f) else miss }
+                    timestamp = now - it * hour, durationSeconds = 1.6, meanDb = 44f, audioFilePath = File(clips, "none.wav").path,
+                    label = if (it < 3) NearMissLabel.SNORE.name else NearMissLabel.NOT_SNORE.name,
+                    aboveRoomDb = 13f, likeness = if (it < 3) 52f else 41f, repeats = if (it < 3) 6 else 1,
+                    reason = (if (it < 3) Rejection.UNSTEADY else Rejection.VOICE).name
+                )
             )
         }
         db.errorLogDao().insertLog(

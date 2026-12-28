@@ -15,6 +15,7 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.math.roundToInt
 
 /**
  * Result data class for bulk export operations.
@@ -60,11 +61,15 @@ object AudioExportManager {
     fun generateCsvContent(events: List<SnoreEvent>, sessions: List<MonitoringSession> = emptyList()): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
-        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Max_RMS,Mean_ZCR,Mean_BandEnergy,Mean_LowFreqRatio,AudioClip,Session_Start\n")
+        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
 
         val usedFileNames = mutableMapOf<String, Int>()
 
-        for (session in groupEventsIntoSessions(events, sessions)) {
+        fun decimal(value: Float?) = value?.let { String.format(Locale.US, "%.1f", it) } ?: ""
+
+        val nights = groupEventsIntoSessions(events, sessions)
+        val intensities = IntensityGrader.grade(nights)
+        for (session in nights) {
             val sessionStart = sdf.format(Date(session.startMillis))
             for (e in session.events) {
                 val formattedDate = sdf.format(Date(e.timestamp))
@@ -76,7 +81,13 @@ object AudioExportManager {
                 } else {
                     "None"
                 }
-                csvBuilder.append("${e.timestamp},\"$formattedDate\",${e.durationSeconds},${e.maxDb},${e.maxRms},${e.meanZcr},${e.meanBandEnergy},${e.meanLowFreqRatio},\"$clipName\",\"$sessionStart\"\n")
+                csvBuilder.append(
+                    listOf(
+                        e.timestamp, "\"$formattedDate\"", e.durationSeconds, decimal(e.maxDb), decimal(e.loudestDb),
+                        decimal(e.aboveRoomDb), decimal(e.likeness), e.snoreCount ?: "",
+                        intensities[e.id]?.grade?.label ?: "", "\"$clipName\"", "\"$sessionStart\""
+                    ).joinToString(",")
+                ).append('\n')
             }
         }
         return csvBuilder.toString()
@@ -145,7 +156,7 @@ object AudioExportManager {
                 putExtra(Intent.EXTRA_SUBJECT, "Snore Recording - ${formatAudioFileName(event.timestamp, event.id)}")
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "Recorded with Snore Detector on ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(event.timestamp))} (${String.format(Locale.US, "%.1f", event.durationSeconds)}s, peak ${event.maxDb.toInt()} dB)."
+                    "Recorded with Snore Detector on ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(event.timestamp))} (${String.format(Locale.US, "%.1f", event.durationSeconds)}s, loudest ${event.loudestDb.roundToInt()} dB)."
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

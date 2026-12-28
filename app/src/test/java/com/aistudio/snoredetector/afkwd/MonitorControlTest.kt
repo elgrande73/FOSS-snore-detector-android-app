@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitorControl.Decision
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -97,32 +98,14 @@ class MonitorControlTest {
         val intent = MonitorControl.buildStartIntent(app)
 
         assertEquals(SnoreDetectionService::class.java.name, intent.component?.className)
-        assertEquals(defaults.rmsDbThreshold, intent.getFloatExtra("rmsDbThreshold", -1f), 0f)
-        assertEquals(defaults.zcrThreshold, intent.getFloatExtra("zcrThreshold", -1f), 0f)
-        assertEquals(defaults.bandEnergyThreshold, intent.getFloatExtra("bandEnergyThreshold", -1f), 0f)
-        assertEquals(defaults.lowFreqRatioThreshold, intent.getFloatExtra("lowFreqRatioThreshold", -1f), 0f)
-        assertEquals(defaults.minDurationSeconds, intent.getFloatExtra("minDurationSeconds", -1f), 0f)
-        assertEquals(defaults.useZcr, intent.getBooleanExtra("useZcr", !defaults.useZcr))
-        assertEquals(defaults.useBandEnergy, intent.getBooleanExtra("useBandEnergy", !defaults.useBandEnergy))
-        assertEquals(defaults.useLowFreqRatio, intent.getBooleanExtra("useLowFreqRatio", !defaults.useLowFreqRatio))
-        assertEquals(
-            defaults.ignoreDuringMediaPlayback,
-            intent.getBooleanExtra("ignoreDuringMediaPlayback", !defaults.ignoreDuringMediaPlayback)
-        )
+        assertEquals(defaults, DetectionSettings.readFrom(intent))
         assertEquals(AudioInputDevice.PHONE_MIC.name, intent.getStringExtra("audioInputName"))
     }
 
     @Test
     fun startButtonSendsEverySettingChangedInTheApp() {
         val viewModel = SnoreViewModel(app)
-        viewModel.updateRmsDbThreshold(61.0f)
-        viewModel.updateUseZcr(false)
-        viewModel.updateZcrThreshold(0.3f)
-        viewModel.updateUseBandEnergy(false)
-        viewModel.updateBandEnergyThreshold(0.02f)
-        viewModel.updateUseLowFreqRatio(false)
-        viewModel.updateLowFreqRatioThreshold(0.7f)
-        viewModel.updateMinDurationSeconds(2.5f)
+        viewModel.updateDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minRepeats = 1))
         viewModel.updateSaveAudioClips(false)
         viewModel.updateNotifyOnSnore(true)
         viewModel.updateIgnoreDuringMediaPlayback(false)
@@ -131,17 +114,12 @@ class MonitorControlTest {
         viewModel.startServiceDetection()
 
         val started = shadowOf(app).nextStartedService
-        assertEquals(61.0f, started.getFloatExtra("rmsDbThreshold", -1f), 0f)
-        assertFalse(started.getBooleanExtra("useZcr", true))
-        assertEquals(0.3f, started.getFloatExtra("zcrThreshold", -1f), 0f)
-        assertFalse(started.getBooleanExtra("useBandEnergy", true))
-        assertEquals(0.02f, started.getFloatExtra("bandEnergyThreshold", -1f), 0f)
-        assertFalse(started.getBooleanExtra("useLowFreqRatio", true))
-        assertEquals(0.7f, started.getFloatExtra("lowFreqRatioThreshold", -1f), 0f)
-        assertEquals(2.5f, started.getFloatExtra("minDurationSeconds", -1f), 0f)
+        assertEquals(
+            DetectionConfig(minLoudness = 11f, minLikeness = 45f, minRepeats = 1, ignoreDuringMediaPlayback = false),
+            DetectionSettings.readFrom(started)
+        )
         assertFalse(started.getBooleanExtra("saveAudioClips", true))
         assertTrue(started.getBooleanExtra("notifyOnSnore", false))
-        assertFalse(started.getBooleanExtra("ignoreDuringMediaPlayback", true))
         assertEquals(7, started.getIntExtra("audioInputId", -1))
         assertEquals("USB Mic", started.getStringExtra("audioInputName"))
     }

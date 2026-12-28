@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,42 +80,5 @@ class SettingsNarrowLayoutTest {
         }
 
         assertNotSqueezed("(Default: Enabled)")
-    }
-
-    @Test
-    fun formulaCardBadgeIsNotSqueezed() {
-        setLargeFontContent {
-            DspFormulaCard(
-                rmsDbThreshold = 55f,
-                useZcr = true,
-                zcrThreshold = 0.15f,
-                useBandEnergy = true,
-                bandEnergyThreshold = 0.015f,
-                useLowFreqRatio = true,
-                lowFreqRatioThreshold = 0.6f,
-                minDurationSeconds = 1f
-            )
-        }
-
-        assertNotSqueezed("Volume (Mandatory) + 3 of 3 Optional Filters")
-    }
-
-    @Test
-    fun methodCardThresholdBadgeIsNotSqueezed() {
-        setLargeFontContent {
-            ThresholdCard(
-                title = "2. Low Pitch (Zero-Crossing Rate)",
-                purpose = "How deep a sound must be.",
-                details = "Counts how often the sound wave changes direction.",
-                value = 55f,
-                default = 55f,
-                onValueChange = {},
-                valueRange = 20f..100f,
-                valueText = { "At least ${it.toInt()} dB" },
-                testTag = "card"
-            )
-        }
-
-        assertNotSqueezed("Always on")
     }
 }

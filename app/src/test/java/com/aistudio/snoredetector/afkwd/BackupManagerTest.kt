@@ -17,7 +17,12 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
+import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import kotlinx.coroutines.flow.first
@@ -81,10 +86,10 @@ class BackupManagerTest {
         timestamp = 1771372800000L + id,
         durationSeconds = 2.5,
         maxDb = 61.0f,
-        maxRms = 0.04f,
-        meanZcr = 0.08f,
-        meanBandEnergy = 0.03f,
-        meanLowFreqRatio = 0.78f,
+        peakDb = 66f,
+        aboveRoomDb = 19f,
+        likeness = 82f,
+        snoreCount = 3,
         audioFilePath = path
     )
 
@@ -95,11 +100,10 @@ class BackupManagerTest {
         db.snoreDao().insertEvent(event(2, null))
         db.errorLogDao().insertLog(ErrorLog(id = 7, errorType = "TEST", message = "kept", diagnosticDetails = "d"))
         prefs.edit()
-            .putFloat("rmsDbThreshold", 62.5f)
-            .putFloat("bluetooth_lowFreqRatioThreshold", 0.17f)
-            .putBoolean("bluetooth_useZcr", false)
-            .putFloat("zcrThreshold", 0.15f)
-            .putBoolean("useZcr", false)
+            .putFloat("minLoudness", 9.5f)
+            .putFloat("minLikeness", 45f)
+            .putInt("minRepeats", 2)
+            .putBoolean("ignoreDuringMediaPlayback", false)
             .putString("themeMode", "DARK")
             .putInt("selectedAudioInputId", 42)
             .putString("selectedAudioInputName", "Headset")
@@ -126,7 +130,7 @@ class BackupManagerTest {
         val clip = File(clipsDir, "snore_99.wav").apply { writeBytes(byteArrayOf(9, 9)) }
         db.snoreDao().insertEvent(event(99, clip.absolutePath))
         db.errorLogDao().insertLog(ErrorLog(id = 8, errorType = "CURRENT", message = "now", diagnosticDetails = "d"))
-        prefs.edit().clear().putFloat("rmsDbThreshold", 70f).putString("themeMode", "LIGHT").commit()
+        prefs.edit().clear().putFloat("minLoudness", 20f).putString("themeMode", "LIGHT").commit()
         clip
     }
 
@@ -138,7 +142,7 @@ class BackupManagerTest {
         assertEquals(currentClip.absolutePath, events.single().audioFilePath)
         assertArrayEquals(byteArrayOf(9, 9), currentClip.readBytes())
         assertEquals("CURRENT", db.errorLogDao().getAllLogs().first().single().errorType)
-        assertEquals(70f, prefs.getFloat("rmsDbThreshold", 0f), 0f)
+        assertEquals(20f, prefs.getFloat("minLoudness", 0f), 0f)
         assertEquals("LIGHT", prefs.getString("themeMode", null))
         assertEquals("Staged clips must be removed", listOf(currentClip.name), clipsDir.list()!!.toList())
         assertFalse(context.getDatabasePath("backup_restore.db").exists())
@@ -205,11 +209,10 @@ class BackupManagerTest {
         )
         assertEquals("kept", db.errorLogDao().getAllLogs().first().single().message)
 
-        assertEquals(62.5f, prefs.getFloat("rmsDbThreshold", 0f), 0f)
-        assertEquals(0.17f, prefs.getFloat("bluetooth_lowFreqRatioThreshold", 0f), 0f)
-        assertFalse(prefs.getBoolean("bluetooth_useZcr", true))
-        assertEquals(0.15f, prefs.getFloat("zcrThreshold", 0f), 0f)
-        assertFalse(prefs.getBoolean("useZcr", true))
+        assertEquals(9.5f, prefs.getFloat("minLoudness", 0f), 0f)
+        assertEquals(45f, prefs.getFloat("minLikeness", 0f), 0f)
+        assertEquals(2, prefs.getInt("minRepeats", 0))
+        assertFalse(prefs.getBoolean("ignoreDuringMediaPlayback", true))
         assertEquals("DARK", prefs.getString("themeMode", null))
 
         assertFalse("Replaced clips must be deleted", File(clipsDir, "snore_99.wav").exists())
@@ -278,10 +281,10 @@ class BackupManagerTest {
     @Test
     fun settingAbsentFromBackup_returnsToDefault() {
         val backup = backupBytes() // no settings saved yet
-        prefs.edit().putFloat("rmsDbThreshold", 70f).commit()
+        prefs.edit().putFloat("minLoudness", 20f).commit()
 
         assertTrue(restore(backup).success)
-        assertFalse(prefs.contains("rmsDbThreshold"))
+        assertFalse(prefs.contains("minLoudness"))
     }
 
     @Test
@@ -430,7 +433,7 @@ class BackupManagerTest {
     fun settingWithTheWrongType_isRefused() {
         seedOriginalData()
         val backup = withManifest(backupBytes()) {
-            it.getJSONObject("settings").put("rmsDbThreshold", "loud")
+            it.getJSONObject("settings").put("minLoudness", "loud")
         }
         val clip = replaceWithCurrentData()
 
@@ -517,7 +520,7 @@ class BackupManagerTest {
         val file = File(context.cacheDir, "viewmodel-backup.zip").apply { delete() }
         file.createNewFile()
 
-        viewModel.updateRmsDbThreshold(61.5f)
+        viewModel.updateDetection(DetectionConfig(minLoudness = 9f))
         viewModel.updateThemeMode(ThemeMode.DARK)
         var exported: BackupResult? = null
         viewModel.exportBackup(Uri.fromFile(file), includeRecordings = true) { exported = it }
@@ -525,14 +528,14 @@ class BackupManagerTest {
         assertTrue(exported!!.errorMessage, exported!!.success)
         assertNull(viewModel.backupProgressText.value)
 
-        viewModel.updateRmsDbThreshold(70f)
+        viewModel.updateDetection(DetectionConfig(minLoudness = 20f))
         viewModel.updateThemeMode(ThemeMode.LIGHT)
         var restored: BackupResult? = null
         viewModel.restoreBackup(Uri.fromFile(file)) { restored = it }
         awaitOnMainLooper { restored != null }
 
         assertTrue(restored!!.errorMessage, restored!!.success)
-        assertEquals(61.5f, viewModel.rmsDbThreshold.value, 0f)
+        assertEquals(9f, viewModel.detection.value.minLoudness, 0f)
         assertEquals(ThemeMode.DARK, viewModel.themeMode.value)
     }
 
@@ -563,6 +566,8 @@ class BackupManagerTest {
         val session = MonitoringSession(id = 5, startTime = 10, endTime = 20, monitoredMinutes = 300.0, snoreEventCount = 1)
         db.sessionDao().insertSession(session)
         db.snoreDao().insertEvent(event(1, null).copy(sessionId = 5))
+        val trace = SessionTrace(5, TraceCodec.encode(Trace(10, listOf(TracePoint(10, 1.5f, 12f, 80f, 5, null)), listOf(31f))))
+        db.traceDao().save(trace)
         val schedule = ScheduleSettings(
             startReminderEnabled = true,
             startMinuteOfDay = 1300,
@@ -582,6 +587,7 @@ class BackupManagerTest {
 
         assertEquals(listOf(session), db.sessionDao().getAllSessionsOnce())
         assertEquals(5L, db.snoreDao().getAllEvents().first().single().sessionId)
+        assertArrayEquals(trace.data, db.traceDao().get(5)!!.data)
         assertEquals(schedule, ScheduleSettings.load(prefs))
         assertTrue(prefs.getBoolean("recordFullSession", false))
         assertFalse("Opening the app to other apps is never restored", prefs.contains("automationControlEnabled"))
@@ -590,7 +596,10 @@ class BackupManagerTest {
     @Test
     fun nearMissesTagsAndShortcutSurviveARoundTrip() = runBlocking {
         val clip = File(clipsDir, "near_miss_1.wav").apply { writeBytes(clipBytes) }
-        val miss = NearMiss(3, 100, 2.0, 60f, 0.2f, 0.02f, 0.7f, clip.absolutePath, NearMissLabel.SNORE.name)
+        val miss = NearMiss(
+            id = 3, timestamp = 100, durationSeconds = 2.0, meanDb = 60f, audioFilePath = clip.absolutePath,
+            label = NearMissLabel.SNORE.name, aboveRoomDb = 12f, likeness = 48f, repeats = 5, reason = "UNSTEADY"
+        )
         db.nearMissDao().insert(miss)
         db.sessionDao().insertSession(MonitoringSession(id = 5, startTime = 10, endTime = 20, monitoredMinutes = 3.0, tags = "Alcohol"))
         prefs.edit().putString(BackupManager.SHORTCUT_SETTING, "Alt+S").putBoolean("saveNearMisses", true).commit()

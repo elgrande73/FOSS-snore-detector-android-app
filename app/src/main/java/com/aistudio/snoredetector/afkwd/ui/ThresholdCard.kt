@@ -18,12 +18,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,23 +39,20 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
 /** Where a threshold stands compared with its default. */
-fun strictnessText(value: Float, default: Float, range: ClosedFloatingPointRange<Float>, higherIsStricter: Boolean): String {
-    val difference = (value - default) / (range.endInclusive - range.start) * if (higherIsStricter) 1 else -1
-    return when {
-        abs(difference) < 0.01f -> "Default"
-        difference > 0 -> "Stricter than default"
-        else -> "More sensitive than default"
-    }
+fun strictnessText(value: Float, default: Float): String = when {
+    abs(value - default) < 0.01f -> "Default"
+    value > default -> "Stricter than default"
+    else -> "More sensitive than default"
 }
 
 /**
- * One detection filter: what it is for, its value and a slider. Every slider works the same way,
- * right is stricter, also for a filter whose number falls while it gets stricter. The background
- * information opens inside the card: a tooltip would cover the slider and is hard to reach by touch.
+ * One detection criterion: what it is for, its value and a slider. Right is always stricter. The
+ * background information opens inside the card: a tooltip would cover the slider and is hard to
+ * reach by touch.
  *
  * @param purpose one plain sentence that is always visible.
  * @param details what else is worth knowing, shown on request.
- * @param onActiveChange null for a filter that is always on.
+ * @param onValueChange called when the slider is let go.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -69,12 +66,10 @@ fun ThresholdCard(
     valueRange: ClosedFloatingPointRange<Float>,
     valueText: (Float) -> String,
     testTag: String,
-    higherIsStricter: Boolean = true,
-    isActive: Boolean = true,
-    onActiveChange: ((Boolean) -> Unit)? = null,
     steps: Int = 0
 ) {
     var showsDetails by rememberSaveable { mutableStateOf(false) }
+    var shown by remember(value) { mutableFloatStateOf(value) }
     val colors = MaterialTheme.colorScheme
 
     Card(
@@ -86,18 +81,14 @@ fun ThresholdCard(
             .testTag(testTag)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            val titleText = @Composable { modifier: Modifier ->
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, modifier = modifier)
-            }
-            // With large fonts the title needs the whole width, so the controls move below it
-            val isStacked = isNarrowForText()
-            if (isStacked) titleText(Modifier)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!isStacked) titleText(Modifier.weight(1f))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = { showsDetails = !showsDetails }, modifier = Modifier.testTag("${testTag}_info")) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
@@ -105,26 +96,13 @@ fun ThresholdCard(
                         tint = colors.primary
                     )
                 }
-                if (onActiveChange != null) {
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = onActiveChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.primary,
-                            checkedTrackColor = colors.primaryContainer
-                        ),
-                        modifier = Modifier.semantics { contentDescription = title }
-                    )
-                } else {
-                    Text("Always on", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1, softWrap = false)
-                }
             }
-            Text(purpose, fontSize = 12.sp, color = colors.onSurfaceVariant)
+            Text(purpose, fontSize = 13.sp, color = colors.onSurfaceVariant)
 
             if (showsDetails) {
                 Text(
                     text = "$details\n\nDefault: ${valueText(default)}",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = colors.onSurface,
                     modifier = Modifier
                         .padding(top = 8.dp)
@@ -132,39 +110,43 @@ fun ThresholdCard(
                 )
             }
 
-            if (isActive) {
-                val strictness = strictnessText(value, default, valueRange, higherIsStricter)
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(valueText(value), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.primary, modifier = Modifier.padding(end = 8.dp))
-                    Text(strictness, fontSize = 12.sp, color = colors.onSurfaceVariant)
-                }
-                fun mirrored(x: Float) = if (higherIsStricter) x else valueRange.start + valueRange.endInclusive - x
-                Slider(
-                    value = mirrored(value.coerceIn(valueRange)),
-                    onValueChange = { onValueChange(mirrored(it).coerceIn(valueRange)) },
-                    valueRange = valueRange,
-                    steps = steps,
-                    modifier = Modifier
-                        .testTag("${testTag}_slider")
-                        .semantics {
-                            contentDescription = "$title, right is stricter"
-                            stateDescription = "${valueText(value)}, $strictness"
-                        },
-                    colors = SliderDefaults.colors(
-                        thumbColor = colors.primary,
-                        activeTrackColor = colors.primary,
-                        inactiveTrackColor = colors.outline.copy(alpha = 0.3f)
-                    )
+            val strictness = strictnessText(shown, default)
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = valueText(shown),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primary,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("◀ More snores, more noise", fontSize = 11.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text("Less noise, fewer snores ▶", fontSize = 11.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-                }
+                Text(strictness, fontSize = 12.sp, color = colors.onSurfaceVariant)
+            }
+            Slider(
+                value = shown.coerceIn(valueRange),
+                onValueChange = { shown = it },
+                onValueChangeFinished = { if (shown != value) onValueChange(shown) },
+                valueRange = valueRange,
+                steps = steps,
+                modifier = Modifier
+                    .testTag("${testTag}_slider")
+                    .semantics {
+                        contentDescription = "$title, right is stricter"
+                        stateDescription = "${valueText(shown)}, $strictness"
+                    },
+                colors = SliderDefaults.colors(
+                    thumbColor = colors.primary,
+                    activeTrackColor = colors.primary,
+                    inactiveTrackColor = colors.outline.copy(alpha = 0.3f)
+                )
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("◀ More snores, more noise", fontSize = 11.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("Less noise, fewer snores ▶", fontSize = 11.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             }
         }
     }

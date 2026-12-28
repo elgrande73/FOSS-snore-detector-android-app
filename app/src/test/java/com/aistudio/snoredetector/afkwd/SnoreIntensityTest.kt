@@ -5,7 +5,6 @@ import com.aistudio.snoredetector.afkwd.data.IntensityGrader
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
-import com.aistudio.snoredetector.afkwd.data.loudestDb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -15,17 +14,23 @@ import kotlin.math.pow
 class SnoreIntensityTest {
     private val hour = 3_600_000L
 
-    /** Forty snores between 57 and 72 dB, each with a loudest moment 6 dB above its average. */
-    private fun night(number: Int, shift: Float = 0f, background: Float? = 38f, seconds: Double = 6.0): SnoreSession {
+    /** Forty episodes 11 to 26 dB above the room. */
+    private fun night(number: Int, shift: Float = 0f, background: Float? = 30f, seconds: Double = 6.0): SnoreSession {
         val start = number * 24 * hour
-        val events = (0 until 40).map { event(number * 100 + it, start + it * 60_000, 57f + (it * 7 % 16) + shift, seconds) }
+        val events = (0 until 40).map { event(number * 100 + it, start + it * 60_000, 11f + (it * 7 % 16) + shift, seconds) }
         return SnoreSession(events, MonitoringSession(id = number + 1L, startTime = start, endTime = start + 8 * hour,
             monitoredMinutes = 480.0, backgroundDb = background))
     }
 
-    private fun event(id: Int, time: Long, db: Float, seconds: Double) = SnoreEvent(
-        id = id, timestamp = time, durationSeconds = seconds, maxDb = db, maxRms = 10f.pow((db + 6 - 120) / 20),
-        meanZcr = 0.1f, meanBandEnergy = 0.03f, meanLowFreqRatio = 0.5f
+    private fun event(id: Int, time: Long, aboveRoom: Float, seconds: Double) = SnoreEvent(
+        id = id, timestamp = time, durationSeconds = seconds, maxDb = 30f + aboveRoom, peakDb = 36f + aboveRoom,
+        aboveRoomDb = aboveRoom, likeness = 80f, snoreCount = 3
+    )
+
+    /** The same night as versions up to 1.1.1 stored it. */
+    private fun SnoreSession.old(background: Float?) = SnoreSession(
+        events.map { it.copy(maxDb = it.maxDb + 24, maxRms = 10f.pow((it.maxDb + 30 - 120) / 20), peakDb = null, aboveRoomDb = null, likeness = null, snoreCount = null) },
+        recorded?.copy(backgroundDb = background)
     )
 
     private fun grades(vararg nights: SnoreSession, of: Int): List<IntensityGrade> {
@@ -40,12 +45,20 @@ class SnoreIntensityTest {
         assertEquals(IntensityGrade.entries.toSet(), all.values.map { it.grade }.toSet())
         val byLevel = night.events.sortedBy { it.maxDb }.map { all.getValue(it.id).grade }
         assertEquals(byLevel.sorted(), byLevel)
-        assertEquals(22f, all.getValue(0).aboveRoomDb!!, 0.01f) // 57 and 63 dB, over 38
+        assertEquals(11f, all.getValue(0).aboveRoomDb!!, 0.01f)
     }
 
     @Test
-    fun aMoreSensitiveMicrophoneChangesNothing() {
-        assertEquals(grades(night(0), of = 0), grades(night(0, shift = 10f, background = 48f), of = 0))
+    fun oldNightsAreGradedByTheirOwnScale() {
+        val old = night(0).old(background = 41f)
+        val before = IntensityGrader.grade(listOf(old))
+        assertTrue(before.values.map { it.grade }.toSet().size >= 3)
+        assertEquals(27f, before.getValue(0).aboveRoomDb!!, 0.01f) // between 65 and 71 dB, over 41
+        // Neither changes the grades of the other
+        assertEquals(grades(night(1), of = 1), grades(old, night(1), of = 1))
+        // A more sensitive microphone raised both, which changes nothing
+        val louder = SnoreSession(old.events.map { it.copy(maxDb = it.maxDb + 10, maxRms = it.maxRms * 10f.pow(0.5f)) }, old.recorded!!.copy(backgroundDb = 51f))
+        assertEquals(before.mapValues { it.value.grade }, IntensityGrader.grade(listOf(louder)).mapValues { it.value.grade })
     }
 
     @Test
@@ -68,8 +81,8 @@ class SnoreIntensityTest {
     @Test
     fun aShortSnoreCountsLessThanALongOne() {
         val base = night(0)
-        val short = event(90, 90 * 60_000, 66f, 1.0)
-        val long = event(91, 91 * 60_000, 66f, 40.0)
+        val short = event(90, 90 * 60_000, 18f, 1.0)
+        val long = event(91, 91 * 60_000, 18f, 40.0)
         val all = IntensityGrader.grade(listOf(base.copy(events = base.events + short + long)))
         assertTrue(all.getValue(90).grade < all.getValue(91).grade)
     }
@@ -81,7 +94,7 @@ class SnoreIntensityTest {
 
     @Test
     fun nightsWithoutAMeasuredBackgroundAreGradedToo() {
-        val old = SnoreSession(night(0).events)
+        val old = SnoreSession(night(0).old(background = null).events)
         val all = IntensityGrader.grade(listOf(old))
         assertEquals(40, all.size)
         assertNull(all.getValue(0).aboveRoomDb)
@@ -89,8 +102,9 @@ class SnoreIntensityTest {
     }
 
     @Test
-    fun theLoudestMomentComesFromTheHighestRms() {
-        assertEquals(66f, event(0, 0, 60f, 2.0).loudestDb, 0.01f)
-        assertEquals(60f, event(0, 0, 60f, 2.0).copy(maxRms = 0f).loudestDb, 0f)
+    fun theLoudestMomentIsKnownForOldEntriesToo() {
+        assertEquals(66f, SnoreEvent(1, 0, 2.0, maxDb = 60f, maxRms = 10f.pow(-54f / 20)).loudestDb, 0.01f)
+        assertEquals(60f, SnoreEvent(1, 0, 2.0, maxDb = 60f).loudestDb, 0f)
+        assertEquals(47f, event(1, 0, 11f, 2.0).loudestDb, 0f)
     }
 }

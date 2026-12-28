@@ -1,10 +1,15 @@
 package com.aistudio.snoredetector.afkwd
 
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,7 +18,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
+import com.aistudio.snoredetector.afkwd.service.DetectionPreset
+import com.aistudio.snoredetector.afkwd.ui.LastSoundCard
 import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
+import com.aistudio.snoredetector.afkwd.ui.detectionCriteria
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,14 +41,14 @@ class ThresholdAndDetailsUiTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var value by mutableFloatStateOf(0.15f)
+    private var value by mutableFloatStateOf(60f)
 
-    private fun showPitch(higherIsStricter: Boolean) = compose.setContent {
+    private fun showCard() = compose.setContent {
         MyApplicationTheme {
             ThresholdCard(
-                title = "Pitch", purpose = "How deep.", details = "More to know.", value = value, default = 0.15f,
-                onValueChange = { value = it }, valueRange = 0.05f..0.35f, valueText = { "%.2f".format(Locale.US, it) },
-                testTag = "card", higherIsStricter = higherIsStricter
+                title = "Likeness", purpose = "How alike.", details = "More to know.", value = value, default = 60f,
+                onValueChange = { value = it }, valueRange = 20f..90f, valueText = { "At least %.0f%%".format(Locale.US, it) },
+                testTag = "card"
             )
         }
     }
@@ -46,28 +57,21 @@ class ThresholdAndDetailsUiTest {
         .performSemanticsAction(SemanticsActions.SetProgress) { it(position) }
 
     @Test
-    fun rightIsStricterForAMaximumToo() {
-        showPitch(higherIsStricter = false)
+    fun rightIsStricter() {
+        showCard()
         compose.onNodeWithText("Default").assertExists()
-        slideTo(0.35f)
-        assertEquals(0.05f, value, 0.0001f)
+        slideTo(80f)
+        assertEquals(80f, value, 0.0001f)
         compose.onNodeWithText("Stricter than default").assertExists()
-        slideTo(0.05f)
-        assertEquals(0.35f, value, 0.0001f)
+        slideTo(30f)
+        assertEquals(30f, value, 0.0001f)
         compose.onNodeWithText("More sensitive than default").assertExists()
-    }
-
-    @Test
-    fun rightIsStricterForAMinimum() {
-        showPitch(higherIsStricter = true)
-        slideTo(0.35f)
-        assertEquals(0.35f, value, 0.0001f)
-        compose.onNodeWithText("Stricter than default").assertExists()
+        compose.onNodeWithText("At least 30%").assertExists()
     }
 
     @Test
     fun theInformationOpensOnRequest() {
-        showPitch(higherIsStricter = true)
+        showCard()
         compose.onNodeWithTag("card_details").assertDoesNotExist()
         compose.onNodeWithTag("card_info").performClick()
         compose.onNodeWithTag("card_details").assertExists()
@@ -76,21 +80,47 @@ class ThresholdAndDetailsUiTest {
     }
 
     @Test
+    fun aPresetSetsAllCriteriaAndOwnValuesAreRecognised() {
+        var config by mutableStateOf(DetectionConfig())
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config) { config = it } } } }
+        compose.onNodeWithTag("preset_BALANCED").assertIsSelected()
+        compose.onNodeWithTag("preset_STRICT").performClick()
+        assertEquals(DetectionPreset.STRICT.applyTo(DetectionConfig()), config)
+        compose.onNodeWithTag("preset_STRICT").assertIsSelected()
+        compose.onNodeWithTag("criterion_loudness_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
+        compose.onNodeWithTag("preset_STRICT").assertIsNotSelected()
+        compose.onNodeWithTag("preset_description").assertTextContains("Your own values", substring = true)
+    }
+
+    @Test
+    fun theLastSoundSaysWhyItDoesNotCount() {
+        fun sound(change: Float) = Sound(0, 1.2f, 18f, -60f, -55f, SoundMeasures(change, 4f, 0.4f, 0.8f), FloatArray(19) { 1f })
+        var sound by mutableStateOf<Sound?>(null)
+        compose.setContent { MyApplicationTheme { LastSoundCard(sound, DetectionConfig()) } }
+        compose.onNodeWithText("Nothing has stood out", substring = true).assertExists()
+        sound = sound(9f)
+        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("Loudness: 18 dB above the room")
+        compose.onNodeWithText("Not a snore: changes too much", substring = true).assertExists()
+        sound = sound(1f)
+        compose.onNodeWithText("Could be a snore", substring = true).assertExists()
+    }
+
+    @Test
     fun anEventShowsItsGradeAndTheNumbersOnlyOnRequest() {
-        val event = SnoreEvent(1, 0, 6.0, 60f, 0.002f, 0.1f, 0.03f, 0.43f)
+        val event = SnoreEvent(1, 0, 6.0, maxDb = 52f, peakDb = 58f, aboveRoomDb = 21f, likeness = 83f, snoreCount = 2)
         compose.setContent {
             MyApplicationTheme {
                 SnoreEventCard(
                     event = event, isPlaying = false, onPlayClick = {}, onDeleteClick = {},
-                    dateFormatter = SimpleDateFormat("HH:mm", Locale.US), intensity = SnoreIntensity(IntensityGrade.STRONG, 24f)
+                    dateFormatter = SimpleDateFormat("HH:mm", Locale.US), intensity = SnoreIntensity(IntensityGrade.STRONG, 21f)
                 )
             }
         }
         compose.onNodeWithTag("intensity_1").assertContentDescriptionEquals("Intensity: Strong, 3 of 4")
-        compose.onNodeWithText("Share of deep sound").assertDoesNotExist()
+        compose.onNodeWithText("Snore likeness").assertDoesNotExist()
         compose.onNodeWithTag("event_details_1").performClick()
-        compose.onNodeWithText("Share of deep sound").assertExists()
-        compose.onNodeWithText("43%").assertExists()
-        compose.onNodeWithText("24 dB").assertExists()
+        compose.onNodeWithText("Snore likeness").assertExists()
+        compose.onNodeWithText("83%").assertExists()
+        compose.onNodeWithText("21 dB").assertExists()
     }
 }

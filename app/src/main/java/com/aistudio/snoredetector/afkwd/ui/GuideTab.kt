@@ -256,7 +256,7 @@ fun GuideTab() {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "If enabled in Settings, the app generates a high-priority Android notification immediately when a snoring incident is confirmed. This provides an instant alert on your device and can optionally be used with compatible notification or companion devices to provide additional alerts.",
+                        text = "If enabled in Settings, the app sends a notification when snoring is confirmed, about 20 to 40 seconds after it starts. A smartwatch or another connected device can pass it on.",
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -284,9 +284,9 @@ fun GuideTab() {
                 GuideSectionCard(sectionNumber = "+", title = "Listen, tag, tune and use a keyboard") {
                     listOf(
                         "Autoplay" to "In History, tap Autoplay to hear the recordings one after another. The list follows along. If you scroll away it stays where you are until you tap \"Back to current\". A phone call or unplugged headphones stop playback.",
-                        "Intensity" to "Each snore in History is light, moderate, strong or very strong. The grade depends on how far it rises above the background noise, how long it lasts and how it compares with your other snores of this and recent nights. So it still fits if the phone lies somewhere else. It is a guide to the most disturbing moments, not a medical rating.",
+                        "Intensity" to "Each entry in History is light, moderate, strong or very strong. The grade depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of this and recent nights. So it still fits if the phone lies somewhere else. It is a guide to the most disturbing moments, not a medical rating.",
                         "Tags" to "In Stats, add tags such as \"Alcohol\" or \"Side sleeping\" to a night. Once you have nights with and without a tag, the app compares their average scores. A difference is a hint, not proof of a cause.",
-                        "Near misses" to "If snores are missing from History, switch on \"Save near misses\" there. After the next night, mark which rejected sounds were snores. After three marks the app can suggest settings.",
+                        "Near misses" to "If snores are missing from History, switch on \"Save near misses\" there. After the next night, mark which sounds were snores. After three marks the app can suggest settings.",
                         "Weekly backup" to "Under Settings → General you can pick a folder for an automatic weekly backup. The newest four are kept.",
                         "Keyboard" to "Ctrl+M starts and stops monitoring, Ctrl+1 to Ctrl+5 switch screens, and Tab with Enter reaches everything else. In History, Space plays, N and P move, and A is autoplay. Press ? for the full list. You can change the start/stop shortcut in Settings."
                     ).forEach { (title, text) ->
@@ -318,24 +318,20 @@ fun GuideTab() {
                     Spacer(modifier = Modifier.height(12.dp))
 
                     MetricExplanationItem(
-                        title = "Sound Volume (Decibels dB) — Mandatory Criterion",
-                        description = "Shows how strong the recorded audio signal was in decibels (dB) calculated from RMS power. This amplitude criterion is always active and mandatory for detection. Adjust the detection threshold to match your room’s acoustics and the level of background noise picked up by the microphone."
+                        title = "What counts as a snore",
+                        description = "A sound that meets three criteria. Loudness: it stands out from the room. Snore likeness: it is like a snore and not like speech, humming, movement or breathing. Repetition: similar sounds come back within 30 seconds, as they do with every breath. While monitoring, the Dashboard shows how the last sound did."
                     )
                     MetricExplanationItem(
-                        title = "Zero-Crossing Rate (ZCR / Pitch)",
-                        description = "Describes how often the audio waveform crosses zero. Snoring is a low-pitched rumble with few zero-crossings, distinguishing it from higher-pitched sounds."
+                        title = "Episodes",
+                        description = "Snores that follow each other without a pause of ten seconds are one entry. Its recording is taken around the loudest snore."
                     )
                     MetricExplanationItem(
-                        title = "Snoring Frequency Band Energy",
-                        description = "Measures acoustic energy concentrated in the 100 Hz – 1,000 Hz human snoring frequency band, filtering out flat background noise."
+                        title = "Decibels (dB)",
+                        description = "Loudness as the ear hears it. A quiet bedroom has about 30 dB, a conversation about 60 dB. Phones aren't sound level meters, so the values can be off by several dB. Detection doesn't depend on that, because it compares sounds with your room."
                     )
                     MetricExplanationItem(
-                        title = "Low-Frequency Energy Ratio",
-                        description = "Compares energy below 500 Hz with total spectral energy. Deep airway snoring vibrations are concentrated in this low-frequency zone. Bluetooth microphones often weaken it, so the app keeps separate detection settings for them."
-                    )
-                    MetricExplanationItem(
-                        title = "Event Duration",
-                        description = "The duration in seconds during which the sound continuously satisfied all active acoustic criteria."
+                        title = "Why snores appear late",
+                        description = "A snore is only confirmed once similar ones have followed. That takes up to 40 seconds."
                     )
                 }
             }
@@ -360,9 +356,7 @@ fun GuideTab() {
                     BulletPoint("The microphone was obstructed")
                     BulletPoint("The selected audio input device was disconnected or unselected")
                     BulletPoint("Background noise affected detection")
-                    BulletPoint("The detection threshold was too high")
-                    BulletPoint("The selected algorithms were not suitable for the recording")
-                    BulletPoint("Your phone's microphone or audio processing differs from other devices")
+                    BulletPoint("The detection settings were too strict")
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -373,13 +367,13 @@ fun GuideTab() {
                     Spacer(modifier = Modifier.height(8.dp))
                     BulletPoint("Move the phone somewhat closer.")
                     BulletPoint("Make sure the microphone is unobstructed.")
-                    BulletPoint("Adjust the relevant sensitivity/threshold gradually.")
-                    BulletPoint("Change one parameter at a time.")
+                    BulletPoint("Run \"Test your setup\" in Settings. It tells you what is missing.")
+                    BulletPoint("Choose \"Sensitive\" in Settings → Snore Detection.")
                     BulletPoint("Compare several nights.")
 
                     Spacer(modifier = Modifier.height(8.dp))
                     HighlightBox(
-                        text = "⚠️ Lowering a threshold can increase sensitivity, but it can also increase false detections."
+                        text = "⚠️ Sensitive settings find more snores, but also count more other sounds."
                     )
                 }
             }

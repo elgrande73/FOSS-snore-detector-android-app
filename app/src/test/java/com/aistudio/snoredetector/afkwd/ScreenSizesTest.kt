@@ -88,8 +88,8 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
 
         open(AppTab.SETTINGS)
         check("settings")
-        listOf("rms", "zcr", "band", "low_freq", "duration").forEach {
-            compose.onNodeWithTag("${it}_method_info").performClick()
+        listOf("loudness", "likeness", "repeats").forEach {
+            compose.onNodeWithTag("criterion_${it}_info").performClick()
         }
         check("detection settings")
         compose.onNodeWithTag("dsp_section_header").performClick() // closes it

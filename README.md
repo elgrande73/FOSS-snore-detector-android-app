@@ -12,14 +12,14 @@ Designed from the ground up for privacy and performance, all digital signal proc
 
 ## 🌟 Key Features
 
-* **Real-Time Acoustic Signal Processing**
-  Live audio analysis computing Sound Volume (dB from RMS), Zero-Crossing Rate (ZCR / Pitch), Snoring Frequency Band Energy (100 Hz – 1,000 Hz), and Low-Frequency Spectral Ratio (<500 Hz)
+* **Snore Detection You Can Follow**
+  A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds follow as they do with breathing. No black box: the dashboard shows how the last sound did on each of the three criteria. See [how it works](ARCHITECTURE.md#3-snore-detection).
   
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
   Optional immediate Android notification when a snoring incident is confirmed, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
   
 * **Audio Input Selection** 
-  Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls, and has its own detection settings.
+  Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls.
 
 * **Screen-Free Start and Stop**
   Optional Automation Control setting lets apps such as Tasker or MacroDroid start and stop monitoring, for example from a button, a timer, or a Bluetooth device. See [Automation](#-automation).
@@ -27,17 +27,17 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **100% On-Device & Private**
   Zero external network calls or tracking analytics. Your audio and sleep data never leave your device.
 
-* **Configurable DSP Detection Criteria**
-  Customize thresholds for each of the 4 DSP acoustic filters and minimum continuous event duration (default 1.0s), with single-tap "Restore All Defaults".
+* **Simple Settings**
+  Choose "Sensitive", "Balanced" or "Strict", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
 * **Local Event Logging**
-  Records detected snoring episodes with timestamps, peak sound volume (dB), duration, and acoustic metrics.
+  Records snoring episodes with their time, length, number of snores and loudness in dB.
 
 * **Intensity Grades**
-  Marks every snore in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
+  Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
 
 * **Setup Check**
-  A 30-second test in Settings shows your background noise level and whether a test sound passes each detection criterion. Nothing is saved.
+  A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognised. Nothing is saved.
 
 * **Audio Clip Capturing**
   Option to record and save short `.wav` clips of snoring episodes for playback directly within the app history.
@@ -52,7 +52,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Layouts adapt to fonts up to 200%, small and large phones, foldables, tablets and landscape.
 
 * **Near Misses (Optional)**
-  Review sounds that were loud enough but not counted as snoring. Once you have marked three as snoring, the app suggests detection settings that fit them.
+  Review sounds that came close to counting as a snore, with the reason. Once you have marked three as snoring, the app suggests detection settings that fit them.
 
 * **Nightly Score & Trends**
   A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarises recorded sound and is not a medical diagnosis.

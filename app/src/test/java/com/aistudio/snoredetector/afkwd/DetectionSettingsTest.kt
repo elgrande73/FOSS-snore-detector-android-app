@@ -1,0 +1,82 @@
+package com.aistudio.snoredetector.afkwd
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.DetectionPreset
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+import com.aistudio.snoredetector.afkwd.service.MonitorControl
+import com.aistudio.snoredetector.afkwd.ui.withThreshold
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class DetectionSettingsTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val prefs = app.getSharedPreferences(MonitorControl.PREFS_NAME, Context.MODE_PRIVATE)
+    private val custom = DetectionConfig(minLoudness = 12f, minLikeness = 45f, minRepeats = 2, ignoreDuringMediaPlayback = false)
+
+    @Test
+    fun valuesSurviveStorageAndTheWayToTheService() {
+        assertEquals(DetectionConfig(), DetectionSettings.load(prefs))
+        SnoreViewModel(app).updateDetection(custom)
+        assertEquals(custom, DetectionSettings.load(prefs))
+        assertEquals(custom, SnoreViewModel(app).detection.value)
+        assertEquals(custom, DetectionSettings.readFrom(MonitorControl.buildStartIntent(app)))
+        assertEquals("An empty intent means the defaults", DetectionConfig(), DetectionSettings.readFrom(Intent()))
+    }
+
+    @Test
+    fun valuesOutsideTheSlidersAreLimited() {
+        DetectionSettings.save(prefs, DetectionConfig(minLoudness = 0f, minLikeness = 400f, minRepeats = 99))
+        assertEquals(DetectionConfig(minLoudness = 6f, minLikeness = 90f, minRepeats = 8), DetectionSettings.load(prefs))
+    }
+
+    @Test
+    fun theOldFiltersAreRemovedAndDoNotChangeTheNewOnes() {
+        prefs.edit().putFloat("rmsDbThreshold", 80f).putBoolean("useZcr", false).putFloat("bluetooth_lowFreqRatioThreshold", 0.1f)
+            .putBoolean("saveAudioClips", false).commit()
+        val viewModel = SnoreViewModel(app)
+        assertEquals(DetectionConfig(), viewModel.detection.value)
+        assertEquals(setOf("saveAudioClips"), prefs.all.keys.filter { it in setOf("saveAudioClips", "rmsDbThreshold", "useZcr") || it.startsWith("bluetooth_") }.toSet())
+    }
+
+    @Test
+    fun presetsOnlyChangeTheCriteria() {
+        assertEquals(DetectionPreset.BALANCED, DetectionPreset.of(DetectionConfig()))
+        assertNull(DetectionPreset.of(custom))
+        for (preset in DetectionPreset.entries) {
+            val applied = preset.applyTo(custom)
+            assertEquals(preset, DetectionPreset.of(applied))
+            assertEquals(false, applied.ignoreDuringMediaPlayback)
+            assertTrue(applied.minLoudness in DetectionSettings.LOUDNESS_RANGE && applied.minLikeness in DetectionSettings.LIKENESS_RANGE && applied.minRepeats in DetectionSettings.REPEATS_RANGE)
+        }
+    }
+
+    @Test
+    fun slidersGiveRoundValues() {
+        val config = DetectionConfig()
+        assertEquals(9f, config.withThreshold(Criterion.LOUDNESS, 8.7f).minLoudness, 0f)
+        assertEquals(45f, config.withThreshold(Criterion.LIKENESS, 46.2f).minLikeness, 0f)
+        assertEquals(3, config.withThreshold(Criterion.REPEATS, 3.4f).minRepeats)
+    }
+
+    @Test
+    fun restoringDefaultsResetsTheCriteria() {
+        val viewModel = SnoreViewModel(app)
+        viewModel.updateDetection(custom)
+        viewModel.resetAllSettingsToDefaults()
+        assertEquals(DetectionConfig(), viewModel.detection.value)
+        assertEquals(DetectionConfig(), DetectionSettings.load(prefs))
+    }
+}

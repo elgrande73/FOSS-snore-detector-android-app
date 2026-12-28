@@ -1,0 +1,114 @@
+package com.aistudio.snoredetector.afkwd.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.DetectionPreset
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+
+/** The whole detection setup: a preset for most people, and one slider for each criterion. */
+fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
+    item(key = "detection_presets") { PresetPicker(config, onChange) }
+    item(key = "criterion_loudness") {
+        CriterionCard(
+            criterion = Criterion.LOUDNESS,
+            purpose = "How far a sound has to stand out from the room.",
+            details = "The app follows how loud your room is and compares every sound with it. So the same value fits a silent room, a room with a fan, a phone on the bedside table or one farther away.",
+            range = DetectionSettings.LOUDNESS_RANGE,
+            stepSize = 1f,
+            config = config,
+            onChange = onChange
+        )
+    }
+    item(key = "criterion_likeness") {
+        CriterionCard(
+            criterion = Criterion.LIKENESS,
+            purpose = "How much a single sound has to be like a snore.",
+            details = "Every sound starts at 100% and loses points for what speaks against a snore:\n" +
+                "• Loudness and tone jump around, as in speech or movement: up to 100\n" +
+                "• A clear pitch, as in a voice or a hum: up to 60\n" +
+                "• Much longer than a breath: up to 80, or much shorter: up to 40\n" +
+                "• Quiet and without deep sound, as in breathing: up to 60",
+            range = DetectionSettings.LIKENESS_RANGE,
+            stepSize = 5f,
+            config = config,
+            onChange = onChange
+        )
+    }
+    item(key = "criterion_repeats") {
+        CriterionCard(
+            criterion = Criterion.REPEATS,
+            purpose = "How often a similar sound has to come back within 30 seconds.",
+            details = "Snores follow the breath, so they come back every few seconds and sound alike. A cough, a creak or a word doesn't. The app counts similar sounds up to 30 seconds before and after, which is why a snore is confirmed a little later than it happens. At 0, single sounds count too.",
+            range = DetectionSettings.REPEATS_RANGE.first.toFloat()..DetectionSettings.REPEATS_RANGE.last.toFloat(),
+            stepSize = 1f,
+            config = config,
+            onChange = onChange
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
+    val active = DetectionPreset.of(config)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "A sound counts as a snore when it meets all three criteria below.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (preset in DetectionPreset.entries) {
+                FilterChip(
+                    selected = preset == active,
+                    onClick = { onChange(preset.applyTo(config)) },
+                    label = { Text(preset.label) },
+                    modifier = Modifier.testTag("preset_${preset.name}")
+                )
+            }
+        }
+        Text(
+            text = active?.description ?: "Your own values. Choose a preset to go back.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("preset_description")
+        )
+    }
+}
+
+@Composable
+private fun CriterionCard(
+    criterion: Criterion,
+    purpose: String,
+    details: String,
+    range: ClosedFloatingPointRange<Float>,
+    stepSize: Float,
+    config: DetectionConfig,
+    onChange: (DetectionConfig) -> Unit
+) {
+    ThresholdCard(
+        title = criterion.title,
+        purpose = purpose,
+        details = details,
+        value = config.threshold(criterion),
+        default = DetectionSettings.DEFAULTS.threshold(criterion),
+        onValueChange = { onChange(config.withThreshold(criterion, it)) },
+        valueRange = range,
+        steps = ((range.endInclusive - range.start) / stepSize).toInt() - 1,
+        valueText = { "At least ${criterion.format(it)}" },
+        testTag = "criterion_${criterion.name.lowercase()}"
+    )
+}

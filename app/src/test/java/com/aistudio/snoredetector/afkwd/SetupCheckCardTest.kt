@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -26,9 +27,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckProblem
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckState
 import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
-import com.aistudio.snoredetector.afkwd.dsp.CriterionStatus
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
-import com.aistudio.snoredetector.afkwd.dsp.SetupCriterion
 import com.aistudio.snoredetector.afkwd.dsp.SetupVerdict
 import com.aistudio.snoredetector.afkwd.ui.SetupCheckCardContent
 import com.aistudio.snoredetector.afkwd.ui.StopSetupCheckWhenLeaving
@@ -54,19 +56,18 @@ class SetupCheckCardTest {
     val composeTestRule = createComposeRule()
 
     private val report = SetupCheckReport(
-        noiseFloorDb = 41.26f,
-        noiseFloorReachesVolumeThreshold = false,
-        rmsDbThreshold = 55f,
-        criteria = listOf(
-            CriterionResult(SetupCriterion.VOLUME, CriterionStatus.PASS, 62.04f, 55f),
-            CriterionResult(SetupCriterion.ZCR, CriterionStatus.FAIL, 0.2f, 0.15f),
-            CriterionResult(SetupCriterion.BAND_ENERGY, CriterionStatus.DISABLED, null, 0.015f),
-            CriterionResult(SetupCriterion.LOW_FREQ_RATIO, CriterionStatus.PASS, 0.72f, 0.65f),
-            CriterionResult(SetupCriterion.DURATION, CriterionStatus.FAIL, 0.4f, 1f)
-        ),
+        roomDb = 31.3f,
         verdict = SetupVerdict.NOT_DETECTED,
-        pausedForMedia = false
+        criteria = listOf(
+            CriterionResult(Criterion.LOUDNESS, 18.4f, 7f),
+            CriterionResult(Criterion.LIKENESS, 84f, 60f),
+            CriterionResult(Criterion.REPEATS, 2f, 4f)
+        ),
+        rejection = Rejection.NOT_REPEATED,
+        suggestion = DetectionConfig(minRepeats = 2)
     )
+
+    private var config by mutableStateOf(DetectionConfig())
 
     private fun setCard(
         state: SetupCheckState,
@@ -77,7 +78,7 @@ class SetupCheckCardTest {
     ) {
         composeTestRule.setContent {
             MyApplicationTheme {
-                SetupCheckCardContent(state, isMonitoring, onStart, onStop, onRequestPermission)
+                SetupCheckCardContent(state, isMonitoring, config, onStart, onStop, onRequestPermission, { config = it })
             }
         }
     }
@@ -110,55 +111,61 @@ class SetupCheckCardTest {
         var stopped = 0
         composeTestRule.setContent {
             MyApplicationTheme {
-                SetupCheckCardContent(state, false, {}, { stopped++ }, {})
+                SetupCheckCardContent(state, false, DetectionConfig(), {}, { stopped++ }, {})
             }
         }
 
         composeTestRule.onNodeWithTag("setup_check_prompt").assertTextContains("Stay quiet", substring = true)
-        composeTestRule.onNodeWithText("27 s left").assertIsDisplayed()
+        composeTestRule.onNodeWithText("37 s left").assertIsDisplayed()
 
-        state = SetupCheckState.Running(10)
-        composeTestRule.onNodeWithTag("setup_check_prompt").assertTextContains("Make your test sound now")
+        state = SetupCheckState.Running(10, soundsHeard = 2)
+        composeTestRule.onNodeWithTag("setup_check_prompt").assertTextContains("Now snore six times", substring = true)
+        composeTestRule.onNodeWithText("30 s left, sounds heard: 2").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("setup_check_cancel").performClick()
         assertEquals(1, stopped)
     }
 
     @Test
-    fun reportShowsNoiseFloorAndEveryCriterionWithItsOutcome() {
+    fun reportShowsTheRoomAndEveryCriterionWithItsOutcome() {
         setCard(SetupCheckState.Finished(report))
 
-        composeTestRule.onNodeWithTag("setup_check_noise_floor").assertTextContains("Background noise: 41.3 dB")
-        composeTestRule.onNodeWithText("62.0 dB, needs ≥ 55.0 dB").assertIsDisplayed()
-        composeTestRule.onNodeWithText("0.200, needs ≤ 0.150").assertIsDisplayed()
-        composeTestRule.onNodeWithText("needs ≥ 0.0150").assertIsDisplayed()
-        composeTestRule.onNodeWithText("72%, needs ≥ 65%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("0.4 s, needs ≥ 1.0 s").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("setup_check_row_VOLUME", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithText("Off").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("setup_check_verdict")
-            .assertTextContains("would not be logged", substring = true)
+        composeTestRule.onNodeWithTag("setup_check_room").assertTextContains("Your room: about 31 dB, quiet")
+        composeTestRule.onNodeWithTag("criterion_result_loudness")
+            .assertTextContains("Loudness: 18 dB above the room")
+            .assertTextContains("Needs at least 7 dB above the room")
+            .assertContentDescriptionContains("Met")
+        composeTestRule.onNodeWithTag("criterion_result_repeats")
+            .assertTextContains("Repetition: 2 similar sounds")
+            .assertContentDescriptionContains("Not met")
+        composeTestRule.onNodeWithTag("setup_check_verdict").assertTextContains("don't count as snores: nothing similar", substring = true)
         composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Run Again")
     }
 
     @Test
-    fun mediaAndLoudBackgroundAreExplained() {
-        setCard(
-            SetupCheckState.Finished(report.copy(pausedForMedia = true, noiseFloorReachesVolumeThreshold = true))
-        )
+    fun aSuggestionIsAppliedWithOneTap() {
+        setCard(SetupCheckState.Finished(report))
+        composeTestRule.onNodeWithText("Repetition, at least 2 similar sounds", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("setup_check_use_suggestion").performClick()
+        assertEquals(DetectionConfig(minRepeats = 2), config)
+        composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("setup_check_use_suggestion").assertDoesNotExist()
+    }
 
+    @Test
+    fun mediaPlaybackIsExplained() {
+        setCard(SetupCheckState.Finished(report.copy(pausedForMedia = true)))
         composeTestRule.onNodeWithText("Media was playing", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Background noise reaches", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun silentInputHidesMeaninglessMeasurements() {
-        setCard(SetupCheckState.Finished(report.copy(verdict = SetupVerdict.NO_SIGNAL)))
+        setCard(SetupCheckState.Finished(SetupCheckReport(0f, SetupVerdict.NO_SIGNAL)))
 
         composeTestRule.onNodeWithTag("setup_check_verdict")
             .assertTextContains("only delivered silence", substring = true)
-        composeTestRule.onNodeWithTag("setup_check_noise_floor").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Sound Volume").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("setup_check_room").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("criterion_result_loudness").assertDoesNotExist()
     }
 
     @Test
@@ -284,26 +291,5 @@ class SetupCheckCardTest {
         composeTestRule.waitUntil(5_000) { live.viewModel.setupCheck.state.value == SetupCheckState.Idle }
 
         assertEquals(AudioRecord.STATE_UNINITIALIZED, live.record.get()?.state)
-    }
-
-    @Test
-    fun theSuggestedRatioCanBeUsedWithOneTap() {
-        var threshold by mutableStateOf<Float?>(0.65f)
-        composeTestRule.setContent {
-            MyApplicationTheme {
-                SetupCheckCardContent(
-                    SetupCheckState.Finished(report.copy(suggestedLowFreqRatio = 0.22f)), false, {}, {}, {},
-                    lowFreqThreshold = threshold, isBluetooth = true, onUseLowFreqThreshold = { threshold = it }
-                )
-            }
-        }
-        composeTestRule.onNodeWithText("Use 22%").performClick()
-
-        assertEquals(0.22f, threshold!!, 0f)
-        composeTestRule.onNodeWithTag("setup_check_use_suggestion").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertExists()
-
-        threshold = null // the other kind of microphone is in use now
-        composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertDoesNotExist()
     }
 }

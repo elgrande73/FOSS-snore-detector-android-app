@@ -97,16 +97,16 @@ class MonitorControlActivityTest {
     @Test
     fun startUsesSavedSettingsAndIgnoresCallerExtras() {
         enableAutomation()
-        prefs().edit().putFloat("rmsDbThreshold", 72.0f).commit()
+        prefs().edit().putFloat("minLoudness", 12.0f).commit()
         val hostile = intentFor(MonitorControl.ACTION_START_MONITORING)
-            .putExtra("rmsDbThreshold", 1.0f)
+            .putExtra("minLoudness", 1.0f)
             .putExtra("saveAudioClips", false)
             .putExtra("audioInputName", "attacker")
 
         Robolectric.buildActivity(MonitorControlActivity::class.java, hostile).setup()
 
         val started = shadowOf(app).nextStartedService
-        assertEquals(72.0f, started.getFloatExtra("rmsDbThreshold", 0f), 0f)
+        assertEquals(12.0f, started.getFloatExtra("minLoudness", 0f), 0f)
         assertTrue(started.getBooleanExtra("saveAudioClips", false))
         assertNotEquals("attacker", started.getStringExtra("audioInputName"))
     }

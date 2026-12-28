@@ -55,7 +55,7 @@ data class EventSummary(
             totalSnoreMinutes = events.sumOf { it.durationSeconds } / 60.0,
             longestEpisodeSeconds = events.maxOfOrNull { it.durationSeconds } ?: 0.0,
             avgPeakDb = if (events.isEmpty()) null else events.map { it.maxDb }.average().toFloat(),
-            maxPeakDb = events.maxOfOrNull { it.maxDb }
+            maxPeakDb = events.maxOfOrNull { it.loudestDb }
         )
     }
 }
@@ -70,10 +70,11 @@ fun MonitoringSession.withSummary(summary: EventSummary) = copy(
 
 /** Canonical text form of the detection settings; two sessions differ only if this differs. */
 fun DetectionConfig.toSnapshot(): String = listOf(
-    "minDb=$rmsDbThreshold",
-    "maxZcr=${if (useZcr) zcrThreshold else "off"}",
-    "minBand=${if (useBandEnergy) bandEnergyThreshold else "off"}",
-    "minLowFreq=${if (useLowFreqRatio) lowFreqRatioThreshold else "off"}",
-    "minDuration=$minDurationSeconds",
+    "minLoudness=$minLoudness",
+    "minLikeness=$minLikeness",
+    "minRepeats=$minRepeats",
     "ignoreMedia=$ignoreDuringMediaPlayback"
 ).joinToString(";")
+
+/** Whether the session was recorded with the detector of 2.0, which also measures dB differently. */
+val MonitoringSession.usesHearingScale: Boolean get() = detectionSettings?.startsWith("minLoudness=") == true

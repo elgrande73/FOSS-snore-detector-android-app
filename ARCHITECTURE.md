@@ -62,7 +62,7 @@ graph TB
         MainActivity["MainActivity<br/>(Compose Viewport & Permissions)"]
         DashboardTab["DashboardTab<br/>(Live Meters & Real-time Graph)"]
         HistoryTab["HistoryTab<br/>(Timeline, Waveform Playback, ZIP Export)"]
-        SettingsTab["SettingsTab<br/>(DSP Thresholds & Hardware Selectors)"]
+        SettingsTab["SettingsTab<br/>(Detection Criteria & Hardware Selectors)"]
         GuideTab["GuideTab<br/>(Acoustic Help & Device Placement)"]
         StatisticsTab["StatisticsTab<br/>(Nightly Score, Trend Chart, Period Comparison)"]
     end
@@ -78,18 +78,18 @@ graph TB
     end
 
     subgraph DSP_Layer ["Digital Signal Processing (DSP) Engine"]
-        Analyzer["SnoreAnalyzer<br/>(RMS, ZCR, Band Energy, Low-Freq Ratio)"]
+        Analyzer["SnoreMonitor / SnoreDetector<br/>(Room, Sounds, Three Criteria, Episodes)"]
         FFTEngine["FFT<br/>(1024-point Radix-2 Cooley-Tukey)"]
         WavOut["WavWriter<br/>(PCM 16-bit RIFF Wave Exporter)"]
     end
 
     subgraph Data_Layer ["Data Persistence & Storage Layer"]
         Repo["SnoreRepository<br/>(Data Coordination & Logging Facade)"]
-        RoomDB["AppDatabase (Room SQLite v3)"]
+        RoomDB["AppDatabase (Room SQLite v4)"]
         SnoreDao["SnoreDao<br/>(snore_events CRUD)"]
         ErrorLogDao["ErrorLogDao<br/>(system_error_logs CRUD)"]
-        SessionDao["SessionDao<br/>(monitoring_sessions CRUD)"]
-        DiskFiles["Local Filesystem Cache<br/>(context.filesDir/snore_recordings/*.wav)"]
+        SessionDao["SessionDao / TraceDao<br/>(monitoring_sessions, session_traces)"]
+        DiskFiles["Local Filesystem Cache<br/>(context.filesDir/snore_clips/*.wav)"]
         ExportMgr["AudioExportManager<br/>(Storage Access Framework & ZipOutputStream)"]
     end
 
@@ -127,109 +127,95 @@ graph TB
 | Component | Technology | Primary Responsibility | Important Interfaces |
 | :--- | :--- | :--- | :--- |
 | **`MainActivity`** | Compose / AndroidX | Single-activity container, dynamic permission orchestrator (`RECORD_AUDIO`, `POST_NOTIFICATIONS`, `BLUETOOTH_CONNECT`). | Compose UI hierarchy, `ActivityResultContracts` |
-| **`SnoreViewModel`** | ViewModel / Coroutines | Exposes UI state, manages `SharedPreferences` persistence for DSP sliders, coordinates SAF export intents. | `StateFlow`, `viewModelScope`, `SnoreRepository` |
-| **`SnoreDetectionService`** | Foreground Service | Maintains `AudioRecord` read loop, orchestrates WakeLock, controls notification channel, integrates DSP results. | `AudioRecord.read()`, `NotificationManager` |
+| **`SnoreViewModel`** | ViewModel / Coroutines | Exposes UI state, manages `SharedPreferences` persistence for the detection criteria, coordinates SAF export intents. | `StateFlow`, `viewModelScope`, `SnoreRepository` |
+| **`SnoreDetectionService`** | Foreground Service | Maintains `AudioRecord` read loop, orchestrates WakeLock, controls notification channel, passes the sound to `SnoreMonitor` and what it finds to `EpisodeWriter`. | `AudioRecord.read()`, `NotificationManager` |
 | **`RunningSession`** | SharedPreferences | Persists the running session with a 30 s heartbeat so a killed process leaves evidence. A system restart resumes the session, continuing its `monitoring_sessions` row, or reports it; gaps go to the dashboard and to `error_logs` as `MONITORING_INTERRUPTED`. | `decideSessionStart()`, `MonitoringInterruptions` |
 | **`ScheduleAlarms` / `ScheduleReceiver`** | AlarmManager | Schedules the start reminder notification and restores it after reboot, update, and clock or time zone changes. | `setExactAndAllowWhileIdle()`, `BroadcastReceiver` |
 | **`ScheduleTime`** | Pure Kotlin | Calculates the next reminder and when a session has to stop, across midnight and daylight saving. | `nextStartMillis()`, `stopPlan()` |
 | **`MonitorControl`** / **`MonitorControlActivity`** | Activity / SharedPreferences | Builds the service start intent from saved settings for the UI and automation apps. The invisible exported activity accepts start and stop actions once the user opts in. | `ACTION_START_MONITORING`, `ACTION_STOP_MONITORING` |
 | **`AudioInputManager`** | Android HAL API | Probes physical microphone endpoints, initiates Bluetooth SCO / `setCommunicationDevice`, handles fallback to built-in mic. | `AudioManager.getDevices()`, `AudioDeviceInfo` |
 | **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
-| **`SetupCheckController`** | Coroutines | Runs the 30-second setup check from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
-| **`SetupCheckAccumulator`** | Pure Kotlin | Turns `SnoreAnalyzer` results into a noise floor and a pass/fail per detection criterion, using the service's event rules. | `add()`, `report(): SetupCheckReport` |
-| **`SnoreAnalyzer`** | Pure Kotlin DSP | Performs frame-by-frame 1024-point time-domain and frequency-domain metric extraction and threshold evaluation. | `analyze(shortSamples, config): AnalysisResult` |
+| **`SetupCheckController`** | Coroutines | Runs the 40-second setup check from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
+| **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
+| **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes, picks near misses and cuts their recordings out of the last 80 seconds. | `process()`, `takeEpisodes()`, `takeNearMisses()` |
+| **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
+| **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
+| **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
+| **`EpisodeWriter`** | Coroutines / Room | Stores episodes, near misses and their recordings on its own thread. An episode that is going on is stored once a minute. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`WavWriter`** | Java I/O | Encodes 16-bit 16kHz PCM frames into RIFF/WAVE header and data chunks. | `saveWavFile(File, sampleRate, List<ShortArray>)` |
-| **`AppDatabase` / `SnoreDao`** | Room / SQLite v3 | Local offline database storing individual snore events with full acoustic metrics and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
-| **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, so an unclean end loses at most a minute. The tracker measures monitored time and background level. | `refreshSession()`, `onFrame()` |
+| **`AppDatabase` / `SnoreDao`** | Room / SQLite v4 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
+| **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, so an unclean end loses at most a minute. The tracker measures monitored time and background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
+| **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |
 | **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score; noon-to-noon night grouping; moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `summarize()` |
 | **`AudioExportManager`**| Java Zip / SAF | Streams database records and audio files into standardized ZIP and CSV formats via `DocumentUri`. | `ZipOutputStream`, `FileProvider` |
 | **`BackupManager`** | Java Zip / SAF / Room | Writes and restores full backups: a ZIP with a database snapshot, optional clips and a `backup.json` manifest with the settings. Restore validates the file and migrates a copy of the database, then replaces existing data in one transaction; a bad file changes nothing. | `ZipInputStream`, `Room`, `org.json` |
 | **`WeeklyBackup` / `WeeklyBackupJob`** | JobScheduler / SAF | Writes a backup to the user's folder when the last one is a week old, and deletes only its own files beyond the newest 4. | `JobService`, `DocumentsContract` |
-| **`NearMissTracker` / `ThresholdTuner`** | Pure Kotlin | Finds sounds that were loud enough but failed other criteria, and suggests thresholds from the ones the user marked as snoring. | `NearMissDao` |
+| **`ThresholdTuner`** | Pure Kotlin | Suggests settings that let the near misses marked as snoring through and still reject the others. | `suggest()` |
 | **`ClipPlayer` / `PlaybackOrder`** | MediaPlayer / Pure Kotlin | Plays one clip at a time with audio focus and stops when headphones are unplugged. The order skips events without audio. | `MediaPlayer`, `AudioManager` |
 | **`Shortcuts` / `KeyChord` / `FocusRing`** | Pure Kotlin / Compose | Map key presses to actions, store the configurable start/stop shortcut, and outline the focused control while a keyboard is used. | `dispatchKeyEvent()` |
 | **`AppNavigation` / `AdaptiveLayout`** | Compose | Bottom bar, or a side rail on low or wide windows. Shared helpers that stack or wrap content at large font sizes. | `AppTab` |
 
 ---
 
-## 3. Audio & Signal Processing Pipeline
+## 3. Snore Detection
 
-The detection pipeline processes raw audio in discrete non-overlapping frames of 1024 samples (64ms at 16kHz).
+A sound counts as a snore when it meets three criteria:
+
+1. **Loudness**: its loudest moment stands out from the room by at least 7 dB.
+2. **Snore likeness**: it is at least 60% like a snore.
+3. **Repetition**: at least 4 similar sounds follow or precede it within 30 seconds, as breaths do.
+
+The numbers are the defaults ("Balanced"). Each criterion has one slider in Settings. The three values of a sound do not depend on the settings, so the app can always show how close a sound came and what other settings would do. There is no machine learning; every step below can be checked by hand.
 
 ```mermaid
-flowchart TD
-    subgraph Hardware_Capture ["1. Hardware Ingestion"]
-        HW["Physical Microphone<br/>(Built-in / USB / BT SCO)"]
-        AR["AudioRecord Native Buffer<br/>• 16,000 Hz, 16-bit Mono PCM<br/>• AudioSource.MIC (VOICE_RECOGNITION for Bluetooth)<br/>• AudioSession AEC Active"]
-        HW --> AR
-    end
-
-    subgraph Frame_Chunking ["2. Frame Processing (Every 64ms)"]
-        Frame["ShortArray(1024)<br/>• 1024 samples = 64 ms window<br/>• Buffer Size: 2,048 bytes"]
-        Norm["Float Normalization<br/>• s[i] = raw[i] / 32768.0f"]
-        AR -->|Blocking Read 1024 samples| Frame
-        Frame --> Norm
-    end
-
-    subgraph Feature_Extraction ["3. Feature Extraction (SnoreAnalyzer)"]
-        RMS["RMS & Sound Volume (dB)<br/>• rms = sqrt(sum(s²)/N)<br/>• dB = 20·log10(rms) + 120"]
-        ZCR["Zero Crossing Rate (ZCR)<br/>• Count sign transitions / N"]
-        FFT_Op["1024-point Fast Fourier Transform<br/>• Bin Width: 16000 / 1024 = 15.625 Hz<br/>• 512 Discrete Frequency Bins"]
-        Band["Core Band Energy (100–1000 Hz)<br/>• Mean magnitude of Bins 6..64"]
-        Ratio["Low-Freq Energy Ratio (≤ 500 Hz)<br/>• Energy(Bins 0..32) / TotalEnergy"]
-        
-        Norm --> RMS
-        Norm --> ZCR
-        Norm --> FFT_Op
-        FFT_Op --> Band
-        FFT_Op --> Ratio
-    end
-
-    subgraph Threshold_Logic ["4. Logical Multi-Criteria Evaluation"]
-        Eval{"Classification Rule:<br/>dB ≥ Min_dB (Mandatory)<br/>AND (ZCR ≤ Max_ZCR)<br/>AND (BandEnergy ≥ Min_Band)<br/>AND (LowFreqRatio ≥ Min_Ratio)"}
-        MediaCheck{"Media Playing?<br/>(isMusicActive / Callback)"}
-        
-        RMS & ZCR & Band & Ratio --> Eval
-        MediaCheck -->|Playback Active| Suspend["Suppress Trigger<br/>(MEDIA STANDBY)"]
-        MediaCheck -->|No Media| Eval
-    end
-
-    subgraph Event_Integration ["5. Temporal Integration & Incident Logging"]
-        Timer["Continuous Snore Accumulator<br/>(Accumulates 64ms frames)"]
-        DurCheck{"Duration ≥ minDurationSeconds<br/>(Default: 1.0s)"}
-        DBWrite[("Insert SnoreEvent into Room DB")]
-        WavWrite["WavWriter: Save .WAV clip<br/>(Buffered Audio Frames)"]
-        Notif["Dispatch Snore Notification / Vibration"]
-
-        Eval -->|Snore Frame True| Timer
-        Timer --> DurCheck
-        DurCheck -->|Met| DBWrite & WavWrite & Notif
-        Eval -->|Snore Frame False| ResetTimer["Finalize Incident / Reset Accumulator"]
-    end
-
-    classDef hw fill:#0f172a,stroke:#38bdf8,color:#fff;
-    classDef feat fill:#312e81,stroke:#818cf8,color:#fff;
-    classDef logic fill:#4c1d95,stroke:#c084fc,color:#fff;
-    classDef action fill:#064e3b,stroke:#34d399,color:#fff;
-    
-    class HW,AR,Frame,Norm hw;
-    class RMS,ZCR,FFT_Op,Band,Ratio feat;
-    class Eval,MediaCheck,Suspend logic;
-    class Timer,DurCheck,DBWrite,WavWrite,Notif,ResetTimer action;
+flowchart LR
+    Mic["Microphone<br/>16 kHz, mono, 16 bit"] --> Bands["Power in 19 bands<br/>60 Hz to 6.6 kHz, every 32 ms"]
+    Bands --> Room["Background of the room<br/>per band, last 25 s"]
+    Bands --> Split["Cut out single sounds<br/>that rise above the room"]
+    Room --> Split
+    Split --> Loud{"1. Loud enough?"}
+    Loud --> Like{"2. Like a snore?"}
+    Like --> Repeat{"3. Does it come back?"}
+    Repeat --> Snore["Snore"]
+    Snore --> Episode["Episode: snores without<br/>a pause of 10 s"]
 ```
 
-### Acoustic Pipeline Technical Specifications
+### Listening
 
-| Parameter | Value / Implementation | Architectural Justification |
+| Step | How | Why |
 | :--- | :--- | :--- |
-| **Sampling Rate** | 16,000 Hz (16 kHz) | Nyquist frequency is 8 kHz; human snoring spectra are predominantly concentrated below 1.5 kHz. Minimizes CPU and battery usage. |
-| **Channel Config** | `AudioFormat.CHANNEL_IN_MONO` | Single channel reduces buffer sizes and memory bandwidth by 50% compared to stereo. |
-| **Audio Format** | `AudioFormat.ENCODING_PCM_16BIT` | Standard uncompressed linear PCM supported across 100% of Android devices. |
-| **Frame / Window Size** | 1024 samples (64.0 milliseconds) | Power-of-two window size required for radix-2 Cooley-Tukey FFT. |
-| **Spectral Resolution** | 15.625 Hz per FFT bin ($16000 / 1024$) | Enables precise bin-level isolation for the 100–1000 Hz band (Bins 6–64) and ≤500 Hz low-band (Bins 0–32). |
-| **Acoustic Preprocessing**| `AudioSource.MIC` (`VOICE_RECOGNITION` for Bluetooth SCO) + `AcousticEchoCanceler` | Strips speaker feedback loop while keeping the raw low-frequency snore signal. No `NoiseSuppressor`: speech-tuned suppression removes steady snoring energy. |
-| **Latency per Frame** | ~64 ms read interval + <1 ms compute | Real-time classification on low-end ARM cores without buffer underrun or audio frame drops. |
+| Source | `AudioSource.MIC`, `VOICE_RECOGNITION` for Bluetooth, `AcousticEchoCanceler` | Raw sound. No `NoiseSuppressor`: it is made for speech and removes snoring. |
+| Bands | 1024-point FFT every 512 samples, summed into 19 bands (`Bands`) | About as finely divided as the ear hears. Rumble below 60 Hz is left out. |
+| Level | Bands weighted like hearing (A-weighting), then dB | A quiet bedroom is full of rumble that nobody hears. Without the weighting it read 50 to 60 dB. |
+| Room | Per band: quietest moment of every half second, nearly the lowest of the last 25 s (`RoomBackground`) | A fan becomes part of the room. Snoring doesn't, because it is quiet between breaths. |
+| Sounds | Start at 6 dB above the room, end when back at the room or 14 dB below their own loudest moment for 0.25 s (`SoundSplitter`) | One snore, one word, one creak at a time. |
+
+The dB shown in the app assume the sensitivity that Android recommends to phone makers: 90 dB arrive as an average of 2500 in 16-bit samples. Phones differ, so these are estimates. Detection does not use them. It only compares sounds with the room and with each other, which is why the same settings fit every microphone.
+
+### Snore likeness
+
+Every sound starts at 100% and loses points for what speaks against a snore (`SnoreLikeness`):
+
+| Against a snore | Typical for | Points | None up to | All from |
+| :--- | :--- | ---: | ---: | ---: |
+| Loudness and tone jump | speech, rustling, knocks | 100 | 2.5 | 11 |
+| Clear pitch | speech, humming | 60 | 60% | 90% |
+| Too long for a breath | traffic, appliances | 80 | 2.5 s | 5 s |
+| Too short for a breath | knocks, clicks | 40 | 0.6 s | 0.2 s |
+| Quiet and not deep | breathing | 60 | 0% | 30% missing |
+
+- **Jumps**: average change of the level within 64 ms in dB, plus 0.12 times the average change of the tone within 128 ms in percent. The tone is the distribution over the bands above 100 Hz, and its change is 1 minus the cosine similarity of the amplitudes.
+- **Clear pitch**: height of the best repetition between 70 and 390 Hz in the autocorrelation of the sound above the room.
+- **Not deep**: the share below 880 Hz that is missing to 70%. The required share falls to nothing between 8 and 22 dB above the room, because loud snores may be bright while quiet bright sounds are breaths.
+
+### Repetition
+
+Two sounds are similar when they start 1.6 to 30 seconds apart, their tone differs by at most 5%, their average level by at most 12 dB and their length by at most a factor of 2.5. The others only have to be similar, not snore-like themselves. A snore is therefore confirmed up to about 40 seconds after it happened.
+
+### How it was tuned and tested
+
+The numbers were set with recordings from public collections: 737 of snoring and about 5,000 of other sounds (speech, television, humming, movement, coughs, breathing, pets, traffic, appliances), plus five hours of real nights. All were also played through simulated rooms, distances, phone microphones and Bluetooth. Half of the recordings were only used to check the result. The recordings are not part of this repository, because their licences differ. To test a change with your own recordings, run `RECORDINGS=<folder with 16 kHz mono WAV files> ./gradlew testDebugUnitTest --tests '*RecordingsCheck'`, which lists every sound with its values.
 
 ---
 
@@ -245,7 +231,7 @@ sequenceDiagram
     participant VM as SnoreViewModel
     participant Srv as SnoreDetectionService
     participant HAL as AudioRecord / AudioInputManager
-    participant DSP as SnoreAnalyzer
+    participant DSP as SnoreMonitor
     participant DB as AppDatabase (Room)
     participant Storage as Internal Filesystem
 
@@ -267,20 +253,16 @@ sequenceDiagram
     
     loop Every 64ms (Audio Read Loop)
         HAL->>Srv: read(shortBuffer, 0, 1024) [Blocking Read]
-        Srv->>DSP: analyze(shortBuffer, config)
-        activate DSP
-        DSP->>DSP: Compute RMS, dB, ZCR, FFT, Band Energy, Low-Freq Ratio
-        DSP-->>Srv: Return AnalysisResult(isSnoring=true/false)
-        deactivate DSP
-        
-        alt Continuous Snoring Detected >= minDurationSeconds
-            Srv->>DB: SnoreDao.insertEvent(SnoreEvent)
+        Srv->>DSP: process(shortBuffer)
+        DSP-->>Srv: Confirmed snores, settled sounds, finished episodes
+        opt Episode finished (or once a minute while it goes on)
+            Srv->>DB: EpisodeWriter: SnoreDao.insertEvent(SnoreEvent)
             opt Audio Clip Recording Enabled
-                Srv->>Storage: WavWriter.saveWavFile(File, 16000, bufferList)
+                Srv->>Storage: WavWriter.saveWavFile(12 s around the loudest snore)
             end
-            opt Notification Alert Enabled
-                Srv->>Srv: Dispatch Alert Notification (Sound/Vibrate)
-            end
+        end
+        opt Snoring starts and alerts are enabled
+            Srv->>Srv: Dispatch Alert Notification (Sound/Vibrate)
         end
     end
 
@@ -318,10 +300,8 @@ stateDiagram-v2
             [*] --> Monitoring_DSP : Audio Capture Running
             Monitoring_DSP --> MediaStandby : isMusicActive == true
             MediaStandby --> Monitoring_DSP : isMusicActive == false (Auto Resume)
-            Monitoring_DSP --> IncidentAccumulating : Snore Threshold Met
-            IncidentAccumulating --> Monitoring_DSP : Snore Ends (< minDuration)
-            IncidentAccumulating --> LoggedEvent : Snore Duration >= minDuration
-            LoggedEvent --> Monitoring_DSP : Event & WAV Written
+            Monitoring_DSP --> Snoring : First snores confirmed
+            Snoring --> Monitoring_DSP : Pause of 10 s, episode stored
         }
         
         ActiveRecording --> ActiveRecording : Screen Off / Doze Mode Active
@@ -350,42 +330,9 @@ stateDiagram-v2
 
 ---
 
-## 6. Machine Learning Architecture Assessment
+## 6. No Machine Learning
 
-### Architectural Confirmation
-- **Status in Source Code:** **NO MACHINE LEARNING MODEL PRESENT**.
-- **Underlying Engine:** Pure deterministic on-device **Digital Signal Processing (DSP)**.
-
-```mermaid
-graph LR
-    subgraph DSP_Architecture ["Deterministic DSP Engine (Implemented)"]
-        Raw["Raw PCM Audio<br/>(16kHz, 16-bit Mono)"]
-        TimeDomain["Time-Domain Analysis<br/>• RMS Amplitude & dB SPL<br/>• Zero-Crossing Rate (ZCR)"]
-        FreqDomain["Frequency-Domain (FFT)<br/>• 100–1000 Hz Band Energy<br/>• ≤ 500 Hz Low-Freq Ratio"]
-        Rules["Logical Multi-Threshold Classifier<br/>(Configurable via UI Sliders)"]
-        Output["Snore Classification<br/>(isSnoring = True/False)"]
-        
-        Raw --> TimeDomain & FreqDomain
-        TimeDomain & FreqDomain --> Rules
-        Rules --> Output
-    end
-
-    subgraph Future_ML_Placeholder ["ML/Neural Network Classification (Not Implemented / UNKNOWN)"]
-        ML_Model["TFLite / ONNX / PyTorch Mobile Model<br/>(UNKNOWN — Not Present in Codebase)"]
-        Remote_ML["Cloud / Gemini AI Classification<br/>(UNKNOWN — Strictly 0 Remote Calls)"]
-    end
-
-    classDef actual fill:#064e3b,stroke:#34d399,color:#fff;
-    classDef future fill:#334155,stroke:#94a3b8,stroke-dasharray: 5 5,color:#cbd5e1;
-    
-    class Raw,TimeDomain,FreqDomain,Rules,Output actual;
-    class ML_Model,Remote_ML future;
-```
-
-**Architectural Rationale for DSP over ML:**
-- **Zero Ingestion Latency & Predictability**: DSP operates with sub-millisecond execution times without matrix tensor allocations.
-- **Battery Conservation**: An all-night (8–10 hour) neural network inference loop on mobile hardware causes battery drain and thermal throttling; standard FFT + ZCR consumes minimal CPU resources.
-- **Transparency & User Control**: Users can adjust individual physical acoustic parameters (RMS dB threshold, ZCR rumble cap, frequency ratios) rather than treating detection as an opaque black box.
+The app contains no trained model and calls no remote service. Detection is a short chain of measurements with limits that can be read and changed (section 3). That keeps it explainable, needs little battery, and leaves nothing in the app that F-Droid could not build from source.
 
 ---
 
@@ -395,13 +342,13 @@ graph LR
 graph TD
     subgraph Volatile_Memory ["1. Volatile In-Memory Streams (Short-Lived)"]
         PCM_Buffer["Raw PCM Buffer: ShortArray(1024)<br/>• Retention: ~64 milliseconds<br/>• Cleared immediately on next read"]
-        Recent_Frames["Circular Audio Cache: List<ShortArray><br/>• Holds last N seconds for incident clipping<br/>• Cleared when snore incident terminates"]
+        Recent_Frames["AudioHistory: ShortArray<br/>• The last 80 seconds, for cutting out recordings<br/>• Overwritten continuously"]
         Live_Timeline["_currentSessionData: StateFlow<List<AmplitudePoint>><br/>• 500ms decibel decimation for UI graph"]
     end
 
     subgraph Persistent_Storage ["2. Local App-Private Storage (Persistent)"]
-        Room_DB[("Room SQLite DB: snore_detector.db<br/>• Table: snore_events (Timestamp, dB, RMS, ZCR, Spectral Ratios)<br/>• Table: system_error_logs (Stack traces, diagnostics)")]
-        WAV_Files["Filesystem WAV Clips<br/>• Location: context.filesDir/snore_recordings/<br/>• Format: SnoreDetector_YYYY-MM-DD_HH-mm-ss.wav<br/>• RIFF 16-bit mono 16kHz PCM"]
+        Room_DB[("Room SQLite DB: snore_detector.db<br/>• snore_events: episodes with level, likeness, number of snores<br/>• monitoring_sessions, session_traces, near_misses<br/>• error_logs: diagnostics")]
+        WAV_Files["Filesystem WAV Clips<br/>• Location: context.filesDir/snore_clips/<br/>• Format: snore_<time>.wav<br/>• RIFF 16-bit mono 16kHz PCM"]
         Prefs["SharedPreferences: snore_detector_prefs<br/>• User threshold values & toggles"]
     end
 
@@ -585,12 +532,12 @@ graph TD
 ### 4. Solution Strategy
 - **MVVM Architecture:** Jetpack Compose for declarative UI, `SnoreViewModel` for UI state representation, `SnoreRepository` for Room database coordination.
 - **Decoupled Background Execution:** Dedicated `SnoreDetectionService` (Foreground Service with `PARTIAL_WAKE_LOCK`) maintains continuous audio capture and DSP independent of UI lifecycle state.
-- **Deterministic DSP Classification:** Radix-2 FFT and multi-feature evaluation (RMS dB, ZCR, Band Energy, Low Frequency Spectral Ratio) replace heavy machine learning inference models.
+- **Detection by three criteria:** Loudness above the room, snore likeness and repetition (section 3) instead of a trained model.
 
 ### 5. Building Block View
 - **Presentation:** Compose UI (`MainActivity`, `DashboardTab`, `HistoryTab`, `SettingsTab`, `GuideTab`).
 - **Orchestration:** `SnoreViewModel`, `AudioInputManager`, `MediaPlaybackDetector`.
-- **Processing:** `SnoreAnalyzer`, `FFT`, `WavWriter`.
+- **Processing:** `SnoreMonitor`, `SnoreDetector`, `SoundSplitter`, `SpectrumAnalyzer`, `FFT`, `WavWriter`.
 - **Persistence:** `AppDatabase`, `SnoreDao`, `ErrorLogDao`, `AudioExportManager`.
 
 ### 6. Runtime View
@@ -606,7 +553,7 @@ graph TD
 
 ### 9. Architecture Decisions Record (ADR Summary)
 1. **Decision: Pure DSP vs. Machine Learning**
-   - *Rationale:* Deterministic DSP (RMS dB + ZCR + FFT) uses less CPU/memory and avoids battery drain over 8–12 hours compared to continuous neural network inference, while giving users full transparency to tune thresholds.
+   - *Rationale:* A few measurements per sound use less CPU and memory than continuous neural network inference over 8 to 12 hours, and everybody can check how a decision came about.
 2. **Decision: Complete Offline Isolation (No Internet Permission)**
    - *Rationale:* Total privacy for overnight bedroom audio recording; builds user trust for F-Droid distribution.
 3. **Decision: Storage Access Framework (SAF) for Export**
@@ -615,16 +562,16 @@ graph TD
 ### 10. Quality Requirements Evaluation
 - **Battery & CPU Efficiency:** 16kHz mono sampling and 64ms frame processing keep CPU utilization minimal on modern ARM architectures.
 - **Reliability:** Audio routing automatically falls back to built-in mic if external USB or Bluetooth peripherals disconnect overnight.
-- **Testability:** Complete unit test suite (`MediaPlaybackDetectorTest`, `AudioInputManagerTest`, `SnoreDetectionLogicTest`, `AudioExportManagerTest`, Robolectric CUJ tests).
+- **Testability:** Complete unit test suite (`MediaPlaybackDetectorTest`, `AudioInputManagerTest`, `SnoreDetectorTest`, `MonitoringNightTest`, `AudioExportManagerTest`, Robolectric CUJ tests).
 
 ### 11. Risks and Technical Debt
 - **Risk 1 (Device-Specific Battery Optimization):** Aggressive OEM battery killers (e.g., Xiaomi MIUI, Huawei EMUI, Samsung OneUI) may kill background processes despite the Foreground Service and WakeLock if the user does not disable battery optimization for the app.
-- **Risk 2 (Microphone Gain Discrepancies):** Raw microphone input gain differs across phone hardware; relative dB calculation relies on uncalibrated Android microphone references unless tuned in settings.
+- **Risk 2 (Microphone Gain Discrepancies):** Raw microphone input gain differs across phone hardware; the dB shown are estimates. Detection compares sounds with the room and does not depend on them.
 
 ### 12. Glossary of Terms
 - **DSP:** Digital Signal Processing.
-- **RMS (Root Mean Square):** Statistical measure of the magnitude of a varying audio signal.
-- **ZCR (Zero-Crossing Rate):** The rate at which an audio signal changes from positive to zero to negative (useful for identifying low-pitch snoring rumble vs. high-frequency speech/hiss).
+- **dB(A):** Sound level weighted by how well the ear hears each frequency.
+- **Episode:** Snores that follow each other without a pause of ten seconds. One entry in History.
 - **FFT (Fast Fourier Transform):** An efficient algorithm to compute the Discrete Fourier Transform (DFT), converting time-domain PCM samples into frequency-domain spectral magnitude bins.
 - **SCO (Synchronous Connection-Oriented):** Bluetooth profile used for two-way voice communication and wireless microphone audio capture.
 - **SAF (Storage Access Framework):** Android platform file access mechanism allowing users to save and load files without broad storage permissions.

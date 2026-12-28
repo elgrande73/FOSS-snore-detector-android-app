@@ -12,7 +12,8 @@ class SnoreRepository(
     private val snoreDao: SnoreDao,
     private val errorLogDao: ErrorLogDao? = null,
     private val sessionDao: SessionDao? = null,
-    private val nearMissDao: NearMissDao? = null
+    private val nearMissDao: NearMissDao? = null,
+    private val traceDao: TraceDao? = null
 ) {
 
     val allEvents: Flow<List<SnoreEvent>> = snoreDao.getAllEvents()
@@ -20,9 +21,8 @@ class SnoreRepository(
     val allSessions: Flow<List<MonitoringSession>> = sessionDao?.getAllSessions() ?: emptyFlow()
     val allNearMisses: Flow<List<NearMiss>> = nearMissDao?.getAll() ?: emptyFlow()
 
-    suspend fun insertEvent(event: SnoreEvent): Long {
-        return snoreDao.insertEvent(event)
-    }
+    /** Adds [event], or replaces the entry with the same ID. */
+    suspend fun saveEvent(event: SnoreEvent): Long = snoreDao.insertEvent(event)
 
     /** Pass the event's [sessionId] so the session's summary and score stop counting it. */
     suspend fun deleteEventById(id: Int, sessionId: Long? = null) {
@@ -36,6 +36,13 @@ class SnoreRepository(
         nearMissDao?.deleteAll()
         sessionDao?.deleteSessionsExcept(activeSessionId)
         if (activeSessionId != null) sessionDao?.refreshSession(activeSessionId, null)
+        traceDao?.deleteOrphans()
+    }
+
+    suspend fun getTrace(sessionId: Long): Trace? = traceDao?.get(sessionId)?.let { TraceCodec.decode(it.data) }
+
+    suspend fun saveTrace(sessionId: Long, trace: Trace) {
+        traceDao?.save(SessionTrace(sessionId, TraceCodec.encode(trace)))
     }
 
     suspend fun startSession(session: MonitoringSession): Long? = sessionDao?.insertSession(session)

@@ -1,208 +1,118 @@
 package com.aistudio.snoredetector.afkwd.dsp
 
-/** The conditions a sound has to meet to be logged, in the order Settings lists them. */
-enum class SetupCriterion { VOLUME, ZCR, BAND_ENERGY, LOW_FREQ_RATIO, DURATION }
+/** The three criteria, in the order in which Settings lists them. */
+enum class Criterion { LOUDNESS, LIKENESS, REPEATS }
 
-enum class CriterionStatus {
-    PASS,
-    FAIL,
-
-    /** No test sound was heard, so there was nothing to measure. */
-    NOT_TESTED,
-
-    /** The method is switched off in Settings and doesn't affect detection. */
-    DISABLED
+data class CriterionResult(val criterion: Criterion, val measured: Float, val threshold: Float) {
+    val isMet get() = measured >= threshold
 }
-
-data class CriterionResult(
-    val criterion: SetupCriterion,
-    val status: CriterionStatus,
-    val measured: Float?,
-    val threshold: Float
-)
 
 enum class SetupVerdict {
     /** Every sample was zero: the input is muted, blocked or not delivering audio. */
     NO_SIGNAL,
 
-    /** Nothing rose above the background, and the background itself wouldn't be logged. */
+    /** Nothing rose above the background. */
     NO_TEST_SOUND,
-
-    /** Nothing rose above the background, yet the background alone would be logged. */
-    BACKGROUND_DETECTED,
-
     DETECTED,
     NOT_DETECTED
 }
 
 data class SetupCheckReport(
-    val noiseFloorDb: Float,
-    val noiseFloorReachesVolumeThreshold: Boolean,
-    val rmsDbThreshold: Float,
-    val criteria: List<CriterionResult>,
+    /** Level of the room, in dB. */
+    val roomDb: Float,
     val verdict: SetupVerdict,
-    /** Media was playing with "Pause Triggers During Media Playback" on, so detection was paused. */
-    val pausedForMedia: Boolean,
-    /** A lower ratio that would have logged the test sound, if nothing else stood in the way. */
-    val suggestedLowFreqRatio: Float? = null
+    /** How the test sounds did. Empty if there were none. */
+    val criteria: List<CriterionResult> = emptyList(),
+    /** What stopped most of the test sounds from counting. */
+    val rejection: Rejection? = null,
+    /** Media was playing with "Pause while media plays" on, so detection was paused. */
+    val pausedForMedia: Boolean = false,
+    /** Settings that would have counted the test sounds, if only one criterion stood in the way. */
+    val suggestion: DetectionConfig? = null
 )
 
 /**
- * Turns the [SnoreAnalyzer] results of one setup check into a [SetupCheckReport].
- *
- * Holds no Android state, so a check can be replayed in a plain unit test. It keeps one entry per
- * audio frame, which the 30 s limit of the setup check bounds to about 470.
- *
- * The noise floor is a low percentile of all frames, so it holds up however long the test sound
- * lasts and whether or not the user stayed quiet first. The test sound is every frame clearly
- * above that floor, and each criterion is judged on the median of those frames, so one stray
- * frame can't decide it.
- *
- * The duration row and the verdict come from [AnalysisResult.isSnoring] run through the same rules
- * as the event state machine in SnoreDetectionService: gaps under [EVENT_GAP_SECONDS] don't end an
- * event, and media playback resets it.
+ * Runs the audio of a setup check through [SnoreMonitor], exactly like monitoring does, and turns
+ * the result into a [SetupCheckReport]. Holds no Android state, so a check can be replayed in a test.
  */
-class SetupCheckAccumulator(
-    private val config: DetectionConfig,
-    private val sampleRate: Int = 16000
-) {
-    private val frames = ArrayList<AnalysisResult>()
+class SetupCheckAccumulator(private val config: DetectionConfig) {
+    private val monitor = SnoreMonitor(config, keepsAudio = false)
+    private val sounds = ArrayList<Sound>()
     private var samplesSeen = 0L
-    private val event = EventTimer()
+    private var hasSignal = false
     private var pausedForMedia = false
 
-    val elapsedSeconds: Float
-        get() = samplesSeen.toFloat() / sampleRate
+    val elapsedSeconds: Float get() = samplesSeen.toFloat() / SpectrumAnalyzer.SAMPLE_RATE
 
-    fun add(result: AnalysisResult, sampleCount: Int, mediaPlaying: Boolean = false) {
-        val now = elapsedSeconds
-        samplesSeen += sampleCount
-        frames.add(result)
+    /** Sounds that were loud enough so far. */
+    var soundsHeard = 0
+        private set
+    private var lastSound: Sound? = null
 
-        val pausedNow = mediaPlaying && config.ignoreDuringMediaPlayback
-        pausedForMedia = pausedForMedia || pausedNow
-        event.add(now, result.isSnoring, pausedNow)
-    }
-
-    /** Follows the same rules as the event state machine in SnoreDetectionService. */
-    private class EventTimer {
-        private var start: Float? = null
-        private var lastSnoreAt = 0f
-        var longestSeconds = 0f
-            private set
-
-        fun add(now: Float, isSnoring: Boolean, paused: Boolean) {
-            if (paused) {
-                start = null
-            } else if (isSnoring) {
-                val from = start ?: now.also { start = it }
-                lastSnoreAt = now
-                longestSeconds = maxOf(longestSeconds, now - from)
-            } else if (now - lastSnoreAt >= EVENT_GAP_SECONDS) {
-                start = null
-            }
+    fun add(samples: ShortArray, count: Int, mediaPlaying: Boolean = false) {
+        samplesSeen += count
+        hasSignal = hasSignal || (0 until count).any { samples[it].toInt() != 0 }
+        val isPaused = mediaPlaying && config.ignoreDuringMediaPlayback
+        pausedForMedia = pausedForMedia || isPaused
+        monitor.process(samples, count, samplesSeen * 1000 / SpectrumAnalyzer.SAMPLE_RATE, isPaused)
+        sounds += monitor.takeSettled()
+        val last = monitor.reading.lastSound
+        if (last !== lastSound) {
+            lastSound = last
+            if (last != null && last.loudness >= config.minLoudness) soundsHeard++
         }
-    }
-
-    /**
-     * A low-frequency threshold a little below what the test sound reached, if that criterion alone
-     * kept it from being logged. Replaying the check confirms that it would then be logged.
-     */
-    private fun suggestLowFreqRatio(criteria: List<CriterionResult>, noiseReachesVolume: Boolean): Float? {
-        val failed = criteria.filter { it.status == CriterionStatus.FAIL && it.criterion != SetupCriterion.DURATION }
-        val reached = failed.singleOrNull()?.takeIf { it.criterion == SetupCriterion.LOW_FREQ_RATIO }?.measured
-        if (reached == null || pausedForMedia || noiseReachesVolume) return null
-
-        val percent = (reached * SUGGESTION_SHARE * 100).toInt()
-        val suggested = (percent / 100f).coerceAtLeast(ThresholdTuner.LOW_FREQ_RANGE.start)
-        if (suggested >= config.lowFreqRatioThreshold) return null
-
-        val candidate = config.copy(lowFreqRatioThreshold = suggested)
-        val replay = EventTimer()
-        val secondsPerFrame = elapsedSeconds / frames.size
-        frames.forEachIndexed { index, frame ->
-            val features = SoundFeatures(frame.db, frame.zcr, frame.bandEnergy, frame.lowFreqEnergyRatio)
-            replay.add(index * secondsPerFrame, features.meets(candidate), paused = false)
-        }
-        return suggested.takeIf { replay.longestSeconds >= config.minDurationSeconds }
     }
 
     fun report(): SetupCheckReport {
-        val noiseFloor = frames.map { it.db }.sorted().let { dbs ->
-            if (dbs.isEmpty()) 0f else dbs[(dbs.size * NOISE_FLOOR_PERCENTILE).toInt()]
-        }
-        val hasSignal = frames.any { it.rms > 0f }
-        val soundFrames = frames.filter { it.db >= noiseFloor + TEST_SOUND_MARGIN_DB }
-        val heardTestSound = hasSignal && soundFrames.size >= MIN_TEST_SOUND_FRAMES
-        val wouldLog = event.longestSeconds >= config.minDurationSeconds
-
-        fun judge(
-            criterion: SetupCriterion,
-            enabled: Boolean,
-            threshold: Float,
-            value: (AnalysisResult) -> Float,
-            passes: (Float) -> Boolean
-        ): CriterionResult {
-            if (!enabled) return CriterionResult(criterion, CriterionStatus.DISABLED, null, threshold)
-            if (!heardTestSound) return CriterionResult(criterion, CriterionStatus.NOT_TESTED, null, threshold)
-            val median = soundFrames.map(value).sorted().let { it[it.size / 2] }
-            val status = if (passes(median)) CriterionStatus.PASS else CriterionStatus.FAIL
-            return CriterionResult(criterion, status, median, threshold)
+        monitor.takeEpisodes(all = true)
+        sounds += monitor.takeSettled()
+        val roomDb = LevelScale.toDecibels(monitor.reading.roomLevel)
+        if (!hasSignal || sounds.isEmpty()) {
+            val verdict = if (hasSignal) SetupVerdict.NO_TEST_SOUND else SetupVerdict.NO_SIGNAL
+            return SetupCheckReport(roomDb, verdict, pausedForMedia = pausedForMedia)
         }
 
+        val snores = sounds.filter { it.isSnore }
+        // The loudest sounds are the test: a creak in between says nothing about the snores
+        val tested = snores.ifEmpty { sounds.sortedByDescending { it.loudness }.take(TEST_SOUNDS) }
         val criteria = listOf(
-            judge(SetupCriterion.VOLUME, true, config.rmsDbThreshold, { it.db }) { it >= config.rmsDbThreshold },
-            judge(SetupCriterion.ZCR, config.useZcr, config.zcrThreshold, { it.zcr }) { it <= config.zcrThreshold },
-            judge(SetupCriterion.BAND_ENERGY, config.useBandEnergy, config.bandEnergyThreshold, { it.bandEnergy }) {
-                it >= config.bandEnergyThreshold
-            },
-            judge(SetupCriterion.LOW_FREQ_RATIO, config.useLowFreqRatio, config.lowFreqRatioThreshold, { it.lowFreqEnergyRatio }) {
-                it >= config.lowFreqRatioThreshold
-            },
-            CriterionResult(
-                criterion = SetupCriterion.DURATION,
-                status = when {
-                    !heardTestSound -> CriterionStatus.NOT_TESTED
-                    wouldLog -> CriterionStatus.PASS
-                    else -> CriterionStatus.FAIL
-                },
-                measured = if (heardTestSound) event.longestSeconds else null,
-                threshold = config.minDurationSeconds
-            )
+            CriterionResult(Criterion.LOUDNESS, median(tested.map { it.loudness }), config.minLoudness),
+            CriterionResult(Criterion.LIKENESS, median(tested.map { it.likeness }), config.minLikeness),
+            CriterionResult(Criterion.REPEATS, tested.maxOf { it.repeats }.toFloat(), config.minRepeats.toFloat())
         )
-
-        val noiseReachesVolume = hasSignal && noiseFloor >= config.rmsDbThreshold
         return SetupCheckReport(
-            noiseFloorDb = noiseFloor,
-            noiseFloorReachesVolumeThreshold = noiseReachesVolume,
-            rmsDbThreshold = config.rmsDbThreshold,
+            roomDb = roomDb,
+            verdict = if (snores.isEmpty()) SetupVerdict.NOT_DETECTED else SetupVerdict.DETECTED,
             criteria = criteria,
-            verdict = when {
-                !hasSignal -> SetupVerdict.NO_SIGNAL
-                !heardTestSound && wouldLog -> SetupVerdict.BACKGROUND_DETECTED
-                !heardTestSound -> SetupVerdict.NO_TEST_SOUND
-                wouldLog -> SetupVerdict.DETECTED
-                else -> SetupVerdict.NOT_DETECTED
-            },
+            rejection = tested.mapNotNull { it.rejection(config) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key,
             pausedForMedia = pausedForMedia,
-            suggestedLowFreqRatio = if (wouldLog) null else suggestLowFreqRatio(criteria, noiseReachesVolume)
+            suggestion = if (snores.isEmpty() && !pausedForMedia) suggest(criteria, tested) else null
         )
     }
 
-    companion object {
-        /** Low enough to sit in the quiet part of a check that is a third quiet, as the UI asks. */
-        const val NOISE_FLOOR_PERCENTILE = 0.25f
+    /** Eases the one criterion that failed just enough, if that makes a test sound count. */
+    private fun suggest(criteria: List<CriterionResult>, tested: List<Sound>): DetectionConfig? {
+        val failed = criteria.singleOrNull { !it.isMet } ?: return null
+        val eased = when (failed.criterion) {
+            // Sounds below the lowest threshold are never looked at
+            Criterion.LOUDNESS -> config.copy(minLoudness = maxOf(SoundSplitter.START_DB, failed.measured - 1f))
+            Criterion.LIKENESS -> config.copy(minLikeness = (failed.measured * MARGIN / 5).toInt() * 5f)
+            Criterion.REPEATS -> config.copy(minRepeats = failed.measured.toInt())
+        }
+        val isSensible = eased.minLikeness >= MIN_SUGGESTED_LIKENESS && eased.minRepeats >= MIN_SUGGESTED_REPEATS
+        return eased.takeIf { isSensible && tested.any { it.meets(eased) } }
+    }
 
-        /** 6 dB is twice the background amplitude: a clear rise, but a distant snore can reach it. */
-        const val TEST_SOUND_MARGIN_DB = 6f
+    private fun median(values: List<Float>) = values.sorted()[values.size / 2]
 
-        /** About a quarter of a second at 1024 samples per frame. */
-        const val MIN_TEST_SOUND_FRAMES = 4
+    private companion object {
+        const val TEST_SOUNDS = 5
 
-        /** Same as the 2500 ms of silence that closes an event in SnoreDetectionService. */
-        const val EVENT_GAP_SECONDS = 2.5f
+        /** Leaves room below the test sounds, because real snores vary from breath to breath. */
+        const val MARGIN = 0.9f
 
-        /** Leaves room below the test sound, because real snores vary from breath to breath. */
-        const val SUGGESTION_SHARE = 0.8f
+        // Below these, most other sounds would count too
+        const val MIN_SUGGESTED_LIKENESS = 35f
+        const val MIN_SUGGESTED_REPEATS = 2
     }
 }

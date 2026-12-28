@@ -9,7 +9,7 @@ import android.util.Log
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
-import com.aistudio.snoredetector.afkwd.service.DetectionProfile
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
@@ -80,12 +80,12 @@ object BackupManager {
     // Left out on purpose: the selected microphone, whose ID only means something on one device, and
     // automation control, which opens the app to other apps and so is only ever switched on by hand.
     private val BOOLEAN_SETTINGS = listOf(
-        "useRms",
         "saveAudioClips", "notifyOnSnore", "ignoreDuringMediaPlayback", "dynamicColor",
         "recordFullSession", "saveNearMisses", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
-    ) + DetectionProfile.entries.flatMap { DetectionProfile.BOOLEAN_SETTINGS.map(it::key) }
-    private val FLOAT_SETTINGS = DetectionProfile.entries.flatMap { DetectionProfile.FLOAT_SETTINGS.map(it::key) }
+    )
+    private val FLOAT_SETTINGS = listOf(DetectionSettings.MIN_LOUDNESS, DetectionSettings.MIN_LIKENESS)
     private val INT_SETTINGS = mapOf(
+        DetectionSettings.MIN_REPEATS to DetectionSettings.REPEATS_RANGE,
         ScheduleSettings.KEY_START_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_DURATION to
@@ -159,7 +159,7 @@ object BackupManager {
         var recordingCount = 0
 
         try {
-            writeSnapshotDatabase(context, events, logs, sessions, nearMisses)
+            writeSnapshotDatabase(context, database, events, logs, sessions, nearMisses)
 
             val zipOut = ZipOutputStream(output)
             zipOut.putNextEntry(ZipEntry(DATABASE_ENTRY))
@@ -206,6 +206,7 @@ object BackupManager {
      */
     private suspend fun writeSnapshotDatabase(
         context: Context,
+        database: AppDatabase,
         events: List<SnoreEvent>,
         logs: List<ErrorLog>,
         sessions: List<MonitoringSession>,
@@ -220,10 +221,16 @@ object BackupManager {
                 logs.forEach { snapshot.errorLogDao().insertLog(it) }
                 sessions.forEach { snapshot.sessionDao().insertSession(it) }
                 nearMisses.forEach { snapshot.nearMissDao().insert(it) }
+                copyTraces(sessions, database, snapshot)
             }
         } finally {
             snapshot.close()
         }
+    }
+
+    /** One at a time, because a year of them would not fit into memory. */
+    private suspend fun copyTraces(sessions: List<MonitoringSession>, from: AppDatabase, to: AppDatabase) {
+        for (session in sessions) from.traceDao().get(session.id)?.let { to.traceDao().save(it) }
     }
 
     private fun stagingDatabase(context: Context, name: String): AppDatabase =
@@ -264,37 +271,36 @@ object BackupManager {
             checkDatabaseFile(stagedDb, database.openHelper.readableDatabase.version)
             val staged = stagingDatabase(context, RESTORE_DB_NAME)
             val events: List<SnoreEvent>
-            val logs: List<ErrorLog>
-            val sessions: List<MonitoringSession>
-            val nearMisses: List<NearMiss>
             try {
                 events = staged.snoreDao().getAllEvents().first()
-                logs = staged.errorLogDao().getAllLogs().first()
-                sessions = staged.sessionDao().getAllSessionsOnce()
-                nearMisses = staged.nearMissDao().getAllOnce()
+                val logs = staged.errorLogDao().getAllLogs().first()
+                val sessions = staged.sessionDao().getAllSessionsOnce()
+                val nearMisses = staged.nearMissDao().getAllOnce()
+                if (manifest.getInt("eventCount") != events.size) {
+                    throw BackupException("This backup is incomplete: history entries are missing.")
+                }
+
+                // Paths in the file come from another install, or from anywhere if it was tampered with,
+                // so the only ones kept are those of clips that were just extracted.
+                fun restoredPath(path: String?) =
+                    path?.let { File(stagingDir, File(it).name) }?.takeIf { it.isFile }?.absolutePath
+                val restoredEvents = events.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
+                val restoredNearMisses = nearMisses.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
+
+                database.withTransaction {
+                    database.snoreDao().deleteAllEvents()
+                    database.errorLogDao().deleteAllLogs()
+                    database.sessionDao().deleteSessionsExcept(null)
+                    database.nearMissDao().deleteAll()
+                    database.traceDao().deleteOrphans()
+                    restoredEvents.forEach { database.snoreDao().insertEvent(it) }
+                    logs.forEach { database.errorLogDao().insertLog(it) }
+                    sessions.forEach { database.sessionDao().insertSession(it) }
+                    restoredNearMisses.forEach { database.nearMissDao().insert(it) }
+                    copyTraces(sessions, staged, database)
+                }
             } finally {
                 staged.close()
-            }
-            if (manifest.getInt("eventCount") != events.size) {
-                throw BackupException("This backup is incomplete: history entries are missing.")
-            }
-
-            // Paths in the file come from another install, or from anywhere if it was tampered with,
-            // so the only ones kept are those of clips that were just extracted.
-            fun restoredPath(path: String?) =
-                path?.let { File(stagingDir, File(it).name) }?.takeIf { it.isFile }?.absolutePath
-            val restoredEvents = events.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
-            val restoredNearMisses = nearMisses.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
-
-            database.withTransaction {
-                database.snoreDao().deleteAllEvents()
-                database.errorLogDao().deleteAllLogs()
-                database.sessionDao().deleteSessionsExcept(null)
-                database.nearMissDao().deleteAll()
-                restoredEvents.forEach { database.snoreDao().insertEvent(it) }
-                logs.forEach { database.errorLogDao().insertLog(it) }
-                sessions.forEach { database.sessionDao().insertSession(it) }
-                restoredNearMisses.forEach { database.nearMissDao().insert(it) }
             }
             committed = true
 

@@ -20,49 +20,54 @@ data class SnoreIntensity(val grade: IntensityGrade, val aboveRoomDb: Float?)
  * snoring is. A phone can't measure true loudness, so the grade is built from differences:
  *
  * 1. Level above the room's background. The microphone's sensitivity raises both, so it cancels out.
- * 2. A bonus for duration, 1.5 dB per doubling. That is half of what sound energy alone would give,
- *    because an event includes the pauses between breaths.
+ * 2. A bonus for duration, 1.5 dB per doubling up to a minute. That is half of what sound energy
+ *    alone would give, because an episode includes the pauses between breaths.
  * 3. The distance from the user's usual snoring in this and the recent nights. That makes up for a
  *    phone that is farther away or a noisier room. The correction is limited, so that somebody who
  *    only snores quietly doesn't get the same grades as somebody who wakes the neighbours.
  *
- * Only earlier nights count for the comparison, so a finished night keeps its grades.
+ * Only earlier nights count for the comparison, so a finished night keeps its grades. Nights from
+ * before 2.0 are compared among themselves, because their levels were measured differently.
  */
 object IntensityGrader {
     fun grade(sessions: List<SnoreSession>): Map<Int, SnoreIntensity> {
         // Old nights have no measured background. Any constant works, because step 3 evens it out.
         val usualBackground = median(sessions.mapNotNull { it.recorded?.backgroundDb }) ?: FALLBACK_BACKGROUND_DB
         val grades = HashMap<Int, SnoreIntensity>()
-        val recentNights = ArrayDeque<List<Float>>()
+        val recentNights = mapOf(true to ArrayDeque<List<Float>>(), false to ArrayDeque())
 
         for (session in sessions.sortedBy { it.startMillis }) {
             val background = session.recorded?.backgroundDb
-            val strengths = session.events.map { strength(it, background ?: usualBackground) }
-            recentNights.addLast(strengths)
-            if (recentNights.size > RECENT_NIGHTS) recentNights.removeFirst()
+            val aboveRoom = session.events.map { it.aboveRoomDb ?: (level(it) - (background ?: usualBackground)) }
+            val strengths = session.events.zip(aboveRoom, ::strength)
+            val isNew = session.events.any { it.aboveRoomDb != null }
+            val nights = recentNights.getValue(isNew)
+            nights.addLast(strengths)
+            if (nights.size > RECENT_NIGHTS) nights.removeFirst()
 
-            val reference = reference(strengths, recentNights.flatten())
+            val reference = reference(strengths, nights.flatten(), if (isNew) TYPICAL_STRENGTH else OLD_TYPICAL_STRENGTH)
             session.events.forEachIndexed { index, event ->
+                val isMeasured = event.aboveRoomDb != null || background != null
                 grades[event.id] = SnoreIntensity(
                     grade = gradeOf(strengths[index] - reference),
-                    aboveRoomDb = background?.let { (level(event) - it).coerceAtLeast(0f) }
+                    aboveRoomDb = if (isMeasured) aboveRoom[index].coerceAtLeast(0f) else null
                 )
             }
         }
         return grades
     }
 
-    /** Between the average and the loudest moment: the peak disturbs most, but can be a single click. */
+    /** Up to 1.1.1: between the average and the loudest moment, which disturbs most but can be a click. */
     private fun level(event: SnoreEvent): Float = (event.maxDb + maxOf(event.loudestDb, event.maxDb)) / 2
 
-    private fun strength(event: SnoreEvent, background: Float): Float =
-        level(event) - background + 5f * log10(event.durationSeconds.coerceIn(1.0, 60.0)).toFloat()
+    private fun strength(event: SnoreEvent, aboveRoom: Float): Float =
+        aboveRoom + 5f * log10(event.durationSeconds.coerceIn(1.0, 60.0)).toFloat()
 
-    /** What counts as usual. With few recordings it stays close to a typical value. */
-    private fun reference(night: List<Float>, recent: List<Float>): Float {
+    /** What counts as usual. With few recordings it stays close to [typical]. */
+    private fun reference(night: List<Float>, recent: List<Float>, typical: Float): Float {
         val usual = NIGHT_WEIGHT * median(night)!! + (1 - NIGHT_WEIGHT) * median(recent)!!
         val trust = recent.size / (recent.size + 10f)
-        return TYPICAL_STRENGTH + (trust * (usual - TYPICAL_STRENGTH)).coerceIn(-MAX_CORRECTION, MAX_CORRECTION)
+        return typical + (trust * (usual - typical)).coerceIn(-MAX_CORRECTION, MAX_CORRECTION)
     }
 
     private fun gradeOf(aboveUsual: Float) = when {
@@ -81,10 +86,7 @@ object IntensityGrader {
     private const val FALLBACK_BACKGROUND_DB = 40f
     private const val RECENT_NIGHTS = 14
     private const val NIGHT_WEIGHT = 0.7f
-    private const val TYPICAL_STRENGTH = 26f
+    private const val TYPICAL_STRENGTH = 20f
+    private const val OLD_TYPICAL_STRENGTH = 26f
     private const val MAX_CORRECTION = 8f
 }
-
-/** Level of the loudest moment. [SnoreEvent.maxDb] is, despite its name, the average level. */
-val SnoreEvent.loudestDb: Float
-    get() = if (maxRms > 0f) 20f * log10(maxRms) + 120f else maxDb

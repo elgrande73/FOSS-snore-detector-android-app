@@ -71,7 +71,7 @@ class SetupCheckControllerTest {
     private fun SetupCheckController.start() = start(DetectionConfig())
 
     @Test
-    fun completedCheckReadsThirtySecondsReportsAndReleasesTheMic() = runTest {
+    fun completedCheckReadsFortySecondsReportsAndReleasesTheMic() = runTest {
         val source = FakeSource()
         val harness = Harness(testScheduler, source)
 
@@ -79,18 +79,16 @@ class SetupCheckControllerTest {
         advanceUntilIdle()
 
         val state = harness.controller.state.value as SetupCheckState.Finished
-        assertEquals(469, source.reads) // 30 s at 16 kHz in frames of 1024
+        assertEquals(625, source.reads) // 40 s at 16 kHz in frames of 1024
         assertEquals(1, source.closes)
         assertEquals(SetupVerdict.NO_SIGNAL, state.report.verdict)
     }
 
     @Test
     fun capturedAudioReachesTheReport() = runTest {
+        val sound = TestSounds(41.0).snoring(11.0, 38.0).samples()
         val source = FakeSource { frame, buffer ->
-            for (i in buffer.indices) {
-                val amplitude = if (frame in 200..250) 3000.0 else 10.0
-                buffer[i] = (sin(2.0 * PI * 200.0 * (frame * 1024 + i) / 16000.0) * amplitude).toInt().toShort()
-            }
+            sound.copyInto(buffer, 0, frame * 1024, frame * 1024 + buffer.size)
             buffer.size
         }
         val harness = Harness(testScheduler, source)
@@ -115,7 +113,7 @@ class SetupCheckControllerTest {
         harness.controller.start()
         advanceUntilIdle()
 
-        assertEquals((0..29).toList(), seen.distinct())
+        assertEquals((0..39).toList(), seen.distinct())
     }
 
     @Test

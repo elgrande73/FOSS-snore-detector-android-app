@@ -6,10 +6,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.SessionTrace
+import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -164,6 +167,50 @@ class DatabaseMigrationTest {
         try {
             assertTrue(db.sessionDao().getAllSessionsOnce().isEmpty())
             assertTrue(db.snoreDao().getAllEvents().first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    /** The 2.0.0 betas 1 to 4 left the database like this. */
+    @Test
+    fun migrate3To4_keepsEverythingAndAddsEmptyValues(): Unit = runBlocking {
+        createVersion2Database(listOf(1_771_372_800_000L to 30.0))
+        val file = context.getDatabasePath(dbName)
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("ALTER TABLE snore_events ADD COLUMN sessionId INTEGER")
+            db.execSQL("CREATE INDEX index_snore_events_sessionId ON snore_events (sessionId)")
+            db.execSQL(
+                "CREATE TABLE monitoring_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, startTime INTEGER NOT NULL, " +
+                    "endTime INTEGER NOT NULL, monitoredMinutes REAL NOT NULL, snoreEventCount INTEGER NOT NULL, " +
+                    "totalSnoreMinutes REAL NOT NULL, longestEpisodeSeconds REAL NOT NULL, avgPeakDb REAL, maxPeakDb REAL, " +
+                    "backgroundDb REAL, appVersion TEXT, detectionSettings TEXT, isBackfilled INTEGER NOT NULL, tags TEXT)"
+            )
+            db.execSQL("INSERT INTO monitoring_sessions VALUES (4, 1, 2, 480.0, 1, 0.5, 30.0, 60.0, 65.0, 41.0, '2.0.0-beta4', 'minDb=55.0', 0, 'Alcohol')")
+            db.execSQL(
+                "CREATE TABLE near_misses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, timestamp INTEGER NOT NULL, " +
+                    "durationSeconds REAL NOT NULL, meanDb REAL NOT NULL, meanZcr REAL NOT NULL, meanBandEnergy REAL NOT NULL, " +
+                    "meanLowFreqRatio REAL NOT NULL, audioFilePath TEXT, label TEXT)"
+            )
+            db.execSQL("INSERT INTO near_misses VALUES (7, 5, 2.0, 60.0, 0.2, 0.02, 0.6, 'x.wav', 'SNORE')")
+            db.version = 3
+        }
+
+        val db = openDatabase()
+        try {
+            val event = db.snoreDao().getAllEvents().first().single()
+            assertEquals("clip0.wav", event.audioFilePath)
+            assertNull(event.likeness)
+            assertNull(event.snoreCount)
+            val session = db.sessionDao().getAllSessionsOnce().single()
+            assertEquals("Alcohol", session.tags)
+            assertFalse(session.usesHearingScale)
+            val miss = db.nearMissDao().getAllOnce().single()
+            assertEquals("SNORE", miss.label)
+            assertNull(miss.reason)
+            assertNull(db.traceDao().get(4))
+            db.traceDao().save(SessionTrace(4, byteArrayOf(1, 2)))
+            assertEquals(2, db.traceDao().get(4)!!.data.size)
         } finally {
             db.close()
         }

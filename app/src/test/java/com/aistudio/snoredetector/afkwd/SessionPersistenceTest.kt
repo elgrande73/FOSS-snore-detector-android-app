@@ -10,6 +10,7 @@ import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
 import com.aistudio.snoredetector.afkwd.data.SessionTracker
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
@@ -41,7 +42,7 @@ class SessionPersistenceTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
-        repository = SnoreRepository(db.snoreDao(), db.errorLogDao(), db.sessionDao())
+        repository = SnoreRepository(db.snoreDao(), db.errorLogDao(), db.sessionDao(), db.nearMissDao(), db.traceDao())
     }
 
     @After
@@ -53,10 +54,6 @@ class SessionPersistenceTest {
         timestamp = start + offsetMinutes * 60_000L,
         durationSeconds = seconds,
         maxDb = level,
-        maxRms = 0.04f,
-        meanZcr = 0.08f,
-        meanBandEnergy = 0.03f,
-        meanLowFreqRatio = 0.78f,
         sessionId = sessionId
     )
 
@@ -74,9 +71,9 @@ class SessionPersistenceTest {
     @Test
     fun sessionSummaryIsWorkedOutFromItsOwnEvents(): Unit = runBlocking {
         val id = newSession()
-        repository.insertEvent(event(id, 1, 30.0, 60f))
-        repository.insertEvent(event(id, 2, 90.0, 70f))
-        repository.insertEvent(event(null, 3, 999.0, 99f)) // Another session's event must not count
+        repository.saveEvent(event(id, 1, 30.0, 60f))
+        repository.saveEvent(event(id, 2, 90.0, 70f))
+        repository.saveEvent(event(null, 3, 999.0, 99f)) // Another session's event must not count
 
         repository.updateSession(id, progress(240.0))
 
@@ -106,8 +103,8 @@ class SessionPersistenceTest {
     @Test
     fun deletingAnEventRemovesItFromTheSummary(): Unit = runBlocking {
         val id = newSession()
-        val keep = repository.insertEvent(event(id, 1, 30.0, 60f))
-        val falseAlarm = repository.insertEvent(event(id, 2, 300.0, 80f))
+        val keep = repository.saveEvent(event(id, 1, 30.0, 60f))
+        val falseAlarm = repository.saveEvent(event(id, 2, 300.0, 80f))
         repository.updateSession(id, progress(240.0))
 
         repository.deleteEventById(falseAlarm.toInt(), id)
@@ -123,11 +120,11 @@ class SessionPersistenceTest {
     @Test
     fun deletingTheLastEventKeepsAMeasuredSessionButDropsABackfilledOne(): Unit = runBlocking {
         val measured = newSession()
-        val measuredEvent = repository.insertEvent(event(measured, 1, 30.0, 60f))
+        val measuredEvent = repository.saveEvent(event(measured, 1, 30.0, 60f))
         val backfilled = repository.startSession(
             MonitoringSession(startTime = start - 86_400_000L, endTime = start, monitoredMinutes = 0.0, isBackfilled = true)
         )!!
-        val backfilledEvent = repository.insertEvent(event(backfilled, -1000, 30.0, 60f))
+        val backfilledEvent = repository.saveEvent(event(backfilled, -1000, 30.0, 60f))
 
         repository.deleteEventById(measuredEvent.toInt(), measured)
         repository.deleteEventById(backfilledEvent.toInt(), backfilled)
@@ -138,7 +135,7 @@ class SessionPersistenceTest {
     @Test
     fun clearingHistoryRemovesSessions(): Unit = runBlocking {
         val id = newSession()
-        repository.insertEvent(event(id, 1, 30.0, 60f))
+        repository.saveEvent(event(id, 1, 30.0, 60f))
 
         repository.clearHistory()
 
@@ -150,7 +147,7 @@ class SessionPersistenceTest {
     fun clearingHistoryDuringMonitoringKeepsTheRunningSession(): Unit = runBlocking {
         val finished = newSession()
         val running = newSession()
-        repository.insertEvent(event(running, 1, 30.0, 60f))
+        repository.saveEvent(event(running, 1, 30.0, 60f))
         repository.updateSession(running, progress(60.0))
 
         repository.clearHistory(activeSessionId = running)
@@ -163,35 +160,38 @@ class SessionPersistenceTest {
     }
 
     @Test
+    fun aTraceIsReplacedWhileItGrowsAndGoesWithItsSession(): Unit = runBlocking {
+        val id = newSession()
+        repository.saveTrace(id, Trace(start, emptyList(), listOf(30f)))
+        repository.saveTrace(id, Trace(start, emptyList(), listOf(30f, 31f)))
+        assertEquals(listOf(30f, 31f), repository.getTrace(id)!!.roomDb)
+
+        repository.clearHistory()
+        assertNull(repository.getTrace(id))
+    }
+
+    @Test
     fun trackerExcludesPausedAudioFromMonitoredTime() {
         val tracker = SessionTracker()
-        repeat(100) { tracker.onFrame(600.0, 40f, isSnoring = false, isPaused = false) }
-        repeat(100) { tracker.onFrame(600.0, 40f, isSnoring = false, isPaused = true) }
+        repeat(100) { tracker.onAudio(600.0, start, 40f, isPaused = false) }
+        repeat(100) { tracker.onAudio(600.0, start, 40f, isPaused = true) }
         assertEquals(1.0, tracker.monitoredMinutes, 0.0001) // 100 frames of 600 ms
     }
 
     @Test
-    fun trackerBackgroundIsMedianOfQuietFramesOnly() {
+    fun trackerBackgroundIsTheMedianWithoutPauses() {
         val tracker = SessionTracker()
-        repeat(60) { tracker.onFrame(64.0, 38f, isSnoring = false, isPaused = false) }
-        repeat(40) { tracker.onFrame(64.0, 95f, isSnoring = false, isPaused = false) } // Door slams
-        repeat(500) { tracker.onFrame(64.0, 70f, isSnoring = true, isPaused = false) }
-        repeat(500) { tracker.onFrame(64.0, 80f, isSnoring = false, isPaused = true) } // Media playing
-        assertEquals(38f, tracker.backgroundDb!!, 0.0001f)
-    }
-
-    @Test
-    fun trackerHasNoBackgroundWithoutQuietFrames() {
-        val tracker = SessionTracker()
-        tracker.onFrame(64.0, 70f, isSnoring = true, isPaused = false)
-        assertNull(tracker.backgroundDb)
+        repeat(60) { tracker.onAudio(64.0, start, 31f, isPaused = false) }
+        repeat(40) { tracker.onAudio(64.0, start, 45f, isPaused = false) } // The fan was on for a while
+        repeat(500) { tracker.onAudio(64.0, start, 60f, isPaused = true) } // Media playing
+        assertEquals(31f, tracker.backgroundDb!!, 0.0001f)
     }
 
     @Test
     fun settingsSnapshotChangesOnlyWithTheSettings() {
         assertEquals(DetectionConfig().toSnapshot(), DetectionConfig().toSnapshot())
-        assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(rmsDbThreshold = 60f).toSnapshot())
-        assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(useZcr = false).toSnapshot())
+        assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(minLoudness = 9f).toSnapshot())
+        assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(minRepeats = 0).toSnapshot())
     }
 
     @Test

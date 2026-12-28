@@ -59,10 +59,7 @@ object MonitorControl {
                 "audioInputName",
                 prefs.getString("selectedAudioInputName", AudioInputDevice.PHONE_MIC.name) ?: AudioInputDevice.PHONE_MIC.name
             )
-            putExtra("useRms", true) // Amplitude dB criterion is mandatory and always enabled
-            // Both sets, because the microphone can change while monitoring
-            DetectionProfile.entries.forEach { it.putInto(this, it.load(prefs)) }
-            putExtra("ignoreDuringMediaPlayback", prefs.getBoolean("ignoreDuringMediaPlayback", true))
+            DetectionSettings.putInto(this, DetectionSettings.load(prefs))
         }
     }
 
