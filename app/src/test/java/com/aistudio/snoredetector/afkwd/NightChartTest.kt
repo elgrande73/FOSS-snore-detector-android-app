@@ -1,6 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
 import android.app.Application
+import android.content.Context
 import android.view.KeyEvent
 import androidx.activity.viewModels
 import androidx.compose.ui.geometry.Offset
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -23,9 +25,12 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.util.concurrent.TimeUnit
@@ -60,7 +65,7 @@ class NightChartTest {
     fun launch() {
         clear()
         AppTestData.grantPermissions()
-        AppTestData.seed()
+        AppTestData.seed(view = HistoryView.CHART)
         // Nothing ends by itself
         ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
     }
@@ -80,6 +85,14 @@ class NightChartTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("play_loudest_button")
     }
+
+    private fun openHistory() {
+        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
+        waitFor("night_charts")
+        waitFor("play_loudest_button")
+    }
+
+    private fun toggle(night: HistoryNight) = "toggle_night_${night.sessions.first().startMillis}"
 
     private fun waitFor(tag: String) = compose.waitUntil(15_000) { exists(tag) }
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
@@ -255,6 +268,59 @@ class NightChartTest {
         waitFor("chart_likeness")
         val focus = model.openedTimeline.value!!.focus!!
         assertEquals(night.entryAt(model.playPosition.value!!).let { it.startMillis..it.endMillis }, focus)
+    }
+
+    @Test
+    fun historyShowsTheSameChartAndTheOthersInSmall() {
+        open()
+        tap(episodes[4].startMillis)
+        val onTheDashboard = section
+        openHistory()
+        assertEquals("It is the same night, with the same section", onTheDashboard, section)
+        val nights = model.history.value!!.nights
+        assertEquals("The others are small", 2, compose.onAllNodes(hasTestTag("night_glance"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasTestTag("night_chart")).fetchSemanticsNodes().size)
+        screenshot("history")
+
+        // An older night opens with a tap, and keys play what is in it as soon as the line is there
+        press("play_night_button")
+        assertEquals(episodes[4], night.entryAt(model.playPosition.value!!))
+        compose.onNodeWithTag(toggle(nights[0])).performScrollTo().performClick()
+        compose.onNodeWithTag(toggle(nights[1])).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("At first the first snoring", "Snoring, light, 2 min 4 s", section)
+        assertTrue("Looking at another night doesn't stop it", model.isPlaying.value)
+        press("play_night_button")
+        assertEquals(nights[1].events.first(), (nights[1].entryAt(model.playPosition.value!!) as NightEntry.Snoring).event)
+        press("analyse_section_button")
+        waitFor("chart_likeness")
+        press("timeline_back_button")
+        waitFor("night_charts")
+        assertTrue("Still at the night that was left", exists("play_night_button") && model.isPlaying.value)
+    }
+
+    @Test
+    fun theListStaysAtTheSameNightAndIsWhereSeveralAreSelected() {
+        open()
+        openHistory()
+        val nights = model.history.value!!.nights
+        compose.onNodeWithTag(toggle(nights[0])).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("night_${nights[2].sessions.first().startMillis}").performScrollTo().performTouchInput { longClick(topCenter.copy(y = 30f)) }
+        compose.waitForIdle()
+        assertTrue("Several can only be selected in the list", exists("episode_list") && exists("exit_selection_button"))
+        assertEquals(setOf(nights[2].sessions.single().recorded!!.id), model.selection.value!!.sessions)
+        compose.onNodeWithTag("exit_selection_button").performClick()
+        compose.waitForIdle()
+        assertTrue("And back again", exists("night_charts"))
+
+        compose.onNodeWithTag("view_list").performClick()
+        waitFor("autoplay_button")
+        assertEquals("It is kept for the next time", HistoryView.LIST, model.historyView.value)
+        assertEquals("LIST", app.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).getString(HistoryView.KEY, null))
+        compose.onNodeWithTag("view_chart").performClick()
+        waitFor("night_charts")
+        assertFalse("Only the list has them", exists("filter_all") || exists("autoplay_button"))
     }
 
     private companion object {

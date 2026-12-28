@@ -43,6 +43,12 @@ fun historyRows(history: History, filter: HistoryFilter, chosen: Map<String, Boo
     }
 }
 
+/** Where [night] is in the list, or its start if it is not shown. */
+fun List<HistoryRow>.indexOfNight(night: HistoryNight?): Int = indexOfFirst { it is HistoryRow.Night && it.night === night }.coerceAtLeast(0)
+
+/** The night of the row at [index]. */
+fun List<HistoryRow>.nightAt(index: Int): HistoryNight? = take(index + 1).filterIsInstance<HistoryRow.Night>().lastOrNull()?.night
+
 /** Where the episode is in the list, or null if it is not shown. */
 fun List<HistoryRow>.indexOfEvent(id: Int): Int? = indexOfFirst { ((it as? HistoryRow.Entry)?.entry as? NightEntry.Snoring)?.event?.id == id }.takeIf { it >= 0 }
 

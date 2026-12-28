@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
@@ -54,8 +55,15 @@ object AppTestData {
     fun grantPermissions() = shadowOf(ApplicationProvider.getApplicationContext<Application>())
         .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
 
+    private val preferences get() = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    /** For tests of the list in History, which shows charts otherwise. */
+    fun preferList() {
+        preferences.edit().putString(HistoryView.KEY, HistoryView.LIST.name).commit()
+    }
+
     /** Three nights of events, newest last; every third event has no recording. */
-    fun seed(now: Long = 1_790_000_000_000L): Unit = runBlocking {
+    fun seed(now: Long = 1_790_000_000_000L, view: HistoryView = HistoryView.LIST): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = AppDatabase.getDatabase(context)
         val clips = File(context.filesDir, "snore_clips").apply { mkdirs() }
@@ -93,8 +101,7 @@ object AppTestData {
                 diagnosticDetails = "BatteryOptimizationDisabled: false\nManufacturer: motorola", component = "SnoreDetectionService"
             )
         )
-        context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear()
-            .putBoolean("dynamicColor", false).commit()
+        preferences.edit().clear().putBoolean("dynamicColor", false).putString(HistoryView.KEY, view.name).commit()
     }
 
     /**

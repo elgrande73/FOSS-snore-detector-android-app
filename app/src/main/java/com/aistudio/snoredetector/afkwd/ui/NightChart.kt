@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
@@ -63,6 +64,7 @@ private val BAR_WIDTH = 2.dp
 private val MIN_FRAME = 10.dp
 private val STRIP_HEIGHT = 6.dp
 private val STRIP_GAP = 8.dp
+private val GLANCE_HEIGHT = 44.dp
 
 /** Louder sounds have the same height. */
 private const val TOP_DB = 40f
@@ -112,14 +114,14 @@ class NightLevels(
  * shorter than a bar is wide.
  */
 @Composable
-fun Modifier.nightPicture(night: HistoryNight, sounds: List<TracePoint>, window: LongRange): Modifier {
+private fun Modifier.nightPicture(night: HistoryNight, sounds: List<TracePoint>, window: LongRange, stripHeight: Dp = STRIP_HEIGHT, stripGap: Dp = STRIP_GAP): Modifier {
     val colors = MaterialTheme.colorScheme
     return drawWithCache {
         val scale = TimeScale(window, 0f, size.width)
         val step = BAR_STEP.toPx()
         val count = (size.width / step).toInt().coerceAtLeast(1)
         val levels = NightLevels.of(night, sounds, window, count)
-        val barsHeight = size.height - STRIP_HEIGHT.toPx() - STRIP_GAP.toPx()
+        val barsHeight = size.height - stripHeight.toPx() - stripGap.toPx()
         val sections = night.entries.filter { it.endMillis > window.first && it.startMillis < window.last }
         fun from(entry: NightEntry) = scale.x(entry.startMillis).coerceAtLeast(0f)
         fun until(entry: NightEntry) = scale.x(entry.endMillis).coerceAtMost(size.width)
@@ -140,7 +142,7 @@ fun Modifier.nightPicture(night: HistoryNight, sounds: List<TracePoint>, window:
                 if (levels.snoring[column] > 0f) bar(column, levels.snoring[column], colors.error)
             }
             fun section(entry: NightEntry, color: Color, shortest: Float) =
-                drawRect(color, Offset(from(entry), size.height - STRIP_HEIGHT.toPx()), Size((until(entry) - from(entry)).coerceAtLeast(shortest), STRIP_HEIGHT.toPx()))
+                drawRect(color, Offset(from(entry), size.height - stripHeight.toPx()), Size((until(entry) - from(entry)).coerceAtLeast(shortest), stripHeight.toPx()))
             for (entry in sections) if (entry is NightEntry.Quiet) section(entry, colors.outlineVariant, 0f)
             for (entry in sections) if (entry is NightEntry.Snoring) section(entry, colors.error, 1.5.dp.toPx())
         }
@@ -237,6 +239,12 @@ fun NightChart(view: NightChartState, sounds: List<TracePoint>, state: String, m
         }
         TimeAxis(window, rememberTimeFormat(window.length), inset = 0)
     }
+}
+
+/** A night in small, to compare it with others. The numbers next to it say the same. */
+@Composable
+fun NightGlance(night: HistoryNight, sounds: List<TracePoint>, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(GLANCE_HEIGHT).testTag("night_glance").graphicsLayer().nightPicture(night, sounds, night.range, stripHeight = 4.dp, stripGap = 5.dp)) {}
 }
 
 /** What a color of the chart stands for. */

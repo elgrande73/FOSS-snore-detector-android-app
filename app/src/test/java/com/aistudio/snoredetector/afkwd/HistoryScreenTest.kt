@@ -70,6 +70,7 @@ class HistoryScreenTest {
         AppTestData.resetDatabase()
         SessionRecordingStore.deleteAll(recordings)
         AppTestData.grantPermissions()
+        AppTestData.preferList()
         ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
     }
 

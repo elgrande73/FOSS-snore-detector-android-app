@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
@@ -66,7 +65,6 @@ import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
-import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
@@ -378,7 +376,6 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
             }
         }
         NightDetails(viewModel, history, night, trace, analyse) {
-            night.sound?.let { LoudestSnoreButton(viewModel, it, trace?.points.orEmpty()) }
             val current by viewModel.detection.collectAsState()
             if (trace != null) TextButton(onClick = { tried = current }, modifier = Modifier.testTag("try_on_dashboard_button")) { Text(stringResource(R.string.try_button)) }
         }
@@ -393,16 +390,6 @@ private fun ColumnScope.LastNightTryOut(viewModel: SnoreViewModel, key: String, 
     val line = rememberPlayLine(viewModel, sound, night.limits, showsValues = true, visible)
     val selected by remember(line, night) { derivedStateOf { line.soundIn(night.points) } }
     TryOut(viewModel, line, night, visible, selected, tried, current, isWide = false, panelHeight = 72.dp, onTry)
-}
-
-/** Leads to the moment that says most about the night. */
-@Composable
-private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSound, points: List<TracePoint>) {
-    val loudest = remember(night, points) { points.filter { it.isSnore && night.covers(it.startMillis) }.maxByOrNull { it.loudness } } ?: return
-    TextButton(
-        onClick = { viewModel.playNight(night, night.snap(loudest.startMillis - 2_000, 2_000)) },
-        modifier = Modifier.testTag("play_loudest_button")
-    ) { Text(stringResource(R.string.loudest_snore)) }
 }
 
 fun nightTitle(resources: Resources, night: NightSummary): String {

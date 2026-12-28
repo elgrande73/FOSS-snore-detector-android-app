@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.Hyphens
 import androidx.test.core.app.ActivityScenario
+import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.GUIDE
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -60,7 +61,7 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         RuntimeEnvironment.setFontScale(fontScale)
         AppTestData.resetDatabase()
         AppTestData.grantPermissions()
-        AppTestData.seed()
+        AppTestData.seed(view = HistoryView.CHART)
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -83,6 +84,9 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         AppTestData.pretendMonitoring(false)
 
         open(AppTab.HISTORY)
+        waitFor("night_charts")
+        check("history charts")
+        compose.onNodeWithTag("view_list").performClick()
         waitFor("autoplay_button")
         check("history")
         compose.onAllNodes(hasContentDescription(text(R.string.show_details)))[0].performClick()
@@ -96,6 +100,7 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         compose.onNodeWithTag("try_settings_button").performClick()
         check("timeline trying")
         compose.onNodeWithTag("timeline_back_button").performClick()
+        compose.onNodeWithTag("history_menu_button").performClick()
         compose.onNodeWithTag("export_csv_button").performClick()
         check("export dialog")
         compose.onNodeWithText(text(R.string.cancel)).performClick()

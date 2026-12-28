@@ -46,6 +46,7 @@ class TryOutTest(private val phone: String, private val size: String, private va
         RuntimeEnvironment.setFontScale(fontScale)
         AppTestData.resetDatabase()
         AppTestData.grantPermissions()
+        AppTestData.preferList()
         val session = AppTestData.seedLongNight(System.currentTimeMillis() - 14 * 3_600_000L).last()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()

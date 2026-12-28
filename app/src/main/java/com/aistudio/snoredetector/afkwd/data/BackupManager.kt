@@ -100,7 +100,8 @@ object BackupManager {
         THEME_SETTING to ThemeMode.entries.map { it.name },
         ScheduleSettings.KEY_STOP_MODE to AutoStopMode.entries.map { it.name },
         ClipStorage.KEY to KeepRecordings.entries.map { it.name },
-        RecordingSettings.MODE to RecordingMode.entries.map { it.name }
+        RecordingSettings.MODE to RecordingMode.entries.map { it.name },
+        HistoryView.KEY to HistoryView.entries.map { it.name }
     )
     private const val DAYS_SETTING = ScheduleSettings.KEY_START_DAYS
 

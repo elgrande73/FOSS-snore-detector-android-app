@@ -132,6 +132,10 @@
     <string name="nothing_recorded">Nothing recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, you find the night here.</string>
     <!-- How long the app listened without hearing snoring -->
     <string name="without_snoring">%1$s without snoring</string>
+    <!-- How History shows the nights -->
+    <string name="view_chart">Chart</string>
+    <!-- How History shows the nights -->
+    <string name="view_list">List</string>
     <string name="filter_all">All</string>
     <string name="filter_snoring">Snoring</string>
     <string name="filter_quiet">No snoring</string>
@@ -692,8 +696,8 @@
     </string>
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
-        - Night chart: The dashboard shows the last night as one chart. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
-        - History: Shows each night from start to stop without a gap, with the snoring, the time without it, and the time in which the app could not listen. The newest night is open, the others open with a tap. Above the list you choose whether to see everything, only the snoring or only the time without it.\n
+        - Night chart: Shows a night from start to end: the last one on the dashboard, and every night in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
+        - History: The newest night is open, the others are small and open with a tap. \"List\" shows the same nights as rows, without a gap from start to stop. There you choose whether to see everything, only the snoring or only the time without it, play all episodes one after another, or select several to delete or export them.\n
         - Episodes: Snores without a pause of half a minute are one episode. It lasts from the first snore to the last one, like its recording.\n
         - Time without snoring: A tap shows in the timeline what was heard instead. There you can try whether other settings would find more, also without a recording.\n
         - Timeline: Every night in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red, and every episode has a red background from its first to its last snore.\n

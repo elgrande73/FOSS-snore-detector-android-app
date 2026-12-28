@@ -86,9 +86,8 @@ class PlayLine(
 ) : NightPlayerKeys {
     private val window: LongRange get() = visible?.window ?: limits
 
-    /** Whether something put the line somewhere in this night. */
-    val isSet: Boolean get() = position.value?.let { it in limits } == true
-    val isPlaying: Boolean get() = isPlayingAnything.value && isSet
+    override val hasLine: Boolean get() = position.value?.let { it in limits } == true
+    val isPlaying: Boolean get() = isPlayingAnything.value && hasLine
 
     /** Where it was put, or at first the first snoring. Null if nothing was recorded and nobody put it anywhere. */
     val place: Long? get() = position.value?.takeIf { it in limits } ?: sound?.start
@@ -115,7 +114,7 @@ class PlayLine(
 
     /** The sound at the line: while playing, the one that can be heard. */
     fun soundIn(sounds: List<TracePoint>): TracePoint? =
-        if (isSet) position.value?.let { at -> sounds.lastOrNull { it.startMillis <= at + LEAD_MILLIS + 50 } } else null
+        if (hasLine) position.value?.let { at -> sounds.lastOrNull { it.startMillis <= at + LEAD_MILLIS + 50 } } else null
 
     override fun playOrPause() {
         if (isPlaying) viewModel.stopAudio() else sound?.let { viewModel.playNight(it, millis ?: it.start) }
@@ -264,8 +263,8 @@ fun NightPlayer(
         return
     }
     DisposableEffect(line) {
-        viewModel.nightPlayer = line
-        onDispose { if (viewModel.nightPlayer === line) viewModel.nightPlayer = null }
+        viewModel.nightPlayers += line
+        onDispose { viewModel.nightPlayers -= line }
     }
     // The text changes only once a second
     val second by remember(line) { derivedStateOf { line.millis?.let { it / 1000 } } }

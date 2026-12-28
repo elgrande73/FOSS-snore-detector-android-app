@@ -31,10 +31,10 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Choose "Sensitive", "Balanced" or "Loud only", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
 * **One Night, One Chart**
-  The last night at a glance, from start to end, as if it were the waveform of a recording. Red is snoring, grey is no snoring, hatched is time that was not monitored. Tap a section or an episode to see what it was, listen to it, share it or delete it. This needs no recording: how loud every sound was is always stored.
+  A night at a glance, from start to end, as if it were the waveform of a recording: the last one on the dashboard, and every night in History. Red is snoring, grey is no snoring, hatched is time that was not monitored. Tap a section or an episode to see what it was, listen to it, share it or delete it. This needs no recording: how loud every sound was is always stored.
 
 * **A Complete History**
-  Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app could not listen. The durations add up and match the dashboard and the statistics. Show everything, only the snoring or only the time without it. The dB follow human hearing and are corrected for how sensitive the microphone is.
+  Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app could not listen. The durations add up and match the dashboard and the statistics. A switch turns the charts into a list with the same entries, where you can show only the snoring or only the time without it, and select several. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
 * **Timeline of the Night**
   Every night in History has a chart of all its sounds with their values for the three criteria, also of those that did not count. Look at the whole night or at a single minute, and move through it with a finger or the small overview. Try other settings on it, with every slider right below the chart that it changes. That works without any recording, and on the dashboard too.
@@ -55,7 +55,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A tile in Android's quick settings and a shortcut on the app icon start monitoring without opening the app. If it stops by itself in the morning, a silent notification tells how the night was.
 
 * **Autoplay**
-  Plays the recordings in History one after another, highlighting the current one and scrolling along.
+  In a chart, playing goes on with the next episode. The list in History plays all recordings one after another, highlighting the current one and scrolling along.
 
 * **Keyboard Support**
   Start and stop monitoring, switch screens and play recordings from a keyboard. See [Keyboard Shortcuts](#%EF%B8%8F-keyboard-shortcuts).

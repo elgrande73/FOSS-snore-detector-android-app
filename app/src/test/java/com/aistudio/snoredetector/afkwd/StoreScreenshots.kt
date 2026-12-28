@@ -84,15 +84,14 @@ class StoreScreenshots(private val language: String) {
             waitFor("live_chart")
         }
         inApp("3_timeline") {
-            compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-            waitFor("episode_list")
-            compose.onAllNodes(hasTestTag("open_timeline_$NIGHTS")).onFirst().performClick()
+            waitFor("analyse_section_button")
+            compose.onNodeWithTag("analyse_section_button").performClick()
             waitFor("chart_likeness")
             compose.onNodeWithTag("chart_likeness").performTouchInput { click(Offset(width * 0.46f, height * 0.12f)) }
         }
         inApp("4_history") {
             compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-            waitFor("episode_list")
+            waitFor("night_charts")
         }
         inApp("5_statistics") {
             compose.onNodeWithTag(AppTab.STATISTICS.testTag).performClick()

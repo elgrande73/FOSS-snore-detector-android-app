@@ -47,9 +47,11 @@ import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
+import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 
 /** A night as a chart, and below it the section that is selected. The same wherever a night is shown. */
@@ -63,7 +65,7 @@ fun NightDetails(
     trace: NightTrace?,
     /** Null if nobody knows what was heard in this night. */
     onAnalyse: ((LongRange) -> Unit)?,
-    /** Buttons for the night as a whole. */
+    /** More buttons for the night as a whole. */
     actions: @Composable () -> Unit = {}
 ) {
     val view = rememberNightChartState(viewModel, history, night)
@@ -76,6 +78,7 @@ fun NightDetails(
         SelectedSection(viewModel, view, section, text, onAnalyse)
         NightLegend(night)
         FlowRow {
+            night.sound?.let { LoudestSnoreButton(viewModel, it, trace?.points.orEmpty()) }
             actions()
             if (!view.visible.isAll) TextButton(onClick = { view.timeline.change { showAll() } }, modifier = Modifier.testTag("whole_night_button")) { Text(stringResource(R.string.whole_night)) }
         }
@@ -98,6 +101,13 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
     val isPlaying by remember(view) { derivedStateOf { view.isPlaying } }
     val canPlay = view.canPlay(section)
     val colors = MaterialTheme.colorScheme
+    val isNarrow = isNarrowForText()
+    val arrows: @Composable () -> Unit = {
+        if (view.hasEpisodes) Row {
+            EpisodeArrow(view, -1, Icons.AutoMirrored.Filled.KeyboardArrowLeft, R.string.previous_episode, "previous_episode_button")
+            EpisodeArrow(view, 1, Icons.AutoMirrored.Filled.KeyboardArrowRight, R.string.next_episode, "next_episode_button")
+        }
+    }
     Surface(Modifier.fillMaxWidth().testTag("selected_section"), shape = RoundedCornerShape(16.dp), color = colors.surface) {
         Column(Modifier.padding(4.dp)) {
             // As high for one line of text as for two, so that nothing jumps from section to section
@@ -117,10 +127,7 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
                         Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant, modifier = Modifier.testTag("section_text"))
                     }
                 }
-                if (view.hasEpisodes) {
-                    EpisodeArrow(view, -1, Icons.AutoMirrored.Filled.KeyboardArrowLeft, R.string.previous_episode, "previous_episode_button")
-                    EpisodeArrow(view, 1, Icons.AutoMirrored.Filled.KeyboardArrowRight, R.string.next_episode, "next_episode_button")
-                }
+                if (!isNarrow) arrows()
             }
             val event = (section as? NightEntry.Snoring)?.event
             val isPause = detection.ignoreDuringMediaPlayback && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
@@ -128,6 +135,7 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
             FlowRow {
                 @Composable
                 fun Action(@StringRes label: Int, testTag: String, onClick: () -> Unit) = TextButton(onClick, Modifier.testTag(testTag)) { Text(stringResource(label)) }
+                if (isNarrow) arrows()
                 if (onAnalyse != null) Action(R.string.timeline, "analyse_section_button") { onAnalyse(section.startMillis..section.endMillis) }
                 if (event != null && canPlay) {
                     Action(R.string.share, "share_section_button") { actions.share(event) }
@@ -138,6 +146,16 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
             }
         }
     }
+}
+
+/** Leads to the moment that says most about the night. */
+@Composable
+private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSound, points: List<TracePoint>) {
+    val loudest = remember(night, points) { points.filter { it.isSnore && night.covers(it.startMillis) }.maxByOrNull { it.loudness } } ?: return
+    TextButton(
+        onClick = { viewModel.playNight(night, night.snap(loudest.startMillis - 2_000, 2_000)) },
+        modifier = Modifier.testTag("play_loudest_button")
+    ) { Text(stringResource(R.string.loudest_snore)) }
 }
 
 @Composable

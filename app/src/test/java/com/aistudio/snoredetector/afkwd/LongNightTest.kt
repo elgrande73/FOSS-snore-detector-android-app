@@ -79,6 +79,7 @@ class LongNightTest {
         SessionRecordingStore.deleteAll(recordings)
         AppTestData.grantPermissions()
         ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
+        AppTestData.preferList()
         sessions = AppTestData.seedLongNight(start)
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("night_chart")

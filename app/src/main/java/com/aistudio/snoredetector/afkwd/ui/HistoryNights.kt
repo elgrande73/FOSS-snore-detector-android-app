@@ -3,7 +3,6 @@ package com.aistudio.snoredetector.afkwd.ui
 import android.content.Context
 import android.content.res.Resources
 import android.text.format.DateUtils
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
@@ -34,8 +32,6 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -48,32 +44,33 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * A night in History: the same numbers as on the dashboard, and a strip that shows it from start to
- * end. A tap shows or hides its entries.
- */
+/** A night in History: the same numbers as on the dashboard, and a small chart. A tap opens or closes it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NightHeader(
     night: HistoryNight,
+    /** See [loadTrace]. */
+    trace: NightTrace?,
     isOpen: Boolean,
     showDivider: Boolean,
     intensities: Map<Int, SnoreIntensity>,
     isRunning: Boolean,
     onToggle: () -> Unit,
-    /** Null if nobody knows what was heard in it. */
-    onOpenTimeline: (() -> Unit)?,
+    /** Null if nobody knows what was heard in it, or if there is another way to it. */
+    onOpenTimeline: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
     isSelected: Boolean? = null,
     /** What is still being recorded has to stay. */
     canBeSelected: Boolean = true,
     onSelect: () -> Unit = {},
-    onStartSelecting: () -> Unit = {}
+    onStartSelecting: () -> Unit = {},
+    hasGlance: Boolean = true
 ) {
     val context = LocalContext.current
     val resources = currentResources()
@@ -85,9 +82,8 @@ fun NightHeader(
             .testTag("night_$start")
     ) {
         if (showDivider) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
+        Column(
+            Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                     onClickLabel = if (isSelected == null) toggleLabel else stringResource(R.string.select_night),
@@ -96,18 +92,20 @@ fun NightHeader(
                     onClick = if (isSelected == null) onToggle else if (canBeSelected) onSelect else ({})
                 )
         ) {
-            Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(historyTitle(context, night), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
-                night.summary?.let { gapNote(resources, it) }?.let {
-                    Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(historyTitle(context, night), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
+                    night.summary?.let { gapNote(resources, it) }?.let {
+                        Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                NightStrip(night, Modifier.padding(top = 4.dp))
+                if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
+                IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {
+                    Icon(if (isOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = toggleLabel, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
-            IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {
-                Icon(if (isOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = toggleLabel, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (hasGlance) NightGlance(night, trace?.points.orEmpty(), Modifier.padding(vertical = 4.dp))
         }
         if (isOpen && isSelected == null && onOpenTimeline != null) {
             EntryActions(Triple(stringResource(R.string.timeline), "open_timeline_${night.sessions.last { it.recorded != null }.recorded!!.id}", onOpenTimeline))
@@ -150,30 +148,6 @@ private fun episodesAndScore(resources: Resources, night: HistoryNight, intensit
 
 fun episodeCounts(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): String = night.events.let { events ->
     (listOf(resources.count(R.plurals.episode_count, events.size)) + strongCounts(resources, events.mapNotNull { intensities[it.id]?.grade })).joinToString(", ")
-}
-
-/** The whole night at a glance: snoring in red, and nothing where the app did not listen. */
-@Composable
-private fun NightStrip(night: HistoryNight, modifier: Modifier = Modifier) {
-    val snoring = MaterialTheme.colorScheme.error
-    val quiet = MaterialTheme.colorScheme.outlineVariant
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .testTag("night_strip")
-    ) {
-        val start = night.entries.first().startMillis
-        val length = (night.entries.last().endMillis - start).coerceAtLeast(1)
-        fun draw(entry: NightEntry, color: Color, shortest: Float) {
-            val x = (entry.startMillis - start).toFloat() / length * size.width
-            drawRect(color, Offset(x, 0f), Size(((entry.endMillis - entry.startMillis).toFloat() / length * size.width).coerceAtLeast(shortest), size.height))
-        }
-        for (entry in night.entries) if (entry is NightEntry.Quiet) draw(entry, quiet, 0f)
-        // On top, because a short episode in a long night must still be seen
-        for (entry in night.entries) if (entry is NightEntry.Snoring) draw(entry, snoring, 2.dp.toPx())
-    }
 }
 
 /** Time without snoring. It is less important than the episodes around it, so it takes less room. A tap leads to its sounds. */

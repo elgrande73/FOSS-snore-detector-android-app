@@ -30,6 +30,7 @@ class NightChartState(
     val timeline: TimelineView
 ) : NightPlayerKeys {
     private val episodes = night.entries.filterIsInstance<NightEntry.Snoring>()
+    override val hasLine: Boolean get() = line.hasLine
     val visible: VisiblePart get() = timeline.visible
     val isPlaying: Boolean get() = line.isPlaying
 
@@ -105,15 +106,15 @@ class NightChartState(
 
 @Composable
 fun rememberNightChartState(viewModel: SnoreViewModel, history: History, night: HistoryNight): NightChartState {
-    val limits = night.entries.first().startMillis..night.entries.maxOf { it.endMillis }
+    val limits = night.range
     val visible = rememberVisiblePart(night.key, limits)
     // Recordings begin a little earlier and end a little later
     val line = rememberPlayLine(viewModel, night.sound, limits.first - AT_START_MILLIS..limits.last + AT_START_MILLIS, showsValues = false, visible)
     val timeline = rememberTimelineView(visible, line)
     val state = remember(viewModel, history, night, line, timeline) { NightChartState(viewModel, history, night, line, timeline) }
     DisposableEffect(state) {
-        viewModel.nightPlayer = state
-        onDispose { if (viewModel.nightPlayer === state) viewModel.nightPlayer = null }
+        viewModel.nightPlayers += state
+        onDispose { viewModel.nightPlayers -= state }
     }
     return state
 }

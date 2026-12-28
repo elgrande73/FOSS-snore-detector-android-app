@@ -92,6 +92,7 @@ class QuietNightTest {
     private fun launch(mode: RecordingMode = RecordingMode.EPISODES) {
         val prefs = app.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().putBoolean("dynamicColor", false).commit()
+        AppTestData.preferList()
         RecordingSettings(mode).saveTo(prefs)
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("no_snoring_text")
@@ -168,9 +169,11 @@ class QuietNightTest {
             )
             AppDatabase.getDatabase(app).sessionDao().insertSession(session.withSummary(emptyList()))
         }
+        AppTestData.preferList()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("gap_note")
         assertTrue(says("No sound from the microphone for 8 h."))
+        assertTrue("The chart says it too", says("Not monitored, 8\u00A0h, no sound from the microphone"))
         assertFalse(exists("no_snoring_text"))
         screenshot("dashboard-no-microphone")
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()

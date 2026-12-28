@@ -63,7 +63,7 @@ graph TB
     subgraph UI_Layer ["Presentation Layer (Jetpack Compose & Material 3)"]
         MainActivity["MainActivity<br/>(Compose Viewport & Permissions)"]
         DashboardTab["DashboardTab<br/>(Start/Stop, Live Level, Last Night)"]
-        HistoryTab["HistoryTab<br/>(Episodes, Timeline, Playback, Export)"]
+        HistoryTab["HistoryTab<br/>(Night Charts, List, Timeline, Export)"]
         SettingsTab["SettingsTab<br/>(Detection Criteria & Hardware Selectors)"]
         GuideTab["GuideTab<br/>(First Steps, Detection, Troubleshooting)"]
         StatisticsTab["StatisticsTab<br/>(Nightly Score, Trend Chart, Period Comparison)"]
@@ -154,6 +154,7 @@ graph TB
 | **`NightEntry` / `HistoryNight` / `historyRows`** | Pure Kotlin | Divide a night into snoring, time without it and time in which the app did not listen, group sessions into nights, and turn them into the rows that History shows for a filter. See [Every second counts once](#every-second-counts-once). | `NightEntry.of()`, `History.of()` |
 | **`SessionTimeline` / `CriteriaChart`** | Compose | Chart of a night with one panel per criterion, also used live on the dashboard. The values of a sound don't depend on the settings, so other settings can be tried on a stored night without its audio, each with a slider right below its panel (`NightTrace.with()`). | `CriterionPanel`, `LevelPanel` |
 | **`NightChart` / `NightChartState`** | Compose | A night as one chart, see [`CONCEPT.md`](CONCEPT.md#the-chart). `NightLevels` has the loudest sound of every bar. The selected section is always the one in which the play line stands (`HistoryNight.entryAt()`), so there is no second state to keep in step. `NightDetails` puts the chart, the selected section and its actions together. | `NightDetails()`, `nightPicture()` |
+| **`NightCharts` / `NightList`** | Compose | The two views of History. Both show `HistoryNight`s with the same header, and what is open in one is open in the other. The list alone has filters, autoplay and the selection of several entries. | `HistoryView`, `historyRows()` |
 | **`VisiblePart` / `NightOverview`** | Compose | Which part of a night the charts show, from all of it to 20 seconds, and the small picture of the whole night that leads to any other part. | `zoomTo()`, `move()`, `center()` |
 | **`LiveTraceRecorder`** | Pure Kotlin | Keeps the level and the sounds of the last two minutes for the dashboard. | `snapshot()` |
 | **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |

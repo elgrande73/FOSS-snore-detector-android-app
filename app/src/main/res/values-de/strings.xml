@@ -120,6 +120,8 @@
     <string name="problems">Probleme</string>
     <string name="nothing_recorded">Noch keine Messung. Starte sie in der Übersicht, bevor du schlafen gehst. Am nächsten Morgen findest du hier die Nacht.</string>
     <string name="without_snoring">%1$s ohne Schnarchen</string>
+    <string name="view_chart">Diagramm</string>
+    <string name="view_list">Liste</string>
     <string name="filter_all">Alle</string>
     <string name="filter_snoring">Schnarchen</string>
     <string name="filter_quiet">Ohne Schnarchen</string>
@@ -661,8 +663,8 @@
     </string>
     <string name="guide_results">Die Ergebnisse verstehen</string>
     <string name="guide_results_text">
-        - Diagramm der Nacht: Die Übersicht zeigt die letzte Nacht als ein Diagramm. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächste Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
-        - Verlauf: Zeigt jede Nacht lückenlos vom Start bis zum Ende, mit dem Schnarchen, der Zeit ohne Schnarchen und der Zeit, in der die App nicht messen konnte. Die neueste Nacht ist aufgeklappt, die anderen öffnest du durch Antippen. Über der Liste wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest.\n
+        - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende: in der Übersicht die letzte und im Verlauf jede Nacht. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächste Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
+        - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
         - Schnarchphasen: Schnarchgeräusche ohne eine Pause von einer halben Minute bilden eine Schnarchphase. Sie dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme.\n
         - Zeit ohne Schnarchen: Wenn du sie antippst, siehst du in der Zeitleiste, was stattdessen zu hören war. Dort kannst du testen, ob andere Einstellungen mehr erkennen würden, auch ohne Aufnahme.\n
         - Zeitleiste: Zu jeder Nacht im Verlauf gibt es eine. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium. Die gestrichelte Linie zeigt, welchen Wert deine Einstellungen verlangen. Schnarchen ist rot, und jede Schnarchphase ist vom ersten bis zum letzten Schnarchgeräusch rot hinterlegt.\n

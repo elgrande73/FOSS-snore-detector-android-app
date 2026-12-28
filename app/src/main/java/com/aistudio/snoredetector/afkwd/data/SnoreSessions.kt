@@ -67,6 +67,7 @@ class HistoryNight(
     val sound: NightSound? = null
 ) {
     val key: String = sessions.first().key
+    val range: LongRange get() = entries.first().startMillis..entries.maxOf { it.endMillis }
 
     /** Null for entries that belong to no session. */
     val summary: NightSummary? = sessions.mapNotNull { it.recorded }.takeIf { it.isNotEmpty() }?.let { NightStats.summarizeNight(it) }

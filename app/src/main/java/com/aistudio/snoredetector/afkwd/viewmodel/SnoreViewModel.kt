@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,6 +35,7 @@ import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightStats
@@ -82,6 +84,9 @@ data class OpenedTimeline(val sessionIds: List<Long>, val focus: LongRange? = nu
 
 /** What keys can do with the player of a night. */
 interface NightPlayerKeys {
+    /** Whether the play line stands in this night. */
+    val hasLine: Boolean
+
     fun playOrPause()
     fun skip(step: Int)
 }
@@ -109,10 +114,11 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private var positionJob: Job? = null
     private var lastPlayedEventId: Int? = null
 
-    /** What the playback keys work on: the list in History, or the player below the chart of a night. */
+    /** What the playback keys work on: the list in History, or the nights on the screen that have a player. */
     var isEpisodeListOpen = false
-    var nightPlayer: NightPlayerKeys? = null
-    val hasPlaybackKeys get() = isEpisodeListOpen || nightPlayer != null
+    val nightPlayers = ArrayList<NightPlayerKeys>()
+    private val nightPlayer get() = nightPlayers.firstOrNull { it.hasLine } ?: nightPlayers.firstOrNull()
+    val hasPlaybackKeys get() = isEpisodeListOpen || nightPlayers.isNotEmpty()
     private val _playingEventId = MutableStateFlow<Int?>(null)
     val playingEventId = _playingEventId.asStateFlow()
 
@@ -223,6 +229,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _openedTimeline = MutableStateFlow<OpenedTimeline?>(null)
     /** What History shows instead of the list. */
     val openedTimeline = _openedTimeline.asStateFlow()
+
+    private val _historyView = MutableStateFlow(loadHistoryView())
+    val historyView = _historyView.asStateFlow()
 
     private val _historyFilter = MutableStateFlow(HistoryFilter.ALL)
     val historyFilter = _historyFilter.asStateFlow()
@@ -707,6 +716,19 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- WHAT HISTORY SHOWS ---
 
+    /** At first the charts, except for whoever has the screen read out. */
+    private fun loadHistoryView(): HistoryView {
+        val hears = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+        return HistoryView.entries.firstOrNull { it.name == prefs.getString(HistoryView.KEY, null) } ?: if (hears) HistoryView.LIST else HistoryView.CHART
+    }
+
+    fun showHistoryAs(view: HistoryView) {
+        _historyView.value = view
+        prefs.edit().putString(HistoryView.KEY, view.name).apply()
+        // Several can only be selected in the list
+        if (view == HistoryView.CHART) clearSelection()
+    }
+
     fun showInHistory(filter: HistoryFilter) {
         _historyFilter.value = filter
         // What is ticked must be on the screen
@@ -1033,6 +1055,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         _themeMode.value = ThemeMode.valueOf(
             prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"
         )
+        _historyView.value = loadHistoryView()
         _dynamicColor.value = prefs.getBoolean("dynamicColor", true)
         _monitoringShortcut.value = loadMonitoringShortcut()
         _scheduleSettings.value = ScheduleSettings.load(prefs)
