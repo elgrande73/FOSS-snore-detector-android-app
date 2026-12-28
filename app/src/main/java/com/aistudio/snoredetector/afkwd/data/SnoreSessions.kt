@@ -96,6 +96,14 @@ class HistoryNight(
         return entries.filterIsInstance<NightEntry.Snoring>().minByOrNull(::distance)?.takeIf { distance(it) <= reachMillis }
     }
 
+    /** The same night with these episodes instead of its own, for example those that other settings would have found. */
+    fun with(episodes: List<LongRange>): HistoryNight = of(
+        sessions.map { session ->
+            session.copy(events = episodes.filter { it.first in session.startMillis..session.endMillis }.map { SnoreEvent(timestamp = it.first, durationSeconds = (it.last - it.first) / 1000.0, maxDb = 0f) })
+        },
+        recordings = emptyList(), sounds = emptyMap()
+    )
+
     companion object {
         private const val CLOSE_MILLIS = SnoreMonitor.MARGIN_MILLIS + 500
 
@@ -160,7 +168,7 @@ val MonitoringSession.hasResult: Boolean get() = snoreEventCount > 0 || monitore
 
 /**
  * All sessions, newest first, including those in which no snoring was found: that is a result too, and
- * the timeline shows why.
+ * the analysis shows why.
  */
 fun allSessions(events: List<SnoreEvent>, recorded: List<MonitoringSession>): List<SnoreSession> {
     val withSnoring = groupEventsIntoSessions(events, recorded)

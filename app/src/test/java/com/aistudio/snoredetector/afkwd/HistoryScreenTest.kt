@@ -239,13 +239,9 @@ class HistoryScreenTest {
         val quiet = nights.first().entries.filterIsInstance<NightEntry.Quiet>()[1]
         tap("quiet_${quiet.startMillis}")
         waitFor("chart_likeness")
-        val window = model.openedTimeline.value!!.focus!!
+        val window = model.openedAnalysis.value!!.focus!!
         assertEquals(quiet.startMillis..quiet.endMillis, window)
-        val shown = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
-        assertEquals("With a little around it", quiet.seconds * 1.2, shown / 1000.0, 2.0)
-        screenshot("timeline-of-quiet")
-
-        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
+        screenshot("analysis-of-quiet")
         val before = texts("try_settings_result")
         compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
         assertNotEquals("Other settings find something", before, texts("try_settings_result"))
@@ -258,9 +254,9 @@ class HistoryScreenTest {
         openHistory()
         val episode = nights.first().entries.filterIsInstance<NightEntry.Snoring>().first()
         tap("event_${episode.event.id}_toggle")
-        tap("show_in_timeline_${episode.event.id}")
+        tap("show_in_analysis_${episode.event.id}")
         waitFor("chart_likeness")
-        assertEquals(episode.startMillis..episode.endMillis, model.openedTimeline.value!!.focus)
+        assertEquals(episode.startMillis..episode.endMillis, model.openedAnalysis.value!!.focus)
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("episode_list")
     }
@@ -306,24 +302,5 @@ class HistoryScreenTest {
         compose.onNodeWithTag("confirm_delete_button").performClick()
         compose.waitUntil(10_000) { nights.singleOrNull()?.sessions?.size == 1 }
         assertEquals(first, nights.single().sessions.single().recorded!!.id)
-    }
-
-    @Test
-    fun settingsCanBeTriedRightOnTheDashboard() {
-        AppTestData.seed()
-        launch()
-        waitFor("try_on_dashboard_button")
-        compose.onNodeWithTag("try_on_dashboard_button").performScrollTo().performClick()
-        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
-        val before = texts("try_settings_result")
-        compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
-        assertNotEquals(before, texts("try_settings_result"))
-        compose.onNodeWithTag("try_likeness").performScrollTo()
-        screenshot("dashboard-trying")
-        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().performClick()
-        assertEquals(30f, model.detection.value.minLikeness)
-        compose.onNodeWithTag("close_try_button").performScrollTo().performClick()
-        waitFor("try_on_dashboard_button")
-        compose.onNodeWithTag("dashboard_start_button").performScrollTo().assertIsDisplayed()
     }
 }

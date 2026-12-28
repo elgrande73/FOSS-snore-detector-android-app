@@ -76,14 +76,6 @@ data class PeriodComparison(
 ) {
     val change: Double?
         get() = if (recentAverage != null && previousAverage != null) recentAverage - previousAverage else null
-
-    /** Null when there is nothing to compare against, including a previous average of 0. */
-    val percentChange: Double?
-        get() {
-            val delta = change ?: return null
-            val base = previousAverage ?: return null
-            return if (base == 0.0) null else delta / base * 100.0
-        }
 }
 
 /**

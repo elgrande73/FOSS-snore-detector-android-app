@@ -7,20 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,16 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.Gap
@@ -63,10 +44,8 @@ fun NightDetails(
     night: HistoryNight,
     /** See [loadTrace]. */
     trace: NightTrace?,
-    /** Null if nobody knows what was heard in this night. */
-    onAnalyse: ((LongRange) -> Unit)?,
-    /** More buttons for the night as a whole. */
-    actions: @Composable () -> Unit = {}
+    /** With what to look at first, or null for all of it. Null itself if nobody knows what was heard in this night. */
+    onAnalyse: ((LongRange?) -> Unit)?
 ) {
     val view = rememberNightChartState(viewModel, history, night)
     val isPlaying by remember(view) { derivedStateOf { view.isPlaying } }
@@ -79,8 +58,8 @@ fun NightDetails(
         NightLegend(night)
         FlowRow {
             night.sound?.let { LoudestSnoreButton(viewModel, it, trace?.points.orEmpty()) }
-            actions()
-            if (!view.visible.isAll) TextButton(onClick = { view.timeline.change { showAll() } }, modifier = Modifier.testTag("whole_night_button")) { Text(stringResource(R.string.whole_night)) }
+            if (onAnalyse != null) TextButton(onClick = { onAnalyse(null) }, modifier = Modifier.testTag("try_settings_button")) { Text(stringResource(R.string.try_button)) }
+            if (!view.visible.isAll) TextButton(onClick = { view.window.change { showAll() } }, modifier = Modifier.testTag("whole_night_button")) { Text(stringResource(R.string.whole_night)) }
         }
     }
 }
@@ -93,58 +72,24 @@ fun loadTrace(viewModel: SnoreViewModel, sessions: List<SnoreSession>): NightTra
 }
 
 /** What the selected section was, and everything that can be done with it. The arrows lead from episode to episode. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, section: NightEntry, text: String, onAnalyse: ((LongRange) -> Unit)?) {
     val actions = rememberEpisodeActions(viewModel)
     val detection by viewModel.detection.collectAsState()
-    val isPlaying by remember(view) { derivedStateOf { view.isPlaying } }
-    val canPlay = view.canPlay(section)
-    val colors = MaterialTheme.colorScheme
-    val isNarrow = isNarrowForText()
-    val arrows: @Composable () -> Unit = {
-        if (view.hasEpisodes) Row {
-            EpisodeArrow(view, -1, Icons.AutoMirrored.Filled.KeyboardArrowLeft, R.string.previous_episode, "previous_episode_button")
-            EpisodeArrow(view, 1, Icons.AutoMirrored.Filled.KeyboardArrowRight, R.string.next_episode, "next_episode_button")
+    val event = (section as? NightEntry.Snoring)?.event
+    val isPause = detection.ignoreDuringMediaPlayback && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
+    SelectionBox(
+        view, "section", sectionTimes(section), text, NightColor.of(section),
+        arrows = if (view.hasEpisodes) R.string.previous_episode to R.string.next_episode else null, arrowsTo = "episode",
+        note = if (isPause) stringResource(R.string.steady_sounds_hint) else null
+    ) {
+        if (onAnalyse != null) SelectionAction(R.string.analysis, "analyse_section_button") { onAnalyse(section.startMillis..section.endMillis) }
+        if (event != null && view.canPlay(section)) {
+            SelectionAction(R.string.share, "share_section_button") { actions.share(event) }
+            SelectionAction(R.string.save, "save_section_button") { actions.save(event) }
         }
-    }
-    Surface(Modifier.fillMaxWidth().testTag("selected_section"), shape = RoundedCornerShape(16.dp), color = colors.surface) {
-        Column(Modifier.padding(4.dp)) {
-            // As high for one line of text as for two, so that nothing jumps from section to section
-            Row(Modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledIconButton(onClick = view::playOrPause, enabled = isPlaying || canPlay, modifier = Modifier.testTag("play_night_button")) {
-                    Icon(if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow, contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play))
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                        .semantics(mergeDescendants = true) {}
-                ) {
-                    Text(sectionTimes(section), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.testTag("section_times"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        NightSwatch(NightColor.of(section), Modifier.padding(top = 4.dp))
-                        Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant, modifier = Modifier.testTag("section_text"))
-                    }
-                }
-                if (!isNarrow) arrows()
-            }
-            val event = (section as? NightEntry.Snoring)?.event
-            val isPause = detection.ignoreDuringMediaPlayback && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
-            if (isPause) SettingText(stringResource(R.string.steady_sounds_hint), Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-            FlowRow {
-                @Composable
-                fun Action(@StringRes label: Int, testTag: String, onClick: () -> Unit) = TextButton(onClick, Modifier.testTag(testTag)) { Text(stringResource(label)) }
-                if (isNarrow) arrows()
-                if (onAnalyse != null) Action(R.string.timeline, "analyse_section_button") { onAnalyse(section.startMillis..section.endMillis) }
-                if (event != null && canPlay) {
-                    Action(R.string.share, "share_section_button") { actions.share(event) }
-                    Action(R.string.save, "save_section_button") { actions.save(event) }
-                }
-                if (event != null) Action(R.string.delete, "delete_section_button") { actions.delete(event) }
-                if (isPause) Action(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updateIgnoreDuringMediaPlayback(false) }
-            }
-        }
+        if (event != null) SelectionAction(R.string.delete, "delete_section_button") { actions.delete(event) }
+        if (isPause) SelectionAction(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updateIgnoreDuringMediaPlayback(false) }
     }
 }
 
@@ -156,12 +101,6 @@ private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSound, poi
         onClick = { viewModel.playNight(night, night.snap(loudest.startMillis - 2_000, 2_000)) },
         modifier = Modifier.testTag("play_loudest_button")
     ) { Text(stringResource(R.string.loudest_snore)) }
-}
-
-@Composable
-private fun EpisodeArrow(view: NightChartState, step: Int, icon: ImageVector, @StringRes label: Int, testTag: String) {
-    val leads by remember(view, step) { derivedStateOf { view.neighbour(step) != null } }
-    IconButton(onClick = { view.skip(step) }, enabled = leads, modifier = Modifier.testTag(testTag)) { Icon(icon, contentDescription = stringResource(label)) }
 }
 
 @Composable

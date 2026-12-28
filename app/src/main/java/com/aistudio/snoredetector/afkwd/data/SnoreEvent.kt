@@ -30,7 +30,6 @@ data class SnoreEvent(
     val aboveRoomDb: Float? = null,            // How far the snores rose above the room, on average
     val likeness: Float? = null,               // How much they sounded like snoring, 0..100
     val snoreCount: Int? = null,               // Number of snores
-    val snoringSeconds: Double? = null,        // Only in betas of 2.0: durationSeconds without longer pauses
     val recordingStart: Long? = null,          // The recording begins a little before the first snore, ...
     val recordingSeconds: Double? = null       // ... and ends a little after the last one
 ) {

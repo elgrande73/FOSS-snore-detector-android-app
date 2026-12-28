@@ -37,32 +37,29 @@ import kotlinx.coroutines.launch
 
 /** Moves the charts, and lets them go along with the line while it plays. Whoever looks at something else is left alone. */
 @Stable
-class TimelineView(val visible: VisiblePart, val line: PlayLine) {
+class ChartWindow(val visible: VisiblePart, val line: PlayLine) {
     private var follows by mutableStateOf(true)
-
-    /** While something is playing. Otherwise the line is always there. */
-    val isLineOutside get() = line.isPlaying && line.anchor == null
 
     fun change(action: VisiblePart.() -> Unit) {
         visible.action()
-        follows = line.anchor != null
+        follows = line.place?.let { it in visible.window } == true
     }
 
-    fun showLine() = change { line.millis?.let(::center) }
+    fun showLine() = change { line.place?.let(::center) }
 
     suspend fun follow() = coroutineScope {
         launch { snapshotFlow { line.isPlaying }.collect { if (it) follows = true } }
-        snapshotFlow { line.millis.takeIf { line.isPlaying && follows } }.collect { at ->
+        snapshotFlow { line.place.takeIf { line.isPlaying && follows } }.collect { at ->
             if (at != null && at !in visible.window) visible.move(at - visible.window.first - visible.window.length / 10)
         }
     }
 }
 
 @Composable
-fun rememberTimelineView(visible: VisiblePart, line: PlayLine): TimelineView {
-    val view = remember(visible, line) { TimelineView(visible, line) }
-    LaunchedEffect(view) { view.follow() }
-    return view
+fun rememberChartWindow(visible: VisiblePart, line: PlayLine): ChartWindow {
+    val window = remember(visible, line) { ChartWindow(visible, line) }
+    LaunchedEffect(window) { window.follow() }
+    return window
 }
 
 /**
@@ -71,10 +68,10 @@ fun rememberTimelineView(visible: VisiblePart, line: PlayLine): TimelineView {
  * @param inset the space at the left that does not belong to the time
  */
 @Composable
-fun Modifier.movesTimeline(view: TimelineView, inset: Int = chartInset()): Modifier = this
-    .movesWindow(view.visible, inset.toFloat(), onMove = { view.change { move(it) } })
-    .movesPlayLine(view.line, view.visible.window, inset.toFloat(), onlyAtLine = !view.visible.isAll)
-    .zoomsWindow(view.visible, inset.toFloat()) { factor, at, by -> view.change { zoom(factor, at); move(by) } }
+fun Modifier.movesChart(charts: ChartWindow, inset: Int = chartInset()): Modifier = this
+    .movesWindow(charts.visible, inset.toFloat(), onMove = { charts.change { move(it) } })
+    .movesPlayLine(charts.line, charts.visible.window, inset.toFloat(), onlyAtLine = !charts.visible.isAll)
+    .zoomsWindow(charts.visible, inset.toFloat()) { factor, at, by -> charts.change { zoom(factor, at); move(by) } }
 
 /** One finger moves the charts sideways, and they glide on when it lets go. Up and down still scrolls the page. */
 @Composable
@@ -121,7 +118,7 @@ private fun Modifier.movesPlayLine(line: PlayLine, window: LongRange, inset: Flo
         fun scale() = TimeScale(currentWindow, inset, size.width.toFloat())
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val distance = currentLine.millis?.let { abs(scale().x(it) - down.position.x) }
+            val distance = currentLine.place?.let { abs(scale().x(it) - down.position.x) }
             if (needsLine && (distance == null || distance > 1.5f * REACH.toPx())) return@awaitEachGesture
             var at = scale().millis(down.position.x)
             fun follow(change: PointerInputChange) {

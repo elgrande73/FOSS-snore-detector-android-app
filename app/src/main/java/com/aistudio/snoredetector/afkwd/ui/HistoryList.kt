@@ -104,7 +104,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
     }
 
     val nowhere = remember { mutableStateOf<Long?>(null) }
-    val EpisodeCard: @Composable (NightEntry.Snoring, (() -> Unit)?) -> Unit = { entry, onOpenTimeline ->
+    val EpisodeCard: @Composable (NightEntry.Snoring, (() -> Unit)?) -> Unit = { entry, onAnalyse ->
         val event = entry.event
         SnoreEventCard(
             event = event,
@@ -120,7 +120,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
             onShare = { actions.share(event) },
             onSave = { actions.save(event) },
             onDelete = { actions.delete(event) },
-            onOpenTimeline = onOpenTimeline,
+            onAnalyse = onAnalyse,
             isSelected = selected?.let { event.id in it.events },
             onSelect = { viewModel.toggleSelected(event) },
             onStartSelecting = { viewModel.startSelecting(event) }
@@ -140,7 +140,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                         row.night, loadTrace(viewModel, row.night.sessions), row.isOpen, showDivider = index > 0, intensities,
                         isRunning = row.night.sessions.any { it.recorded != null && it.recorded.id == runningId },
                         onToggle = { viewModel.toggleNight(row.night) },
-                        onOpenTimeline = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openTimeline(ids) } },
+                        onAnalyse = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openAnalysis(ids) } },
                         isSelected = selected?.contains(row.night, runningId),
                         canBeSelected = row.night.sessions.any { it.recorded?.id != runningId },
                         onSelect = { viewModel.toggleSelected(row.night) },
@@ -151,13 +151,13 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                         // Whoever is ticking entries doesn't want to go anywhere else
                         val ids = if (selected == null) row.night.tracedSessions.ifEmpty { null } else null
                         val entry = row.entry
-                        val onOpenTimeline = ids?.let { { viewModel.openTimeline(it, entry.startMillis..entry.endMillis) } }
+                        val onAnalyse = ids?.let { { viewModel.openAnalysis(it, entry.startMillis..entry.endMillis) } }
                         when (entry) {
-                            is NightEntry.Snoring -> EpisodeCard(entry, onOpenTimeline)
+                            is NightEntry.Snoring -> EpisodeCard(entry, onAnalyse)
                             is NightEntry.Quiet -> {
                                 val isPlayed = entry.sound != null && playedQuiet == entry.sound.startMillis
                                 QuietRow(
-                                    entry, onOpenTimeline, isPlaying = isPlaying && isPlayed, onPlay = { entry.sound?.let(viewModel::togglePlayback) },
+                                    entry, onAnalyse, isPlaying = isPlaying && isPlayed, onPlay = { entry.sound?.let(viewModel::togglePlayback) },
                                     playPosition = playPosition.takeIf { isPlayed }, onDrag = viewModel::dragPlayLine, onMove = viewModel::movePlayLine
                                 )
                             }

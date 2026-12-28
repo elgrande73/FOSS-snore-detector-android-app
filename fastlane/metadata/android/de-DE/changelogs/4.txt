@@ -1,6 +1,6 @@
 * Neue Erkennung, die sich auf dein Schlafzimmer einstellt und Sprache, Bewegungen und andere Geräusche viel besser aussortiert
 * Dezibel, wie das Ohr sie hört: In einem ruhigen Zimmer sind es etwa 30 dB
-* Zeitleiste der Nacht, an der du andere Einstellungen testen kannst
+* Die Nacht als Diagramm, mit Analyse zum Testen anderer Einstellungen
 * Schnarch-Score, Entwicklung, Einflüsse und Intensität
 * Zeitplan, Schnellstart, Sicherung, Tastatur
 * Für große Schrift und alle Bildschirmgrößen

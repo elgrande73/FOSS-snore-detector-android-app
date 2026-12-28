@@ -46,7 +46,7 @@ fun NightCharts(viewModel: SnoreViewModel, history: History, state: LazyListStat
             }
             if (isOpen) SettingCard("night_card") {
                 header()
-                NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids -> { section -> viewModel.openTimeline(ids, section) } })
+                NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids -> { focus -> viewModel.openAnalysis(ids, focus) } })
             } else header()
         }
     }

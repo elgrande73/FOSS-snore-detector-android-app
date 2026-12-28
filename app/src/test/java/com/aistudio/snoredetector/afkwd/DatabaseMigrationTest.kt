@@ -9,6 +9,7 @@ import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.SessionGap
+import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
@@ -278,6 +279,27 @@ class DatabaseMigrationTest {
             }
             fill(db)
             db.version = version
+        }
+    }
+
+    /** The column goes, and everything else stays. */
+    @Test
+    fun migrate8To9_keepsTheEpisodes(): Unit = runBlocking {
+        createDatabase(8) { db ->
+            db.execSQL("INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled) VALUES (5, 1000, 90000, 1.5, 1, 0.2, 9.5, 0)")
+            db.execSQL(
+                "INSERT INTO snore_events (id, timestamp, durationSeconds, maxDb, maxRms, meanZcr, meanBandEnergy, meanLowFreqRatio, audioFilePath, sessionId, peakDb, aboveRoomDb, likeness, snoreCount, snoringSeconds, recordingStart, recordingSeconds) " +
+                    "VALUES (7, 12000, 9.5, 48, 0, 0, 0, 0, '/clips/a.aac', 5, 57, 17, 84, 6, 6.5, 11000, 11.5)"
+            )
+        }
+        val db = openDatabase()
+        try {
+            val expected = SnoreEvent(7, 12_000, 9.5, 48f, audioFilePath = "/clips/a.aac", sessionId = 5, peakDb = 57f, aboveRoomDb = 17f, likeness = 84f, snoreCount = 6, recordingStart = 11_000, recordingSeconds = 11.5)
+            assertEquals(expected, db.snoreDao().getAllEvents().first().single())
+            assertEquals(expected, db.sessionDao().getEventsForSession(5).single())
+            assertEquals("New ones go on behind it", 8L, db.snoreDao().insertEvent(expected.copy(id = 0)))
+        } finally {
+            db.close()
         }
     }
 

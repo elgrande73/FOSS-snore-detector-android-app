@@ -83,7 +83,7 @@ class StoreScreenshots(private val language: String) {
             AppTestData.pretendMonitoring(true, isCounted = true)
             waitFor("live_chart")
         }
-        inApp("3_timeline") {
+        inApp("3_analysis") {
             waitFor("analyse_section_button")
             compose.onNodeWithTag("analyse_section_button").performClick()
             waitFor("chart_likeness")

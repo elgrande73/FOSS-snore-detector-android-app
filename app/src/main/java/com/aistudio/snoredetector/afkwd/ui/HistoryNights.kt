@@ -63,7 +63,7 @@ fun NightHeader(
     isRunning: Boolean,
     onToggle: () -> Unit,
     /** Null if nobody knows what was heard in it, or if there is another way to it. */
-    onOpenTimeline: (() -> Unit)? = null,
+    onAnalyse: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
     isSelected: Boolean? = null,
     /** What is still being recorded has to stay. */
@@ -107,8 +107,8 @@ fun NightHeader(
             }
             if (hasGlance) NightGlance(night, trace?.points.orEmpty(), Modifier.padding(vertical = 4.dp))
         }
-        if (isOpen && isSelected == null && onOpenTimeline != null) {
-            EntryActions(Triple(stringResource(R.string.timeline), "open_timeline_${night.sessions.last { it.recorded != null }.recorded!!.id}", onOpenTimeline))
+        if (isOpen && isSelected == null && onAnalyse != null) {
+            EntryActions(Triple(stringResource(R.string.analysis), "open_analysis_${night.sessions.last { it.recorded != null }.recorded!!.id}", onAnalyse))
         }
     }
 }
@@ -169,7 +169,7 @@ fun QuietRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(enabled = onOpen != null, onClickLabel = stringResource(R.string.show_in_timeline)) { onOpen?.invoke() }
+                .clickable(enabled = onOpen != null, onClickLabel = stringResource(R.string.show_in_analysis)) { onOpen?.invoke() }
                 .heightIn(min = 44.dp)
                 .padding(start = 20.dp, end = 4.dp)
         ) {

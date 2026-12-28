@@ -45,14 +45,18 @@ fun LastSoundCard(sound: Sound?, isSeriesOver: Boolean, config: DetectionConfig)
         }
         return
     }
-    SoundCard(
-        title = stringResource(R.string.sound_title, title, sound.seconds),
-        sound = TracePoint.of(sound, config),
-        config = config,
-        // From the same values as the ticks, so that both always say the same
-        verdict = verdict(currentResources(), sound.isSnore, sound.missing(config), config.minSeries - sound.series, isSeriesOver),
-        testTag = "last_sound_card"
-    )
+    val heard = TracePoint.of(sound, config)
+    SettingCard("last_sound_card") {
+        SettingTitle(stringResource(R.string.sound_title, title, sound.seconds))
+        CriterionResult(Criterion.LOUDNESS, heard.loudness, config.minLoudness).Row()
+        CriterionResult(Criterion.LIKENESS, heard.likeness, config.minLikeness).Row()
+        CriterionResult(Criterion.REPETITION, heard.series.toFloat(), config.minSeries.toFloat()).Row()
+        Text(
+            // From the same values as the ticks, so that both always say the same
+            verdict(currentResources(), sound.isSnore, sound.missing(config), config.minSeries - sound.series, isSeriesOver),
+            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface
+        )
+    }
 }
 
 private fun verdict(resources: Resources, isSnore: Boolean, missing: Rejection?, moreNeeded: Int, isSeriesOver: Boolean): String = when {
@@ -61,24 +65,6 @@ private fun verdict(resources: Resources, isSnore: Boolean, missing: Rejection?,
     missing != Rejection.NOT_REPEATED -> resources.getString(R.string.not_a_snore_because, resources.getString(missing.text).afterColon())
     isSeriesOver -> resources.getString(R.string.could_have_been_snore, BREATH_SECONDS)
     else -> resources.getQuantityString(R.plurals.could_be_snore, moreNeeded, moreNeeded, BREATH_SECONDS)
-}
-
-/** One sound with its values for the three criteria. */
-@Composable
-fun SoundCard(
-    title: String,
-    sound: TracePoint,
-    config: DetectionConfig,
-    verdict: String,
-    testTag: String
-) {
-    SettingCard(testTag) {
-        SettingTitle(title)
-        CriterionResult(Criterion.LOUDNESS, sound.loudness, config.minLoudness).Row()
-        CriterionResult(Criterion.LIKENESS, sound.likeness, config.minLikeness).Row()
-        CriterionResult(Criterion.REPETITION, sound.series.toFloat(), config.minSeries.toFloat()).Row()
-        Text(verdict, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-    }
 }
 
 /** A criterion with the measured and the required value. */

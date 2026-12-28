@@ -266,7 +266,7 @@ class NightChartTest {
 
         press("analyse_section_button")
         waitFor("chart_likeness")
-        val focus = model.openedTimeline.value!!.focus!!
+        val focus = model.openedAnalysis.value!!.focus!!
         assertEquals(night.entryAt(model.playPosition.value!!).let { it.startMillis..it.endMillis }, focus)
     }
 
@@ -294,7 +294,7 @@ class NightChartTest {
         assertEquals(nights[1].events.first(), (nights[1].entryAt(model.playPosition.value!!) as NightEntry.Snoring).event)
         press("analyse_section_button")
         waitFor("chart_likeness")
-        press("timeline_back_button")
+        press("analysis_back_button")
         waitFor("night_charts")
         assertTrue("Still at the night that was left", exists("play_night_button") && model.isPlaying.value)
     }

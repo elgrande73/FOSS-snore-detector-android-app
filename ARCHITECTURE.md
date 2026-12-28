@@ -63,7 +63,7 @@ graph TB
     subgraph UI_Layer ["Presentation Layer (Jetpack Compose & Material 3)"]
         MainActivity["MainActivity<br/>(Compose Viewport & Permissions)"]
         DashboardTab["DashboardTab<br/>(Start/Stop, Live Level, Last Night)"]
-        HistoryTab["HistoryTab<br/>(Night Charts, List, Timeline, Export)"]
+        HistoryTab["HistoryTab<br/>(Night Charts, List, Analysis, Export)"]
         SettingsTab["SettingsTab<br/>(Detection Criteria & Hardware Selectors)"]
         GuideTab["GuideTab<br/>(First Steps, Detection, Troubleshooting)"]
         StatisticsTab["StatisticsTab<br/>(Nightly Score, Trend Chart, Period Comparison)"]
@@ -87,7 +87,7 @@ graph TB
 
     subgraph Data_Layer ["Data Persistence & Storage Layer"]
         Repo["SnoreRepository<br/>(Data Coordination & Logging Facade)"]
-        RoomDB["AppDatabase (Room SQLite v8)"]
+        RoomDB["AppDatabase (Room SQLite v9)"]
         SnoreDao["SnoreDao<br/>(snore_events CRUD)"]
         ErrorLogDao["ErrorLogDao<br/>(system_error_logs CRUD)"]
         SessionDao["SessionDao / TraceDao<br/>(monitoring_sessions, session_traces)"]
@@ -149,13 +149,14 @@ graph TB
 | **`EpisodeWriter`** | Coroutines / Room | Stores episodes on its own thread and lets their recordings grow, or replaces them by a stronger part. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`SoundFile`** | MediaCodec | A recording that grows and can always be played, also after a crash: AAC at 32 kbit/s in ADTS blocks of 64 ms, which can be cut and joined anywhere. If Android takes the encoder away, it asks for another one. While there is none it writes WAV, and joining compresses that later. | `create()`, `write()`, `join()` |
-| **`AppDatabase` / `SnoreDao`** | Room / SQLite v8 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
+| **`AppDatabase` / `SnoreDao`** | Room / SQLite v9 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
 | **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, or every 5 s while History is on the screen. After an unclean end, the last heartbeat (every 30 s) tells how long it lasted. The tracker notes exactly when the app could not listen and why, measures the background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
 | **`NightEntry` / `HistoryNight` / `historyRows`** | Pure Kotlin | Divide a night into snoring, time without it and time in which the app did not listen, group sessions into nights, and turn them into the rows that History shows for a filter. See [Every second counts once](#every-second-counts-once). | `NightEntry.of()`, `History.of()` |
-| **`SessionTimeline` / `CriteriaChart`** | Compose | Chart of a night with one panel per criterion, also used live on the dashboard. The values of a sound don't depend on the settings, so other settings can be tried on a stored night without its audio, each with a slider right below its panel (`NightTrace.with()`). | `CriterionPanel`, `LevelPanel` |
-| **`NightChart` / `NightChartState`** | Compose | A night as one chart, see [`CONCEPT.md`](CONCEPT.md#the-chart). `NightLevels` has the loudest sound of every bar. The selected section is always the one in which the play line stands (`HistoryNight.entryAt()`), so there is no second state to keep in step. `NightDetails` puts the chart, the selected section and its actions together. | `NightDetails()`, `nightPicture()` |
+| **`NightAnalysis` / `CriteriaChart`** | Compose | Every sound of a night with its values, in one panel per criterion, also used live on the dashboard. The values don't depend on the settings, so other settings can be tried on a stored night without its audio, each with a slider right below its panel. | `NightTrace.with()`, `CriterionPanel()` |
+| **`ChartSelection` / `SelectionBox`** | Compose | What is selected in a chart, always what the play line stands at: a section in the night chart, a sound in the analysis. There is no second state to keep in step. The box below the chart says what it is, plays it and leads to the next one. | `playOrPause()`, `skip()` |
+| **`NightChart` / `NightChartState`** | Compose | A night as one chart, see [`CONCEPT.md`](CONCEPT.md#the-chart). `NightLevels` has the loudest sound of every bar. `NightDetails` puts the chart, the selected section and its actions together. | `NightDetails()`, `nightPicture()` |
 | **`NightCharts` / `NightList`** | Compose | The two views of History. Both show `HistoryNight`s with the same header, and what is open in one is open in the other. The list alone has filters, autoplay and the selection of several entries. | `HistoryView`, `historyRows()` |
-| **`VisiblePart` / `NightOverview`** | Compose | Which part of a night the charts show, from all of it to 20 seconds, and the small picture of the whole night that leads to any other part. | `zoomTo()`, `move()`, `center()` |
+| **`VisiblePart` / `NightOverview`** | Compose | Which part of a night the charts show, from all of it to 20 seconds, and the small chart of the whole night that leads to any other part. `ChartWindow` lets it go along with the play line. | `zoomTo()`, `move()`, `center()` |
 | **`LiveTraceRecorder`** | Pure Kotlin | Keeps the level and the sounds of the last two minutes for the dashboard. | `snapshot()` |
 | **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |
 | **`ClipStorage`** | Coroutines / Room | Deletes recordings of episodes and whole nights that are older than the user wants to keep them. Entries stay. | `deleteOld()`, `deleteOrphans()` |
@@ -165,7 +166,7 @@ graph TB
 | **`BackupManager`** | Java Zip / SAF / Room | Writes and restores full backups: a ZIP with a database snapshot, optional clips and a `backup.json` manifest with the settings. Restore validates the file and migrates a copy of the database, then replaces existing data in one transaction; a bad file changes nothing. | `ZipInputStream`, `Room`, `org.json` |
 | **`WeeklyBackup` / `WeeklyBackupJob`** | JobScheduler / SAF | Writes a backup to the user's folder when the last one is a week old, and deletes only its own files beyond the newest 4. | `JobService`, `DocumentsContract` |
 | **`SoundPlayer` / `NightSound`** | MediaPlayer / Pure Kotlin | Plays the parts of a night one after the other with audio focus, knows which moment can be heard, and stops when headphones are unplugged. `NightSound` is what was recorded of a night: all of it, or its episodes. | `play(parts, fromMillis)`, `positionMillis` |
-| **`PlayLine` / `PlayTrack`** | Compose | The line in the charts and the handle below them. There is one play position in the app (`SnoreViewModel.playPosition`), so dashboard, timeline and list always agree. | `rememberPlayLine()`, `movesTimeline()` |
+| **`PlayLine` / `PlayTrack`** | Compose | The line in the charts, and the handle of a recording in the list. There is one play position in the app (`SnoreViewModel.playPosition`), so the night charts, the analysis and the list always agree. | `rememberPlayLine()`, `movesChart()` |
 | **`PlaybackOrder`** | Pure Kotlin | What autoplay plays next in the list. It skips entries without a recording. | `neighbour()` |
 | **`Shortcuts` / `KeyChord` / `FocusRing`** | Pure Kotlin / Compose | Map key presses to actions, store the configurable start/stop shortcut, and outline the focused control while a keyboard is used. | `dispatchKeyEvent()` |
 | **`AppNavigation` / `AdaptiveLayout`** | Compose | Bottom bar, or a side rail on low or wide windows. Shared helpers that stack or wrap content at large font sizes. | `AppTab` |
@@ -261,7 +262,7 @@ The plots of a night come from its trace, not from a recording. So they are alwa
 
 ### The date of a night
 
-The date of a night is the one on which it began, and until noon that is the day before. A nap or a test in the afternoon stands for itself. In the statistics every date has one value, that of its longest entry. The dashboard, History, the statistics and the timeline all show the same nights.
+The date of a night is the one on which it began, and until noon that is the day before. A nap or a test in the afternoon stands for itself. In the statistics every date has one value, that of its longest entry. The dashboard, History, the statistics and the analysis all show the same nights.
 
 ### Decibels on different phones
 
@@ -382,7 +383,7 @@ sequenceDiagram
     
     UI->>VM: Query latest session records
     VM->>DB: SnoreDao.getAllEvents()
-    DB-->>UI: Display full overnight timeline & statistics
+    DB-->>UI: Display the night as a chart, and statistics
 ```
 
 ---

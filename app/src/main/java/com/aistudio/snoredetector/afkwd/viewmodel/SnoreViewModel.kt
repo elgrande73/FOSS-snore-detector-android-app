@@ -79,8 +79,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The timeline of sessions of one night. [focus] is what to look at first, or null for everything. */
-data class OpenedTimeline(val sessionIds: List<Long>, val focus: LongRange? = null)
+/** The analysis of sessions of one night. [focus] is what to look at first, or null for everything. */
+data class OpenedAnalysis(val sessionIds: List<Long>, val focus: LongRange? = null)
 
 /** What keys can do with the player of a night. */
 interface NightPlayerKeys {
@@ -226,9 +226,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** Counts up when files were deleted without a change in the database. */
     private val deletions = MutableStateFlow(0)
 
-    private val _openedTimeline = MutableStateFlow<OpenedTimeline?>(null)
+    private val _openedAnalysis = MutableStateFlow<OpenedAnalysis?>(null)
     /** What History shows instead of the list. */
-    val openedTimeline = _openedTimeline.asStateFlow()
+    val openedAnalysis = _openedAnalysis.asStateFlow()
 
     private val _historyView = MutableStateFlow(loadHistoryView())
     val historyView = _historyView.asStateFlow()
@@ -702,16 +702,16 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- SESSION TIMELINE ---
+    // --- ANALYSIS ---
 
     /** @param focus what to look at first, otherwise everything */
-    fun openTimeline(sessionIds: List<Long>, focus: LongRange? = null) {
-        _openedTimeline.value = OpenedTimeline(sessionIds, focus)
+    fun openAnalysis(sessionIds: List<Long>, focus: LongRange? = null) {
+        _openedAnalysis.value = OpenedAnalysis(sessionIds, focus)
     }
 
-    /** Back to the list. */
-    fun closeTimeline() {
-        _openedTimeline.value = null
+    /** Back to the nights. */
+    fun closeAnalysis() {
+        _openedAnalysis.value = null
     }
 
     // --- WHAT HISTORY SHOWS ---

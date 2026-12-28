@@ -1,9 +1,12 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.TimeZone
@@ -17,24 +20,29 @@ import java.util.TimeZone
  * - v3 (2.0.0 betas): + monitoring_sessions, near_misses, snore_events.sessionId
  * - v4: + session_traces, and the values of the detector of 2.0 in snore_events and near_misses
  * - v5: + snore_events.snoringSeconds, and the loudness and gaps of monitoring_sessions
- * - v6: - near_misses, because the timeline of a session shows the sounds that did not count
+ * - v6: - near_misses, because the analysis of a night shows the sounds that did not count
  * - v7: + when the recording of an episode begins and how long it is, in snore_events
  * - v8: + when exactly a session could not listen, in monitoring_sessions
+ * - v9: - snore_events.snoringSeconds, because an episode is snoring from its start to its end
  *
- * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS].
+ * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS], or an [AutoMigration].
  * There is deliberately no destructive fallback: a missing migration fails loudly
  * instead of silently wiping the user's snoring history.
  */
 @Database(
     entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, SessionTrace::class],
-    version = 8,
-    exportSchema = true
+    version = 9,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 8, to = 9, spec = AppDatabase.WithoutSnoringSeconds::class)]
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun snoreDao(): SnoreDao
     abstract fun errorLogDao(): ErrorLogDao
     abstract fun sessionDao(): SessionDao
     abstract fun traceDao(): TraceDao
+
+    @DeleteColumn(tableName = "snore_events", columnName = "snoringSeconds")
+    class WithoutSnoringSeconds : AutoMigrationSpec
 
     companion object {
         const val DATABASE_NAME = "snore_detector_database"

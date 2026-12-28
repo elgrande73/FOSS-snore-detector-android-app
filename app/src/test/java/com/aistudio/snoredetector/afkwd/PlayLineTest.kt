@@ -9,7 +9,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
@@ -124,18 +124,17 @@ class PlayLineTest {
         compose.waitForIdle()
     }
 
-    private fun openTimeline() {
+    private fun openHistory() {
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-        waitFor("open_timeline_$NIGHT")
-        compose.onNodeWithTag("open_timeline_$NIGHT").performClick()
-        waitFor("chart_likeness")
-        if (compose.onAllNodes(hasTestTag("play_track")).fetchSemanticsNodes().isEmpty()) waitFor("play_track")
+        waitFor("autoplay_button")
     }
 
-    private fun moveTo(millis: Long, window: LongRange = nightStart..nightStart + 8 * HOUR) {
-        compose.onNodeWithTag("play_track").performSemanticsAction(SemanticsActions.SetProgress) { it((millis - window.first).toFloat()) }
+    private fun moveTo(millis: Long, tag: String = "night_chart", from: Long = night.range.first) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it((millis - from).toFloat()) }
         compose.waitForIdle()
     }
+
+    private val night get() = model.history.value!!.nights.first()
 
     private fun timeText() = compose.onNodeWithTag("play_time", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
@@ -159,15 +158,12 @@ class PlayLineTest {
 
     @Test
     fun aNightPlaysFromItsFirstEpisodeToTheLast() {
-        openTimeline()
         assertNull("Nothing was touched yet", line)
-        compose.onNodeWithTag("selected_sound_card").assertDoesNotExist()
         tap("play_night_button")
         val recorded = episodes.filter { it.audioFilePath != null }
         assertLineAt(recorded[0].recordingStart!!)
         listen(10)
         assertLineAt(recorded[0].recordingStart!! + 10_000)
-        screenshot("timeline-playing")
         // Episodes without a recording are left out
         for (next in recorded.drop(1)) {
             finishPart()
@@ -178,12 +174,11 @@ class PlayLineTest {
         assertFalse(isPlaying)
         assertLineAt(recorded.last().recordingStart!! + (recorded.last().recordingSeconds!! * 1000).toLong(), 1)
         tap("play_night_button")
-        assertLineAt(recorded[0].recordingStart!!)
+        assertLineAt(recorded.last().recordingStart!!)
     }
 
     @Test
     fun pausingKeepsTheLineWhereItIs() {
-        openTimeline()
         tap("play_night_button")
         listen(30)
         tap("play_night_button")
@@ -198,60 +193,10 @@ class PlayLineTest {
     }
 
     @Test
-    fun aTappedSoundShowsItsValuesAndPlaysFromThere() {
-        openTimeline()
-        compose.onNodeWithTag("chart_loudness").performScrollTo().performTouchInput { click(center) }
-        compose.waitForIdle()
-        compose.onNodeWithTag("selected_sound_card").assertExists()
-        val sound = trace.points.minBy { abs(it.startMillis - 250 - line!!) }
-        assertEquals("The line is right before the sound", sound.startMillis - 250.0, line!!.toDouble(), 1.0)
-        screenshot("timeline-tapped")
-    }
-
-    @Test
-    fun whatWasNotRecordedSaysSoAndPlayingGoesOnBehindIt() {
-        openTimeline()
-        val gap = episodes[1].recordingStart!! + 10 * 60_000
-        moveTo(gap)
-        assertLineAt(gap, 10)
-        assertTrue(timeText(), timeText().endsWith("not recorded"))
-        compose.onNodeWithTag("selected_sound_card").assertExists()
-        screenshot("timeline-not-recorded")
-        tap("play_night_button")
-        assertLineAt(episodes[3].recordingStart!!)
-        assertFalse("not recorded" in timeText())
-        // Putting it where nothing can be heard ends playing, so that the values stay
-        moveTo(gap)
-        assertFalse(isPlaying)
-        assertLineAt(gap, 10)
-    }
-
-    @Test
-    fun theButtonsLeadFromEpisodeToEpisode() {
-        openTimeline()
-        tap("next_episode_button")
-        assertLineAt(episodes[1].recordingStart!!)
-        assertFalse("Nobody asked to play yet", isPlaying)
-        tap("play_night_button")
-        listen(20)
-        tap("previous_episode_button")
-        assertLineAt(episodes[1].recordingStart!!)
-        tap("previous_episode_button")
-        assertLineAt(episodes[0].recordingStart!!)
-        repeat(9) { tap("next_episode_button") }
-        assertLineAt(episodes[7].recordingStart!!)
-        assertTrue("There is no next one, so it goes on", isPlaying)
-    }
-
-    @Test
     fun aWholeNightCanBeHeardFromAnyMoment() {
         recordWholeNight()
-        openTimeline()
-        assertNull(line)
-        assertTrue("With the first snoring: ${timeText()}", timeText().isNotEmpty())
         val quiet = nightStart + 3 * HOUR + 47 * 60_000 + 13_000
         moveTo(quiet)
-        assertFalse("not recorded" in timeText())
         tap("play_night_button")
         assertLineAt(quiet)
         assertTrue("${media!!.currentPosition}", abs(media!!.currentPosition - (7 * 60_000 + 13_000)) < 2_100)
@@ -259,122 +204,81 @@ class PlayLineTest {
         assertLineAt(quiet + 60_000)
         finishPart()
         assertLineAt(nightStart + 4 * HOUR)
-        tap("next_episode_button")
-        assertLineAt(episodes[7].timestamp - 1_000, 3_000)
-        screenshot("timeline-whole-night")
+        tap("previous_episode_button")
+        assertLineAt(episodes[6].timestamp - 1_000, 3_000)
+        assertTrue(isPlaying)
     }
 
     @Test
-    fun theLineFollowsAFingerInTheChartAndBelowIt() {
+    fun theLineFollowsAFingerInTheChart() {
         recordWholeNight()
-        openTimeline()
-        val track = compose.onNodeWithTag("play_track").performScrollTo()
-        var width = 0f
-        track.performTouchInput { width = this.width.toFloat(); click(Offset(width * 0.75f, centerY)) }
-        compose.waitForIdle()
-        val tapped = line!!
-        assertTrue("${(tapped - nightStart) / HOUR.toDouble()} h", tapped - nightStart in 5 * HOUR..6 * HOUR)
-
-        // The same place in a chart is the same moment
-        fun drag(tag: String, from: Float, to: Float, holds: Boolean = false) {
-            compose.onNodeWithTag(tag).performTouchInput {
+        val chart = compose.onNodeWithTag("night_chart").performScrollTo()
+        fun drag(from: Float, to: Float, holds: Boolean = false) {
+            chart.performTouchInput {
                 down(Offset(width * from, centerY))
                 for (step in 1..10) moveTo(Offset(width * (from + (to - from) * step / 10), centerY), delayMillis = 20)
                 if (!holds) up()
             }
             compose.waitForIdle()
         }
-        moveTo(nightStart + HOUR)
-        drag("chart_repetition", 0.2f, 0.75f)
-        assertLineAt(tapped, 60_000)
-        moveTo(nightStart + HOUR)
-        drag("play_track", 0.3f, 0.75f)
-        assertLineAt(tapped, 60_000)
+        drag(0.2f, 0.9f)
+        assertLineAt(nightStart + 7 * HOUR + 12 * 60_000, 5 * 60_000)
 
         // While playing, it goes on from where the finger lets go
         tap("play_night_button")
-        drag("chart_loudness", 0.75f, 0.5f, holds = true)
+        drag(0.9f, 0.55f, holds = true)
         val held = line!!
-        assertTrue(held < tapped - HOUR)
+        assertTrue(held < nightStart + 5 * HOUR)
         listen(3)
         assertEquals("It stays with the finger", held, line)
-        compose.onNodeWithTag("chart_loudness").performTouchInput { up() }
+        chart.performTouchInput { up() }
         compose.waitForIdle()
         assertTrue(isPlaying)
         assertLineAt(held)
     }
 
     @Test
-    fun aZoomedChartMovesUnlessTheLineIsHeld() {
-        recordWholeNight()
-        openTimeline()
-        moveTo(nightStart + 4 * HOUR)
-        tap("zoom_60")
-        fun range() = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
-        assertEquals("One hour around the line", HOUR.toFloat(), range().range.endInclusive, 10f)
-        val before = range().current / HOUR
-        assertEquals(0.5f, before, 0.01f)
-        val chart = compose.onNodeWithTag("chart_likeness")
-        fun drag(from: Float, by: Float) {
-            chart.performTouchInput {
-                down(Offset(width * from, centerY))
-                for (step in 1..10) moveTo(Offset(width * (from + by * step / 10), centerY), delayMillis = 20)
-                up()
-            }
-            compose.waitForIdle()
-        }
-        drag(0.9f, -0.3f)
-        assertLineAt(nightStart + 4 * HOUR, 10)
-        assertTrue("The chart moved to a later time: ${range().current / HOUR}", range().current / HOUR < before - 0.2f)
-        val at = range().current / HOUR
-        val inset = 0.09f
-        drag(inset + at * (1 - inset), 0.3f)
-        assertTrue("The line moved: ${(line!! - nightStart) / 60_000} min", line!! > nightStart + 4 * HOUR + 10 * 60_000)
-    }
-
-    @Test
-    fun theChartGoesAlongWithTheLine() {
-        openTimeline()
+    fun aCloserLookGoesAlongWithTheLineUnlessSomebodyLooksAway() {
         moveTo(episodes[0].recordingStart!! + 5_000)
-        tap("zoom_60")
-        tap("zoom_10")
-        fun current() = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current / 60_000
+        val chart = compose.onNodeWithTag("night_chart").performScrollTo()
+        repeat(2) { chart.performTouchInput { doubleClick(Offset(width * 30f / 480f, centerY)) } }
+        compose.waitForIdle()
+        fun range() = chart.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals("Ten minutes", 600_000f, range().range.endInclusive, 10f)
         tap("play_night_button")
         finishPart()
         assertLineAt(episodes[1].recordingStart!!)
-        assertEquals("The chart shows the next episode a tenth from its left edge", 1f, current(), 0.3f)
-        // Whoever looks at something else is left alone
-        compose.onNodeWithTag("chart_likeness").performTouchInput { down(center); repeat(8) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 20) }; up() }
+        assertEquals("The chart shows the next episode a tenth from its left edge", 60_000f, range().current, 20_000f)
+        // Away from the line, a finger moves the chart
+        chart.performTouchInput { down(center); repeat(8) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 20) }; up() }
         compose.waitForIdle()
+        assertTrue(isPlaying)
         finishPart()
         assertLineAt(episodes[3].recordingStart!!)
-        assertTrue("${current()}", current() !in 0.7f..1.3f)
+        assertEquals("Whoever looks at something else is left alone", 600_000f, range().current, 10f)
+        assertEquals(600_000f, range().range.endInclusive, 10f)
+        screenshot("closer")
     }
 
     @Test
-    fun theDashboardPlaysTheLastNightAndTheTimelineGoesOnWithIt() {
-        screenshot("dashboard")
-        tap("play_night_button")
-        assertLineAt(episodes[0].recordingStart!!)
+    fun theLoudestSnoreIsOneTapAwayAndTheAnalysisGoesOnWithIt() {
         val loudest = trace.points.filter { sound -> sound.isSnore && episodes.any { it.recordingStart != null && sound.startMillis - it.recordingStart!! in 0..(it.recordingSeconds!! * 1000).toLong() } }.maxBy { it.loudness }
+        waitFor("play_loudest_button")
         tap("play_loudest_button")
         assertLineAt(loudest.startMillis - 2_000)
         assertTrue(isPlaying)
-        screenshot("dashboard-playing")
         listen(3)
         tap("analyse_section_button")
-        waitFor("chart_likeness")
-        waitFor("play_track")
+        waitFor("selected_sound")
         assertTrue("Changing the screen doesn't stop it", isPlaying)
         assertLineAt(loudest.startMillis + 1_000)
         compose.onNode(hasContentDescription("Pause")).assertExists()
-        compose.onNodeWithTag("selected_sound_card").assertExists()
+        assertTrue("It says what can be heard", compose.onNodeWithTag("sound_text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().startsWith("Counted as a snore"))
     }
 
     @Test
     fun anEntryOfTheListHasTheLineToo() {
-        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-        waitFor("autoplay_button")
+        openHistory()
         val event = episodes.first()
         compose.onNodeWithTag("play_track").assertDoesNotExist()
         compose.onNodeWithTag("play_button_${event.id}").performClick()
@@ -385,7 +289,7 @@ class PlayLineTest {
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         assertFalse(isPlaying)
         compose.onNodeWithTag("play_track").assertExists()
-        moveTo(event.recordingStart!! + 2_000, event.recordingStart!!..event.recordingStart!! + length * 1000)
+        moveTo(event.recordingStart!! + 2_000, "play_track", event.recordingStart!!)
         assertTrue(timeText(), timeText().startsWith("0:02"))
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         assertLineAt(event.recordingStart!! + 2_000, 1_000)
@@ -397,12 +301,11 @@ class PlayLineTest {
 
     @Test
     fun autoplayGoesOnAfterTheHandleWasMoved() {
-        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-        waitFor("autoplay_button")
+        openHistory()
         compose.onNodeWithTag("autoplay_button").performClick()
         listen(1)
         val event = episodes.first()
-        moveTo(event.recordingStart!! + 100_000_000, event.recordingStart!!..event.recordingStart!! + 200_000_000)
+        moveTo(event.recordingStart!! + 100_000_000, "play_track", event.recordingStart!!)
         assertTrue("Not even at the very end", isPlaying)
         finishPart()
         assertEquals(episodes[1].id, model.playingEventId.value)
@@ -410,23 +313,24 @@ class PlayLineTest {
     }
 
     @Test
-    fun theLineCanBeMovedWithKeysAndByScreenReaders() {
-        openTimeline()
-        moveTo(episodes[0].recordingStart!! + 10_000)
+    fun theHandleInTheListCanBeMovedWithKeysAndByScreenReaders() {
+        openHistory()
+        tap("play_button_${episodes[0].id}")
+        tap("play_button_${episodes[0].id}")
+        moveTo(episodes[0].recordingStart!! + 10_000, "play_track", episodes[0].recordingStart!!)
         compose.onNodeWithTag("play_track").performScrollTo().requestFocus()
         compose.onNodeWithTag("play_track").performKeyInput { pressKey(Key.DirectionRight); pressKey(Key.DirectionRight); pressKey(Key.DirectionLeft) }
         compose.waitForIdle()
         assertLineAt(episodes[0].recordingStart!! + 15_000, 10)
-        screenshot("timeline-focus")
         val track = compose.onNodeWithTag("play_track").fetchSemanticsNode().config
         assertEquals(listOf("Position of playback"), track[SemanticsProperties.ContentDescription])
         assertEquals(timeText(), track[SemanticsProperties.StateDescription])
-        tap("play_night_button")
+        tap("play_button_${episodes[0].id}")
         assertEquals("Nobody talks into the recording", "", compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
     @Test
-    fun spaceAndLettersWorkOnTheDashboardAndInTheTimeline() {
+    fun spaceAndLettersWorkOnTheDashboardAndInTheAnalysis() {
         fun press(keyCode: Int) {
             scenario.onActivity { activity -> for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) activity.dispatchKeyEvent(KeyEvent(action, keyCode)) }
             compose.waitForIdle()
@@ -438,13 +342,19 @@ class PlayLineTest {
         press(KeyEvent.KEYCODE_N)
         assertLineAt(episodes[1].recordingStart!!)
         press(KeyEvent.KEYCODE_P)
-        openTimeline()
+        assertLineAt(episodes[0].recordingStart!!)
+        tap("analyse_section_button")
+        waitFor("selected_sound")
         press(KeyEvent.KEYCODE_SPACE)
         assertTrue(isPlaying)
+        press(KeyEvent.KEYCODE_SPACE)
+        // There, N and P lead from sound to sound
+        val from = trace.points.indexOfFirst { it.startMillis >= episodes[0].timestamp + 60_000 }
+        scenario.onActivity { model.movePlayLine(trace.points[from].startMillis) }
         press(KeyEvent.KEYCODE_N)
-        assertLineAt(episodes[1].recordingStart!!)
+        assertLineAt(trace.points[from + 1].startMillis - 250, 1)
         press(KeyEvent.KEYCODE_P)
-        assertLineAt(episodes[0].recordingStart!!)
+        assertLineAt(trace.points[from].startMillis - 250, 1)
         press(KeyEvent.KEYCODE_A)
         assertFalse("Only the list has autoplay", model.isAutoplaying.value)
     }

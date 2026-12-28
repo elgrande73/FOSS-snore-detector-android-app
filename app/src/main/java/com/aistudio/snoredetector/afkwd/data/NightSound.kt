@@ -58,8 +58,8 @@ class NightSound private constructor(
     val parts: List<SoundPart>,
     /** Those of [parts] that hold everything, not only an episode. */
     val nightParts: List<SoundPart>,
-    /** Where the episodes begin, for jumping from one to the next. */
-    private val episodeStarts: List<Long>
+    /** Where the play line stands until the user puts it somewhere else: at the first snoring. */
+    val start: Long
 ) {
     /** The time that can be heard. Parts that follow each other are one range. */
     val ranges: List<LongRange> = parts.fold(ArrayList()) { ranges, part ->
@@ -70,19 +70,11 @@ class NightSound private constructor(
     }
 
     val isWholeNight: Boolean get() = nightParts.isNotEmpty()
-    val hasEpisodes: Boolean get() = episodeStarts.isNotEmpty()
-
-    /** Where the play line stands until the user puts it somewhere else: at the first snoring. */
-    val start: Long = episodeStarts.firstOrNull() ?: parts.first().startMillis
 
     fun covers(millis: Long): Boolean = ranges.any { millis in it }
 
     /** From [line] on, or from the beginning if there is nothing left to hear. */
     fun playFrom(line: Long): Long = if (line < parts.last().endMillis - ALMOST_OVER_MILLIS) line else start
-
-    /** Like in a music player: back leads to the start of the episode that is being played, then to the one before it. */
-    fun neighbour(line: Long, step: Int): Long? =
-        if (step > 0) episodeStarts.firstOrNull { it > line } else episodeStarts.lastOrNull { it < line - BACK_TO_START_MILLIS } ?: start
 
     /** [millis] if that can be heard, or the start of a recording that is not further than [reachMillis] away. */
     fun snap(millis: Long, reachMillis: Long): Long {
@@ -94,7 +86,6 @@ class NightSound private constructor(
     companion object {
         private const val ALMOST_OVER_MILLIS = 300L
         private const val SAME_RANGE_MILLIS = 1_000L
-        private const val BACK_TO_START_MILLIS = 2_000L
 
         /**
          * @param night the recording of the whole night, if there is one
@@ -107,8 +98,9 @@ class NightSound private constructor(
             fun isInNight(millis: Long) = night.any { millis in it.startMillis..it.endMillis }
             val parts = (night + own.filter { !isInNight(it.startMillis) || !isInNight(it.endMillis) }).sortedBy { it.startMillis }
             if (parts.isEmpty()) return null
-            val starts = episodes.map { event -> own.firstOrNull { it.eventId == event.id }?.startMillis ?: (event.timestamp - MARGIN_MILLIS) }.filter { start -> parts.any { start in it.startMillis..it.endMillis } }
-            return NightSound(parts, night.sortedBy { it.startMillis }, starts.sorted())
+            val snoring = episodes.map { event -> own.firstOrNull { it.eventId == event.id }?.startMillis ?: (event.timestamp - MARGIN_MILLIS) }
+                .filter { start -> parts.any { start in it.startMillis..it.endMillis } }.minOrNull()
+            return NightSound(parts, night.sortedBy { it.startMillis }, start = snoring ?: parts.first().startMillis)
         }
     }
 }

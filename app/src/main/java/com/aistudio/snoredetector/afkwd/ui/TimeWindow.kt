@@ -46,7 +46,7 @@ private fun LongRange.within(limits: LongRange): LongRange = when {
     else -> this
 }
 
-/** The part of a night that its charts show: all of it, or a window that can be moved and zoomed. */
+/** The part of a night that charts show: all of it, or a window that can be moved and zoomed. */
 @Stable
 class VisiblePart(limits: LongRange) {
     /** The whole night. Grows while it is going on. */

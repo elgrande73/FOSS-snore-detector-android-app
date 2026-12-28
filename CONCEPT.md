@@ -44,4 +44,6 @@ A night is one chart from its start to its end. The height shows how loud it was
 - **History**: every night, the newest one first, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
 - **Analysis**: why a sound counted or not, and what other settings would find.
 
-A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play it, analyse it, delete it.
+A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play, analyse, share, save or delete it.
+
+What is selected is always what the play line stands at. There is only one play line in the app, so the dashboard, History and the analysis show the same moment, and nothing can get out of step.

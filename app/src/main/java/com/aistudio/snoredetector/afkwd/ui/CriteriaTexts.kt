@@ -32,6 +32,13 @@ fun Criterion.format(resources: Resources, value: Float): String = resources.get
     value.toInt()
 )
 
+/** [value] for where the title of the criterion is next to it: "12 dB". */
+fun Criterion.formatShort(resources: Resources, value: Float): String = when (this) {
+    Criterion.LOUDNESS -> resources.getString(R.string.decibels, value.toInt())
+    Criterion.LIKENESS -> resources.getString(R.string.percent, value.toInt())
+    Criterion.REPETITION -> value.toInt().toString()
+}
+
 /** What a criterion asks for. */
 fun Criterion.formatLimit(resources: Resources, value: Float): String = when {
     this == Criterion.LOUDNESS -> resources.getString(R.string.at_least_above_room, value.toInt())

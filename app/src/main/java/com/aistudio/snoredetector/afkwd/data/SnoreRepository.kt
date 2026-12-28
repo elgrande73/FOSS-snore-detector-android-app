@@ -80,15 +80,6 @@ class SnoreRepository(
         sessionDao?.setTags(sessionIds, NightTags.format(tags))
     }
 
-    suspend fun insertErrorLog(log: ErrorLog): Long {
-        return try {
-            errorLogDao?.insertLog(log) ?: -1L
-        } catch (e: Exception) {
-            Log.e("SnoreRepository", "Failed to insert error log", e)
-            -1L
-        }
-    }
-
     suspend fun deleteErrorLogById(id: Int) {
         try {
             errorLogDao?.deleteLogById(id)

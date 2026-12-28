@@ -64,7 +64,7 @@ private val BAR_WIDTH = 2.dp
 private val MIN_FRAME = 10.dp
 private val STRIP_HEIGHT = 6.dp
 private val STRIP_GAP = 8.dp
-private val GLANCE_HEIGHT = 44.dp
+val GLANCE_HEIGHT = 44.dp
 
 /** Louder sounds have the same height. */
 private const val TOP_DB = 40f
@@ -149,8 +149,12 @@ private fun Modifier.nightPicture(night: HistoryNight, sounds: List<TracePoint>,
     }
 }
 
+/** All of a night, [GLANCE_HEIGHT] high. */
+@Composable
+fun Modifier.smallNightPicture(night: HistoryNight, sounds: List<TracePoint>): Modifier = nightPicture(night, sounds, night.range, stripHeight = 4.dp, stripGap = 5.dp)
+
 /** Where the app did not listen: neither loud nor quiet. */
-private fun DrawScope.hatch(color: Color, from: Float, until: Float, height: Float) = clipRect(left = from, top = 0f, right = until, bottom = height) {
+fun DrawScope.hatch(color: Color, from: Float, until: Float, height: Float) = clipRect(left = from, top = 0f, right = until, bottom = height) {
     val step = 6.dp.toPx()
     for (i in ((from - height) / step).toInt()..(until / step).toInt()) drawLine(color, Offset(i * step, height), Offset(i * step + height, 0f), 1.dp.toPx())
 }
@@ -198,7 +202,7 @@ fun NightChart(view: NightChartState, sounds: List<TracePoint>, state: String, m
                 }
                 .onFocusChanged { isFocused = it.isFocused }
                 .focusable()
-                .movesTimeline(view.timeline, inset = 0)
+                .movesChart(view.window, inset = 0)
                 .pointerInput(Unit) {
                     detectTapGestures { tap ->
                         val scale = TimeScale(current.visible.window, 0f, size.width.toFloat())
@@ -244,7 +248,7 @@ fun NightChart(view: NightChartState, sounds: List<TracePoint>, state: String, m
 /** A night in small, to compare it with others. The numbers next to it say the same. */
 @Composable
 fun NightGlance(night: HistoryNight, sounds: List<TracePoint>, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxWidth().height(GLANCE_HEIGHT).testTag("night_glance").graphicsLayer().nightPicture(night, sounds, night.range, stripHeight = 4.dp, stripGap = 5.dp)) {}
+    Canvas(modifier.fillMaxWidth().height(GLANCE_HEIGHT).testTag("night_glance").graphicsLayer().smallNightPicture(night, sounds)) {}
 }
 
 /** What a color of the chart stands for. */

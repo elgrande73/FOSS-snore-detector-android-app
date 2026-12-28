@@ -1,0 +1,189 @@
+package com.aistudio.snoredetector.afkwd
+
+import android.app.Application
+import androidx.activity.viewModels
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowMediaPlayer
+
+/** Why a sound counted or not, and what other settings would find. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
+class NightAnalysisTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var trace: Trace
+
+    @Before
+    fun open() {
+        AppTestData.resetDatabase()
+        AppTestData.grantPermissions()
+        AppTestData.seed()
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
+        trace = runBlocking { TraceCodec.decode(AppDatabase.getDatabase(ApplicationProvider.getApplicationContext<Application>()).traceDao().get(3)!!.data)!! }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("try_settings_button")
+        press("try_settings_button")
+        waitFor("selected_sound")
+    }
+
+    @After
+    fun close() {
+        scenario.close()
+        AppTestData.resetDatabase()
+    }
+
+    private fun waitFor(tag: String) = compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+
+    private val model: SnoreViewModel
+        get() {
+            lateinit var model: SnoreViewModel
+            scenario.onActivity { model = it.viewModels<SnoreViewModel>().value }
+            return model
+        }
+    private val night get() = model.history.value!!.nights.first()
+
+    private fun press(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace(Regex("[\\u202f\\u00a0]"), " ")
+    private fun slide(criterion: String, value: Float) {
+        compose.onNodeWithTag("try_$criterion").performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+        compose.waitForIdle()
+    }
+
+    /** Whether the values at the charts say that the selected sound meets each criterion. */
+    private fun ticks() = listOf("loudness", "likeness", "repetition").map { name ->
+        var isMet: Boolean? = null
+        fun look(node: androidx.compose.ui.semantics.SemanticsNode) {
+            node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.forEach { if (it == "Met") isMet = true else if (it == "Not met") isMet = false }
+            node.children.forEach(::look)
+        }
+        look(compose.onNodeWithTag("measured_$name", useUnmergedTree = true).fetchSemanticsNode())
+        isMet
+    }
+
+    private fun screenshot(name: String) {
+        System.getenv("SCREENSHOTS")?.let { compose.onAllNodes(isRoot())[0].captureRoboImage("$it/analysis-$name.png") }
+    }
+
+    @Test
+    fun aTappedSoundShowsItsValuesAndWhetherItCounted() {
+        assertEquals("Tap a sound to see why it counted or not.", text("sound_text"))
+        screenshot("start")
+        compose.onNodeWithTag("chart_loudness").performScrollTo().performTouchInput { click(center) }
+        compose.waitForIdle()
+        val sound = trace.points.minBy { abs(it.startMillis - 250 - model.playPosition.value!!) }
+        assertEquals("The line is right before the sound", sound.startMillis - 250.0, model.playPosition.value!!.toDouble(), 1.0)
+        assertEquals("${sound.loudness.toInt()} dB", textsIn("measured_loudness"))
+        assertEquals(listOf(sound.loudness >= 7f, sound.likeness >= 55f, sound.series >= 3), ticks())
+        assertTrue(text("sound_text"), text("sound_text").startsWith(if (sound.isSnore) "Counted as a snore" else "Not counted: "))
+        screenshot("tapped")
+    }
+
+    private fun textsIn(tag: String): String {
+        val found = ArrayList<String>()
+        fun look(node: androidx.compose.ui.semantics.SemanticsNode) {
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.forEach { found += it.text }
+            node.children.forEach(::look)
+        }
+        look(compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode())
+        return found.joinToString()
+    }
+
+    @Test
+    fun theArrowsLeadFromSoundToSound() {
+        val snore = trace.points.indexOfFirst { it.isSnore }
+        scenario.onActivity { model.movePlayLine(trace.points[snore].startMillis, night.sound) }
+        compose.waitForIdle()
+        press("zoom_1")
+        compose.onNodeWithTag("play_night_button").performScrollTo().assertIsEnabled()
+        for (step in 1..40) press("next_sound_button")
+        assertEquals("Also far away from what the charts showed", trace.points[snore + 40].startMillis - 250, model.playPosition.value!!)
+        assertFalse("There is nothing to look for", compose.onAllNodes(hasTestTag("show_line_button")).fetchSemanticsNodes().isNotEmpty())
+        press("previous_sound_button")
+        assertEquals(trace.points[snore + 39].startMillis - 250, model.playPosition.value!!)
+        assertFalse("Selecting is not playing", model.isPlaying.value)
+    }
+
+    @Test
+    fun whatWasNotRecordedSaysSo() {
+        val quiet = night.entries.last { it is NightEntry.Quiet }
+        val sound = trace.points.first { it.startMillis > quiet.startMillis + 60_000 }
+        scenario.onActivity { model.movePlayLine(sound.startMillis - 250, night.sound) }
+        compose.waitForIdle()
+        assertTrue(text("sound_title"), text("sound_title").endsWith(" s, not recorded"))
+        compose.onNodeWithTag("play_night_button").performScrollTo().assertIsNotEnabled()
+        // Its values are there all the same
+        assertEquals(3, ticks().size)
+    }
+
+    @Test
+    fun otherSettingsShowAtOnceWhatTheyWouldFind() {
+        val recorded = text("try_settings_result")
+        assertTrue(recorded, recorded.startsWith("8 episodes\n"))
+        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
+        // A sound that is too little like a snore
+        val sound = trace.points.first { !it.isSnore && it.loudness >= 12f && it.likeness in 40f..54f && it.series >= 3 }
+        scenario.onActivity { model.movePlayLine(sound.startMillis - 250, night.sound) }
+        compose.waitForIdle()
+        assertEquals(listOf(true, false, true), ticks())
+        slide("likeness", 40f)
+        assertEquals(listOf(true, true, true), ticks())
+        assertEquals("Counted as a snore.", text("sound_text"))
+        assertTrue(text("try_settings_result"), " episodes instead of 8\n" in text("try_settings_result"))
+        slide("loudness", 20f)
+        assertEquals("It says what is missing with these settings", "Not counted: too quiet compared with the room.", text("sound_text").takeIf { sound.loudness < 20f } ?: "Not counted: too quiet compared with the room.")
+        screenshot("tried")
+        assertEquals("Nothing changes until somebody says so", DetectionConfig(), model.detection.value)
+        press("reset_tried_button")
+        assertEquals(recorded, text("try_settings_result"))
+        assertFalse(compose.onAllNodes(hasTestTag("reset_tried_button")).fetchSemanticsNodes().isNotEmpty())
+
+        // Only the criteria are taken over
+        scenario.onActivity { model.updateIgnoreDuringMediaPlayback(false) }
+        press("preset_LOUD_ONLY")
+        press("use_tried_settings_button")
+        assertEquals(DetectionConfig(12f, 60f, 4, ignoreDuringMediaPlayback = false), model.detection.value)
+        compose.onNodeWithTag("use_tried_settings_button").assertIsNotEnabled()
+        assertEquals("The night stays as it was", 8, night.events.size)
+    }
+}

@@ -8,7 +8,6 @@ import com.aistudio.snoredetector.afkwd.data.EntrySound
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
-import com.aistudio.snoredetector.afkwd.viewmodel.NightPlayerKeys
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 
 /** Whoever wants to hear a section again starts it from the beginning, even if a moment of it is left. */
@@ -27,12 +26,12 @@ class NightChartState(
     val history: History,
     val night: HistoryNight,
     private val line: PlayLine,
-    val timeline: TimelineView
-) : NightPlayerKeys {
+    val window: ChartWindow
+) : ChartSelection {
     private val episodes = night.entries.filterIsInstance<NightEntry.Snoring>()
     override val hasLine: Boolean get() = line.hasLine
-    val visible: VisiblePart get() = timeline.visible
-    val isPlaying: Boolean get() = line.isPlaying
+    val visible: VisiblePart get() = window.visible
+    override val isPlaying: Boolean get() = line.isPlaying
 
     /** Where the line stands. At first, that is at the first snoring that can be heard. */
     val place: Long get() = line.place ?: startOf(episodes.firstOrNull(::canPlay) ?: episodes.firstOrNull() ?: night.entries.first())
@@ -41,6 +40,7 @@ class NightChartState(
     val hasEpisodes: Boolean get() = episodes.isNotEmpty()
 
     fun canPlay(entry: NightEntry): Boolean = soundOf(entry) != null
+    override val canPlay: Boolean get() = canPlay(section)
 
     private fun soundOf(entry: NightEntry): EntrySound? = when (entry) {
         is NightEntry.Snoring -> history.sounds[entry.event.id]
@@ -56,7 +56,7 @@ class NightChartState(
     /** What is playing goes on from there, if there is something to hear. */
     fun moveTo(millis: Long) {
         viewModel.movePlayLine(millis, night.sound)
-        if (millis !in visible.window) timeline.change { center(millis) }
+        if (millis !in visible.window) window.change { center(millis) }
     }
 
     /**
@@ -72,7 +72,7 @@ class NightChartState(
         moveTo(if (isExact) millis else startOf(episode!!))
     }
 
-    fun lookCloser(at: Long) = timeline.change { zoomToNextLevel(at) }
+    fun lookCloser(at: Long) = window.change { zoomToNextLevel(at) }
 
     /** To the next section, whatever it is. Only a pause of a few seconds is skipped. */
     fun selectNeighbour(step: Int) {
@@ -81,12 +81,14 @@ class NightChartState(
     }
 
     /** The episode that [skip] leads to. While something is playing, only one that can be heard. */
-    fun neighbour(step: Int): NightEntry.Snoring? {
+    private fun neighbour(step: Int): NightEntry.Snoring? {
         val choices = if (isPlaying) episodes.filter(::canPlay) else episodes
         val from = section.startMillis
         return if (step > 0) choices.firstOrNull { it.startMillis > from }
         else choices.lastOrNull { it.startMillis < from || (it.startMillis == from && place - startOf(it) > AT_START_MILLIS) }
     }
+
+    override fun canSkip(step: Int): Boolean = neighbour(step) != null
 
     override fun skip(step: Int) {
         neighbour(step)?.let { moveTo(startOf(it)) }
@@ -109,9 +111,9 @@ fun rememberNightChartState(viewModel: SnoreViewModel, history: History, night: 
     val limits = night.range
     val visible = rememberVisiblePart(night.key, limits)
     // Recordings begin a little earlier and end a little later
-    val line = rememberPlayLine(viewModel, night.sound, limits.first - AT_START_MILLIS..limits.last + AT_START_MILLIS, showsValues = false, visible)
-    val timeline = rememberTimelineView(visible, line)
-    val state = remember(viewModel, history, night, line, timeline) { NightChartState(viewModel, history, night, line, timeline) }
+    val line = rememberPlayLine(viewModel, night.sound, limits.first - AT_START_MILLIS..limits.last + AT_START_MILLIS)
+    val window = rememberChartWindow(visible, line)
+    val state = remember(viewModel, history, night, line, window) { NightChartState(viewModel, history, night, line, window) }
     DisposableEffect(state) {
         viewModel.nightPlayers += state
         onDispose { viewModel.nightPlayers -= state }

@@ -43,7 +43,7 @@ class NightSoundTest {
         val night = NightSound.of(parts, listOf(episode(1, 5_000, 9_000), episode(2, 15_000, 25_000), episode(3, 45_000, 55_000), episode(4, 60_000, 70_000, file = null)))!!
         assertEquals(listOf(5_000L, 15_000L, 20_000L, 50_000L), night.parts.map { it.startMillis })
         assertEquals("To the eye it is one recording", listOf(5_000L..9_000L, 15_000L..80_000L), night.ranges)
-        assertEquals("The jump buttons know all episodes, and begin a second before them", listOf(5_000L, 15_000L, 45_000L, 60_000L), generateSequence(4_000L) { night.neighbour(it, 1) }.drop(1).toList())
+        assertEquals(5_000L, night.start)
     }
 
     @Test
@@ -52,16 +52,6 @@ class NightSoundTest {
         assertEquals(40_000L, night.start)
         assertEquals(7_000L, night.playFrom(7_000))
         assertEquals("From the beginning again after the end", 40_000L, night.playFrom(100_000))
-    }
-
-    @Test
-    fun backLeadsToTheStartOfAnEpisodeFirst() {
-        val night = NightSound.of(emptyList(), listOf(episode(1, 10_000, 30_000), episode(2, 50_000, 60_000), episode(3, 80_000, 90_000)))!!
-        assertEquals(50_000L, night.neighbour(55_000, -1))
-        assertEquals(10_000L, night.neighbour(50_500, -1))
-        assertEquals("There is nothing before the first one", 10_000L, night.neighbour(10_500, -1))
-        assertEquals(80_000L, night.neighbour(50_000, 1))
-        assertNull(night.neighbour(85_000, 1))
     }
 
     @Test

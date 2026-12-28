@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,11 +32,8 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +56,6 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
-import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.NightTrace
@@ -363,33 +358,13 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         gapNote(currentResources(), summary)?.let {
             Text(it, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("gap_note"))
         }
-        var tried by remember(night.key) { mutableStateOf<DetectionConfig?>(null) }
-        val config = tried
-        if (trace != null && config != null) {
-            LastNightTryOut(viewModel, night.key, trace, night.sound, config, onTry = { tried = it })
-            return@SettingCard
-        }
-        val analyse: ((LongRange) -> Unit)? = night.tracedSessions.ifEmpty { null }?.let { ids ->
-            { section ->
-                viewModel.openTimeline(ids, section)
+        NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids ->
+            { focus ->
+                viewModel.openAnalysis(ids, focus)
                 onOpenHistory()
             }
-        }
-        NightDetails(viewModel, history, night, trace, analyse) {
-            val current by viewModel.detection.collectAsState()
-            if (trace != null) TextButton(onClick = { tried = current }, modifier = Modifier.testTag("try_on_dashboard_button")) { Text(stringResource(R.string.try_button)) }
-        }
+        })
     }
-}
-
-/** The plots with a slider for each of them, right where the next measurement is started. */
-@Composable
-private fun ColumnScope.LastNightTryOut(viewModel: SnoreViewModel, key: String, night: NightTrace, sound: NightSound?, tried: DetectionConfig, onTry: (DetectionConfig?) -> Unit) {
-    val current by viewModel.detection.collectAsState()
-    val visible = rememberVisiblePart(key, night.limits)
-    val line = rememberPlayLine(viewModel, sound, night.limits, showsValues = true, visible)
-    val selected by remember(line, night) { derivedStateOf { line.soundIn(night.points) } }
-    TryOut(viewModel, line, night, visible, selected, tried, current, isWide = false, panelHeight = 72.dp, onTry)
 }
 
 fun nightTitle(resources: Resources, night: NightSummary): String {
@@ -438,7 +413,7 @@ private fun NoSnoring(night: HistoryNight, trace: NightTrace?, viewModel: SnoreV
     val texts = ArrayList<Int>()
     texts += R.string.no_snoring_detected
     if (trace != null) {
-        texts += if (trace.points.isNotEmpty()) R.string.no_snoring_timeline else R.string.no_sounds
+        texts += if (trace.points.isNotEmpty()) R.string.no_snoring_analysis else R.string.no_sounds
         if (recording.mode != RecordingMode.NIGHTS && night.sound?.isWholeNight != true) texts += R.string.no_snoring_record
     }
     SettingText(texts.map { stringResource(it) }.joinToString(" "), Modifier.testTag("no_snoring_text"))

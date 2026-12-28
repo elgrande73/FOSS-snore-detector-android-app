@@ -108,16 +108,21 @@ class LongNightTest {
 
     private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
-    private fun openTimeline() {
+    private fun openAnalysis() {
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-        waitFor("open_timeline_${sessions[1]}")
-        tap("open_timeline_${sessions[1]}")
-        waitFor("chart_likeness")
-        waitFor("play_track")
+        waitFor("open_analysis_${sessions[1]}")
+        tap("open_analysis_${sessions[1]}")
+        waitFor("selected_sound")
     }
 
-    /** What the charts show, as the track below them tells a screen reader. */
-    private val shownMillis get() = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
+    /** How much the charts show, as the title says it. */
+    private val shownMillis: Long
+        get() {
+            val times = text("shown_times").withPlainSpaces().substringAfterLast(", ").split(" – ")
+            val format = SimpleDateFormat(if (times[0].count { it == ':' } == 2) "h:mm:ss a" else "h:mm a", Locale.US)
+            val (from, until) = times.map { format.parse(it)!!.time }
+            return if (until > from) until - from else until - from + 24 * HOUR
+        }
 
     /** The moment in the middle of the charts, from the overview. */
     private val middle get() = start + compose.onNodeWithTag("night_overview").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current.toLong()
@@ -134,22 +139,25 @@ class LongNightTest {
         assertTrue(text("night_span"), text("night_span").endsWith(", 40 min break") && "9:30" in text("night_span"))
         val chart = compose.onNodeWithTag("night_chart").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
         assertEquals("From the start of the first one to the end of the last one", end - start, chart)
-        openTimeline()
+        openAnalysis()
         assertEquals(end - start, shownMillis)
         screenshot("timeline")
     }
 
     @Test
     fun everyPlaceIsAFewTapsAway() {
-        openTimeline()
-        assertFalse("Nothing to move yet", exists("night_overview"))
-        tap("zoom_60")
+        openAnalysis()
+        compose.onNodeWithTag("zoom_all").assertIsSelected()
+        // From the whole night, a tap on the small one leads to the hour there
+        compose.onNodeWithTag("night_overview").performScrollTo().performTouchInput { click(Offset(width * 0.5f, centerY)) }
+        compose.waitForIdle()
+        assertEquals(start + 6 * HOUR, middle, 5 * MINUTE)
         assertEquals(HOUR, shownMillis)
         compose.onNodeWithTag("zoom_60").assertIsSelected()
         screenshot("zoom-hour")
         // The overview leads anywhere
         for (hour in listOf(2, 11, 7)) {
-            compose.onNodeWithTag("night_overview").performScrollTo().performTouchInput { click(Offset(INSET * width + (1 - INSET) * width * hour / 12f, centerY)) }
+            compose.onNodeWithTag("night_overview").performScrollTo().performTouchInput { click(Offset(width * hour / 12f, centerY)) }
             compose.waitForIdle()
             assertEquals("${(middle - start) / MINUTE} min", start + hour * HOUR, middle, 20 * MINUTE)
         }
@@ -159,12 +167,11 @@ class LongNightTest {
         screenshot("zoom-minute")
         tap("zoom_all")
         assertEquals(12 * HOUR, shownMillis)
-        assertFalse(exists("night_overview"))
     }
 
     @Test
     fun aSecondTapLeadsCloserAtThatPlace() {
-        openTimeline()
+        openAnalysis()
         val chart = compose.onNodeWithTag("chart_loudness").performScrollTo()
         val expected = listOf(HOUR, 10 * MINUTE, MINUTE, MINUTE)
         for ((step, length) in expected.withIndex()) {
@@ -178,7 +185,7 @@ class LongNightTest {
 
     @Test
     fun aFingerMovesTheChartsAndTheyGlideOn() {
-        openTimeline()
+        openAnalysis()
         tap("zoom_60")
         compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(6f * HOUR) }
         compose.waitForIdle()
@@ -202,7 +209,7 @@ class LongNightTest {
 
     @Test
     fun twoFingersZoomToWhatIsBetweenThem() {
-        openTimeline()
+        openAnalysis()
         val chart = compose.onNodeWithTag("chart_likeness").performScrollTo()
         chart.performTouchInput {
             pinch(Offset(width * 0.45f, centerY), Offset(width * 0.15f, centerY), Offset(width * 0.65f, centerY), Offset(width * 0.95f, centerY))
@@ -222,39 +229,34 @@ class LongNightTest {
     }
 
     @Test
-    fun playingStartsWithWhatIsOnTheScreenAndTheLineIsFoundAgain() {
-        openTimeline()
-        tap("zoom_10")
-        compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(9f * HOUR) }
+    fun whateverIsOnTheScreenTheSelectedSoundIsPlayedAndFoundAgain() {
+        openAnalysis()
+        val chart = compose.onNodeWithTag("chart_likeness").performScrollTo()
+        chart.performTouchInput { click(Offset(INSET * width + (1 - INSET) * width * 0.75f, centerY)) }
         compose.waitForIdle()
-        assertFalse("Nothing was played yet", exists("show_line_button"))
-        assertEquals("The time says what will be heard", "6:25:00 AM", text("play_time").withPlainSpaces())
-        tap("play_night_button")
-        assertEquals("From the left edge", start + 9 * HOUR - 5 * MINUTE, model.playPosition.value!!, 3_000)
-        // Looking somewhere else leaves the sound alone
+        tap("zoom_10")
+        val line = model.playPosition.value!!
+        assertEquals("The line went along", line, middle, 6 * MINUTE)
+        assertFalse(exists("show_line_button"))
+        // Looking somewhere else changes nothing about it
         compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(2f * HOUR) }
         compose.waitForIdle()
-        assertTrue(model.isPlaying.value)
-        assertEquals(start + 2 * HOUR, middle, 1_000)
+        assertTrue(exists("show_line_button"))
         screenshot("line-elsewhere")
         tap("show_line_button")
-        assertEquals(start + 9 * HOUR - 5 * MINUTE, middle, 5_000)
+        assertEquals(line, middle, 1_000)
         assertFalse(exists("show_line_button"))
-        // Whoever stops and looks at something else hears that next
-        tap("play_night_button")
-        assertFalse(model.isPlaying.value)
-        assertEquals("6:25:00 AM", text("play_time").withPlainSpaces())
+        // Playing leads back to it as well, and the charts follow
         compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(2f * HOUR) }
         compose.waitForIdle()
-        assertEquals("11:25:00 PM", text("play_time").withPlainSpaces())
-        assertFalse(exists("show_line_button"))
-        // The break was not recorded, so playing goes on behind it
-        compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(4f * HOUR + 20 * MINUTE) }
-        compose.waitForIdle()
-        assertTrue(text("play_time"), text("play_time").endsWith("not recorded"))
         tap("play_night_button")
-        assertEquals(start + 4 * HOUR + 40 * MINUTE, model.playPosition.value!!, 3_000)
+        assertTrue(model.isPlaying.value)
+        assertEquals(line, model.playPosition.value!!, 3_000)
         assertTrue("The charts follow", model.playPosition.value!! in middle - 5 * MINUTE..middle + 5 * MINUTE)
+        compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(2f * HOUR) }
+        compose.waitForIdle()
+        assertTrue("Looking somewhere else leaves the sound alone", model.isPlaying.value)
+        assertEquals(start + 2 * HOUR, middle, 1_000)
     }
 
     @Test
@@ -293,7 +295,7 @@ class LongNightTest {
 
     @Test
     fun aPartOfTheNightCanBeSaved() {
-        openTimeline()
+        openAnalysis()
         compose.onNodeWithTag("save_night_button").assertTextEquals("Save the recording")
         tap("zoom_1")
         compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(7f * HOUR) }

@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 fun HistoryTab(viewModel: SnoreViewModel) {
     val events by viewModel.hLogs.collectAsState()
     val history by viewModel.history.collectAsState()
-    val timeline by viewModel.openedTimeline.collectAsState()
+    val analysis by viewModel.openedAnalysis.collectAsState()
     val view by viewModel.historyView.collectAsState()
     val filter by viewModel.historyFilter.collectAsState()
     val selection by viewModel.selection.collectAsState()
@@ -87,7 +87,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
         }
     }
 
-    // Here, so that whoever comes back from a timeline or changes the view is still at the same night
+    // Here, so that whoever comes back from the analysis or changes the view is still at the same night
     val shown = if (selection != null) HistoryView.LIST else view
     val rows = remember(history, filter, openNights, selection != null) { history?.let { historyRows(it, filter, openNights, isSelecting = selection != null) }.orEmpty() }
     val nights = history?.nights.orEmpty()
@@ -101,9 +101,9 @@ fun HistoryTab(viewModel: SnoreViewModel) {
         else chartState.scrollToItem(maxOf(0, nights.indexOf(rows.nightAt(listState.firstVisibleItemIndex))))
     }
 
-    val opened = nights.firstOrNull { night -> night.sessions.any { it.recorded != null && it.recorded.id in timeline?.sessionIds.orEmpty() } }
+    val opened = nights.firstOrNull { night -> night.sessions.any { it.recorded != null && it.recorded.id in analysis?.sessionIds.orEmpty() } }
     if (opened != null) {
-        SessionTimeline(viewModel, opened, history!!, timeline?.focus, onBack = viewModel::closeTimeline, Modifier.padding(horizontal = 16.dp))
+        NightAnalysis(viewModel, opened, analysis?.focus, onBack = viewModel::closeAnalysis, Modifier.padding(horizontal = 16.dp))
         return
     }
 

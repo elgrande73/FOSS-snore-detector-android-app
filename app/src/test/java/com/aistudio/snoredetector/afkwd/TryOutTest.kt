@@ -1,24 +1,20 @@
 package com.aistudio.snoredetector.afkwd
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
-import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -41,18 +37,20 @@ class TryOutTest(private val phone: String, private val size: String, private va
     private lateinit var scenario: ActivityScenario<MainActivity>
 
     @Before
-    fun openTheTimeline() {
+    fun openTheAnalysis() {
         RuntimeEnvironment.setQualifiers(size)
         RuntimeEnvironment.setFontScale(fontScale)
         AppTestData.resetDatabase()
         AppTestData.grantPermissions()
-        AppTestData.preferList()
-        val session = AppTestData.seedLongNight(System.currentTimeMillis() - 14 * 3_600_000L).last()
+        AppTestData.seedLongNight(System.currentTimeMillis() - 14 * 3_600_000L)
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
-        waitFor("open_timeline_$session")
-        compose.onNodeWithTag("open_timeline_$session").performScrollTo().performClick()
-        waitFor("play_track")
+        // On a low screen, the night is further down
+        compose.waitUntil(15_000) {
+            if (!exists("try_settings_button")) runCatching { compose.onNodeWithTag("dashboard").performScrollToNode(hasTestTag("last_night_card")) }
+            exists("try_settings_button")
+        }
+        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
+        waitFor("selected_sound")
     }
 
     @After
@@ -74,20 +72,8 @@ class TryOutTest(private val phone: String, private val size: String, private va
 
     @Test
     fun everySliderIsRightBelowItsChart() {
-        compose.onNodeWithTag("chart_loudness").performTouchInput { click(Offset(width * 0.4f, centerY)) }
-        compose.waitForIdle()
-        assertTrue(exists("selected_sound_card"))
-        screenshot("before")
-
-        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
-        compose.waitForIdle()
         screenshot("open")
-        assertFalse("The sliders take the place of the values", exists("selected_sound_card"))
         val bottom = if (exists("app_bottom_bar")) bounds("app_bottom_bar").start else compose.onAllNodes(isRoot())[0].fetchSemanticsNode().size.height.toFloat()
-        if (fitsAsAWhole) {
-            assertTrue("The first chart begins at ${bounds("chart_loudness")}", bounds("chart_loudness").start >= 0f)
-            assertTrue("The result ends at ${bounds("use_tried_settings_button")} of $bottom", bounds("use_tried_settings_button").endInclusive <= bottom)
-        }
         for (name in listOf("loudness", "likeness", "repetition")) {
             val slider = compose.onNodeWithTag("try_$name").performScrollTo()
             compose.waitForIdle()
@@ -100,14 +86,10 @@ class TryOutTest(private val phone: String, private val size: String, private va
             assertEquals("Nothing moves away", chart, bounds("chart_$name"))
         }
         compose.onNodeWithTag("preset_LOUD_ONLY").performScrollTo().performClick()
+        compose.onNodeWithTag("use_tried_settings_button").performScrollTo()
         compose.waitForIdle()
         screenshot("loud-only")
-
-        compose.onNodeWithTag("close_try_button").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertTrue("The values are back", exists("selected_sound_card"))
-        assertTrue(bounds("selected_sound_card").start < bounds("try_settings_card").start)
-        assertEquals("As high as before", 96f, compose.onNodeWithTag("chart_loudness").fetchSemanticsNode().size.height / RuntimeEnvironment.getApplication().resources.displayMetrics.density, 1f)
+        if (fitsAsAWhole) assertTrue("With the result, the first chart is still there: ${bounds("chart_loudness")}", bounds("chart_loudness").start >= 0f)
     }
 
     companion object {

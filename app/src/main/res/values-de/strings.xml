@@ -7,6 +7,7 @@
     <string name="save">Speichern</string>
     <string name="share">Teilen</string>
     <string name="close">Schließen</string>
+    <string name="back">Zurück</string>
     <string name="ok">OK</string>
     <string name="stop">Stopp</string>
     <string name="play">Abspielen</string>
@@ -68,11 +69,10 @@
     <string name="last_session">Letzte Messung</string>
     <string name="night_of">Nacht vom %1$s</string>
     <string name="no_snoring_detected">Es wurde kein Schnarchen erkannt.</string>
-    <string name="no_snoring_timeline">Die Zeitleiste zeigt dir, warum. Dort kannst du auch andere Einstellungen testen.</string>
+    <string name="no_snoring_analysis">Die Analyse zeigt dir, warum. Dort kannst du auch andere Einstellungen testen.</string>
     <string name="no_snoring_record">Wenn du die Geräusche auch anhören möchtest, wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“.</string>
     <string name="very_strong_count">%1$d sehr stark</string>
     <string name="strong_count">%1$d stark</string>
-    <string name="timeline">Zeitleiste</string>
     <string name="loudest_snore">Lauteste Stelle</string>
     <string name="media_gap">%1$s lang pausiert, weil Musik oder Videos liefen.</string>
     <string name="microphone_gap">Das Mikrofon lieferte %1$s lang keinen Ton.</string>
@@ -110,10 +110,7 @@
     <string name="chart_of_every_sound">%1$s aller Geräusche</string>
     <string name="chart_loudness_title">Lautstärke in dB: %1$s</string>
     <string name="chart_level_description">Lautstärke der letzten zwei Minuten</string>
-    <string name="legend_snore">Schnarchen</string>
-    <string name="legend_other">Andere Geräusche</string>
     <string name="legend_not_listening">Nicht gemessen</string>
-    <string name="legend_recorded">Aufnahme</string>
 
     <!-- History -->
     <string name="episodes">Schnarchphasen</string>
@@ -131,9 +128,9 @@
     <string name="not_monitored_media">%1$s nicht gemessen, weil Musik oder Videos liefen</string>
     <string name="not_monitored_microphone">%1$s nicht gemessen, weil das Mikrofon keinen Ton lieferte</string>
     <string name="not_monitored_interrupted">%1$s nicht gemessen, weil die App nicht lief</string>
-    <string name="show_entries">Einträge anzeigen</string>
-    <string name="hide_entries">Einträge ausblenden</string>
-    <string name="show_in_timeline">In der Zeitleiste anzeigen</string>
+    <string name="show_entries">Nacht öffnen</string>
+    <string name="hide_entries">Nacht schließen</string>
+    <string name="show_in_analysis">In der Analyse anzeigen</string>
     <string name="select_night">Ganze Nacht auswählen</string>
     <string name="whole_session">Ganze Messung, %1$s</string>
     <string name="deleted_time_text">Die Zeit gelöschter Schnarchphasen zählt danach als Zeit ohne Schnarchen.</string>
@@ -174,14 +171,17 @@
     <string name="louder_than_room_by">Lauter als die Umgebung</string>
     <string name="grade_text">Die Intensität richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen in dieser und den letzten Nächten ist.</string>
 
-    <!-- Timeline of a session -->
-    <string name="back_to_list">Zurück zur Liste</string>
+    <!-- Analysis of a night -->
+    <string name="analysis">Analyse</string>
+    <string name="analysis_hint">Tippe auf ein Geräusch, um zu sehen, warum es zählt oder nicht.</string>
+    <string name="previous_sound">Vorheriges Geräusch</string>
+    <string name="next_sound">Nächstes Geräusch</string>
+    <string name="unlike_a_snore">Zu wenig Ähnlichkeit mit Schnarchen</string>
+    <string name="reset">Zurücksetzen</string>
     <string name="no_sounds">Kein Geräusch war deutlich lauter als die Umgebung.</string>
     <string name="delete_night">Diese Nacht löschen</string>
     <string name="delete_night_question">Diese Nacht löschen?</string>
     <string name="delete_night_text">Schnarchphasen, Aufnahmen und Messwerte werden gelöscht. Das kann nicht rückgängig gemacht werden.</string>
-    <string name="timeline_hint_unrecorded">Tippe auf ein Geräusch, um seine Werte zu sehen. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.</string>
-    <string name="timeline_hint">Tippe auf ein Geräusch, um seine Werte zu sehen, oder ziehe die Linie an die Stelle, die du hören möchtest. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.</string>
     <string name="zoom_all">Alles</string>
     <string name="show_line">Anzeigen</string>
     <string name="night_overview">Übersicht der ganzen Nacht</string>
@@ -198,14 +198,12 @@
     <string name="save_recording">Aufnahme speichern</string>
     <string name="save_visible_part">Ausschnitt speichern</string>
     <string name="sound_title">%1$s: %2$.1f s</string>
-    <string name="not_counted_because">Zählt nicht als Schnarchen: %1$s.</string>
+    <string name="not_counted_because">Zählt nicht: %1$s.</string>
     <string name="play_position">Wiedergabeposition</string>
     <string name="previous_episode">Vorherige Schnarchphase</string>
     <string name="next_episode">Nächste Schnarchphase</string>
     <string name="not_recorded_at">%1$s, nicht aufgenommen</string>
     <string name="position_of">%1$s von %2$s</string>
-    <string name="try_title">Was würde mit anderen Einstellungen erkannt?</string>
-    <string name="try_text">Teste andere Einstellungen an dieser Nacht. Sie gelten erst, wenn du sie übernimmst.</string>
     <string name="try_button">Andere Einstellungen testen</string>
     <string name="try_result">%1$s statt %2$d</string>
     <string name="in_use">Aktiv</string>
@@ -421,7 +419,7 @@
     <string name="record_strongest_text">Von jeder Schnarchphase die %1$d Sekunden mit dem stärksten Schnarchen. Belegt sehr wenig Speicher.</string>
     <string name="strongest_length">Länge: %1$d Sekunden</string>
     <string name="record_nights">Ganze Nächte</string>
-    <string name="record_nights_text">Alles vom Start bis zum Ende, auch Gesprochenes. In der Zeitleiste kannst du dich durch die Nacht bewegen und jede Stelle anhören. Eine Nacht von 8 Stunden belegt etwa %1$s.</string>
+    <string name="record_nights_text">Alles vom Start bis zum Ende, auch Gesprochenes. Im Diagramm kannst du jede Stelle der Nacht anhören. Eine Nacht von 8 Stunden belegt etwa %1$s.</string>
     <string name="record_nothing">Nichts</string>
     <string name="record_nothing_text">Die App speichert nur, wann, wie lange und wie laut du geschnarcht hast.</string>
     <string name="recordings_state">%1$s, %2$s lang</string>
@@ -497,8 +495,8 @@
     <string name="play_or_pause">Wiedergabe starten oder pausieren</string>
     <string name="keys_left_right">Links, rechts</string>
     <string name="move_play_line">Im Diagramm der Nacht: nächster Abschnitt. Auf der Wiedergabelinie: 5 Sekunden</string>
-    <string name="next_recording">Nächste Schnarchphase</string>
-    <string name="previous_recording">Vorherige Schnarchphase</string>
+    <string name="next_recording">Nächste Schnarchphase. In der Analyse: nächstes Geräusch</string>
+    <string name="previous_recording">Vorherige Schnarchphase. In der Analyse: vorheriges Geräusch</string>
     <string name="autoplay_on_off">„Alle abspielen“ im Verlauf ein- oder ausschalten</string>
     <string name="shortcuts_note">Android leitet Tastendrücke nur an die geöffnete App weiter. Um die Messung von überall aus zu starten, schalte in den Einstellungen die Automatisierung ein und lass eine App für die Tastenbelegung die Befehle zum Starten und Beenden senden.</string>
 
@@ -653,7 +651,7 @@
         - Wiederholung: Drei ähnliche Geräusche folgen aufeinander, jedes innerhalb von zehn Sekunden nach dem vorherigen, so wie bei jedem Atemzug. Mit dem dritten zählen alle drei. Dazu zählt auch alles andere, was wie Schnarchen klingt, solange höchstens zehn Sekunden dazwischen liegen.\n
         Während der Messung zeigt die Übersicht, wie das letzte Geräusch bei jedem Kriterium abgeschnitten hat. Erfüllt es alle drei, zählt es sofort als Schnarchen. Darunter siehst du die Geräusche der letzten zwei Minuten.\n
         In den Einstellungen gibt es unter „Schnarcherkennung“ drei Voreinstellungen: „Empfindlich“ findet auch leises Schnarchen, „Normal“ passt für die meisten, und „Nur Lautes“ zählt nur lautes und regelmäßiges Schnarchen. Jedes Kriterium hat auch einen eigenen Regler. Werden andere Geräusche mitgezählt, erhöhe zuerst die Wiederholung: Mit jeder Stufe bleibt nur etwa ein Viertel davon übrig.\n
-        Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder in der Zeitleiste einer Nacht auf „Andere Einstellungen testen“.
+        Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder im Verlauf auf „Andere Einstellungen testen“.
     </string>
     <string name="guide_decibels">Dezibel</string>
     <string name="guide_decibels_text">
@@ -666,10 +664,10 @@
         - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende: in der Übersicht die letzte und im Verlauf jede Nacht. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächste Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
         - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
         - Schnarchphasen: Schnarchgeräusche ohne eine Pause von einer halben Minute bilden eine Schnarchphase. Sie dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme.\n
-        - Zeit ohne Schnarchen: Wenn du sie antippst, siehst du in der Zeitleiste, was stattdessen zu hören war. Dort kannst du testen, ob andere Einstellungen mehr erkennen würden, auch ohne Aufnahme.\n
-        - Zeitleiste: Zu jeder Nacht im Verlauf gibt es eine. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium. Die gestrichelte Linie zeigt, welchen Wert deine Einstellungen verlangen. Schnarchen ist rot, und jede Schnarchphase ist vom ersten bis zum letzten Schnarchgeräusch rot hinterlegt.\n
-        - Genauer hinsehen: Wähle, wie viel von der Nacht die Zeitleiste zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe das Diagramm zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle in der kleinen Übersicht darunter.\n
-        - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören. Der Balken darunter zeigt, wo es eine Aufnahme gibt.\n
+        - Analyse: Zeigt für jeden Teil einer Nacht, warum ein Geräusch zählt oder nicht, auch ohne Aufnahme. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist die Grenze. Rote Geräusche zählen als Schnarchen, und jede Schnarchphase ist rot hinterlegt. Tippe auf ein Geräusch, um seine Werte zu sehen, oder gehe mit den Pfeilen von Geräusch zu Geräusch.\n
+        - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was in dieser Nacht erkannt worden wäre. Erst wenn du auf „Übernehmen“ tippst, ändert sich etwas.\n
+        - Genauer hinsehen: Wähle, wie viel von der Nacht die Analyse zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe die Diagramme zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle im kleinen Diagramm darüber.\n
+        - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören.\n
         - Intensität: Leicht, mittel, stark oder sehr stark. Sie richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Smartphone an einem anderen Platz liegt.\n
         - Schnarch-Score: Fasst jede Nacht in einer Zahl von 0 (kein Schnarchen) bis 100 (sehr viel) zusammen. Er hängt davon ab, wie viel Zeit der Nacht du geschnarcht hast und wie laut. In der Statistik siehst du die Berechnung. Auch die Zeit ohne Schnarchen zählt, sonst sähe eine Nacht schlechter aus, als sie war.\n
         - Einflüsse: Notiere in der Statistik zu einer Nacht zum Beispiel „Alkohol“. Die App vergleicht Nächte mit und ohne diesen Einfluss. Ein Unterschied ist ein Hinweis, aber kein Beweis.
@@ -679,7 +677,7 @@
         In den Einstellungen legst du unter „Aufnahmen“ fest, was aufgenommen wird:\n
         - Ganze Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
         - Nur die lauteste Stelle: Die stärksten 5 bis 60 Sekunden jeder Schnarchphase. Das belegt am wenigsten Speicher.\n
-        - Ganze Nächte: Alles vom Start bis zum Ende. In der Zeitleiste kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. Mit der Schaltfläche darunter speicherst du den angezeigten Ausschnitt oder die ganze Nacht als Datei.\n
+        - Ganze Nächte: Alles vom Start bis zum Ende. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. In der Analyse kannst du den angezeigten Ausschnitt oder die ganze Nacht als Datei speichern.\n
         - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
         Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.
     </string>
@@ -688,11 +686,11 @@
         Wenn Schnarchen fehlt:\n
         - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt.\n
         - Lege das Smartphone näher ans Bett und decke es nicht ab.\n
-        - Öffne im Verlauf die Zeitleiste der Nacht und teste dort andere Einstellungen. Du siehst sofort, was sie gefunden hätten.\n
-        - Wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“. Dann kannst du dir in der Zeitleiste jedes Geräusch anhören, auch solche, die nicht gezählt wurden.\n
+        - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“. Du siehst sofort, was sie gefunden hätten.\n
+        - Wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“. Dann kannst du dir jedes Geräusch anhören, auch solche, die nicht gezählt wurden.\n
         Wenn andere Geräusche mitgezählt werden:\n
         - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
-        - Teste in der Zeitleiste dieser Nacht strengere Einstellungen.\n
+        - Teste an dieser Nacht strengere Einstellungen.\n
         Die App kann Personen nicht unterscheiden. Schnarcht jemand neben dir oder ein Hund, zählt das mit.
     </string>
     <string name="guide_headsets">Headsets, Schlafmasken und Atemmasken</string>

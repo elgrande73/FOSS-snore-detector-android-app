@@ -8,7 +8,6 @@ import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightStatus
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.NightTags
-import com.aistudio.snoredetector.afkwd.data.PeriodComparison
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.allSessions
 import com.aistudio.snoredetector.afkwd.data.monitoredSeconds
@@ -305,7 +304,6 @@ class NightStatsTest {
         assertEquals(2, result.previousNights)
         assertEquals(2, result.recentNights)
         assertEquals(-15.0, result.change!!, 0.001)
-        assertEquals(-30.0, result.percentChange!!, 0.001)
     }
 
     @Test
@@ -314,14 +312,6 @@ class NightStatsTest {
         assertEquals(30.0, result.recentAverage!!, 0.001)
         assertNull(result.previousAverage)
         assertNull(result.change)
-        assertNull(result.percentChange)
-    }
-
-    @Test
-    fun percentChangeFromZeroIsUndefined() {
-        val result = PeriodComparison(recentAverage = 20.0, previousAverage = 0.0, recentNights = 3, previousNights = 3)
-        assertEquals(20.0, result.change!!, 0.001)
-        assertNull(result.percentChange)
     }
 
     @Test

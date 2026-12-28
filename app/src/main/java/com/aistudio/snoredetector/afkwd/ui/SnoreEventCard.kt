@@ -57,7 +57,7 @@ fun SnoreEventCard(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     /** Null if nobody knows what else was heard. */
-    onOpenTimeline: (() -> Unit)? = null,
+    onAnalyse: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
     isSelected: Boolean? = null,
     onSelect: () -> Unit = {},
@@ -96,7 +96,7 @@ fun SnoreEventCard(
         details = {
             SnoreEventDetails(event, intensity)
             val actions = listOfNotNull(
-                onOpenTimeline?.let { Triple(stringResource(R.string.timeline), "show_in_timeline_${event.id}", it) },
+                onAnalyse?.let { Triple(stringResource(R.string.analysis), "show_in_analysis_${event.id}", it) },
                 if (hasAudio) Triple(stringResource(R.string.share), "share_audio_button_${event.id}", onShare) else null,
                 if (hasAudio) Triple(stringResource(R.string.save), "export_audio_button_${event.id}", onSave) else null,
                 Triple(stringResource(R.string.delete), "delete_button_${event.id}", onDelete)
@@ -133,6 +133,6 @@ fun SnoreEventCard(
 fun EntryPlayer(range: LongRange, position: State<Long?>, isPlaying: Boolean, onDrag: (Long) -> Unit, onMove: (Long) -> Unit) {
     val second by remember(range, position) { derivedStateOf { position.value?.takeIf { it in range }?.let { (it - range.first) / 1000 } } }
     val time = stringResource(R.string.position_of, formatClock(second ?: return), formatClock(range.length / 1000))
-    PlayTrack({ position.value }, range, listOf(range), time, isPlaying, onDrag, onRelease = { at, _ -> onMove(at.coerceIn(range)) })
+    PlayTrack({ position.value }, range, time, isPlaying, onDrag, onRelease = { onMove(it.coerceIn(range)) })
     SettingText(time, Modifier.testTag("play_time"))
 }

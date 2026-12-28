@@ -157,9 +157,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Choosing History again leads back from a timeline to the list. */
+    /** Choosing History again leads back from an analysis to the nights. */
     private fun open(tab: AppTab) {
-        if (tab == AppTab.HISTORY && selectedTab == tab) viewModel.closeTimeline()
+        if (tab == AppTab.HISTORY && selectedTab == tab) viewModel.closeAnalysis()
         selectedTab = tab
     }
 

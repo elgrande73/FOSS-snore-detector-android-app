@@ -134,7 +134,7 @@ class AppBehaviourTest {
     fun choosingHistoryAgainLeadsBackToTheList() {
         launch()
         openHistory()
-        compose.onNodeWithTag("open_timeline_3").performClick()
+        compose.onNodeWithTag("open_analysis_3").performClick()
         compose.onNodeWithTag("episode_list").assertDoesNotExist()
         openHistory()
         compose.onNodeWithTag("episode_list").assertIsDisplayed()
@@ -145,7 +145,7 @@ class AppBehaviourTest {
         launch()
         val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
         openHistory()
-        compose.onNodeWithTag("open_timeline_3").performClick()
+        compose.onNodeWithTag("open_analysis_3").performClick()
         compose.onNodeWithTag("delete_night_button").assertExists()
         running.value = 3
         compose.waitForIdle()
@@ -379,17 +379,15 @@ class AppBehaviourTest {
     }
 
     @Test
-    fun theTimelineShowsASoundAndTriesOtherSettingsOnThatNight() {
+    fun theAnalysisShowsASoundAndTriesOtherSettingsOnThatNight() {
         launch()
         openHistory()
-        compose.onAllNodes(hasText("Timeline"))[0].performClick()
+        compose.onAllNodes(hasText("Analysis"))[0].performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
-        screenshot("timeline")
+        screenshot("analysis")
 
         compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
-        compose.onNodeWithTag("selected_sound_card").performScrollTo().assertIsDisplayed()
-
-        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
+        compose.onNodeWithTag("sound_title", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
         val before = compose.onNodeWithTag("try_settings_result").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
         compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
@@ -398,7 +396,7 @@ class AppBehaviourTest {
 
         compose.onNodeWithTag("use_tried_settings_button").performScrollTo().performClick()
         scenario.onActivity { assertEquals(30f, it.viewModels<SnoreViewModel>().value.detection.value.minLikeness) }
-        compose.onNodeWithTag("timeline_back_button").performScrollTo().performClick()
+        compose.onNodeWithTag("analysis_back_button").performScrollTo().performClick()
         compose.onNodeWithTag("episode_list").assertIsDisplayed()
     }
 
@@ -406,9 +404,9 @@ class AppBehaviourTest {
     fun aSessionCanBeDeleted() {
         launch()
         openHistory()
-        val nights = { compose.onAllNodes(hasText("Timeline")).fetchSemanticsNodes().size }
+        val nights = { compose.onAllNodes(hasText("Analysis")).fetchSemanticsNodes().size }
         val before = nights()
-        compose.onAllNodes(hasText("Timeline"))[0].performClick()
+        compose.onAllNodes(hasText("Analysis"))[0].performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("delete_night_button").performScrollTo().performClick()
         compose.onNodeWithTag("confirm_delete_button").performClick()

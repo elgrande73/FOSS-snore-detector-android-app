@@ -116,9 +116,9 @@ class QuietNightTest {
         System.getenv("SCREENSHOTS")?.let { compose.onAllNodes(isRoot())[0].captureRoboImage("$it/quiet-$name.png") }
     }
 
-    private fun openTimeline() {
+    private fun openAnalysis() {
         compose.onNodeWithTag("analyse_section_button").performScrollTo().performClick()
-        waitFor("session_timeline")
+        waitFor("night_analysis")
         compose.waitForIdle()
     }
 
@@ -127,7 +127,7 @@ class QuietNightTest {
         assertEquals(text, hint)
     }
 
-    private val whatToDo = "No snoring was detected. The timeline shows why, and you can try other settings there."
+    private val whatToDo = "No snoring was detected. The analysis shows why, and you can try other settings there."
     private val nothing = "Nothing stood out from the room."
     private val nothingFound = "No snoring was detected. $nothing"
     private val toHear = " To hear the sounds too, choose “Whole nights” in Settings under “Recordings”."
@@ -141,16 +141,11 @@ class QuietNightTest {
         assertEquals("No snoring, 8 h, not recorded", compose.onNodeWithTag("section_text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace('\u00A0', ' '))
         screenshot("dashboard")
         // To tune it at once, without any recording
-        compose.onNodeWithTag("try_on_dashboard_button").performScrollTo().performClick()
+        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
+        waitFor("selected_sound")
         for (criterion in listOf("loudness", "likeness", "repetition")) assertTrue(exists("chart_$criterion") && exists("try_$criterion"))
-        compose.onNodeWithTag("try_likeness").performScrollTo()
-        screenshot("dashboard-trying")
-        compose.onNodeWithTag("close_try_button").performScrollTo().performClick()
-        openTimeline()
-        waitFor("chart_likeness")
-        assertTrue(says("Tap a sound to see its values."))
-        assertFalse("There is nothing to listen to", says("where you want to listen"))
-        compose.onNodeWithTag("try_settings_button").performScrollTo().assertIsDisplayed()
+        assertTrue(says("Tap a sound to see why it counted or not."))
+        screenshot("analysis")
 
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("episode_list")
@@ -198,11 +193,10 @@ class QuietNightTest {
         waitForHint(nothingFound + toHear)
         screenshot("dashboard-seconds")
         assertTrue("The chart is there without a recording", exists("night_chart"))
-        openTimeline()
+        openAnalysis()
         waitFor("chart_likeness")
         assertTrue(says(nothing))
-        assertFalse(exists("play_night_button"))
-        compose.onNodeWithTag("try_settings_button").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("episode_list")
         assertTrue(says("20 s without snoring"))
@@ -221,12 +215,10 @@ class QuietNightTest {
         compose.onNodeWithTag("play_night_button").performClick()
         compose.waitUntil(5_000) { !model.isPlaying.value }
 
-        openTimeline()
+        openAnalysis()
         waitFor("play_night_button")
         assertTrue(says(nothing))
-        assertTrue(says("where you want to listen"))
-        assertTrue(exists("try_settings_button"))
-        screenshot("timeline-whole-night")
+        screenshot("analysis-whole-night")
         compose.onNodeWithTag("play_night_button").performScrollTo().performClick()
         compose.waitUntil(5_000) { model.isPlaying.value }
     }
@@ -237,9 +229,9 @@ class QuietNightTest {
         // The hint is about this night, whatever is set for the next one
         launch(RecordingMode.EPISODES)
         waitForHint(nothingFound)
-        openTimeline()
+        openAnalysis()
         waitFor("play_night_button")
-        screenshot("timeline-seconds")
+        screenshot("analysis-seconds")
         compose.onNodeWithTag("play_night_button").performScrollTo().performClick()
         compose.waitUntil(5_000) { model.isPlaying.value }
 

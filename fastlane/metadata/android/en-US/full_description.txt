@@ -5,8 +5,8 @@ A sound counts as a snore when it stands out from the room, is like a snore, and
 
 <b>The night at a glance</b>
 * Snore score, time spent snoring and the loudest snore
-* Timeline with every sound, from the whole night down to a single minute. Listen from any moment that was recorded
-* Try other settings on a night that is over and see at once what they would have found
+* The whole night as one chart: tap the snoring to see how strong it was, and to listen to it
+* Analysis of every sound, down to a single minute. Try other settings on a night that is over and see at once what they would have found
 * Snoring episodes graded from light to very strong
 * Trends over weeks and months, and tags such as "Alcohol" to compare nights
 
