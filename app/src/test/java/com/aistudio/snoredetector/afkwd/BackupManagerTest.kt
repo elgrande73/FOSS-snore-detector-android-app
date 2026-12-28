@@ -8,7 +8,11 @@ import android.net.Uri
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.BackupContent
+import com.aistudio.snoredetector.afkwd.data.pieceOf
+import com.aistudio.snoredetector.afkwd.data.ownFile
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
@@ -114,9 +118,9 @@ class BackupManagerTest {
         clip
     }
 
-    private fun backupBytes(includeRecordings: Boolean = true): ByteArray = runBlocking {
+    private fun backupBytes(content: BackupContent = BackupContent.EPISODES): ByteArray = runBlocking {
         val out = ByteArrayOutputStream()
-        val result = BackupManager.writeBackup(context, db, prefs, out, includeRecordings)
+        val result = BackupManager.writeBackup(context, db, prefs, out, content)
         assertTrue(result.success)
         out.toByteArray()
     }
@@ -256,11 +260,11 @@ class BackupManagerTest {
         db.snoreDao().insertEvent(event(3, own.path).copy(timestamp = start + 3_000, durationSeconds = 1.0))
         db.snoreDao().insertEvent(event(4, null).copy(timestamp = start + 90_000, durationSeconds = 5.0))
 
-        val size = ClipStorage(context, db.snoreDao(), db.sessionDao()).backupBytes()
+        val size = ClipStorage(context, db.snoreDao(), db.sessionDao()).backupBytes().getValue(BackupContent.EPISODES)
         val backup = backupBytes()
         val audio = entriesOf(backup).filterKeys { it.startsWith("audio/") }
         assertEquals("What the settings say", audio.values.sumOf { it.size }.toDouble(), size.toDouble(), 100.0)
-        assertFalse("Only if somebody wants that", entriesOf(backupBytes(includeRecordings = false)).keys.any { it.startsWith("audio/") })
+        assertFalse("Only if somebody wants that", entriesOf(backupBytes(BackupContent.NO_RECORDINGS)).keys.any { it.startsWith("audio/") })
 
         // On another phone there is nothing but the backup
         SessionRecordingStore.directory(context).deleteRecursively()
@@ -276,6 +280,69 @@ class BackupManagerTest {
     }
 
     @Test
+    fun everything_bringsBackWholeNightsToo() = runBlocking {
+        val start = 1771372800000L
+        val night = recordNight(start)
+        val own = File(clipsDir, "snore_3.wav").apply { writeBytes(clipBytes) }
+        db.snoreDao().insertEvent(event(1, null).copy(timestamp = start + 8_000, durationSeconds = 4.0))
+        db.snoreDao().insertEvent(event(3, own.path).copy(timestamp = start + 3_000, durationSeconds = 1.0))
+        db.sessionDao().insertSession(MonitoringSession(startTime = start, endTime = start + 20_000, monitoredMinutes = 1 / 3.0))
+
+        val sizes = ClipStorage(context, db.snoreDao(), db.sessionDao()).backupBytes()
+        val backup = backupBytes(BackupContent.EVERYTHING)
+        val entries = entriesOf(backup)
+        assertEquals("An episode doesn't need a recording of its own then", listOf("audio/snore_3.wav"), entries.keys.filter { it.startsWith("audio/") })
+        assertEquals(listOf("nights/session_$start/$start-10000.wav", "nights/session_$start/${start + 10_000}-10000.wav"), entries.keys.filter { it.startsWith("nights/") })
+        assertEquals("What the settings say", entries.filterKeys { it.startsWith("audio/") || it.startsWith("nights/") }.values.sumOf { it.size }.toLong(), sizes.getValue(BackupContent.EVERYTHING))
+        assertTrue(sizes.toString(), sizes.getValue(BackupContent.EPISODES) in 1 until sizes.getValue(BackupContent.EVERYTHING))
+        // Betas before 22 don't know nights, and count what they do know
+        assertEquals(1, JSONObject(entries.getValue("backup.json").decodeToString()).getInt("recordingCount"))
+
+        // This phone has a part of the same night, and another one
+        val directory = SessionRecordingStore.directory(context)
+        File(directory, "session_$start/${start + 10_000}-10000.wav").delete()
+        PcmFile(SessionRecordingStore.newRecording(directory, 5), "5-1000").write(ShortArray(16_000))
+        replaceWithCurrentData()
+        assertEquals(BackupResult(true, eventCount = 2, recordingCount = 1), restore(backup))
+        val nights = SessionRecordingStore.list(directory)
+        assertEquals(listOf(start..start + 20_000, 5L..1_005L), nights.map { it.startTimeMillis..it.endTimeMillis })
+        assertEquals("Nothing else stays behind", setOf("session_$start", "session_5"), directory.list()!!.toSet())
+        val events = db.snoreDao().getAllEvents().first().associateBy { it.id }
+        assertNull(events.getValue(1).audioFilePath)
+        val heard = File(context.cacheDir, "heard.wav").apply { outputStream().use { SoundFile.join(events.getValue(1).pieceOf(nights)!!.parts, it) } }
+        assertArrayEquals(night.copyOfRange(7 * 16_000, 13 * 16_000), heard.samples())
+        assertArrayEquals(clipBytes, events.getValue(3).ownFile!!.readBytes())
+    }
+
+    @Test
+    fun wholeNightsThatAreMissingOrDontFit_changeNothing() = runBlocking {
+        val start = 1771372800000L
+        recordNight(start)
+        db.snoreDao().insertEvent(event(1, null).copy(timestamp = start + 8_000, durationSeconds = 4.0))
+        val backup = backupBytes(BackupContent.EVERYTHING)
+        val directory = SessionRecordingStore.directory(context)
+        directory.deleteRecursively()
+        PcmFile(SessionRecordingStore.newRecording(directory, 5), "5-1000").write(ShortArray(16_000))
+        val clip = replaceWithCurrentData()
+        fun check(result: BackupResult, reason: String) {
+            assertCurrentDataUntouched(result, clip)
+            assertEquals("$reason Your data was not changed.", result.errorMessage)
+            assertEquals(listOf("session_5"), directory.list()!!.toList())
+        }
+
+        val part = "nights/session_$start/$start-10000.wav"
+        check(restore(withEntry(backup, part, null)), "This backup is incomplete: recordings are missing.")
+        for (name in listOf("nights/../../evil.wav", "nights/session_1/../../evil.wav", "nights/session_1/2-3.txt", "nights//1-2.wav")) {
+            check(restore(withEntry(backup, name, clipBytes)), "This backup is damaged.")
+        }
+        var isAsked = false
+        val full = BackupManager.restoreBackup(context, db, prefs, ByteArrayInputStream(backup), freeBytes = { (if (isAsked) 499_000_000L else 600_000_000L).also { isAsked = true } })
+        check(full, "This phone does not have enough space for the recordings in the backup.")
+        // Without whole nights, it fits
+        assertTrue(BackupManager.restoreBackup(context, db, prefs, ByteArrayInputStream(backupBytes()), freeBytes = { 499_000_000L }).success)
+    }
+
+    @Test
     fun manifestComesLast_soATruncatedBackupHasNone() {
         seedOriginalData()
         assertEquals("backup.json", entriesOf(backupBytes()).keys.last())
@@ -284,7 +351,7 @@ class BackupManagerTest {
     @Test
     fun backupWithoutRecordings_restoresEventsWithoutBrokenAudioPaths() = runBlocking {
         seedOriginalData()
-        val backup = backupBytes(includeRecordings = false)
+        val backup = backupBytes(BackupContent.NO_RECORDINGS)
         assertFalse(entriesOf(backup).keys.any { it.startsWith("audio/") })
         replaceWithCurrentData()
 
@@ -564,7 +631,7 @@ class BackupManagerTest {
         viewModel.updateDetection(DetectionConfig(minLoudness = 9f))
         viewModel.updateThemeMode(ThemeMode.DARK)
         var exported: BackupResult? = null
-        viewModel.exportBackup(Uri.fromFile(file), includeRecordings = true) { exported = it }
+        viewModel.exportBackup(Uri.fromFile(file), BackupContent.EVERYTHING) { exported = it }
         awaitOnMainLooper { exported != null }
         assertTrue(exported!!.errorMessage, exported!!.success)
         assertNull(viewModel.backupProgressText.value)

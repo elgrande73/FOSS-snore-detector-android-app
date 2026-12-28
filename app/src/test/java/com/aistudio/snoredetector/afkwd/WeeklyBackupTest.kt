@@ -10,6 +10,9 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.BackupContent
 import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackupState
 import kotlinx.coroutines.runBlocking
@@ -99,6 +102,43 @@ class WeeklyBackupTest {
     }
 
     @Test
+    fun aFullCardIsNamedAsTheReason(): Unit = runBlocking {
+        FolderProvider.isFull = true
+        try {
+            assertEquals("There is not enough space for the backup", WeeklyBackup.run(context, NOW))
+            assertTrue(folder.list()!!.isEmpty())
+            // By hand, too, and nobody finds half a file
+            val file = DocumentsContract.buildDocumentUriUsingTree(tree, "by hand.zip").also { File(folder, "by hand.zip").createNewFile() }
+            assertEquals("There is not enough space for the backup", BackupManager.exportBackupToUri(context, file, BackupContent.NO_RECORDINGS).errorMessage)
+            assertTrue(folder.list()!!.isEmpty())
+        } finally {
+            FolderProvider.isFull = false
+        }
+    }
+
+    @Test
+    fun itHasWhatWasChosen() = runBlocking {
+        val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
+        assertEquals(BackupContent.EPISODES, WeeklyBackup.state(context).content)
+        // The switch up to beta 21
+        for ((switch, content) in listOf(false to BackupContent.NO_RECORDINGS, true to BackupContent.EPISODES)) {
+            prefs.edit().putBoolean("weeklyBackupIncludeRecordings", switch).commit()
+            assertEquals(content, WeeklyBackup.state(context).content)
+        }
+        val directory = SessionRecordingStore.directory(context).also { it.deleteRecursively() }
+        PcmFile(SessionRecordingStore.newRecording(directory, 5), "5-1000").write(ShortArray(16_000))
+        for (content in BackupContent.entries) {
+            WeeklyBackup.setContent(context, content)
+            assertEquals(content, WeeklyBackup.state(context).content)
+            assertNull(WeeklyBackup.run(context, NOW))
+            ZipFile(folder.listFiles()!!.maxBy { it.lastModified() }).use { zip ->
+                assertEquals(content == BackupContent.EVERYTHING, zip.getEntry("nights/session_5/5-1000.wav") != null)
+            }
+            folder.listFiles()!!.forEach { it.delete() }
+        }
+    }
+
+    @Test
     fun theDailyCheckExistsOnlyWhileSwitchedOn() {
         val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
         assertEquals(1, scheduler.allPendingJobs.size)
@@ -123,7 +163,8 @@ class WeeklyBackupTest {
             if (!File(folder, documentId).delete()) throw FileNotFoundException(documentId)
         }
         override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
-            if (failWrites) throw FileNotFoundException("disk full")
+            if (failWrites) throw FileNotFoundException("not available")
+            if (isFull) return ParcelFileDescriptor.open(File("/dev/full"), ParcelFileDescriptor.MODE_READ_WRITE)
             return ParcelFileDescriptor.open(File(folder, documentId), ParcelFileDescriptor.parseMode(mode))
         }
         override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(emptyArray())
@@ -134,6 +175,7 @@ class WeeklyBackupTest {
         companion object {
             lateinit var folder: File
             var failWrites = false
+            var isFull = false
         }
     }
 }

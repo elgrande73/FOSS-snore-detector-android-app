@@ -99,7 +99,7 @@ fun NightHeader(
                     Text(historyTitle(context, night), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
                     LongGaps(night)
-                    if (trace != null) RoomText(trace.room, isShort = !isOpen)
+                    if (night.tracedSessions.isNotEmpty()) RoomText(trace?.room, isShort = !isOpen)
                 }
                 if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
                 IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {

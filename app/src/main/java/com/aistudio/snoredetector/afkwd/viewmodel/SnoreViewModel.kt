@@ -25,6 +25,7 @@ import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
 import com.aistudio.snoredetector.afkwd.audio.SoundPlayer
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.BackupContent
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
@@ -644,8 +645,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         refreshWeeklyBackup()
     }
 
-    fun updateWeeklyBackupRecordings(include: Boolean) {
-        WeeklyBackup.setIncludeRecordings(context, include)
+    fun updateWeeklyBackup(content: BackupContent) {
+        WeeklyBackup.setContent(context, content)
         refreshWeeklyBackup()
     }
 
@@ -996,11 +997,11 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Save a restorable backup of history, error logs, settings and optionally recordings.
      */
-    fun exportBackup(targetUri: Uri, includeRecordings: Boolean, onComplete: (BackupResult) -> Unit) {
+    fun exportBackup(targetUri: Uri, content: BackupContent, onComplete: (BackupResult) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _backupProgressText.value = context.getString(R.string.creating_backup)
-            val result = BackupManager.exportBackupToUri(context, targetUri, includeRecordings) { current, total ->
-                _backupProgressText.value = context.getString(R.string.backing_up_entry, current, total)
+            val result = BackupManager.exportBackupToUri(context, targetUri, content) { current, total ->
+                _backupProgressText.value = context.getString(R.string.backup_progress, 100 * current / total)
             }
             if (!result.success) {
                 ErrorLogger.log(
@@ -1029,8 +1030,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         stopAudio()
         viewModelScope.launch(Dispatchers.IO) {
             _backupProgressText.value = context.getString(R.string.checking_backup)
-            val result = BackupManager.restoreBackupFromUri(context, sourceUri) { recordings ->
-                _backupProgressText.value = context.getString(R.string.reading_recording, recordings)
+            val result = BackupManager.restoreBackupFromUri(context, sourceUri) { bytes ->
+                _backupProgressText.value = context.getString(R.string.restore_progress, SessionRecordingStore.formatSize(bytes))
             }
             if (!result.success) {
                 ErrorLogger.log(

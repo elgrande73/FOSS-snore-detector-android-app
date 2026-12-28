@@ -37,11 +37,13 @@ private val RoomNoise.text: Int
  * How loud the room was in a night, and when it was too loud to hear every snore. Without that, a loud night
  * would look like a quiet one.
  *
+ * @param room null while the night is being read. Its line has its place already, so that nothing moves later
  * @param isShort only says it if that is a reason to doubt the result
  */
 @Composable
-fun RoomText(room: RoomCurve, isShort: Boolean = false) {
-    val usual = room.usual ?: return
+fun RoomText(room: RoomCurve?, isShort: Boolean = false) {
+    if (room == null && !isShort) SettingText("")
+    val usual = room?.usual ?: return
     if (!isShort) SettingText(stringResource(R.string.night_room, usual, stringResource(RoomNoise.of(usual.toFloat()).text)), Modifier.testTag("night_room"))
     val loud = room.loud ?: return
     val time = rememberTimeFormat(Long.MAX_VALUE)

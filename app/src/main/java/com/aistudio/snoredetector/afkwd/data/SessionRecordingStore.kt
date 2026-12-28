@@ -79,9 +79,9 @@ object SessionRecordingStore {
     fun deleteAll(directory: File, before: Long = Long.MAX_VALUE) =
         list(directory).filter { it.endTimeMillis < before }.forEach { delete(directory, it) }
 
-    /** Folders in which nothing arrived, because the app was ended at once. Leaves out new ones. */
-    fun deleteEmpty(directory: File, before: Long) =
-        directory.listFiles().orEmpty().filter { it.isDirectory && it.lastModified() < before && it.list().isNullOrEmpty() }.forEach { it.delete() }
+    /** Folders in which nothing arrived, because the app was ended at once, and what an interrupted restore left. Leaves out new ones. */
+    fun deleteLeftovers(directory: File, before: Long) = directory.listFiles().orEmpty()
+        .filter { it.isDirectory && it.lastModified() < before && (it.list().isNullOrEmpty() || !it.name.startsWith(PREFIX)) }.forEach { it.deleteRecursively() }
 
     /** As exact as it matters: "0.4 MB", "16 MB", "1.4 GB". Only nothing at all is "0 MB". */
     fun formatSize(bytes: Long): String {

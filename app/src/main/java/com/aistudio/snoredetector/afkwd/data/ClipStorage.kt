@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** @param used by all recordings, @param inBackup by those that a backup can include */
-data class RecordingSpace(val used: Long = 0, val inBackup: Long = 0, val free: Long = 0)
+/** @param used by all recordings, @param backups by those that a backup has, for each choice */
+data class RecordingSpace(val used: Long = 0, val backups: Map<BackupContent, Long> = emptyMap(), val free: Long = 0)
 
 /** How long recordings are kept. Entries and their values always stay. */
 enum class KeepRecordings(val days: Int?) {
@@ -67,7 +67,7 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
         SessionRecordingStore.list(nights)
             .filter { recording -> now - recording.endTimeMillis > MILLIS_PER_DAY && sessions.none { SessionRecordingStore.isOf(it, recording) } }
             .forEach { SessionRecordingStore.delete(nights, it) }
-        SessionRecordingStore.deleteEmpty(nights, before = now - MILLIS_PER_DAY)
+        SessionRecordingStore.deleteLeftovers(nights, before = now - MILLIS_PER_DAY)
     }
 
     /** Everything that is due. A full or broken disk must not stop the app because of it. */
@@ -83,13 +83,14 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
 
     fun usedBytes(): Long = folder.walkBottomUp().sumOf { if (it.isFile) it.length() else 0L } + SessionRecordingStore.list(nights).sumOf { it.sizeBytes }
 
-    /** What a backup with recordings needs for them, see [BackupManager.writeBackup]: those of all episodes, whatever is recorded. */
-    suspend fun backupBytes(): Long {
+    /** How much the recordings take in a backup, see [BackupManager.writeBackup]. */
+    suspend fun backupBytes(): Map<BackupContent, Long> {
         val recordings = SessionRecordingStore.list(nights)
+        val events = snoreDao.getAllEvents().first()
+        val own = events.mapNotNull { it.ownFile }.distinct().sumOf { it.length() }
         val bytesPerMilli = recordings.flatMap { it.parts }.associate { it.file to it.file.length().toDouble() / maxOf(1L, it.endMillis - it.startMillis) }
-        return snoreDao.getAllEvents().first().sumOf { event ->
-            event.ownFile?.length() ?: event.pieceOf(recordings)?.parts.orEmpty().sumOf { (it.endMillis - it.startMillis) * bytesPerMilli.getValue(it.file) }.toLong()
-        }
+        val pieces = events.sumOf { event -> event.pieceOf(recordings)?.parts.orEmpty().sumOf { (it.endMillis - it.startMillis) * bytesPerMilli.getValue(it.file) } }
+        return mapOf(BackupContent.NO_RECORDINGS to 0, BackupContent.EPISODES to own + pieces.toLong(), BackupContent.EVERYTHING to own + recordings.sumOf { it.sizeBytes })
     }
 
     private fun limit(keep: KeepRecordings, now: Long): Long? = keep.days?.let { now - it * MILLIS_PER_DAY }

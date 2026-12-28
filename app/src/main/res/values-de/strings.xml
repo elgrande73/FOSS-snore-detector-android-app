@@ -449,8 +449,12 @@
     <string name="delete_old_text">Sie sind älter als %1$s. Die Einträge im Verlauf bleiben erhalten.</string>
 
     <!-- Settings: backup -->
-    <string name="backup_text">Speichert deinen Verlauf und deine Einstellungen in einer Datei, zum Beispiel für ein neues Smartphone oder eine Neuinstallation. Auf Wunsch enthält sie auch die Aufnahmen aller Schnarchphasen. Der Rest einer ganzen Nacht wäre dafür zu groß. Die Datei ist nicht verschlüsselt, bewahre sie deshalb an einem sicheren Ort auf.</string>
-    <string name="include_recordings">Mit Aufnahmen der Schnarchphasen (aktuell %1$s)</string>
+    <string name="backup_text">Speichert deinen Verlauf und deine Einstellungen in einer Datei, zum Beispiel für ein neues Smartphone oder eine Neuinstallation. Dazu kommen die Aufnahmen, die du hier auswählst. Die Datei ist nicht verschlüsselt, bewahre sie deshalb an einem sicheren Ort auf.</string>
+    <string name="backup_no_recordings">Keine Aufnahmen</string>
+    <string name="backup_episodes">Schnarchphasen</string>
+    <string name="backup_everything">Alles, auch ganze Nächte</string>
+    <string name="with_size">%1$s (%2$s)</string>
+    <string name="size_of_backups">%1$s für %2$d Sicherungen</string>
     <string name="save_backup">Sicherung speichern</string>
     <string name="restore_backup">Sicherung wiederherstellen</string>
     <string name="restore_stop_first">Beende zuerst die Messung, um eine Sicherung wiederherzustellen.</string>
@@ -460,7 +464,6 @@
     <string name="backup_progress_title">Sicherung</string>
     <string name="weekly_backup">Wöchentliche Sicherung</string>
     <string name="weekly_backup_text">Speichert einmal pro Woche eine Sicherung in einem Ordner deiner Wahl und behält die neuesten %1$d. Es wird nichts hochgeladen, außer eine andere App synchronisiert diesen Ordner.</string>
-    <string name="weekly_backup_recordings">Mit Aufnahmen der Schnarchphasen (aktuell jeweils %1$s)</string>
     <string name="weekly_backup_on">Die wöchentliche Sicherung ist eingeschaltet. Die erste wurde gespeichert.</string>
     <string name="no_weekly_backup_yet">Noch keine wöchentliche Sicherung gespeichert.</string>
     <string name="last_backup">Zuletzt gespeichert: %1$s</string>
@@ -468,13 +471,17 @@
     <string name="change_folder">Ordner ändern</string>
     <string name="saving_first_backup">Erste Sicherung wird gespeichert …</string>
     <string name="creating_backup">Sicherung wird erstellt …</string>
-    <string name="backing_up_entry">Eintrag %1$d von %2$d …</string>
+    <string name="backup_progress">Aufnahmen werden gesichert: %1$d %%</string>
+    <string name="backup_keep_open">Lass die App geöffnet, bis sie fertig ist.</string>
     <string name="checking_backup">Sicherung wird geprüft …</string>
-    <string name="reading_recording">Aufnahme %1$d wird gelesen …</string>
+    <string name="restore_progress">Aufnahmen werden gelesen: %1$s</string>
     <string name="folder_unusable">Dieser Ordner kann nicht verwendet werden</string>
     <string name="no_backup_folder">Es ist kein Ordner ausgewählt</string>
     <string name="backup_folder_gone">Der Ordner für die Sicherung ist nicht verfügbar</string>
+    <string name="backup_interrupted">Android hat die Sicherung vorzeitig beendet</string>
     <string name="backup_not_written">Die Sicherung konnte nicht geschrieben werden</string>
+    <string name="backup_no_space_there">Für die Sicherung ist nicht genug Platz</string>
+    <string name="backup_no_space_here">Auf diesem Smartphone ist nicht genug Platz für die Aufnahmen der Sicherung.</string>
     <string name="weekly_backup_failed">Die wöchentliche Sicherung wurde nicht gespeichert: %1$s</string>
     <string name="backup_unreadable">Die Datei konnte nicht gelesen werden. Deine Daten wurden nicht verändert.</string>
     <string name="backup_rejected">%1$s Deine Daten wurden nicht verändert.</string>
@@ -769,7 +776,7 @@
         - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen automatisch. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten. Deshalb musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
         - Hinweise: Eine Benachrichtigung oder deine Smartwatch kann dir melden, dass du schnarchst. Das kann dich wecken und ist deshalb zunächst ausgeschaltet.\n
-        - Sicherung: Speichert den Verlauf und die Einstellungen in einer Datei, von Hand oder jede Woche, auf Wunsch auch mit den Aufnahmen aller Schnarchphasen.\n
+        - Sicherung: Speichert den Verlauf und die Einstellungen in einer Datei, von Hand oder jede Woche. Du wählst, ob sie keine Aufnahmen, die aller Schnarchphasen oder alles samt ganzen Nächten enthält.\n
         - Tastatur: Strg+M startet und beendet die Messung, Strg+1 bis Strg+5 wechseln die Ansicht, und ? zeigt alle Tastenkürzel.\n
         - Automatisierung: Apps wie Tasker können die Messung starten und beenden, wenn du es erlaubst.
     </string>

@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.room.Room
@@ -24,15 +26,29 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** What a backup has of the recordings. */
+enum class BackupContent {
+    NO_RECORDINGS,
+
+    /** Those of all episodes, whatever the recording mode is. */
+    EPISODES,
+
+    /** Whole nights too, which are several times as large. */
+    EVERYTHING
+}
 
 /** Outcome of a full backup or restore. [errorMessage] is ready to show to the user. */
 data class BackupResult(
@@ -50,16 +66,18 @@ private class BackupException(@param:StringRes val text: Int) : Exception()
  * recordings, as a single ZIP file. Unlike [AudioExportManager], whose output is meant for reading
  * elsewhere, a file written here can be restored by this app.
  *
- * It has the recordings of episodes, whatever the recording mode is: one that is only part of a whole
- * night becomes a recording of its own. The rest of the night stays out, because of its size.
+ * With [BackupContent.EPISODES], an episode that is only part of a whole night gets a recording of its own.
+ * With [BackupContent.EVERYTHING] it doesn't need one, because the whole night is there.
  *
- * ZIP layout: `database.db`, `audio/<clip>.aac` (or `.wav`), then `backup.json` (settings and metadata).
- * The manifest comes last so that a file cut short while saving has none and is refused.
+ * ZIP layout: `database.db`, `audio/<clip>.aac` (or `.wav`), `nights/<recording>/<part>.aac` as in
+ * [SessionRecordingStore], then `backup.json` (settings and metadata). The manifest comes last so that a file
+ * cut short while saving has none and is refused. Betas before 22 leave out the nights of such a file.
  *
  * Restore validates everything and migrates a copy of the database first. Existing data is only
  * replaced by one Room transaction once all of that has passed, so a bad file changes nothing.
  * Restored clips stay in a new folder inside `snore_clips`, and that transaction switches the
- * database over to them, so an interrupted restore leaves unused files, not broken history.
+ * database over to them, so an interrupted restore leaves unused files, not broken history. Whole nights
+ * are found by their times. They are moved to the others right after that transaction.
  */
 object BackupManager {
 
@@ -75,11 +93,13 @@ object BackupManager {
     private const val MANIFEST_ENTRY = "backup.json"
     private const val DATABASE_ENTRY = "database.db"
     private const val AUDIO_PREFIX = "audio/"
+    private const val NIGHTS_PREFIX = "nights/"
     private const val MAX_MANIFEST_BYTES = 1024 * 1024
     private const val CLIPS_DIR = "snore_clips"
     private const val SNAPSHOT_DB_NAME = "backup_snapshot.db"
     private const val RESTORE_DB_NAME = "backup_restore.db"
     private val SAFE_CLIP_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(wav|aac)")
+    private val SAFE_NIGHT_NAME = Regex("session_[0-9]+(\\.wav|/[0-9]+(-[0-9]+)?\\.(wav|aac))")
 
     // Every setting that belongs in a backup must be listed here, because restoring only accepts
     // these keys with these types: a wrong type in SharedPreferences would crash the app at start.
@@ -114,28 +134,44 @@ object BackupManager {
     suspend fun exportBackupToUri(
         context: Context,
         destinationUri: Uri,
-        includeRecordings: Boolean,
+        content: BackupContent,
         onProgress: ((current: Int, total: Int) -> Unit)? = null
     ): BackupResult {
+        var isIncomplete = false
         return try {
             val output = context.contentResolver.openOutputStream(destinationUri, "wt")
                 ?: return BackupResult(false, errorMessage = context.getString(R.string.backup_not_written))
+            isIncomplete = true
             output.use {
-                mutex.withLock { writeBackup(context, AppDatabase.getDatabase(context), preferences(context), it, includeRecordings, onProgress) }
-            }
+                mutex.withLock { writeBackup(context, AppDatabase.getDatabase(context), preferences(context), it, content, onProgress) }
+            }.also { isIncomplete = false }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Backup failed", e)
-            BackupResult(false, errorMessage = context.getString(R.string.backup_not_written))
+            BackupResult(false, errorMessage = context.getString(if (e.isNoSpace()) R.string.backup_no_space_there else R.string.backup_not_written))
+        } finally {
+            // Nobody should take it for a backup, and it can be large
+            if (isIncomplete) deleteDocument(context, destinationUri)
         }
     }
+
+    fun deleteDocument(context: Context, file: Uri) {
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, file)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not delete $file: ${e.message}") // the user may have moved it
+        }
+    }
+
+    /** Whether something failed because the phone or the card is full. Files have no exception of their own for that. */
+    private fun Throwable.isNoSpace() = this is SQLiteFullException || "No space left on device" in message.orEmpty()
 
     /** Restores a backup from a user-chosen Document Uri, replacing the current data if it is valid. */
     suspend fun restoreBackupFromUri(
         context: Context,
         sourceUri: Uri,
-        onProgress: ((recordings: Int) -> Unit)? = null
+        onProgress: ((bytes: Long) -> Unit)? = null
     ): BackupResult {
         return try {
             val input = context.contentResolver.openInputStream(sourceUri)
@@ -154,20 +190,27 @@ object BackupManager {
     private fun preferences(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    /** Writes the ZIP to [output]. Throws on I/O errors; the caller owns [output]. */
+    /**
+     * Writes the ZIP to [output]. Throws on I/O errors; the caller owns [output].
+     *
+     * @param onProgress with the number of a file with sound and how many there are
+     */
     suspend fun writeBackup(
         context: Context,
         database: AppDatabase,
         prefs: SharedPreferences,
         output: OutputStream,
-        includeRecordings: Boolean,
+        content: BackupContent,
         onProgress: ((current: Int, total: Int) -> Unit)? = null
     ): BackupResult {
         val events = database.snoreDao().getAllEvents().first()
         val logs = database.errorLogDao().getAllLogs().first()
         val sessions = database.sessionDao().getAllSessionsOnce()
-        fun nights() = SessionRecordingStore.list(SessionRecordingStore.directory(context))
-        val pieces = if (includeRecordings) nights().let { nights -> events.mapNotNull { event -> event.pieceOf(nights)?.let { event.id to it } }.toMap() } else emptyMap()
+        val directory = SessionRecordingStore.directory(context)
+        fun nights() = SessionRecordingStore.list(directory)
+        val pieces = if (content == BackupContent.EPISODES) nights().let { nights -> events.mapNotNull { event -> event.pieceOf(nights)?.let { event.id to it } }.toMap() } else emptyMap()
+        val parts = if (content == BackupContent.EVERYTHING) nights().flatMap { it.parts } else emptyList()
+        val clips = if (content == BackupContent.NO_RECORDINGS) emptyList() else events.filter { it.id in pieces || it.ownFile != null }
         var recordingCount = 0
 
         try {
@@ -178,21 +221,33 @@ object BackupManager {
             FileInputStream(context.getDatabasePath(SNAPSHOT_DB_NAME)).use { it.copyTo(zipOut) }
             zipOut.closeEntry()
 
-            if (includeRecordings) {
-                val usedNames = mutableSetOf<String>()
-                events.forEachIndexed { index, event ->
-                    onProgress?.invoke(index + 1, events.size)
-                    val piece = pieces[event.id]
-                    val clip = event.ownFile
-                    val name = piece?.let { event.nameOf(it) } ?: clip?.name ?: return@forEachIndexed
-                    if (!usedNames.add(name)) return@forEachIndexed
-                    zipOut.putNextEntry(ZipEntry(AUDIO_PREFIX + name))
-                    // While monitoring, the part of a night that is being written gets another name when it is full
-                    if (piece != null) SoundFile.join((piece.takeIf { sound -> sound.parts.all { it.file.exists() } } ?: event.pieceOf(nights()) ?: piece).parts, zipOut)
-                    else FileInputStream(clip).use { it.copyTo(zipOut) }
-                    zipOut.closeEntry()
-                    recordingCount++
-                }
+            // Sound can't be made smaller again, and trying it would take minutes for whole nights
+            zipOut.setLevel(Deflater.NO_COMPRESSION)
+            val total = clips.size + parts.size
+            val usedNames = mutableSetOf<String>()
+            clips.forEachIndexed { index, event ->
+                currentCoroutineContext().ensureActive()
+                onProgress?.invoke(index + 1, total)
+                val piece = pieces[event.id]
+                val clip = event.ownFile
+                val name = piece?.let { event.nameOf(it) } ?: clip?.name ?: return@forEachIndexed
+                if (!usedNames.add(name)) return@forEachIndexed
+                zipOut.putNextEntry(ZipEntry(AUDIO_PREFIX + name))
+                // While monitoring, the part of a night that is being written gets another name when it is full
+                if (piece != null) SoundFile.join((piece.takeIf { sound -> sound.parts.all { it.file.exists() } } ?: event.pieceOf(nights()) ?: piece).parts, zipOut)
+                else FileInputStream(clip).use { it.copyTo(zipOut) }
+                zipOut.closeEntry()
+                recordingCount++
+            }
+            var partCount = 0
+            parts.forEachIndexed { index, part ->
+                currentCoroutineContext().ensureActive()
+                onProgress?.invoke(clips.size + index + 1, total)
+                val file = part.file.takeIf { it.exists() } ?: nights().flatMap { it.parts }.firstOrNull { it.startMillis == part.startMillis }?.file ?: return@forEachIndexed
+                zipOut.putNextEntry(ZipEntry(NIGHTS_PREFIX + file.relativeTo(directory).invariantSeparatorsPath))
+                FileInputStream(file).use { it.copyTo(zipOut) }
+                zipOut.closeEntry()
+                partCount++
             }
 
             val manifest = JSONObject()
@@ -202,7 +257,9 @@ object BackupManager {
                 .put("createdAt", System.currentTimeMillis())
                 .put("eventCount", events.size)
                 .put("recordingCount", recordingCount)
+                .put("nightPartCount", partCount)
                 .put("settings", settingsToJson(prefs))
+            zipOut.setLevel(Deflater.DEFAULT_COMPRESSION)
             zipOut.putNextEntry(ZipEntry(MANIFEST_ENTRY))
             zipOut.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
             zipOut.closeEntry()
@@ -266,12 +323,16 @@ object BackupManager {
         database: AppDatabase,
         prefs: SharedPreferences,
         input: InputStream,
-        onProgress: ((recordings: Int) -> Unit)? = null
+        onProgress: ((bytes: Long) -> Unit)? = null,
+        freeBytes: () -> Long = { context.filesDir.usableSpace }
     ): BackupResult {
         val clipsDir = File(context.filesDir, CLIPS_DIR)
         // Listed now so that only these are removed later, never a clip that appears meanwhile.
         val previousClips = clipsDir.listFiles()?.toList().orEmpty()
         val stagingDir = File(clipsDir, "restore_${System.currentTimeMillis()}")
+        // Where the nights belong, so that they only have to be renamed
+        val nights = SessionRecordingStore.directory(context)
+        val stagedNights = File(nights, stagingDir.name)
         val stagedDb = context.getDatabasePath(RESTORE_DB_NAME)
         var committed = false
 
@@ -279,10 +340,10 @@ object BackupManager {
             context.deleteDatabase(RESTORE_DB_NAME)
             stagedDb.parentFile?.mkdirs()
 
-            val manifest = parseManifest(extractBackup(input, stagedDb, stagingDir, onProgress))
+            val manifest = parseManifest(extractBackup(input, stagedDb, stagingDir, stagedNights, freeBytes, onProgress))
             val settings = parseSettings(manifest)
             val recordingCount = stagingDir.list()?.size ?: 0
-            if (manifest.getInt("recordingCount") != recordingCount) {
+            if (manifest.getInt("recordingCount") != recordingCount || manifest.optInt("nightPartCount") != stagedNights.walk().count { it.isFile }) {
                 throw BackupException(R.string.backup_misses_recordings)
             }
 
@@ -320,6 +381,8 @@ object BackupManager {
 
             applySettings(prefs, settings)
             previousClips.forEach { it.deleteRecursively() }
+            // The same night can still be on this phone
+            for (night in stagedNights.listFiles().orEmpty()) File(nights, night.name).let { it.deleteRecursively(); night.renameTo(it) }
             return BackupResult(true, events.size, recordingCount)
         } catch (e: CancellationException) {
             throw e
@@ -330,31 +393,33 @@ object BackupManager {
         } catch (e: Exception) {
             // Damaged ZIPs, non-SQLite files and foreign schemas all end up here.
             Log.w(TAG, "Backup could not be restored", e)
-            return BackupResult(
-                false,
-                errorMessage = context.getString(R.string.backup_rejected, context.getString(R.string.backup_damaged_or_foreign))
-            )
+            val reason = context.getString(if (e.isNoSpace()) R.string.backup_no_space_here else R.string.backup_damaged_or_foreign)
+            return BackupResult(false, errorMessage = context.getString(R.string.backup_rejected, reason))
         } finally {
             context.deleteDatabase(RESTORE_DB_NAME)
+            stagedNights.deleteRecursively()
             if (!committed) stagingDir.deleteRecursively()
         }
     }
 
-    /** Unpacks the database to [databaseFile] and clips to [clipDir]; returns the manifest text. */
-    private fun extractBackup(
+    /** Unpacks the database to [databaseFile], clips to [clipDir] and whole nights to [nightDir]; returns the manifest text. */
+    private suspend fun extractBackup(
         input: InputStream,
         databaseFile: File,
         clipDir: File,
-        onProgress: ((recordings: Int) -> Unit)?
+        nightDir: File,
+        freeBytes: () -> Long,
+        onProgress: ((bytes: Long) -> Unit)?
     ): String {
         var manifest: String? = null
         var hasDatabase = false
         val seen = mutableSetOf<String>()
-        var clips = 0
+        var bytes = 0L
 
         // A ZipInputStream reports any non-ZIP input as an empty archive, which fails the check below.
         val zipIn = ZipInputStream(input)
         while (true) {
+            currentCoroutineContext().ensureActive()
             val name = zipIn.nextEntry?.name ?: break
             if (!seen.add(name)) throw BackupException(R.string.backup_damaged)
             when {
@@ -368,8 +433,17 @@ object BackupManager {
                     // Also what stops "audio/../../x" from escaping the staging folder.
                     if (!SAFE_CLIP_NAME.matches(clipName)) throw BackupException(R.string.backup_damaged)
                     clipDir.mkdirs()
-                    FileOutputStream(File(clipDir, clipName)).use { zipIn.copyTo(it) }
-                    onProgress?.invoke(++clips)
+                    bytes += FileOutputStream(File(clipDir, clipName)).use { zipIn.copyTo(it) }
+                    onProgress?.invoke(bytes)
+                }
+                name.startsWith(NIGHTS_PREFIX) -> {
+                    val partName = name.removePrefix(NIGHTS_PREFIX)
+                    if (!SAFE_NIGHT_NAME.matches(partName)) throw BackupException(R.string.backup_damaged)
+                    // As when recording them, because they are what fills a phone
+                    if (freeBytes() < SessionRecordingStore.MIN_FREE_BYTES) throw BackupException(R.string.backup_no_space_here)
+                    val part = File(nightDir, partName).also { it.parentFile?.mkdirs() }
+                    bytes += FileOutputStream(part).use { zipIn.copyTo(it) }
+                    onProgress?.invoke(bytes)
                 }
             }
             zipIn.closeEntry()

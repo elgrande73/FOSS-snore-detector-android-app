@@ -70,7 +70,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months, and a comparison with the period before. If you stop monitoring and go on later, it is still one night. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Data Export & Sovereignty**
-  Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally the recordings of all episodes) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.
+  Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation. A full backup saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. It has your history, your settings and the recordings you choose: none, those of all episodes, or everything including whole nights. Android's cloud backup only ever receives your settings.
 
 * **Modern Material 3 UI**
   Built with Jetpack Compose following the Sleek Interface theme, edge-to-edge layout, and dark/light adaptive design.

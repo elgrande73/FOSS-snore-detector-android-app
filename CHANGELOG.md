@@ -8,7 +8,7 @@
 - Autoplay in History: plays one recording after another, highlights the current one and scrolls along. If you scroll away, "Back to current" takes you back. Playback stops for calls, other players and unplugged headphones.
 - Layouts for large fonts (up to 200%) and for small, large, foldable and landscape screens.
 - The snore notification setting now warns that alerts can disturb your sleep.
-- Weekly automatic backup to a folder you choose. The last 4 are kept (#18).
+- Weekly automatic backup to a folder you choose. The last 4 are kept, and the app says how much room they take (#18).
 - Tags for nights, such as "Alcohol" or "Side sleeping", with a comparison of the average score with and without each tag (#14).
 - Automation: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
 - New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds come in a row like breaths do. Once there are enough of them, whatever is like a snore close by counts too. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Three presets and one slider per criterion replace the old settings: "Sensitive" also finds quiet snoring, "Balanced" fits most bedrooms and "Loud only" counts loud, regular snoring and hardly anything else. The same values fit every microphone (#9).
@@ -35,7 +35,7 @@
 - Pauses: while media plays, if you want that, and during calls, also those in other apps, the microphone is off. Nothing is measured or recorded then, and monitoring goes on by itself afterwards. The dashboard, the notification, the charts and the list say so in the same words, for example "Not monitored, 4 min (paused for a call)". A problem, such as a microphone that gave no sound, is red.
 - The app speaks German. On Android 13 and later you can choose its language in Android's settings. More languages only need a translated text file, see the README.
 - Themed icon for Android 13 and later.
-- Backup: save your history, error logs, settings and optionally recordings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. A damaged or wrong file is refused and leaves your data untouched (#18).
+- Backup: save your history, error logs and settings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. You choose which recordings it has: none, those of the episodes, or everything including whole nights, with the size next to each choice. A damaged or wrong file is refused and leaves your data untouched (#18).
 
 ### Changes
 

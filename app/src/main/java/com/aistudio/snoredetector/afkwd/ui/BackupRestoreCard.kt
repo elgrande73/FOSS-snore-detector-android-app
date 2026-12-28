@@ -4,22 +4,25 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,12 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.BackupContent
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
@@ -54,10 +60,10 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
     val progressText by viewModel.backupProgressText.collectAsState()
-    val recordingBytes = viewModel.recordingSpace.collectAsState().value.inBackup
+    val space by viewModel.recordingSpace.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
 
-    var includeRecordings by rememberSaveable { mutableStateOf(true) }
+    var content by rememberSaveable { mutableStateOf(BackupContent.EPISODES) }
     var showRestoreConfirmation by rememberSaveable { mutableStateOf(false) }
 
     val showResult: (BackupResult, String) -> Unit = { result, successText ->
@@ -69,7 +75,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         if (uri != null) {
-            viewModel.exportBackup(uri, includeRecordings) { result ->
+            viewModel.exportBackup(uri, content) { result ->
                 showResult(result, context.resources.count(R.plurals.backup_saved, result.eventCount))
             }
         }
@@ -80,6 +86,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     ) { uri ->
         if (uri != null) {
             viewModel.restoreBackup(uri) { result ->
+                viewModel.refreshClipStorage()
                 showResult(result, context.resources.count(R.plurals.backup_restored, result.eventCount))
             }
         }
@@ -87,12 +94,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
 
     SettingCard("backup_restore_card") {
         SettingText(stringResource(R.string.backup_text))
-        LabelledSwitch(
-            text = stringResource(R.string.include_recordings, SessionRecordingStore.formatSize(recordingBytes)),
-            checked = includeRecordings,
-            onCheckedChange = { includeRecordings = it },
-            testTag = "backup_include_recordings_switch"
-        )
+        ContentChoice(content, { content = it }, "backup") { space.backups[it]?.let(SessionRecordingStore::formatSize) }
         Button(
             onClick = {
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -161,15 +163,24 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
                 Text(text = stringResource(R.string.backup_progress_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
+                // Whole nights take minutes, and Android stops an app that isn't in use
+                val view = LocalView.current
+                DisposableEffect(view) {
+                    view.keepScreenOn = true
+                    onDispose { view.keepScreenOn = false }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(36.dp))
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text(text = text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(text, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("backup_progress"))
+                        SettingText(stringResource(R.string.backup_keep_open))
+                    }
                 }
             },
             confirmButton = {}
@@ -181,7 +192,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
 private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val state by viewModel.weeklyBackup.collectAsState()
-    val recordingBytes = viewModel.recordingSpace.collectAsState().value.inBackup
+    val space by viewModel.recordingSpace.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshWeeklyBackup() } // a backup may have run since
 
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
@@ -200,12 +211,10 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
         testTag = "weekly_backup_switch"
     )
     if (state.folder != null) {
-        LabelledSwitch(
-            text = stringResource(R.string.weekly_backup_recordings, SessionRecordingStore.formatSize(recordingBytes)),
-            checked = state.includeRecordings,
-            onCheckedChange = viewModel::updateWeeklyBackupRecordings,
-            testTag = "weekly_backup_recordings_switch"
-        )
+        // All that are kept, because that is what the folder needs room for
+        ContentChoice(state.content, viewModel::updateWeeklyBackup, "weekly_backup") { content ->
+            space.backups[content]?.let { stringResource(R.string.size_of_backups, SessionRecordingStore.formatSize(WeeklyBackup.KEEP * it), WeeklyBackup.KEEP) }
+        }
         Text(
             text = if (state.lastSuccessMillis == 0L) {
                 stringResource(R.string.no_weekly_backup_yet)
@@ -226,19 +235,36 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     }
 }
 
+/**
+ * What a backup has of the recordings.
+ *
+ * @param size how much room that takes, or null until it is known
+ */
 @Composable
-private fun LabelledSwitch(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, testTag: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(testTag))
+private fun ContentChoice(chosen: BackupContent, onChange: (BackupContent) -> Unit, testTag: String, size: @Composable (BackupContent) -> String?) {
+    Column(Modifier.selectableGroup()) {
+        for (content in BackupContent.entries) Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .selectable(content == chosen, role = Role.RadioButton) { onChange(content) }
+                .testTag("${testTag}_${content.name.lowercase()}"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(selected = content == chosen, onClick = null)
+            val name = stringResource(
+                when (content) {
+                    BackupContent.NO_RECORDINGS -> R.string.backup_no_recordings
+                    BackupContent.EPISODES -> R.string.backup_episodes
+                    BackupContent.EVERYTHING -> R.string.backup_everything
+                }
+            )
+            val room = if (content == BackupContent.NO_RECORDINGS) null else size(content)
+            Text(
+                if (room == null) name else stringResource(R.string.with_size, name, room).withWholeNumbers(),
+                fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }

@@ -500,8 +500,15 @@
     <string name="delete_old_text">They are older than %1$s. Their entries in History stay.</string>
 
     <!-- Settings: backup -->
-    <string name="backup_text">Saves your history and settings to a file, for a new phone or after reinstalling the app. If you like, with the recordings of all episodes. The rest of a whole night is too large for it. The file is not encrypted, so keep it somewhere private.</string>
-    <string name="include_recordings">Include recordings of the episodes (now %1$s)</string>
+    <string name="backup_text">Saves your history and settings to a file, for a new phone or after reinstalling the app. It also has the recordings that you choose here. The file is not encrypted, so keep it somewhere private.</string>
+    <!-- What a backup has. The next two are followed by a size -->
+    <string name="backup_no_recordings">No recordings</string>
+    <string name="backup_episodes">Episodes</string>
+    <string name="backup_everything">Everything, including whole nights</string>
+    <!-- For example "Episodes (480 MB)" -->
+    <string name="with_size">%1$s (%2$s)</string>
+    <!-- For example "Episodes (1.9 GB for 4 backups)" -->
+    <string name="size_of_backups">%1$s for %2$d backups</string>
     <string name="save_backup">Save a backup</string>
     <string name="restore_backup">Restore a backup</string>
     <string name="restore_stop_first">Stop monitoring to restore a backup.</string>
@@ -511,7 +518,6 @@
     <string name="backup_progress_title">Backup</string>
     <string name="weekly_backup">Backup every week</string>
     <string name="weekly_backup_text">Saves a backup once a week to a folder you pick and keeps the newest %1$d. Nothing is uploaded, unless another app syncs that folder.</string>
-    <string name="weekly_backup_recordings">Include recordings of the episodes (now %1$s each)</string>
     <string name="weekly_backup_on">Weekly backup is on. The first one is saved.</string>
     <string name="no_weekly_backup_yet">No weekly backup saved yet.</string>
     <string name="last_backup">Last saved: %1$s</string>
@@ -519,13 +525,19 @@
     <string name="change_folder">Change folder</string>
     <string name="saving_first_backup">Saving the first weekly backup…</string>
     <string name="creating_backup">Creating the backup…</string>
-    <string name="backing_up_entry">Entry %1$d of %2$d…</string>
+    <string name="backup_progress">Saving the recordings: %1$d%%</string>
+    <!-- Below the progress of saving or restoring a backup -->
+    <string name="backup_keep_open">Keep the app open until it is done.</string>
     <string name="checking_backup">Checking the backup…</string>
-    <string name="reading_recording">Reading recording %1$d…</string>
+    <!-- How much was read so far, for example "1.2 GB" -->
+    <string name="restore_progress">Reading the recordings: %1$s</string>
     <string name="folder_unusable">This folder can\'t be used</string>
     <string name="no_backup_folder">No backup folder is chosen</string>
     <string name="backup_folder_gone">The backup folder is not available</string>
+    <string name="backup_interrupted">Android stopped the backup before it was complete</string>
     <string name="backup_not_written">The backup could not be written</string>
+    <string name="backup_no_space_there">There is not enough space for the backup</string>
+    <string name="backup_no_space_here">This phone does not have enough space for the recordings in the backup.</string>
     <string name="weekly_backup_failed">The weekly backup was not saved: %1$s</string>
     <string name="backup_unreadable">The file could not be read. Your data was not changed.</string>
     <string name="backup_rejected">%1$s Your data was not changed.</string>
@@ -820,7 +832,7 @@
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n
-        - Backup: Saves the history and the settings to a file, by hand or every week, and the recordings of all episodes if you like.\n
+        - Backup: Saves the history and the settings to a file, by hand or every week. You choose whether it has no recordings, those of all episodes, or everything including whole nights.\n
         - Keyboard: Ctrl+M starts and stops, Ctrl+1 to Ctrl+5 change the screen, and ? shows all shortcuts.\n
         - Automation: Apps such as Tasker can start and stop monitoring if you allow it.
     </string>

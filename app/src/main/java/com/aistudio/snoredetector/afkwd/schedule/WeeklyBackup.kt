@@ -12,6 +12,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.BackupContent
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
 /** What the Settings card shows about automatic backups. [folder] is null while they are off. */
 data class WeeklyBackupState(
     val folder: Uri? = null,
-    val includeRecordings: Boolean = false,
+    val content: BackupContent = BackupContent.EPISODES,
     val lastSuccessMillis: Long = 0L,
     val lastError: String? = null
 )
@@ -45,6 +46,9 @@ object WeeklyBackup {
     private const val TAG = "WeeklyBackup"
     private const val JOB_ID = 4201
     private const val KEY_FOLDER = "weeklyBackupFolder"
+    private const val KEY_CONTENT = "weeklyBackupContent"
+
+    /** Up to beta 21 there was only a switch. */
     private const val KEY_RECORDINGS = "weeklyBackupIncludeRecordings"
     private const val KEY_LAST_SUCCESS = "weeklyBackupLastSuccess"
     private const val KEY_LAST_ERROR = "weeklyBackupLastError"
@@ -62,7 +66,8 @@ object WeeklyBackup {
     fun state(context: Context): WeeklyBackupState = prefs(context).let {
         WeeklyBackupState(
             folder = it.getString(KEY_FOLDER, null)?.let(Uri::parse),
-            includeRecordings = it.getBoolean(KEY_RECORDINGS, false),
+            content = BackupContent.entries.firstOrNull { content -> content.name == it.getString(KEY_CONTENT, null) }
+                ?: if (it.getBoolean(KEY_RECORDINGS, true)) BackupContent.EPISODES else BackupContent.NO_RECORDINGS,
             lastSuccessMillis = it.getLong(KEY_LAST_SUCCESS, 0L),
             lastError = it.getString(KEY_LAST_ERROR, null)
         )
@@ -98,8 +103,8 @@ object WeeklyBackup {
             .apply()
     }
 
-    fun setIncludeRecordings(context: Context, include: Boolean) =
-        prefs(context).edit().putBoolean(KEY_RECORDINGS, include).apply()
+    fun setContent(context: Context, content: BackupContent) =
+        prefs(context).edit().putString(KEY_CONTENT, content.name).remove(KEY_RECORDINGS).apply()
 
     private fun releaseAccess(context: Context, folder: Uri) {
         try {
@@ -122,11 +127,13 @@ object WeeklyBackup {
             if (file == null) {
                 context.getString(R.string.backup_folder_gone)
             } else {
-                val result = BackupManager.exportBackupToUri(context, file, state.includeRecordings)
+                val result = BackupManager.exportBackupToUri(context, file, state.content)
                 if (result.success) null else result.errorMessage ?: context.getString(R.string.backup_not_written)
             }
         } catch (e: CancellationException) {
-            file?.let { delete(context, it) }
+            // Android gives a job ten minutes, and whole nights can take longer on a slow card
+            file?.let { BackupManager.deleteDocument(context, it) }
+            prefs(context).edit().putString(KEY_LAST_ERROR, context.getString(R.string.backup_interrupted)).apply()
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Weekly backup failed", e)
@@ -134,13 +141,13 @@ object WeeklyBackup {
         }
 
         if (error != null) {
-            file?.let { delete(context, it) } // never leave half a backup that looks complete
+            file?.let { BackupManager.deleteDocument(context, it) } // never leave half a backup that looks complete
             prefs(context).edit().putString(KEY_LAST_ERROR, error).apply()
             return error
         }
         val files = listOf(file.toString()) +
             prefs(context).getString(KEY_FILES, null)?.lines().orEmpty().filter { it.isNotEmpty() }
-        files.drop(KEEP).forEach { delete(context, Uri.parse(it)) }
+        files.drop(KEEP).forEach { BackupManager.deleteDocument(context, Uri.parse(it)) }
         prefs(context).edit()
             .putLong(KEY_LAST_SUCCESS, now)
             .remove(KEY_LAST_ERROR)
@@ -149,13 +156,6 @@ object WeeklyBackup {
         return null
     }
 
-    private fun delete(context: Context, file: Uri) {
-        try {
-            DocumentsContract.deleteDocument(context.contentResolver, file)
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not delete $file: ${e.message}") // the user may have moved it
-        }
-    }
 }
 
 /** The daily check. Leaves the phone alone while monitoring runs; the next day's check catches up. */

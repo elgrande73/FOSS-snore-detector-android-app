@@ -342,6 +342,9 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
     // Takes a moment after a year of nights
     val history = viewModel.history.collectAsState().value ?: return
     val night = history.nights.firstOrNull { it.summary != null }
+    val trace = night?.let { loadTrace(viewModel, it.sessions) }
+    // All of the night at once, so that nothing moves under a finger
+    if (night != null && trace == null && night.tracedSessions.isNotEmpty()) return
     SettingCard("last_night_card") {
         if (night == null) {
             SettingTitle(stringResource(R.string.no_nights_title))
@@ -352,7 +355,6 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         SettingTitle(nightTitle(currentResources(), summary))
         SettingText(nightSpan(LocalContext.current, summary), Modifier.testTag("night_span"))
         NightFigures(night)
-        val trace = loadTrace(viewModel, night.sessions)
         // Whoever got no sound from the microphone can't know whether there was snoring
         if (night.events.isNotEmpty()) SettingText(snoringInWords(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
         else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)

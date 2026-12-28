@@ -287,14 +287,18 @@ class SessionRecorderTest {
         WavWriter.saveWavFile(File(directory, "session_$start.wav"), 16_000, listOf(ShortArray(seconds * 16_000)))
 
     @Test
-    fun foldersInWhichNothingArrivedGoLater() {
+    fun leftoversGoLater() {
         val directory = tempFolder.newFolder()
         recording(directory, 2)
-        val empty = SessionRecordingStore.newRecording(directory, 10).apply { mkdirs() } // the app was ended at once
-        SessionRecordingStore.deleteEmpty(directory, before = empty.lastModified())
-        assertTrue("It may be about to be used", empty.exists())
-        SessionRecordingStore.deleteEmpty(directory, before = empty.lastModified() + 1)
-        assertFalse(empty.exists())
+        val leftovers = listOf(
+            SessionRecordingStore.newRecording(directory, 10).apply { mkdirs() }, // the app was ended at once
+            File(directory, "restore_7").also { recording(it, 3) } // while restoring a backup
+        )
+        val last = leftovers.maxOf { it.lastModified() }
+        SessionRecordingStore.deleteLeftovers(directory, before = leftovers.minOf { it.lastModified() })
+        assertTrue("They may be about to be used", leftovers.all { it.exists() })
+        SessionRecordingStore.deleteLeftovers(directory, before = last + 1)
+        assertTrue(leftovers.none { it.exists() })
         assertEquals(listOf(2L), SessionRecordingStore.list(directory).map { it.startTimeMillis })
     }
 
