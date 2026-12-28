@@ -336,6 +336,8 @@ class SessionRecorderTest {
         assertEquals("Seconds only matter for short times", listOf("59 s", "4 min 10 s", "53 min", "1 h"), listOf(59.0, 250.0, 3173.0, 3590.0).map(::formatDuration))
         assertEquals("No line ends in them", "8:15 PM to 9:05 PM, 4_h_31_min and 8_min_2_s of 12 nights", "8:15 PM to 9:05 PM, 4 h 31 min and 8 min 2 s of 12 nights".withWholeDurations().replace('\u00A0', '_'))
         assertEquals("120 MB", SessionRecordingStore.formatSize(8 * SessionRecordingStore.BYTES_PER_HOUR))
+        val sizes = listOf(0L, 20_000L, 430_000L, 9_940_000L, 9_960_000L, 15_600_000L, 999_600_000L)
+        assertEquals(listOf("0 MB", "0.1 MB", "0.4 MB", "9.9 MB", "10 MB", "16 MB", "1.0 GB"), sizes.map(SessionRecordingStore::formatSize))
         assertEquals("1.4 GB", SessionRecordingStore.formatSize(1_382_400_000))
         val parts = listOf(SoundPart(File("0.aac"), 0L, 3_600_000L), SoundPart(File("3600000.aac"), 3_600_000L, 7_200_000L))
         fun name(range: LongRange) = AudioExportManager.nightFileName(parts, range)

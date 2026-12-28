@@ -51,6 +51,8 @@ The recording mode only decides what can be played. Nothing else depends on it.
 | Whole nights | all of it | all of it | nothing |
 | Nothing | nothing | nothing | nothing |
 
+A backup can include what can be heard of every episode, also with whole nights. Only the rest of a whole night is too large for it.
+
 Deleting an episode says "this was no snoring": its time becomes time without snoring, and its own recording goes. The recording of a whole night stays.
 
 ## The chart

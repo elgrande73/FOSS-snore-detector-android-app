@@ -748,7 +748,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshClipStorage() {
         viewModelScope.launch(Dispatchers.IO) {
             clipStorage.keep?.let { _keepRecordings.value = it }
-            _recordingSpace.value = RecordingSpace(clipStorage.usedBytes(), clipStorage.episodeBytes(), context.filesDir.usableSpace)
+            _recordingSpace.value = RecordingSpace(clipStorage.usedBytes(), clipStorage.backupBytes(), context.filesDir.usableSpace)
         }
     }
 

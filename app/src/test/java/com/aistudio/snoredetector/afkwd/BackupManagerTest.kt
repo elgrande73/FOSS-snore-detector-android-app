@@ -11,15 +11,18 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
+import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.RecordingSettings
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.data.sound
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
@@ -232,6 +235,44 @@ class BackupManagerTest {
         val clip = File(db.snoreDao().getAllEvents().first().first { it.id == 1 }.audioFilePath!!)
         assertArrayEquals(clipBytes, clip.readBytes())
         assertEquals("Only the live restore folder remains", 1, clipsDir.list()!!.size)
+    }
+
+    /** Two parts of ten seconds, in which every sample tells its place in the night. */
+    private fun recordNight(start: Long): ShortArray {
+        val directory = SessionRecordingStore.directory(context).also { it.deleteRecursively() }
+        val samples = ShortArray(20 * 16_000) { (it % 30_011).toShort() }
+        for (part in 0..1) PcmFile(SessionRecordingStore.newRecording(directory, start), "${start + part * 10_000}-10000").write(samples.copyOfRange(part * 160_000, (part + 1) * 160_000))
+        return samples
+    }
+
+    @Test
+    fun wholeNight_givesEveryEpisodeARecordingOfItsOwn() = runBlocking {
+        val start = 1771372800000L
+        val night = recordNight(start)
+        val own = File(clipsDir, "snore_3.wav").apply { writeBytes(clipBytes) }
+        // Where one part ends and the next one begins, at the end of the night, with a recording of its own, and without any
+        db.snoreDao().insertEvent(event(1, null).copy(timestamp = start + 8_000, durationSeconds = 4.0))
+        db.snoreDao().insertEvent(event(2, null).copy(timestamp = start + 17_000, durationSeconds = 3.0))
+        db.snoreDao().insertEvent(event(3, own.path).copy(timestamp = start + 3_000, durationSeconds = 1.0))
+        db.snoreDao().insertEvent(event(4, null).copy(timestamp = start + 90_000, durationSeconds = 5.0))
+
+        val size = ClipStorage(context, db.snoreDao(), db.sessionDao()).backupBytes()
+        val backup = backupBytes()
+        val audio = entriesOf(backup).filterKeys { it.startsWith("audio/") }
+        assertEquals("What the settings say", audio.values.sumOf { it.size }.toDouble(), size.toDouble(), 100.0)
+        assertFalse("Only if somebody wants that", entriesOf(backupBytes(includeRecordings = false)).keys.any { it.startsWith("audio/") })
+
+        // On another phone there is nothing but the backup
+        SessionRecordingStore.directory(context).deleteRecursively()
+        replaceWithCurrentData()
+        assertEquals(BackupResult(true, eventCount = 4, recordingCount = 3), restore(backup))
+        val events = db.snoreDao().getAllEvents().first().associateBy { it.id }
+        fun heard(id: Int) = events.getValue(id).sound()!!
+        assertArrayEquals("With a second before and after it", night.copyOfRange(7 * 16_000, 13 * 16_000), heard(1).file.samples())
+        assertEquals(start + 7_000..start + 13_000, heard(1).startMillis..heard(1).endMillis)
+        assertArrayEquals("Nothing was recorded after the end", night.copyOfRange(16 * 16_000, 20 * 16_000), heard(2).file.samples())
+        assertArrayEquals(clipBytes, heard(3).file.readBytes())
+        assertNull(events.getValue(4).audioFilePath)
     }
 
     @Test

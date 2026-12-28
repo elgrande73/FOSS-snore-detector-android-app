@@ -6,11 +6,12 @@ import android.util.Log
 import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** @param used by all recordings, of which [episodes] are those of single episodes */
-data class RecordingSpace(val used: Long = 0, val episodes: Long = 0, val free: Long = 0)
+/** @param used by all recordings, @param inBackup by those that a backup can include */
+data class RecordingSpace(val used: Long = 0, val inBackup: Long = 0, val free: Long = 0)
 
 /** How long recordings are kept. Entries and their values always stay. */
 enum class KeepRecordings(val days: Int?) {
@@ -80,10 +81,16 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
         Log.e("ClipStorage", "Could not clean up the recordings", e)
     }
 
-    /** By the recordings of episodes, which a backup can include. */
-    fun episodeBytes(): Long = folder.walkBottomUp().sumOf { if (it.isFile) it.length() else 0L }
+    fun usedBytes(): Long = folder.walkBottomUp().sumOf { if (it.isFile) it.length() else 0L } + SessionRecordingStore.list(nights).sumOf { it.sizeBytes }
 
-    fun usedBytes(): Long = episodeBytes() + SessionRecordingStore.list(nights).sumOf { it.sizeBytes }
+    /** What a backup with recordings needs for them, see [BackupManager.writeBackup]: those of all episodes, whatever is recorded. */
+    suspend fun backupBytes(): Long {
+        val recordings = SessionRecordingStore.list(nights)
+        val bytesPerMilli = recordings.flatMap { it.parts }.associate { it.file to it.file.length().toDouble() / maxOf(1L, it.endMillis - it.startMillis) }
+        return snoreDao.getAllEvents().first().sumOf { event ->
+            event.ownFile?.length() ?: event.pieceOf(recordings)?.parts.orEmpty().sumOf { (it.endMillis - it.startMillis) * bytesPerMilli.getValue(it.file) }.toLong()
+        }
+    }
 
     private fun limit(keep: KeepRecordings, now: Long): Long? = keep.days?.let { now - it * MILLIS_PER_DAY }
 

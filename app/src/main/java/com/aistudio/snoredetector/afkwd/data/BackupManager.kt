@@ -12,6 +12,7 @@ import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
@@ -48,6 +49,9 @@ private class BackupException(@param:StringRes val text: Int) : Exception()
  * Full backup and restore of the snoring history, error logs, settings and, optionally, the
  * recordings, as a single ZIP file. Unlike [AudioExportManager], whose output is meant for reading
  * elsewhere, a file written here can be restored by this app.
+ *
+ * It has the recordings of episodes, whatever the recording mode is: one that is only part of a whole
+ * night becomes a recording of its own. The rest of the night stays out, because of its size.
  *
  * ZIP layout: `database.db`, `audio/<clip>.aac` (or `.wav`), then `backup.json` (settings and metadata).
  * The manifest comes last so that a file cut short while saving has none and is refused.
@@ -161,10 +165,12 @@ object BackupManager {
         val events = database.snoreDao().getAllEvents().first()
         val logs = database.errorLogDao().getAllLogs().first()
         val sessions = database.sessionDao().getAllSessionsOnce()
+        fun nights() = SessionRecordingStore.list(SessionRecordingStore.directory(context))
+        val pieces = if (includeRecordings) nights().let { nights -> events.mapNotNull { event -> event.pieceOf(nights)?.let { event.id to it } }.toMap() } else emptyMap()
         var recordingCount = 0
 
         try {
-            writeSnapshotDatabase(context, database, events, logs, sessions)
+            writeSnapshotDatabase(context, database, events.map { event -> pieces[event.id]?.let { event.recordedAs(it) } ?: event }, logs, sessions)
 
             val zipOut = ZipOutputStream(output)
             zipOut.putNextEntry(ZipEntry(DATABASE_ENTRY))
@@ -173,16 +179,18 @@ object BackupManager {
 
             if (includeRecordings) {
                 val usedNames = mutableSetOf<String>()
-                val clipPaths = events.map { it.audioFilePath }
-                clipPaths.forEachIndexed { index, path ->
-                    onProgress?.invoke(index + 1, clipPaths.size)
-                    val clip = path?.let { File(it) }
-                    if (clip != null && clip.isFile && clip.length() > 0L && usedNames.add(clip.name)) {
-                        zipOut.putNextEntry(ZipEntry(AUDIO_PREFIX + clip.name))
-                        FileInputStream(clip).use { it.copyTo(zipOut) }
-                        zipOut.closeEntry()
-                        recordingCount++
-                    }
+                events.forEachIndexed { index, event ->
+                    onProgress?.invoke(index + 1, events.size)
+                    val piece = pieces[event.id]
+                    val clip = event.ownFile
+                    val name = piece?.let { event.nameOf(it) } ?: clip?.name ?: return@forEachIndexed
+                    if (!usedNames.add(name)) return@forEachIndexed
+                    zipOut.putNextEntry(ZipEntry(AUDIO_PREFIX + name))
+                    // While monitoring, the part of a night that is being written gets another name when it is full
+                    if (piece != null) SoundFile.join((piece.takeIf { sound -> sound.parts.all { it.file.exists() } } ?: event.pieceOf(nights()) ?: piece).parts, zipOut)
+                    else FileInputStream(clip).use { it.copyTo(zipOut) }
+                    zipOut.closeEntry()
+                    recordingCount++
                 }
             }
 
@@ -204,6 +212,12 @@ object BackupManager {
         }
         return BackupResult(true, events.size, recordingCount)
     }
+
+    /** The name of the recording that an episode of a whole night gets in the backup. */
+    private fun SnoreEvent.nameOf(piece: EntrySound) = "night_${timestamp}_$id.${SoundFile.typeOf(piece.parts)}"
+
+    private fun SnoreEvent.recordedAs(piece: EntrySound) =
+        copy(audioFilePath = nameOf(piece), recordingStart = piece.startMillis, recordingSeconds = (piece.endMillis - piece.startMillis) / 1000.0)
 
     /**
      * Copies the rows into a separate database rather than copying the live file, which in WAL mode

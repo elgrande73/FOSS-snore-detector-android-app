@@ -54,7 +54,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
     val progressText by viewModel.backupProgressText.collectAsState()
-    val recordingBytes = viewModel.recordingSpace.collectAsState().value.episodes
+    val recordingBytes = viewModel.recordingSpace.collectAsState().value.inBackup
     LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
 
     var includeRecordings by rememberSaveable { mutableStateOf(true) }
@@ -181,7 +181,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
 private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val state by viewModel.weeklyBackup.collectAsState()
-    val recordingBytes = viewModel.recordingSpace.collectAsState().value.episodes
+    val recordingBytes = viewModel.recordingSpace.collectAsState().value.inBackup
     LaunchedEffect(Unit) { viewModel.refreshWeeklyBackup() } // a backup may have run since
 
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->

@@ -470,8 +470,8 @@
     <string name="delete_old_text">They are older than %1$s. Their entries in History stay.</string>
 
     <!-- Settings: backup -->
-    <string name="backup_text">Saves your history and settings to a file, for a new phone or after reinstalling the app. Recordings of whole nights are too large for it. The file is not encrypted, so keep it somewhere private.</string>
-    <string name="include_recordings">Include recordings (now %1$s)</string>
+    <string name="backup_text">Saves your history and settings to a file, for a new phone or after reinstalling the app. If you like, with the recordings of all episodes. The rest of a whole night is too large for it. The file is not encrypted, so keep it somewhere private.</string>
+    <string name="include_recordings">Include recordings of the episodes (now %1$s)</string>
     <string name="save_backup">Save a backup</string>
     <string name="restore_backup">Restore a backup</string>
     <string name="restore_stop_first">Stop monitoring to restore a backup.</string>
@@ -481,7 +481,7 @@
     <string name="backup_progress_title">Backup</string>
     <string name="weekly_backup">Backup every week</string>
     <string name="weekly_backup_text">Saves a backup once a week to a folder you pick and keeps the newest %1$d. Nothing is uploaded, unless another app syncs that folder.</string>
-    <string name="weekly_backup_recordings">Include recordings in weekly backups (now %1$s each)</string>
+    <string name="weekly_backup_recordings">Include recordings of the episodes (now %1$s each)</string>
     <string name="weekly_backup_on">Weekly backup is on. The first one is saved.</string>
     <string name="no_weekly_backup_yet">No weekly backup saved yet.</string>
     <string name="last_backup">Last saved: %1$s</string>
@@ -768,7 +768,7 @@
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n
-        - Backup: Saves the history and the settings to a file, by hand or every week.\n
+        - Backup: Saves the history and the settings to a file, by hand or every week, and the recordings of all episodes if you like.\n
         - Keyboard: Ctrl+M starts and stops, Ctrl+1 to Ctrl+5 change the screen, and ? shows all shortcuts.\n
         - Automation: Apps such as Tasker can start and stop monitoring if you allow it.
     </string>

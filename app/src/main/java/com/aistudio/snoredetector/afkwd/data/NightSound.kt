@@ -32,6 +32,13 @@ data class EntrySound(val parts: List<SoundPart>) {
 fun SnoreEvent.soundIn(nights: List<SessionRecording>): EntrySound? =
     sound()?.let { EntrySound(listOf(it)) } ?: nights.soundBetween(timestamp - MARGIN_MILLIS, endMillis + MARGIN_MILLIS)
 
+/** The file with the recording of this episode alone, if there is one. */
+val SnoreEvent.ownFile: File? get() = audioFilePath?.takeIf { it.isNotEmpty() }?.let(::File)?.takeIf { it.isFile && it.length() > 0 }
+
+/** What the recordings of whole [nights] have of an episode that has none of its own. */
+fun SnoreEvent.pieceOf(nights: List<SessionRecording>): EntrySound? =
+    if (ownFile != null) null else nights.soundBetween(timestamp - MARGIN_MILLIS, endMillis + MARGIN_MILLIS)
+
 /** What was recorded between two moments in one of these nights, or null if nothing was. */
 fun List<SessionRecording>.soundBetween(from: Long, until: Long): EntrySound? =
     filter { it.startTimeMillis < until && it.endTimeMillis > from }.flatMap { it.parts }

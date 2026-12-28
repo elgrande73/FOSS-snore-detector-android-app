@@ -4,6 +4,7 @@ import android.content.Context
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import java.io.File
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** The recording of a whole night, in one or more parts that follow each other. */
 data class SessionRecording(val startTimeMillis: Long, val parts: List<SoundPart>) {
@@ -82,10 +83,15 @@ object SessionRecordingStore {
     fun deleteEmpty(directory: File, before: Long) =
         directory.listFiles().orEmpty().filter { it.isDirectory && it.lastModified() < before && it.list().isNullOrEmpty() }.forEach { it.delete() }
 
-    fun formatSize(bytes: Long): String =
-        if (bytes >= 1_000_000_000L) {
-            String.format(Locale.getDefault(), "%.1f GB", bytes / 1_000_000_000.0)
-        } else {
-            "${bytes / 1_000_000L} MB"
+    /** As exact as it matters: "0.4 MB", "16 MB", "1.4 GB". Only nothing at all is "0 MB". */
+    fun formatSize(bytes: Long): String {
+        val megabytes = bytes / 1_000_000.0
+        fun decimal(value: Double) = String.format(Locale.getDefault(), "%.1f", value)
+        return when {
+            bytes <= 0 -> "0 MB"
+            megabytes < 9.95 -> "${decimal(maxOf(0.1, megabytes))} MB"
+            megabytes < 999.5 -> "${megabytes.roundToInt()} MB"
+            else -> "${decimal(megabytes / 1000)} GB"
         }
+    }
 }
