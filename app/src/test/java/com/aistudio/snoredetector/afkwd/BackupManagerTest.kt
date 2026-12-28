@@ -13,6 +13,8 @@ import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
+import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
@@ -587,7 +589,7 @@ class BackupManagerTest {
         assertEquals(5L, db.snoreDao().getAllEvents().first().single().sessionId)
         assertArrayEquals(trace.data, db.traceDao().get(5)!!.data)
         assertEquals(schedule, ScheduleSettings.load(prefs))
-        assertTrue(prefs.getBoolean("recordFullSession", false))
+        assertEquals("From a version with two switches", RecordingMode.NIGHTS, RecordingSettings.load(prefs).mode)
         assertFalse("Opening the app to other apps is never restored", prefs.contains("automationControlEnabled"))
     }
 
@@ -595,6 +597,8 @@ class BackupManagerTest {
     fun tagsAndShortcutSurviveARoundTrip() = runBlocking {
         db.sessionDao().insertSession(MonitoringSession(id = 5, startTime = 10, endTime = 20, monitoredMinutes = 3.0, tags = "Alcohol"))
         prefs.edit().putString(BackupManager.SHORTCUT_SETTING, "Alt+S").commit()
+        val recording = RecordingSettings(RecordingMode.STRONGEST, strongestSeconds = 45)
+        recording.saveTo(prefs)
         val bytes = backupBytes()
 
         prefs.edit().clear().commit()
@@ -602,5 +606,6 @@ class BackupManagerTest {
 
         assertEquals("Alcohol", db.sessionDao().getAllSessionsOnce().single().tags)
         assertEquals("Alt+S", prefs.getString(BackupManager.SHORTCUT_SETTING, null))
+        assertEquals(recording, RecordingSettings.load(prefs))
     }
 }

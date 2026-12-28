@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
+import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitorControlActivity
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -100,14 +102,14 @@ class MonitorControlActivityTest {
         prefs().edit().putFloat("minLoudness", 12.0f).commit()
         val hostile = intentFor(MonitorControl.ACTION_START_MONITORING)
             .putExtra("minLoudness", 1.0f)
-            .putExtra("saveAudioClips", false)
+            .putExtra(RecordingSettings.MODE, RecordingMode.NIGHTS.name)
             .putExtra("audioInputName", "attacker")
 
         Robolectric.buildActivity(MonitorControlActivity::class.java, hostile).setup()
 
         val started = shadowOf(app).nextStartedService
         assertEquals(12.0f, started.getFloatExtra("minLoudness", 0f), 0f)
-        assertTrue(started.getBooleanExtra("saveAudioClips", false))
+        assertEquals(RecordingMode.EPISODES, RecordingSettings.readFrom(started).mode)
         assertNotEquals("attacker", started.getStringExtra("audioInputName"))
     }
 

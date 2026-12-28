@@ -85,7 +85,7 @@ graph TB
 
     subgraph Data_Layer ["Data Persistence & Storage Layer"]
         Repo["SnoreRepository<br/>(Data Coordination & Logging Facade)"]
-        RoomDB["AppDatabase (Room SQLite v7)"]
+        RoomDB["AppDatabase (Room SQLite v8)"]
         SnoreDao["SnoreDao<br/>(snore_events CRUD)"]
         ErrorLogDao["ErrorLogDao<br/>(system_error_logs CRUD)"]
         SessionDao["SessionDao / TraceDao<br/>(monitoring_sessions, session_traces)"]
@@ -137,22 +137,25 @@ graph TB
 | **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
 | **`SetupCheckController`** | Coroutines | Runs the 40-second setup test from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
 | **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
-| **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes and hands over their sound piece by piece, out of the last 150 seconds. | `process()`, `takeEpisodes()` |
+| **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes and hands over their sound out of the last 150 seconds: all of it piece by piece, or only the seconds with the strongest snoring. | `process()`, `takeEpisodes()` |
 | **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria, and the one that is going on as well. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
-| **`EpisodeWriter`** | Coroutines / Room | Stores episodes on its own thread and lets their recordings grow. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
+| **`RecordingSettings`** | SharedPreferences | What is recorded: whole episodes, their strongest part, whole nights or nothing. Only one at a time. | `load()`, `saveTo()`, `putInto(intent)` |
+| **`EpisodeWriter`** | Coroutines / Room | Stores episodes on its own thread and lets their recordings grow, or replaces them by a stronger part. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
-| **`SoundFile`** | MediaCodec | A recording that grows and can always be played, also after a crash: AAC at 32 kbit/s in ADTS blocks of 64 ms, which can be cut and joined anywhere. Without an encoder it writes WAV. | `create()`, `write()`, `join()` |
-| **`AppDatabase` / `SnoreDao`** | Room / SQLite v7 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
-| **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, so an unclean end loses at most a minute. The tracker measures monitored time and background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
-| **`SessionTimeline` / `CriteriaChart`** | Compose | Chart of a session with one panel per criterion, also used live on the dashboard. The values of a sound don't depend on the settings, so other settings can be tried on a stored session without its audio (`Trace.episodes()`). | `CriterionPanel`, `LevelPanel` |
+| **`SoundFile`** | MediaCodec | A recording that grows and can always be played, also after a crash: AAC at 32 kbit/s in ADTS blocks of 64 ms, which can be cut and joined anywhere. If Android takes the encoder away, it asks for another one. While there is none it writes WAV, and joining compresses that later. | `create()`, `write()`, `join()` |
+| **`AppDatabase` / `SnoreDao`** | Room / SQLite v8 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
+| **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, or every 5 s while History is on the screen. After an unclean end, the last heartbeat (every 30 s) tells how long it lasted. The tracker notes exactly when the app could not listen and why, measures the background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
+| **`NightEntry` / `HistoryNight` / `historyRows`** | Pure Kotlin | Divide a night into snoring, time without it and time in which the app did not listen, group sessions into nights, and turn them into the rows that History shows for a filter. See [Every second counts once](#every-second-counts-once). | `NightEntry.of()`, `History.of()` |
+| **`SessionTimeline` / `CriteriaChart`** | Compose | Chart of a night with one panel per criterion, also used live on the dashboard. The values of a sound don't depend on the settings, so other settings can be tried on a stored night without its audio, each with a slider right below its panel (`NightTrace.episodes()`). | `CriterionPanel`, `LevelPanel` |
+| **`VisiblePart` / `NightOverview`** | Compose | Which part of a night the charts show, from all of it to 20 seconds, and the small picture of the whole night that leads to any other part. | `zoomTo()`, `move()`, `center()` |
 | **`LiveTraceRecorder`** | Pure Kotlin | Keeps the level and the sounds of the last two minutes for the dashboard. | `snapshot()` |
 | **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |
-| **`ClipStorage`** | Coroutines / Room | Deletes recordings that are older than the user wants to keep them. Entries stay. | `deleteOld()`, `deleteOrphans()` |
+| **`ClipStorage`** | Coroutines / Room | Deletes recordings of episodes and whole nights that are older than the user wants to keep them. Entries stay. | `deleteOld()`, `deleteOrphans()` |
 | **`QuickStart` / `NightResult`** | TileService / Notification | Tile and icon shortcut that start monitoring, and a silent notification with the result when it stopped by itself. | `MonitorTileService`, `notify()` |
-| **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score: 2 points per percent of the night spent snoring, times 0.5 (faint) to 1.5 (very loud); noon-to-noon night grouping; moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `summarize()` |
+| **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score: percent of the night spent snoring, times 0.5 (faint) to 1.5 (very loud). Decides which sessions are one night, see [Nights](#nights); moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `groupIntoNights()`, `summarize()` |
 | **`AudioExportManager`**| Java Zip / SAF | Streams database records and audio files into standardized ZIP and CSV formats via `DocumentUri`. | `ZipOutputStream`, `FileProvider` |
 | **`BackupManager`** | Java Zip / SAF / Room | Writes and restores full backups: a ZIP with a database snapshot, optional clips and a `backup.json` manifest with the settings. Restore validates the file and migrates a copy of the database, then replaces existing data in one transaction; a bad file changes nothing. | `ZipInputStream`, `Room`, `org.json` |
 | **`WeeklyBackup` / `WeeklyBackupJob`** | JobScheduler / SAF | Writes a backup to the user's folder when the last one is a week old, and deletes only its own files beyond the newest 4. | `JobService`, `DocumentsContract` |
@@ -211,7 +214,7 @@ Snores belong to one episode until none has come for half a minute. Two things s
 | **30 s** | **108** | **102** |
 | 60 s | 53 | 87 |
 
-That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it. Because an episode can contain pauses, the time spent snoring is counted separately, without pauses of ten seconds or more. The score uses only that time.
+That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it. An episode lasts from its first snore to its last one, like its recording. In two real nights, a quarter of that time and up to half of it were pauses of 10 to 30 seconds. Up to beta 12 they were subtracted from the time spent snoring, but then nothing added up: neither with the length of the recording nor with the time around the episode.
 
 An episode is stored as soon as its first snore is confirmed and updated while it goes on. If a snore confirmed later closes the pause between two episodes, they become one.
 
@@ -224,7 +227,34 @@ The recording of an episode has everything from its first to its last snore with
 
 One second is added on both sides. Two recordings never overlap: the later one starts where the earlier one ends. `EpisodeRecordingTest` checks this with talking, humming, movement, coughs, music and silence in all places, and with random nights. In two real nights of five hours together, this took 43 and 90 MB per eight hours.
 
-A whole night is recorded in parts of 20 minutes, because Android's player reads through a file to find a moment in it. The name of a part tells its start and length. After a break of the microphone a new part begins, so that every moment stays at its right time. When such a night is saved to a file, silence fills the breaks.
+Instead of all of it, only the strongest seconds of an episode can be recorded, from 5 to 60. That is the stretch with the most snoring energy, and it starts right before a snore. While the episode goes on, a stronger stretch replaces the one before. `StrongestPartTest` compares the result with every possible stretch of random nights.
+
+A whole night is recorded in parts of 20 minutes, because Android's player reads through a file to find a moment in it. The name of a part tells its start and length. Whenever half a second or more is missing, a new part begins within five seconds, so that every moment stays at its right time. When such a night or a part of it is saved to a file, silence fills the breaks. Its episodes have no recordings of their own: History plays and exports them out of the night.
+
+### Nights
+
+Somebody who stops monitoring and goes on later still has one night. So two sessions belong together if
+
+- less than four hours lie between the end of one and the start of the next, whatever the clock says. This also holds for people who sleep by day, or
+- both began between 6 p.m. and 9 a.m. of the same night, for example when the battery was empty for some hours.
+
+### Every second counts once
+
+From the start of a session to its end, every second belongs to exactly one entry (`NightEntry`):
+
+- an episode, from its first snore to its last one,
+- time without snoring, which is whatever is left, or
+- time in which the app did not listen for a minute or more: because media was playing, because the microphone gave no sound, because the process was gone, or because monitoring was switched off (a break between two sessions of a night, of any length).
+
+Everything that shows a duration takes it from these entries: the dashboard and History show the same object (`HistoryNight`), and the columns of a session in the database, from which the statistics and the score come, are worked out from its entries whenever something changes. So the numbers can't disagree. Whoever deletes an episode says that it was no snoring: its time counts as time without snoring then, and the night stays complete. `CompleteHistoryTest` checks this with hundreds of random histories, `MonitoringNightTest` with the real service in all four recording modes.
+
+Time without snoring counts in the score and the averages, or nights would look worse than they were. Nothing is too short to be listed. Only a start that was stopped before any sound arrived leaves nothing behind. Of version 1 only the snoring is known, so its nights have no other entries and no score.
+
+The plots of a night come from its trace, not from a recording. So they are always there, and settings can be tried on every night, with snoring or without.
+
+### The date of a night
+
+The date of a night is the one on which it began, and until noon that is the day before. A nap or a test in the afternoon stands for itself. In the statistics every date has one value, that of its longest entry. The dashboard, History, the statistics and the timeline all show the same nights.
 
 ### Decibels on different phones
 
@@ -267,6 +297,18 @@ What the setting does, with the other defaults, in the half of the recordings th
 | 5 | 55% | 0 | 0 | 20 s |
 
 The betas before counted similar sounds up to 30 seconds before and after. That found the same number of snores, but one in ten was only noticed after 25 seconds, and hardly anybody could tell from the outside what the app was waiting for.
+
+### Presets
+
+A choice is only worth having if it makes a difference, so the three presets are far apart. Measured with 2,592 scenes on 18 simulated microphones and two real nights, one with a lot of snoring (2.7 hours) and one with little (2 hours):
+
+| Preset | Loudness, likeness, in a row | Snoring clips found | False entries per hour of talking | Snores in the two nights |
+| :--- | :--- | ---: | ---: | ---: |
+| Sensitive | 6 dB, 35%, 3 | 91% | 8 | 1,674 and 158 |
+| **Balanced** | **7 dB, 55%, 3** | **80%** | **4** | **1,292 and 98** |
+| Loud only | 12 dB, 60%, 4 | 65% | 1 | 591 and 21 |
+
+A repetition of two was no good for the sensitive one: it found hardly more snoring, but 31 false entries per hour of talking. The clips are often faint, so what "Loud only" leaves out here is mostly what it is meant to leave out.
 
 ### How it was tuned and tested
 
@@ -386,6 +428,8 @@ stateDiagram-v2
    The service works out its stop moment with `ScheduleTime.stopPlan()` at start and after every settings change, and stops itself no later than 12 hours after the session began. No alarm is involved: the WakeLock keeps the timer running.
 6. **Starting Without The UI**:
    A microphone foreground service may only start while the app is in the foreground: API 31+ refuses background starts and API 30+ withholds the microphone from them. `MonitorControlActivity` is therefore an activity rather than a broadcast receiver. It is resumed for a moment, showing over the lock screen and turning the screen on if needed, starts the service from `onResume()`, and finishes. Stop requests need none of this and finish in `onCreate()`.
+7. **Fetching Sound in Time**:
+   Sound that the app does not fetch in time is lost. So the thread that reads the microphone has the priority that Android intends for audio, `THREAD_PRIORITY_AUDIO`, ahead of the thread that draws the screen, and `AudioRecord` holds back four seconds for it. Writing to files and to the database happens on other threads. The analysis itself takes 2 to 6 seconds for an hour of sound on a PC.
 
 ---
 
@@ -442,9 +486,9 @@ graph TD
 | **Raw PCM Frame (64ms)** | In-Memory (`ShortArray`) | **Volatile**: Overwritten every ~64ms. | **Never** |
 | **Live level and sounds**| StateFlow (`LiveTrace`) | **Two minutes**: Older values are dropped. | **Never** |
 | **Snore Incidents (Metrics)**| SQLite (`snore_events` table) | **Persistent**: Retained until user deletes manually or clears app data. | **Only via User-Initiated SAF Export or Backup** |
-| **Recordings of episodes (.aac)**| App Internal Storage (`filesDir/snore_clips/`)| **Bounded**: for a week, a month, three months or always, as the user chooses. | **Only via User-Initiated SAF / Share Intent or Backup** |
+| **Recordings of episodes (.aac)**| App Internal Storage (`filesDir/snore_clips/`)| **Bounded**: for a week, a month, three months or for good, as the user chooses. | **Only via User-Initiated SAF / Share Intent or Backup** |
 | **Monitoring Sessions** | SQLite (`monitoring_sessions` table) | **Persistent**: Cleared with the snoring history. Deleting an event recalculates its session. Sessions rebuilt from pre-v3 events have no monitored time and therefore no score. | **Only via User-Initiated SAF Export or Backup** |
-| **Full-Session Recordings (.aac, opt-in)**| App Internal Storage (`noBackupFilesDir/session_recordings/`, excluded from backups)| **Bounded**: Last 7 kept, oldest deleted when a new recording starts; written by `SessionRecorder` on its own thread in parts of 20 minutes, stops below 500 MB free. | **Only via User-Initiated SAF Export** |
+| **Recordings of whole nights (.aac, opt-in)**| App Internal Storage (`noBackupFilesDir/session_recordings/`, excluded from backups)| **Bounded**: as long as the recordings of episodes; written by `SessionRecorder` on its own thread in parts of 20 minutes, stops below 500 MB free. | **Only via User-Initiated SAF Export** |
 | **Setup Check Audio** | RAM only (analysis results, no samples kept) | **Transient**: Discarded when the check ends. | **Never** |
 | **Night Tags** | SQLite (`tags` column of `monitoring_sessions`) | **Persistent**: Deleted with the session. | **Only via User-Initiated Export or Backup** |
 | **Weekly Backups (opt-in)** | Folder chosen by the user | **Bounded**: Last 4 kept. | **Wherever that folder is synced** |
@@ -631,7 +675,8 @@ graph TD
 - **DSP:** Digital Signal Processing.
 - **dB(A):** Sound level weighted by how well the ear hears each frequency.
 - **Episode:** Snores that follow each other without a pause of half a minute. One entry in History.
-- **Snoring time:** The length of the episodes without pauses of ten seconds or more.
+- **Snoring time:** The length of all episodes, each from its first snore to its last one.
+- **Monitored time:** The time from start to stop without the times in which the app could not listen. It is the sum of the time with and without snoring.
 - **Gap:** Time in which a session was running but the app could not listen, because media was playing or the microphone delivered nothing.
 - **FFT (Fast Fourier Transform):** An efficient algorithm to compute the Discrete Fourier Transform (DFT), converting time-domain PCM samples into frequency-domain spectral magnitude bins.
 - **SCO (Synchronous Connection-Oriented):** Bluetooth profile used for two-way voice communication and wireless microphone audio capture.

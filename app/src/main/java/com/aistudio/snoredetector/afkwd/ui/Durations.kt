@@ -2,6 +2,8 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import android.content.res.Resources
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.NightSummary
 import kotlin.math.roundToInt
 
 /** A length of time as exact as it matters: "12 s", "4 min 10 s", "52 min", "1 h 12 min". The symbols are international. */
@@ -16,6 +18,23 @@ fun formatDuration(seconds: Double): String {
     }
 }
 
+/**
+ * How long a night was, and how much of it was snoring and how much was not. Rounded in such a way that
+ * they also add up as they are shown.
+ */
+class NightDurations(monitoredSeconds: Double, snoringSeconds: Double) {
+    val monitored: String = formatDuration(monitoredSeconds)
+    val snoring: String = formatDuration(snoringSeconds)
+    val quiet: String = formatDuration((shown(monitoredSeconds) - shown(snoringSeconds)).coerceAtLeast(0.0))
+
+    companion object {
+        fun of(night: HistoryNight) = NightDurations(night.monitoredSeconds, night.snoringSeconds)
+
+        /** What [formatDuration] makes of it: from ten minutes on, it leaves out the seconds. */
+        private fun shown(seconds: Double): Double = seconds.roundToInt().let { if (it < 600) it else (it + 30) / 60 * 60 }.toDouble()
+    }
+}
+
 /** A position in a recording as players show it: "0:07", "12:45", "1:02:03". */
 fun formatClock(seconds: Long): String =
     (if (seconds >= 3600) "${seconds / 3600}:" + (seconds / 60 % 60).toString().padStart(2, '0') else "${seconds / 60}") +
@@ -25,10 +44,8 @@ fun formatClock(seconds: Long): String =
 const val MIN_GAP_MINUTES = 5.0
 
 /** For how long the app could not listen and why, or null if that is not worth a mention. */
-fun gapNote(resources: Resources, mediaMinutes: Double, microphoneMinutes: Double): String? {
-    fun duration(minutes: Double) = formatDuration(minutes.roundToInt() * 60.0)
-    return listOfNotNull(
-        if (mediaMinutes >= MIN_GAP_MINUTES) resources.getString(R.string.media_gap, duration(mediaMinutes)) else null,
-        if (microphoneMinutes >= MIN_GAP_MINUTES) resources.getString(R.string.microphone_gap, duration(microphoneMinutes)) else null
-    ).joinToString(" ").ifEmpty { null }
-}
+fun gapNote(resources: Resources, night: NightSummary): String? =
+    listOf(R.string.media_gap to night.mediaGapMinutes, R.string.microphone_gap to night.microphoneGapMinutes, R.string.interrupted_gap to night.interruptedMinutes)
+        .filter { (_, minutes) -> minutes >= MIN_GAP_MINUTES }
+        .joinToString(" ") { (text, minutes) -> resources.getString(text, formatDuration(minutes * 60)) }
+        .ifEmpty { null }

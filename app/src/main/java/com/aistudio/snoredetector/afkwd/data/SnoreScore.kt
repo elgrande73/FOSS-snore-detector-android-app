@@ -9,25 +9,22 @@ data class ScoreBreakdown(
     val snoringPercent: Double,
     /** How far the snoring rose above the room on average, in dB. Null if that wasn't measured. */
     val loudness: Double?,
-    /** How much the points count because of the loudness. */
+    /** How much that counts because of the loudness. */
     val loudnessFactor: Double
-) {
-    /** Points for the time alone. */
-    val timePoints: Double get() = snoringPercent * SnoreScore.POINTS_PER_PERCENT
-}
+)
 
 /**
  * The nightly snore score: 0 (no snoring recorded) to 100, lower is better.
  *
- *     score = 2 × percent of the night spent snoring × loudness factor, 100 at the most
+ *     score = percent of the night spent snoring × loudness factor, 100 at the most
  *
  * The factor is 0.5 for snoring up to 8 dB above the room, 1 at 16 dB and 1.5 from 24 dB on. Real
- * nights average 10 to 20 dB. Loudness is measured against the room, because phones differ in how
+ * nights average 10 to 20 dB. So half as much snoring is half the score, also for somebody who snores
+ * through half of the night: only two thirds of a night at the highest loudness reach 100. Loudness is measured against the room, because phones differ in how
  * loud they record. The Stats tab explains this to the user; keep the two in step. The score
  * describes recorded sound only and is not a medical measure.
  */
 object SnoreScore {
-    const val POINTS_PER_PERCENT = 2.0
     const val FAINT_DB = 8.0
     const val LOUD_DB = 24.0
     const val FAINT_FACTOR = 0.5
@@ -42,7 +39,7 @@ object SnoreScore {
             FAINT_FACTOR + position * (LOUD_FACTOR - FAINT_FACTOR)
         }
         return ScoreBreakdown(
-            score = (percent * POINTS_PER_PERCENT * factor).coerceAtMost(100.0).roundToInt(),
+            score = (percent * factor).coerceAtMost(100.0).roundToInt(),
             snoringPercent = percent,
             loudness = loudness,
             loudnessFactor = factor

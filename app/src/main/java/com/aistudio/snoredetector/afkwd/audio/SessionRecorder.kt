@@ -14,8 +14,8 @@ import kotlin.math.abs
  * [SessionRecordingStore.PART_MINUTES] minutes.
  *
  * [write] is called from the detection loop and never blocks: if storage cannot keep up, frames are
- * dropped from the recording. After that, or when the microphone was gone for a while, a new part
- * begins, so that the time of every part stays right. Any failure ends the recording only; detection
+ * dropped from the recording. Whenever sound is missing, a new part begins, so that the time of every
+ * part stays right. Any failure ends the recording only; detection
  * carries on. What was written so far stays playable if the process is killed overnight.
  *
  * A plain thread rather than a service coroutine, so the last frames are still written after the
@@ -36,6 +36,21 @@ class SessionRecorder(
     private class Part(val sound: SoundFile, var startMillis: Long) {
         var samples = 0L
         val millis get() = millis(samples)
+        private var lateMillis = 0L
+
+        /** Whether sound is missing before [frame]. What is only late, because the phone was busy, catches up at once. */
+        fun misses(frame: Frame): Boolean {
+            val shift = abs(frame.startMillis - startMillis - millis)
+            lateMillis = if (shift < TOLERANCE_MILLIS) 0 else lateMillis + millis(frame.samples.size.toLong())
+            return shift >= MAX_SHIFT_MILLIS || lateMillis >= CATCH_UP_MILLIS
+        }
+
+        fun write(frame: Frame) {
+            // Sound can reach the app late, as right after the start, but never early
+            startMillis = minOf(startMillis, frame.startMillis - millis)
+            sound.write(frame.samples)
+            samples += frame.samples.size
+        }
     }
 
     private val queue = ArrayBlockingQueue<Frame>(queueCapacity)
@@ -65,7 +80,6 @@ class SessionRecorder(
     private fun record() {
         try {
             directory.mkdirs()
-            SessionRecordingStore.prune(directory, SessionRecordingStore.MAX_KEPT_RECORDINGS - 1)
             if (freeBytes() < minFreeBytes) {
                 onFailure(R.string.night_recording_skipped, null)
                 return
@@ -100,18 +114,20 @@ class SessionRecorder(
     }
 
     private fun save(frame: Frame) {
-        val current = part?.takeIf { it.millis < partMillis && abs(frame.startMillis - it.startMillis - it.millis) < MAX_SHIFT_MILLIS }
-        val part = current ?: startPart(frame.startMillis)
-        // Sound can reach the app late, as right after the start, but never early
-        part.startMillis = minOf(part.startMillis, frame.startMillis - part.millis)
-        part.sound.write(frame.samples)
-        part.samples += frame.samples.size
+        val current = part?.takeIf { it.millis < partMillis && !it.misses(frame) }
+        if (current == null) return startPart(frame).write(frame)
+        try {
+            current.write(frame)
+        } catch (e: IllegalStateException) {
+            // The encoder of this part is gone. The next one can do without
+            startPart(frame).write(frame)
+        }
     }
 
-    private fun startPart(startMillis: Long): Part {
+    private fun startPart(first: Frame): Part {
         finishPart()
-        val folder = folder ?: SessionRecordingStore.newRecording(directory, startMillis).also { folder = it }
-        return Part(createFile(folder, "$startMillis"), startMillis).also { part = it }
+        val folder = folder ?: SessionRecordingStore.newRecording(directory, first.startMillis).also { folder = it }
+        return Part(createFile(folder, "${first.startMillis}"), first.startMillis).also { part = it }
     }
 
     private fun finishPart() {
@@ -127,7 +143,13 @@ class SessionRecorder(
         private const val POLL_TIMEOUT_MILLIS = 100L
 
         /** More than the microphone's buffer can hold back. */
-        private const val MAX_SHIFT_MILLIS = 3_000L
+        private const val MAX_SHIFT_MILLIS = 5_000L
+
+        /** Nobody notices whether a sound is this much off, and the clocks of the phone and its microphone differ a little. */
+        private const val TOLERANCE_MILLIS = 500L
+
+        /** Sound that is late for this long is missing. */
+        private const val CATCH_UP_MILLIS = 5_000L
 
         private fun millis(samples: Long) = samples * 1000 / SpectrumAnalyzer.SAMPLE_RATE
     }

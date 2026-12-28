@@ -42,7 +42,8 @@ interface SessionDao {
     suspend fun deleteSessionsExcept(keepId: Long?)
 
     /**
-     * Recalculates a session's summary from the events it still has, applying [progress] if given.
+     * Recalculates a session's summary from the events it still has, applying [progress] if given. The
+     * time of an event that was deleted counts as time without snoring then.
      * A backfilled session exists only because of its events, so it goes when the last one does.
      */
     @Transaction
@@ -55,12 +56,17 @@ interface SessionDao {
         }
         val updated = if (progress == null) session else session.copy(
             endTime = progress.endTime,
-            monitoredMinutes = progress.monitoredMinutes,
+            gaps = SessionGap.encode(progress.gaps),
             backgroundDb = progress.backgroundDb,
-            detectionSettings = progress.detectionSettings,
-            mediaGapMinutes = progress.mediaGapMinutes,
-            microphoneGapMinutes = progress.microphoneGapMinutes
+            detectionSettings = progress.detectionSettings
         )
-        updateSession(updated.withSummary(EventSummary.from(events)))
+        updateSession(updated.withSummary(events))
+    }
+
+    /** For a session whose process was ended: it had listened until [endTime], which it could not store any more. */
+    @Transaction
+    suspend fun extendSession(id: Long, endTime: Long) {
+        val session = getSession(id)?.takeIf { it.endTime < endTime } ?: return
+        updateSession(session.copy(endTime = endTime).withSummary(getEventsForSession(id)))
     }
 }

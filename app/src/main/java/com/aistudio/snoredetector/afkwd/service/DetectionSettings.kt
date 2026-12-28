@@ -63,9 +63,10 @@ object DetectionSettings {
 }
 
 /**
- * Ready-made settings, from finding as much as possible to counting only what is clear. In the test
- * recordings described in ARCHITECTURE.md, the sensitive one lets a third more other sounds through
- * than the balanced one, and the strict one a quarter of what the balanced one does.
+ * Ready-made settings, from finding as much as possible to counting only what is loud and clear. They
+ * are far enough apart to be worth a choice: in the recordings described in ARCHITECTURE.md, the
+ * sensitive one finds a third more snores in a real night than the balanced one, and lets twice as many
+ * other sounds through. With the last one it is half the snores, and a sixth of the other sounds.
  */
 enum class DetectionPreset(
     @param:StringRes val label: Int,
@@ -74,9 +75,9 @@ enum class DetectionPreset(
     private val minLikeness: Float,
     private val minSeries: Int
 ) {
-    SENSITIVE(R.string.sensitive, R.string.sensitive_text, 6f, 45f, 3),
+    SENSITIVE(R.string.sensitive, R.string.sensitive_text, 6f, 35f, 3),
     BALANCED(R.string.balanced, R.string.balanced_text, DetectionSettings.DEFAULTS.minLoudness, DetectionSettings.DEFAULTS.minLikeness, DetectionSettings.DEFAULTS.minSeries),
-    STRICT(R.string.strict, R.string.strict_text, 7f, 60f, 4);
+    LOUD_ONLY(R.string.loud_only, R.string.loud_only_text, 12f, 60f, 4);
 
     fun applyTo(config: DetectionConfig) =
         config.copy(minLoudness = minLoudness, minLikeness = minLikeness, minSeries = minSeries)

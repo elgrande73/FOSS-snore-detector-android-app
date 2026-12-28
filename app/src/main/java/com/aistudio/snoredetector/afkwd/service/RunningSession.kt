@@ -146,14 +146,15 @@ internal object MonitoringInterruptions {
     /**
      * Reports a session whose process died without Android ever restarting it. Nothing can run at
      * the moment of such a kill, so this happens the next time the app is opened.
+     * @return that session, if there is one
      */
-    fun reportAbandonedSession(context: Context, now: Long = System.currentTimeMillis()) {
-        if (SnoreDetectionService.isServiceRunning.value) return
+    fun reportAbandonedSession(context: Context, now: Long = System.currentTimeMillis()): RunningSession? {
+        if (SnoreDetectionService.isServiceRunning.value) return null
         val store = RunningSessionStore(context)
-        val session = store.activeSession() ?: return
-        if (now - session.lastActiveAt < RESTART_GRACE_MS) return
+        val session = store.activeSession()?.takeIf { now - it.lastActiveAt >= RESTART_GRACE_MS } ?: return null
         val end = interruptionEnd(session, now, SnoreDetectionService.LIMIT_DURATION_MS)
         record(context, store, gapMessage(context, session.lastActiveAt, end), session)
         store.clear()
+        return session
     }
 }

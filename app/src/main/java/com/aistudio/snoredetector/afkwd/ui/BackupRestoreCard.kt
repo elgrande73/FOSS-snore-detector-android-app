@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,7 +54,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
     val progressText by viewModel.backupProgressText.collectAsState()
-    val recordingBytes by viewModel.recordingBytes.collectAsState()
+    val recordingBytes = viewModel.recordingSpace.collectAsState().value.episodes
     LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
 
     var includeRecordings by rememberSaveable { mutableStateOf(true) }
@@ -88,23 +87,12 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
 
     SettingCard("backup_restore_card") {
         SettingText(stringResource(R.string.backup_text))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.include_recordings, SessionRecordingStore.formatSize(recordingBytes)),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Switch(
-                checked = includeRecordings,
-                onCheckedChange = { includeRecordings = it },
-                modifier = Modifier.testTag("backup_include_recordings_switch")
-            )
-        }
+        LabelledSwitch(
+            text = stringResource(R.string.include_recordings, SessionRecordingStore.formatSize(recordingBytes)),
+            checked = includeRecordings,
+            onCheckedChange = { includeRecordings = it },
+            testTag = "backup_include_recordings_switch"
+        )
         Button(
             onClick = {
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -112,8 +100,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("backup_export_button"),
-            shape = RoundedCornerShape(12.dp)
+                .testTag("backup_export_button")
         ) {
             Text(stringResource(R.string.save_backup))
         }
@@ -122,17 +109,12 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
             enabled = !isRunning,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("backup_restore_button"),
-            shape = RoundedCornerShape(12.dp)
+                .testTag("backup_restore_button")
         ) {
             Text(stringResource(R.string.restore_backup))
         }
         if (isRunning) {
-            Text(
-                text = stringResource(R.string.restore_stop_first),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SettingText(stringResource(R.string.restore_stop_first))
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         WeeklyBackupSection(viewModel)
@@ -199,7 +181,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
 private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val state by viewModel.weeklyBackup.collectAsState()
-    val recordingBytes by viewModel.recordingBytes.collectAsState()
+    val recordingBytes = viewModel.recordingSpace.collectAsState().value.episodes
     LaunchedEffect(Unit) { viewModel.refreshWeeklyBackup() } // a backup may have run since
 
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
@@ -210,16 +192,12 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
         }
     }
 
-    LabelledSwitch(
-        text = stringResource(R.string.weekly_backup),
+    SwitchRow(
+        title = stringResource(R.string.weekly_backup),
+        text = stringResource(R.string.weekly_backup_text, WeeklyBackup.KEEP),
         checked = state.folder != null,
         onCheckedChange = { if (it) folderLauncher.launch(null) else viewModel.disableWeeklyBackup() },
         testTag = "weekly_backup_switch"
-    )
-    Text(
-        text = stringResource(R.string.weekly_backup_text, WeeklyBackup.KEEP),
-        fontSize = 13.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     if (state.folder != null) {
         LabelledSwitch(

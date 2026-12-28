@@ -80,6 +80,7 @@ val GUIDE = listOf(
     GuideSection(R.string.guide_recognition, R.string.guide_recognition_text),
     GuideSection(R.string.guide_decibels, R.string.guide_decibels_text),
     GuideSection(R.string.guide_results, R.string.guide_results_text),
+    GuideSection(R.string.guide_recordings, R.string.guide_recordings_text),
     GuideSection(R.string.guide_tuning, R.string.guide_tuning_text),
     GuideSection(R.string.guide_headsets, R.string.guide_headsets_text),
     GuideSection(R.string.guide_advice, R.string.guide_advice_text),

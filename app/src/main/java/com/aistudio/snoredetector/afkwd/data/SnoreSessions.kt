@@ -1,7 +1,5 @@
 package com.aistudio.snoredetector.afkwd.data
 
-import android.content.Context
-import android.text.format.DateUtils
 import kotlin.math.abs
 
 /**
@@ -19,7 +17,7 @@ data class SnoreSession(val events: List<SnoreEvent>, val recorded: MonitoringSe
     private val measured = recorded?.takeUnless { it.isBackfilled }
 
     val startMillis: Long = listOfNotNull(events.minOfOrNull { it.timestamp }, measured?.startTime).min()
-    val endMillis: Long = listOfNotNull(events.maxOfOrNull { it.timestamp }, measured?.endTime).max()
+    val endMillis: Long = listOfNotNull(events.maxOfOrNull { it.endMillis }, measured?.endTime).max()
 
     /** Different for every session in a list. */
     val key: String = recorded?.let { "session_${it.id}" } ?: "events_from_${events.first().id}"
@@ -55,31 +53,87 @@ fun groupEventsIntoSessions(
     return groups.map { SnoreSession(it, recordedById[it.first().sessionId]) }
 }
 
-/** What History shows: all sessions, newest first, and how intense their episodes were, by the ID of the event. */
-class History(val sessions: List<SnoreSession> = emptyList(), val intensities: Map<Int, SnoreIntensity> = emptyMap()) {
+/**
+ * A night with everything that happened in it. Its sessions belong together in the same way as in the
+ * statistics, and the dashboard shows the same object, so that they all agree.
+ */
+class HistoryNight(
+    /** Oldest first. */
+    val sessions: List<SnoreSession>,
+    /** From the start of the night to its end, see [NightEntry]. */
+    val entries: List<NightEntry>
+) {
+    val key: String = sessions.first().key
+
+    /** Null for entries that belong to no session. */
+    val summary: NightSummary? = sessions.mapNotNull { it.recorded }.takeIf { it.isNotEmpty() }?.let { NightStats.summarizeNight(it) }
+
+    /** Version 1 only noted snoring, so nobody knows how long there was none. */
+    val isComplete: Boolean = sessions.any { it.recorded?.isBackfilled == false }
+    val snoringSeconds: Double = entries.snoringSeconds
+    val monitoredSeconds: Double = entries.monitoredSeconds
+
+    val events: List<SnoreEvent> get() = entries.mapNotNull { (it as? NightEntry.Snoring)?.event }
+
     companion object {
-        fun of(events: List<SnoreEvent>, recorded: List<MonitoringSession>): History =
-            allSessions(events, recorded).let { History(it, IntensityGrader.grade(it)) }
+        /** @param recordings of whole nights, for the time without snoring */
+        fun of(sessions: List<SnoreSession>, recordings: List<SessionRecording>): HistoryNight {
+            val entries = ArrayList<NightEntry>()
+            for (session in sessions) {
+                val own = NightEntry.of(session.recorded, session.events)
+                val end = entries.lastOrNull()?.endMillis
+                val start = own.firstOrNull()?.startMillis
+                // A break. Nothing is known about the time between two entries of version 1
+                if (end != null && start != null && start > end && session.recorded?.isBackfilled == false) entries += NightEntry.NotMonitored(end, start, null)
+                own.mapTo(entries) { if (it is NightEntry.Quiet) it.copy(sound = recordings.soundBetween(it.startMillis, it.endMillis)) else it }
+            }
+            return HistoryNight(sessions, entries)
+        }
+    }
+}
+
+/** What History shows: all nights, newest first, and by the ID of an episode how intense it was and what can be heard of it. */
+class History(
+    val nights: List<HistoryNight> = emptyList(),
+    val intensities: Map<Int, SnoreIntensity> = emptyMap(),
+    val sounds: Map<Int, EntrySound> = emptyMap()
+) {
+    /** Newest first. */
+    val sessions: List<SnoreSession> = nights.flatMap { it.sessions.asReversed() }
+
+    /** All episodes as they follow each other on the screen: the newest night first, and each night from its start on. */
+    val events: List<SnoreEvent> = nights.flatMap { it.events }
+
+    /** Whether the entries of [night] are shown. At first only those of the newest one are. [chosen] has the nights that somebody has opened or closed, by their keys. */
+    fun isOpen(night: HistoryNight, chosen: Map<String, Boolean>): Boolean = chosen[night.key] ?: (night.key == nights.first().key)
+
+    companion object {
+        /** @param recordings of whole nights */
+        fun of(events: List<SnoreEvent>, recorded: List<MonitoringSession>, recordings: List<SessionRecording> = emptyList()): History {
+            val sessions = allSessions(events, recorded)
+            val nights = NightStats.groupIntoNights(sessions, { it.recorded?.startTime ?: it.startMillis }, { it.recorded?.endTime ?: it.endMillis })
+                .map { HistoryNight.of(it, recordings) }.asReversed()
+            val sounds = HashMap<Int, EntrySound>()
+            for (event in events) event.soundIn(recordings)?.takeIf { it.file.length() > 0 }?.let { sounds[event.id] = it }
+            return History(nights, IntensityGrader.grade(sessions), sounds)
+        }
     }
 }
 
 /**
- * All sessions, newest first, including nights in which no snoring was found: that is a result too,
- * and the timeline shows why. Tests of a few seconds are left out.
+ * Whether anything was measured. All of that counts in the statistics, with snoring or without, and is
+ * in History. Only who stops at once leaves nothing behind. A night in which the microphone gave no
+ * sound counts nowhere, but nobody should have to wonder where it is.
+ */
+val MonitoringSession.hasResult: Boolean get() = snoreEventCount > 0 || monitoredMinutes > 0 || endTime - startTime >= 60_000
+
+/**
+ * All sessions, newest first, including those in which no snoring was found: that is a result too, and
+ * the timeline shows why.
  */
 fun allSessions(events: List<SnoreEvent>, recorded: List<MonitoringSession>): List<SnoreSession> {
     val withSnoring = groupEventsIntoSessions(events, recorded)
     val known = withSnoring.mapNotNull { it.recorded?.id }.toSet()
-    val without = recorded.filter { it.id !in known && it.usesHearingScale && it.monitoredMinutes >= 1 }.map { SnoreSession(emptyList(), it) }
+    val without = recorded.filter { it.id !in known && it.hasResult }.map { SnoreSession(emptyList(), it) }
     return if (without.isEmpty()) withSnoring else (withSnoring + without).sortedByDescending { it.startMillis }
 }
-
-/**
- * Time span of a session as people of the language write it, with 12 or 24 hours as set in Android,
- * for example "Thu, Nov 5, 11:12 PM – Fri, Nov 6, 6:41 AM". The year only appears if it is another one.
- */
-fun formatSessionRange(context: Context, session: SnoreSession): String = DateUtils.formatDateRange(
-    context, session.startMillis, session.endMillis,
-    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_TIME or
-        DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_ABBREV_MONTH
-)

@@ -6,8 +6,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
+import com.aistudio.snoredetector.afkwd.data.withSummary
 import java.io.File
 import java.util.GregorianCalendar
 import java.util.TimeZone
@@ -256,10 +262,9 @@ class DatabaseMigrationTest {
         }
     }
 
-    /** The 2.0.0 betas 5 to 7 left the database like this. */
-    @Test
-    fun migrate4To5_keepsEverythingAndAddsEmptyValues(): Unit = runBlocking {
-        val schema = JSONObject(File("schemas/com.aistudio.snoredetector.afkwd.data.AppDatabase/4.json").readText()).getJSONObject("database")
+    /** Creates the tables of [version] as Room exported them. */
+    private fun createDatabase(version: Int, fill: (SQLiteDatabase) -> Unit) {
+        val schema = JSONObject(File("schemas/com.aistudio.snoredetector.afkwd.data.AppDatabase/$version.json").readText()).getJSONObject("database")
         val file = context.getDatabasePath(dbName).apply { parentFile!!.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             val entities = schema.getJSONArray("entities")
@@ -271,15 +276,81 @@ class DatabaseMigrationTest {
                     db.execSQL(indices.getJSONObject(k).getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
                 }
             }
+            fill(db)
+            db.version = version
+        }
+    }
+
+    /** From beta 13 on, the times of every session add up. Those of earlier betas are worked out again. */
+    @Test
+    fun migrate7To8_worksOutWhenOlderSessionsCouldNotListen(): Unit = runBlocking {
+        val hour = 3_600_000L
+        createDatabase(7) { db ->
+            fun session(id: Int, start: Long, end: Long, monitored: Double, snoring: Double, isBackfilled: Int = 0) = db.execSQL(
+                "INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled) " +
+                    "VALUES ($id, $start, $end, $monitored, 1, $snoring, 9.5, $isBackfilled)"
+            )
+            fun event(session: Int, start: Long, seconds: Double, snoring: Double?) = db.execSQL(
+                "INSERT INTO snore_events (timestamp, durationSeconds, maxDb, maxRms, meanZcr, meanBandEnergy, meanLowFreqRatio, sessionId, snoringSeconds) " +
+                    "VALUES ($start, $seconds, 50, 0, 0, 0, 0, $session, $snoring)"
+            )
+            // Eight hours, 30 minutes of them with a film. The pauses in the episode did not count
+            session(1, 0, 8 * hour, monitored = 449.6, snoring = 6.5)
+            event(1, hour, 600.0, 390.0)
+            val levels = List(480) { if (it in 60 until 90) Trace.gapValue(Gap.MEDIA) else 31f }
+            db.execSQL("INSERT INTO session_traces VALUES (1, ?)", arrayOf(TraceCodec.encode(Trace(0, emptyList(), levels))))
+            // An early beta without a trace: only the length of the gap is known
+            session(2, 24 * hour, 32 * hour, monitored = 420.0, snoring = 0.0)
+            // Up to 1.1.1, nobody knows when the app listened
+            session(3, 48 * hour, 49 * hour, monitored = 0.0, snoring = 0.1, isBackfilled = 1)
+            event(3, 48 * hour, 6.0, null)
+            // The process was ended before the row knew about its episodes
+            session(4, 72 * hour, 73 * hour, monitored = 60.0, snoring = 0.0)
+            db.execSQL("UPDATE monitoring_sessions SET snoreEventCount = 0, longestEpisodeSeconds = 0 WHERE id = 4")
+            event(4, 72 * hour + 60_000, 60.0, 45.0)
+            event(4, 72 * hour + 180_000, 30.0, 30.0)
+            db.execSQL("UPDATE snore_events SET maxDb = 44, peakDb = 58, aboveRoomDb = 12 WHERE durationSeconds = 30")
+        }
+
+        val db = openDatabase()
+        try {
+            val sessions = db.sessionDao().getAllSessionsOnce().associateBy { it.id }
+            val film = sessions.getValue(1)
+            assertEquals(listOf(SessionGap(hour, hour + hour / 2, Gap.MEDIA)), SessionGap.decode(film.gaps))
+            assertEquals("The episode counts, although the minutes of the trace overlap with it", 460.0, film.monitoredMinutes, 0.001)
+            assertEquals("From the first snore to the last one", 10.0, film.totalSnoreMinutes, 0.001)
+            assertEquals(20.0, film.mediaGapMinutes!!, 0.001)
+            val early = sessions.getValue(2)
+            assertEquals(420.0, early.monitoredMinutes, 0.001)
+            assertEquals(60.0, NightEntry.of(early, emptyList()).filterIsInstance<NightEntry.NotMonitored>().single().seconds / 60, 0.001)
+            val old = sessions.getValue(3)
+            assertEquals(0.0, old.monitoredMinutes, 0.0)
+            assertEquals(0.1, old.totalSnoreMinutes, 0.001)
+            val ended = sessions.getValue(4)
+            assertEquals(2, ended.snoreEventCount)
+            assertEquals(1.5, ended.totalSnoreMinutes, 0.001)
+            assertEquals(60.0, ended.longestEpisodeSeconds, 0.001)
+            assertEquals(47f, ended.avgPeakDb!!, 0.001f)
+            assertEquals(58f, ended.maxPeakDb!!, 0.001f)
+            assertEquals(12f, ended.aboveRoomDb!!, 0.001f)
+            for (session in sessions.values.filterNot { it.isBackfilled }) assertEquals("The same as from the app itself", session.withSummary(db.sessionDao().getEventsForSession(session.id)), session)
+        } finally {
+            db.close()
+        }
+    }
+
+    /** The 2.0.0 betas 5 to 7 left the database like this. */
+    @Test
+    fun migrate4To5_keepsEverythingAndAddsEmptyValues(): Unit = runBlocking {
+        createDatabase(4) { db ->
             db.execSQL(
                 "INSERT INTO snore_events (timestamp, durationSeconds, maxDb, maxRms, meanZcr, meanBandEnergy, meanLowFreqRatio, sessionId, likeness, snoreCount) " +
                     "VALUES (5, 9.5, 50, 0, 0, 0, 0, 3, 81, 4)"
             )
             db.execSQL(
                 "INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled) " +
-                    "VALUES (3, 1, 2, 480, 1, 0.2, 9.5, 0)"
+                    "VALUES (3, 1, 28800001, 480, 1, 0.2, 9.5, 0)"
             )
-            db.version = 4
         }
 
         val db = openDatabase()
@@ -290,7 +361,6 @@ class DatabaseMigrationTest {
             assertEquals("Older entries have no long pauses", 9.5, event.snoringTime, 0.0)
             val session = db.sessionDao().getAllSessionsOnce().single()
             assertEquals(480.0, session.monitoredMinutes, 0.0)
-            assertNull(session.mediaGapMinutes)
             assertNull(session.aboveRoomDb)
         } finally {
             db.close()

@@ -11,22 +11,26 @@
 - Weekly automatic backup to a folder you choose. The last 4 are kept (#18).
 - Tags for nights, such as "Alcohol" or "Side sleeping", with a comparison of the average score with and without each tag (#14).
 - Automation: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
-- New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds come in a row like breaths do. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Presets from "Sensitive" to "Strict" and one slider per criterion replace the old settings. The same values fit every microphone (#9).
+- New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds come in a row like breaths do. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Three presets and one slider per criterion replace the old settings: "Sensitive" also finds quiet snoring, "Balanced" fits most bedrooms and "Loud only" counts loud, regular snoring and hardly anything else. The same values fit every microphone (#9).
 - The dashboard shows how the last sound did on each criterion. When it meets all three, it counts as a snore at that moment and the counter goes up. For the repetition it says how many more like it are needed. While monitoring is off, the dashboard sums up the last night.
-- Timeline for every session in History: each sound is a dot with its value for each of the three criteria, over the whole night or zoomed in, also if it did not count as a snore. You can try other settings on a night that is already over and see at once what they would have found (#9).
+- Timeline for every night in History: each sound is a dot with its value for each of the three criteria, also if it did not count as a snore. You can try other settings on a night that is already over: every slider is right below its chart, so you see at once what it does and what would have been found (#9).
+- The timeline works for the longest nights too: from the whole night down to a minute with one tap, a double tap or two fingers. Dragging moves through the night, and a small overview below the charts leads anywhere.
+- A complete History: every night from start to stop, without a missing second. Between the snoring episodes it shows the time without snoring, and when and why the app could not listen. All durations add up, and they are the same as on the dashboard and in the statistics. The newest night is open, the others are one tap away, each with a small bar that shows the whole night at a glance. You can also show only the snoring, or only the time without it.
+- A night can have breaks. If you stop monitoring and go on later, it is still one night everywhere, and it says how long the break was.
 - While monitoring, the dashboard shows the sounds of the last two minutes on the same three criteria, so you can see which one is keeping a sound out.
-- Nights without snoring are listed in History too, and single sessions can be deleted.
+- If no snoring was detected, the dashboard says how to find out why. A tap on time without snoring in History shows what was heard instead. Other settings can be tried in the timeline and right on the dashboard, whatever was recorded. Nights without snoring count in the score and the averages.
+- Delete just what you select in History: single episodes, whole nights or parts of them. A long press starts the selection. The time of an episode that you delete counts as time without snoring.
 - "Test your setup" in Settings: a 40-second test of the microphone and detection settings. If a single criterion is in the way, it offers settings that fit.
 - Intensity grades in History: every snoring episode is light, moderate, strong or very strong, shown in color and text. The grade compares it with the background noise and with your other snoring of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
 - Play line: a line in the charts shows which moment of the night you hear. Drag it, or tap a sound, to listen from there. It is on the dashboard, in the timeline and in the list, where every recording can be paused and has a handle. A bar below the charts shows what was recorded.
-- Whole-night recording (off by default): saves the complete audio of a session, about 120 MB for 8 hours. You can then listen to the night from any moment, also to sounds that did not count (#9).
+- Choose what is recorded: whole episodes, only their loudest 5 to 60 seconds, whole nights or nothing. With whole nights (about 120 MB for 8 hours) you can listen from any moment, also to sounds that did not count, and save the part that the timeline shows as a file (#9).
 - Monitoring sessions are now saved, with start, end, monitored time and summary values. Nights recorded before this update are grouped by date but have no score, because their monitored time was never recorded (#14).
-- New Stats tab with a nightly snore score from 0 to 100 (lower is better). Each percent of the night spent snoring counts 2 points, faint snoring half and very loud snoring one and a half times. With a chart over a week, month, 3 months or a year, a 7-day average, markers for app updates and setting changes, and a comparison of the last 30 days with the 30 days before (#14).
+- New Stats tab with a nightly snore score from 0 to 100 (lower is better). It is the part of the night spent snoring in percent, with faint snoring counting half and very loud snoring one and a half times. With a chart over a week, month, 3 months or a year, a 7-day average, markers for app updates and setting changes, and a comparison with the period before (#14).
 - Nightly summaries can be exported as CSV and are included in the full ZIP export as `nightly_summaries.csv` (#14).
 - Schedule (#13): a reminder notification on selected days that starts monitoring with one tap, and an automatic stop at a set time or after a duration. Android doesn't allow apps to turn on the microphone from the background, so monitoring can't start without that tap.
 - When monitoring stops by itself, a silent notification tells how the night was. The dashboard shows it too, and you can listen to it right there.
 - Start with one tap: a tile for Android's quick settings and a shortcut on the app icon.
-- Recordings no longer fill the phone: they are compressed to an eighth of their size and kept for a week, a month, three months or always. If you already have older recordings, nothing is deleted until you choose.
+- Recordings no longer fill the phone: they are compressed to an eighth of their size and kept for a week, a month, three months or for good. If you already have older recordings, nothing is deleted until you choose.
 - The app tells when it could not listen during the night, because media was playing or the microphone gave no sound.
 - The app speaks German. On Android 13 and later you can choose its language in Android's settings. More languages only need a translated text file, see the README.
 - Themed icon for Android 13 and later.
@@ -35,7 +39,7 @@
 ### Changes
 
 - Decibels now follow human hearing, like those of a sound level meter (dB(A)). Deep rumble that nobody hears no longer counts, so a quiet bedroom reads about 30 dB instead of 50 to 60. Phones differ in how sensitive their microphones are, so the app corrects its readings with the faint hiss that every microphone has itself. The values can still be off by about 5 dB. Entries from older versions keep their old values.
-- Snores that follow each other without a pause of half a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. Its recording has all of it, from the first snore to the last, also when talking or something else interrupts them.
+- Snores that follow each other without a pause of half a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. An episode lasts from its first snore to its last one, and its recording has all of it, also when talking or something else interrupts them.
 - Music on wired or USB headphones no longer pauses detection, because the microphone can't hear it.
 - Snoring is noticed with the third snore in a row, about ten seconds after it began. The first ones then count too. With a lower repetition it takes less, and at 1 every single sound counts.
 - Your old detection settings are not carried over, because the filters they belong to no longer exist.
@@ -48,7 +52,7 @@
 - Every detection slider gets stricter to the right and says what each direction does and whether it is at its default. Further information opens with the info symbol.
 - All screens are simpler. Settings fits on one screen and shows what is set without opening anything. Entries in History show time, intensity and length, and open with a tap for the values and to share, save or delete. The Guide is shorter and describes the new detection.
 - The measured values of an episode open with a tap on its entry in History. The value called "Peak" was the average level, so there are now both.
-- History and exported CSV files are grouped by monitoring session.
+- Exported tables say to which monitoring session an episode belongs.
 - Smaller app: unused code and resources are removed from release builds.
 
 ### Fixes
@@ -59,6 +63,7 @@
 - Allowing one permission no longer makes the app forget another one (#22).
 - The Bluetooth microphone is released while media playback pauses detection.
 - The snore in progress when monitoring stops is now saved instead of being dropped.
+- Less sound can get lost while the phone is busy with something else: reading the microphone goes first, and Android holds back four seconds for it.
 - If the microphone was refused twice, Android no longer asks. The app now offers the way to its settings instead of a button that does nothing.
 - Sharing the table of a long history no longer ends the app.
 - An export says so if the file could not be written, and leaves nothing of an older, longer file behind.

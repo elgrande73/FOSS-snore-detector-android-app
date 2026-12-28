@@ -1,6 +1,5 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -30,7 +28,6 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
-import java.util.Date
 import kotlin.math.roundToInt
 
 /** Dark on light or light on dark, both with enough contrast to read the text on them. */
@@ -92,12 +89,8 @@ fun SnoreEventDetails(event: SnoreEvent, intensity: SnoreIntensity?, modifier: M
     val resources = currentResources()
     fun decibels(value: Float) = resources.getString(R.string.decibels, value.roundToInt())
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Only if there are pauses in it, otherwise the length says it all
-        if (event.durationSeconds - event.snoringTime >= 1) {
-            val time = DateFormat.getTimeFormat(LocalContext.current)
-            val end = event.timestamp + (event.durationSeconds * 1000).toLong()
-            LabelValueRow(stringResource(R.string.with_pauses), "${time.format(Date(event.timestamp))} – ${time.format(Date(end))}")
-        }
+        val time = rememberTimeFormat(0)
+        LabelValueRow(stringResource(R.string.time), "${time(event.timestamp)} – ${time(event.endMillis)}")
         event.snoreCount?.let { LabelValueRow(stringResource(R.string.snores), it.toString()) }
         LabelValueRow(stringResource(R.string.average_level), decibels(event.maxDb))
         LabelValueRow(stringResource(R.string.loudest_moment), decibels(event.loudestDb))

@@ -8,13 +8,15 @@ import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightStats
+import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
 import com.aistudio.snoredetector.afkwd.data.SessionTracker
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
-import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
+import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import java.util.TimeZone
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -27,7 +29,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.TimeZone
 
 /** Exercises sessions against a real Room database. */
 @RunWith(RobolectricTestRunner::class)
@@ -60,7 +61,7 @@ class SessionPersistenceTest {
 
     private fun progress(minutes: Double) = SessionProgress(
         endTime = start + (minutes * 60_000).toLong(),
-        monitoredMinutes = minutes,
+        gaps = emptyList(),
         backgroundDb = 40f,
         detectionSettings = "b"
     )
@@ -174,9 +175,8 @@ class SessionPersistenceTest {
     @Test
     fun trackerExcludesPausedAudioFromMonitoredTime() {
         val tracker = SessionTracker()
-        repeat(100) { tracker.onAudio(600.0, start, 40f, gap = null) }
-        repeat(100) { tracker.onAudio(600.0, start, 40f, gap = Gap.MICROPHONE) }
-        assertEquals(1.0, tracker.monitoredMinutes, 0.0001) // 100 frames of 600 ms
+        for (frame in 1..400) tracker.onAudio(600.0, start + frame * 600, 40f, gap = Gap.MICROPHONE.takeIf { frame > 200 })
+        assertEquals(listOf(SessionGap(start + 120_000, start + 240_000, Gap.MICROPHONE)), tracker.gaps(start, start + 240_000))
     }
 
     @Test

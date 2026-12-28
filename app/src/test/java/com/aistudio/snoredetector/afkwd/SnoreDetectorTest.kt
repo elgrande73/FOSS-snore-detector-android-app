@@ -1,5 +1,8 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
+import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
@@ -160,6 +163,24 @@ class SnoreDetectorTest {
             }
         }
         assertTrue("$checked sounds", checked > 1000)
+    }
+
+    /** What "Try other settings" promises, above all for a night in which nothing was found. */
+    @Test
+    fun tryingOtherSettingsFindsExactlyWhatTheyWouldHaveFound() {
+        val samples = TestSounds(180.0).snoring(5.0, 40.0).speech(45.0, 80.0).snore(85.0).snoring(100.0, 130.0, level = 40.0).snoring(135.0, 178.0, period = 7.0).samples()
+        val strict = DetectionConfig(24f, 90f, 6)
+        val night = detect(samples, strict)
+        assertTrue("Nothing was found", night.snores.isEmpty())
+        val stored = TraceCodec.decode(TraceCodec.encode(Trace(0, night.sounds.map { TracePoint.of(it, strict) }, listOf(30f))))!!
+        var found = 0
+        for (loudness in listOf(6f, 7f, 9f, 12f, 14f, 20f)) for (likeness in listOf(20f, 35f, 55f, 60f, 85f)) for (series in 1..6) {
+            val tried = DetectionConfig(loudness, likeness, series)
+            val snores = detect(samples, tried).snores.map { it.startMillis / 100 }
+            assertEquals("$tried", snores, stored.points.filter { it.meets(tried) }.map { it.timeMillis / 100 })
+            found += snores.size
+        }
+        assertTrue("$found snores", found > 1000)
     }
 
     @Test

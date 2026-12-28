@@ -38,12 +38,6 @@ class PlaybackAndShortcutsTest {
     }
 
     @Test
-    fun aMissingFileIsNotPlayable() {
-        assertFalse(PlaybackOrder.hasAudio(events[0]))
-        assertFalse(PlaybackOrder.hasAudio(events[1]))
-    }
-
-    @Test
     fun chordsSurviveBeingStored() {
         listOf(
             KeyChord.DEFAULT_MONITORING,

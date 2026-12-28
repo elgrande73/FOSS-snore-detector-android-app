@@ -20,9 +20,9 @@ data class MonitoringSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val startTime: Long,                       // Epoch millis
     val endTime: Long,                         // Epoch millis
-    val monitoredMinutes: Double,              // Audio analyzed, excluding media standby and dead input
+    val monitoredMinutes: Double,              // From start to end without the gaps, see NightEntry
     val snoreEventCount: Int = 0,
-    val totalSnoreMinutes: Double = 0.0,
+    val totalSnoreMinutes: Double = 0.0,       // Length of all episodes
     val longestEpisodeSeconds: Double = 0.0,
     val avgPeakDb: Float? = null,              // Mean of the events' dB levels, null without events
     val maxPeakDb: Float? = null,              // Highest event dB level, null without events
@@ -33,55 +33,40 @@ data class MonitoringSession(
     val tags: String? = null,                  // One per line, see NightTags
     val aboveRoomDb: Float? = null,            // How far the snores rose above the room on average, from 2.0 on
     val mediaGapMinutes: Double? = null,       // Not listening, because media was playing
-    val microphoneGapMinutes: Double? = null   // Not listening, because the microphone delivered nothing
+    val microphoneGapMinutes: Double? = null,  // Not listening, because the microphone delivered nothing
+    val gaps: String? = null                   // When exactly the app was not listening, see SessionGap
 )
 
 /** Values the service knows about a running session; event summaries come from the database. */
 data class SessionProgress(
     val endTime: Long,
-    val monitoredMinutes: Double,
+    val gaps: List<SessionGap>,
     val backgroundDb: Float?,
-    val detectionSettings: String,
-    val mediaGapMinutes: Double = 0.0,
-    val microphoneGapMinutes: Double = 0.0
+    val detectionSettings: String
 )
 
-/** The summary columns of a session, worked out from its events. */
-data class EventSummary(
-    val count: Int,
-    val totalSnoreMinutes: Double,
-    val longestEpisodeSeconds: Double,
-    val avgPeakDb: Float?,
-    val maxPeakDb: Float?,
-    val aboveRoomDb: Float?
-) {
-    companion object {
-        fun from(events: List<SnoreEvent>) = EventSummary(
-            count = events.size,
-            totalSnoreMinutes = events.sumOf { it.snoringTime } / 60.0,
-            longestEpisodeSeconds = events.maxOfOrNull { it.durationSeconds } ?: 0.0,
-            avgPeakDb = if (events.isEmpty()) null else events.map { it.maxDb }.average().toFloat(),
-            maxPeakDb = events.maxOfOrNull { it.loudestDb },
-            aboveRoomDb = averageAboveRoom(events)
-        )
-
-        /** Longer episodes count more. */
-        private fun averageAboveRoom(events: List<SnoreEvent>): Float? {
-            val measured = events.filter { it.aboveRoomDb != null }
-            val time = measured.sumOf { it.snoringTime }
-            return if (time <= 0) null else (measured.sumOf { it.aboveRoomDb!! * it.snoringTime } / time).toFloat()
-        }
-    }
+/** The columns that follow from the times of a session and from its [events]. */
+fun MonitoringSession.withSummary(events: List<SnoreEvent>): MonitoringSession {
+    val entries = NightEntry.of(this, events)
+    return copy(
+        monitoredMinutes = if (isBackfilled) 0.0 else entries.monitoredSeconds / 60,
+        snoreEventCount = events.size,
+        totalSnoreMinutes = if (isBackfilled) events.sumOf { it.durationSeconds } / 60 else entries.snoringSeconds / 60,
+        longestEpisodeSeconds = events.maxOfOrNull { it.durationSeconds } ?: 0.0,
+        avgPeakDb = if (events.isEmpty()) null else events.map { it.maxDb }.average().toFloat(),
+        maxPeakDb = events.maxOfOrNull { it.loudestDb },
+        aboveRoomDb = averageAboveRoom(events),
+        mediaGapMinutes = entries.gapSeconds(Gap.MEDIA) / 60,
+        microphoneGapMinutes = entries.gapSeconds(Gap.MICROPHONE) / 60
+    )
 }
 
-fun MonitoringSession.withSummary(summary: EventSummary) = copy(
-    snoreEventCount = summary.count,
-    totalSnoreMinutes = summary.totalSnoreMinutes,
-    longestEpisodeSeconds = summary.longestEpisodeSeconds,
-    avgPeakDb = summary.avgPeakDb,
-    maxPeakDb = summary.maxPeakDb,
-    aboveRoomDb = summary.aboveRoomDb
-)
+/** Longer episodes count more. */
+private fun averageAboveRoom(events: List<SnoreEvent>): Float? {
+    val measured = events.filter { it.aboveRoomDb != null }
+    val time = measured.sumOf { it.snoringTime }
+    return if (time <= 0) null else (measured.sumOf { it.aboveRoomDb!! * it.snoringTime } / time).toFloat()
+}
 
 /** Canonical text form of the detection settings; two sessions differ only if this differs. */
 fun DetectionConfig.toSnapshot(): String = listOf(

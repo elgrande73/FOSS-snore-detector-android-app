@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
 
                 BackHandler(enabled = selectedTab != AppTab.DASHBOARD) { selectedTab = AppTab.DASHBOARD }
                 FocusRing {
-                    AppNavigation(selected = selectedTab, onSelect = { selectedTab = it }) {
+                    AppNavigation(selected = selectedTab, onSelect = ::open) {
                         if (!hasMicPermission) {
                             PermissionExplanationScreen(
                                 onTriggerRequest = { permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
@@ -155,6 +155,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Choosing History again leads back from a timeline to the list. */
+    private fun open(tab: AppTab) {
+        if (tab == AppTab.HISTORY && selectedTab == tab) viewModel.closeTimeline()
+        selectedTab = tab
     }
 
     private var hasChosenFocus = false
@@ -207,7 +213,7 @@ class MainActivity : ComponentActivity() {
             ShortcutAction.TOGGLE_MONITORING -> toggleMonitoring()
             ShortcutAction.SHOW_HELP -> isShortcutListOpen = true
             ShortcutAction.TAB_1, ShortcutAction.TAB_2, ShortcutAction.TAB_3, ShortcutAction.TAB_4, ShortcutAction.TAB_5 ->
-                selectedTab = AppTab.entries[action.ordinal - ShortcutAction.TAB_1.ordinal]
+                open(AppTab.entries[action.ordinal - ShortcutAction.TAB_1.ordinal])
             ShortcutAction.PLAY_OR_PAUSE -> viewModel.playOrPause()
             ShortcutAction.NEXT -> viewModel.playNeighbour(1)
             ShortcutAction.PREVIOUS -> viewModel.playNeighbour(-1)

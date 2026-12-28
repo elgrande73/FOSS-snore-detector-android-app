@@ -3,18 +3,19 @@ package com.aistudio.snoredetector.afkwd
 import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.data.NightSound
+import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.data.sound
+import com.aistudio.snoredetector.afkwd.data.soundIn
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
 
 class NightSoundTest {
     @get:Rule
@@ -41,15 +42,13 @@ class NightSoundTest {
         val night = NightSound.of(parts, listOf(episode(1, 5_000, 9_000), episode(2, 15_000, 25_000), episode(3, 45_000, 55_000), episode(4, 60_000, 70_000, file = null)))!!
         assertEquals(listOf(5_000L, 15_000L, 20_000L, 50_000L), night.parts.map { it.startMillis })
         assertEquals("To the eye it is one recording", listOf(5_000L..9_000L, 15_000L..80_000L), night.ranges)
-        assertEquals("The jump buttons know all episodes", listOf(5_000L, 15_000L, 45_000L, 60_000L), generateSequence(4_000L) { night.neighbour(it, 1) }.drop(1).toList())
+        assertEquals("The jump buttons know all episodes, and begin a second before them", listOf(5_000L, 15_000L, 45_000L, 60_000L), generateSequence(4_000L) { night.neighbour(it, 1) }.drop(1).toList())
     }
 
     @Test
-    fun theLineStartsWithTheFirstSnoringAndStaysWhereItIsPut() {
+    fun aNightStartsWithTheFirstSnoringAndGoesOnWhereTheLineIs() {
         val night = NightSound.of(listOf(part(0, 100_000)), listOf(episode(1, 40_000, 50_000)))!!
-        assertEquals(40_000L, night.line(null))
-        assertEquals("In another night", 40_000L, night.line(500_000))
-        assertEquals(7_000L, night.line(7_000))
+        assertEquals(40_000L, night.start)
         assertEquals(7_000L, night.playFrom(7_000))
         assertEquals("From the beginning again after the end", 40_000L, night.playFrom(100_000))
     }
@@ -62,6 +61,38 @@ class NightSoundTest {
         assertEquals("There is nothing before the first one", 10_000L, night.neighbour(10_500, -1))
         assertEquals(80_000L, night.neighbour(50_000, 1))
         assertNull(night.neighbour(85_000, 1))
+    }
+
+    @Test
+    fun anEntryWithoutARecordingIsHeardFromTheWholeNight() {
+        val night = SessionRecording(0, listOf(part(0, 100_000), part(100_000, 200_000)))
+        fun entry(from: Long, to: Long) = SnoreEvent(7, from, (to - from) / 1000.0, 50f)
+        val inside = entry(20_000, 30_000).soundIn(listOf(night))!!
+        assertEquals(19_000L to 31_000L, inside.startMillis to inside.endMillis)
+        assertEquals(night.parts.take(1), inside.parts)
+        assertFalse(inside.isOwn)
+        assertEquals("Over the border between two files", night.parts, entry(95_000, 105_000).soundIn(listOf(night))!!.parts)
+        val last = entry(190_000, 210_000).soundIn(listOf(night))!!
+        assertEquals("As far as there is something", 200_000L, last.endMillis)
+        assertNull(entry(300_000, 310_000).soundIn(listOf(night)))
+        val own = episode(1, 20_000, 30_000).soundIn(listOf(night))!!
+        assertTrue("Its own one comes first", own.isOwn)
+        assertEquals(20_000L to 30_000L, own.startMillis to own.endMillis)
+    }
+
+    @Test
+    fun anyPartOfANightCanBeCutOut() {
+        // Every second has its own number
+        fun wav(name: String, from: Int, to: Int) = PcmFile(folder.root, name).also { file -> for (second in from until to) file.write(ShortArray(16_000) { second.toShort() }) }.file
+        val parts = listOf(SoundPart(wav("a", 0, 60), 0, 60_000), SoundPart(wav("b", 70, 100), 70_000, 100_000))
+        fun cut(from: Long, until: Long) = File(folder.root, "cut.wav").also { file -> file.outputStream().use { SoundFile.join(parts, it, from, until) } }.samples()
+        val inside = cut(12_500, 14_000)
+        assertEquals(24_000, inside.size)
+        assertEquals(listOf(12, 12, 13, 13), listOf(0, 7_999, 8_000, 23_999).map { inside[it].toInt() })
+        val across = cut(59_000, 71_000)
+        assertEquals("What is missing stays silent, so that every moment is at its place", 12 * 16_000, across.size)
+        assertEquals(listOf(59, 0, 0, 70), listOf(0, 16_000, 175_999, 176_000).map { across[it].toInt() })
+        assertEquals("All of it", 100 * 16_000, cut(-5_000, 200_000).size)
     }
 
     @Test
@@ -98,14 +129,37 @@ class NightSoundTest {
     }
 
     @Test
+    fun aPartOfACompressedNightIsCutBetweenBlocks() {
+        // Every block says which one it is
+        fun numbered(name: String, from: Int, count: Int) = File(folder.root, "$name.aac").apply {
+            outputStream().use { for (n in from until from + count) { val size = 60 + n * 7 % 90; it.write(Adts.header(size)); it.write(ByteArray(size) { i -> (if (i % 2 == 0) n / 128 else n % 128).toByte() }) } }
+        }
+        fun blocks(file: File): List<Int> {
+            val bytes = file.readBytes()
+            val found = ArrayList<Int>()
+            var at = 0
+            while (at < bytes.size) {
+                val length = (bytes[at + 3].toInt() and 3 shl 11) or (bytes[at + 4].toInt() and 0xFF shl 3) or (bytes[at + 5].toInt() and 0xFF shr 5)
+                found += bytes[at + 7] * 128 + bytes[at + 8]
+                at += length
+            }
+            assertEquals("Nothing is cut off", bytes.size, at)
+            return found
+        }
+        // 1000 blocks are 64 seconds
+        val parts = listOf(SoundPart(numbered("f", 0, 1000), 0, 64_000), SoundPart(numbered("g", 1000, 1000), 64_000, 128_000))
+        fun cut(from: Long, until: Long) = blocks(File(folder.root, "part.aac").also { file -> file.outputStream().use { SoundFile.join(parts, it, from, until) } })
+        assertEquals((0 until 2000).toList(), cut(0, 128_000))
+        assertEquals("From second 32 on", (500 until 516).toList(), cut(32_000, 33_000))
+        assertEquals("Over the border between two files", (984 until 1016).toList(), cut(63_000, 65_000))
+        assertEquals("Up to the end", (1984 until 2000).toList(), cut(127_000, 500_000))
+    }
+
+    @Test
     fun aFileThatWasCutOffCanStillBeUsed() {
         val file = aac("c", 100, 3)
         java.io.RandomAccessFile(file, "rw").use { it.setLength(it.length() - 20) }
         assertEquals(99 * 64L, SoundFile.millis(file))
         assertEquals(0L, SoundFile.millis(File(folder.root, "empty.aac").apply { createNewFile() }))
     }
-
-    @Test(expected = IOException::class)
-    fun differentFormatsAreNotMixed() =
-        SoundFile.join(listOf(SoundPart(aac("d", 1, 1), 0, 64), SoundPart(PcmFile(folder.root, "e").file, 64, 128)), ByteArrayOutputStream())
 }

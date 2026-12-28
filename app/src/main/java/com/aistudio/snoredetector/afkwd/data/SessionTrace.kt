@@ -8,9 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
-import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.Sound
-import com.aistudio.snoredetector.afkwd.dsp.groupIntoEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.rejection
 import java.nio.ByteBuffer
 
@@ -76,21 +74,17 @@ class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: Lis
         return gaps
     }
 
-    /** The episodes of snores that [isSnore] accepts, in the same way as [SnoreMonitor] forms them. */
-    fun episodes(isSnore: (TracePoint) -> Boolean): List<List<TracePoint>> =
-        points.filter(isSnore).groupIntoEpisodes({ it.timeMillis }, { it.endMillis })
-
     companion object {
         const val ROOM_STEP_MILLIS = 60_000L
 
-        /** Far below any level of a room. Without a known reason it is the microphone. */
-        fun gapValue(gap: Gap?): Float = if (gap == Gap.MEDIA) 1f else 0f
-
-        fun gapOf(value: Float): Gap? = when (value) {
-            1f -> Gap.MEDIA
-            0f -> Gap.MICROPHONE
-            else -> null
+        /** Far below any level of a room. */
+        fun gapValue(gap: Gap): Float = when (gap) {
+            Gap.MICROPHONE -> 0f
+            Gap.MEDIA -> 1f
+            Gap.INTERRUPTED -> 2f
         }
+
+        fun gapOf(value: Float): Gap? = Gap.entries.firstOrNull { gapValue(it) == value }
     }
 }
 

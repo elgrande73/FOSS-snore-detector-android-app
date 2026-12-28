@@ -13,8 +13,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,8 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -94,7 +90,7 @@ fun ThresholdCard(
 
             if (showsDetails) {
                 Text(
-                    text = stringResource(R.string.details_with_default, details, valueText(default)),
+                    text = stringResource(R.string.details_with_default, details, valueText(default).afterColon()),
                     fontSize = 13.sp,
                     color = colors.onSurface,
                     modifier = Modifier
@@ -121,23 +117,15 @@ fun ThresholdCard(
                 )
                 Text(strictness, fontSize = 12.sp, color = colors.onSurfaceVariant)
             }
-            Slider(
+            SettingSlider(
                 value = shown.coerceIn(valueRange),
                 onValueChange = { shown = it },
                 onValueChangeFinished = { if (shown != value) onValueChange(shown) },
                 valueRange = valueRange,
                 steps = steps,
-                modifier = Modifier
-                    .testTag("${testTag}_slider")
-                    .semantics {
-                        contentDescription = sliderDescription
-                        stateDescription = sliderState
-                    },
-                colors = SliderDefaults.colors(
-                    thumbColor = colors.primary,
-                    activeTrackColor = colors.primary,
-                    inactiveTrackColor = colors.outline.copy(alpha = 0.3f)
-                )
+                description = sliderDescription,
+                state = sliderState,
+                modifier = Modifier.testTag("${testTag}_slider")
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.finds_more), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))

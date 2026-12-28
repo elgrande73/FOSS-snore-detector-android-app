@@ -12,6 +12,8 @@ import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundPiece
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -25,8 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
-import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -112,9 +112,43 @@ class EpisodeWriterTest {
     }
 
     @Test
+    fun aStrongerPartTakesThePlaceOfTheOneBefore() {
+        var first: SnoreEvent? = null
+        val event = save(update(1, 5, isNew = true), stronger(1, 40), stronger(1, null), stronger(1, 90, isFinished = true)) { first = db.snoreDao().getAllEvents().first().single() }.single()
+        assertEquals("There is something to hear from the beginning", 5_000L, first!!.recordingStart)
+        assertEquals(listOf(90), heard(event))
+        assertEquals(listOf(1.0, 90_000L), listOf(event.recordingSeconds, event.recordingStart))
+        assertEquals("The others are gone", listOf(File(event.audioFilePath!!).name), folder.list()!!.toList())
+    }
+
+    @Test
+    fun ifAStrongerPartCannotBeSavedTheOneBeforeStays() {
+        failingWrite = 2
+        val event = save(update(1, 5, isNew = true), stronger(1, 40), stronger(1, 90, isFinished = true)).single()
+        assertEquals(listOf(5), heard(event))
+        assertEquals("Nothing incomplete is left", 1, folder.list()!!.size)
+        assertEquals(1, problems().size)
+    }
+
+    @Test
+    fun aDeletedEntryLosesItsStrongestPartToo() {
+        val events = save(update(1, 5, isNew = true), stronger(1, 40), stronger(1, 90, isFinished = true)) {
+            db.snoreDao().deleteEvents(listOf(db.snoreDao().getAllEvents().first().single().id))
+        }
+        assertEquals(emptyList<SnoreEvent>(), events)
+        assertEquals(0, folder.list()!!.size)
+    }
+
+    /** With only the strongest part recorded. @param second null if there was nothing stronger */
+    private fun stronger(number: Int, second: Int?, isFinished: Boolean = false) = EpisodeUpdate(
+        number, SnoreEpisode(snores, 0f), false, isFinished, emptyList(),
+        second?.let { SoundPiece(it * 1000L, ShortArray(16_000) { _ -> it.toShort() }, (it + 1) * 16_000L) }, replacesAudio = true
+    )
+
+    @Test
     fun aDeletedEntryStaysDeletedWithItsRecording() {
         val events = save(update(1, 5, isNew = true), update(1, 6), update(1, 7), update(1, 8, isFinished = true)) {
-            db.snoreDao().deleteEventById(db.snoreDao().getAllEvents().first().single().id)
+            db.snoreDao().deleteEvents(listOf(db.snoreDao().getAllEvents().first().single().id))
         }
         assertEquals(emptyList<SnoreEvent>(), events)
         assertEquals("No file is left behind", 0, folder.list()!!.size)

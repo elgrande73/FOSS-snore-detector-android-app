@@ -68,7 +68,7 @@ class SnoreSessionsTest {
 
         assertEquals(listOf(listOf(4, 3), listOf(2, 1)), sessions.map { s -> s.events.map { it.id } })
         assertEquals(nextNight, sessions[0].startMillis)
-        assertEquals(nextNight + 2 * hour, sessions[0].endMillis)
+        assertEquals("With the last episode", nextNight + 2 * hour + 2_000, sessions[0].endMillis)
         assertEquals(night, sessions[1].startMillis)
     }
 

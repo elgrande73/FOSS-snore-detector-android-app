@@ -9,19 +9,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** How long recordings of snoring are kept. Entries and their values always stay. */
+/** @param used by all recordings, of which [episodes] are those of single episodes */
+data class RecordingSpace(val used: Long = 0, val episodes: Long = 0, val free: Long = 0)
+
+/** How long recordings are kept. Entries and their values always stay. */
 enum class KeepRecordings(val days: Int?) {
     WEEK(7), MONTH(30), QUARTER(90), ALWAYS(null)
 }
 
 /**
- * Keeps the recordings of snoring episodes from filling the phone: they stay for the time that the user
- * has chosen. An hour takes 15 MB. Two real nights with a lot of snoring took 43 and 90 MB, so a month
- * of such nights is one to three gigabytes.
+ * Keeps recordings from filling the phone: those of episodes and of whole nights stay for the time that
+ * the user has chosen. An hour takes 15 MB. The episodes of two real nights with a lot of snoring took
+ * 43 and 90 MB per 8 hours, and a whole night takes 120 MB.
  */
-class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
+class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val sessionDao: SessionDao) {
     private val prefs: SharedPreferences = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val folder = File(context.filesDir, "snore_clips")
+    private val nights = SessionRecordingStore.directory(context)
 
     /**
      * Null until [chooseDefault] has run. New users start with a month. Somebody who already has
@@ -38,21 +42,31 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
 
     /** How many recordings [keep] would delete right now. */
     suspend fun countOlder(keep: KeepRecordings, now: Long = System.currentTimeMillis()): Int =
-        limit(keep, now)?.let { snoreDao.getRecordedBefore(it).size } ?: 0
+        limit(keep, now)?.let { snoreDao.getRecordedBefore(it).size + nightsBefore(it).size } ?: 0
 
     /** Deletes what is older than the user wants to keep. */
     suspend fun deleteOld(now: Long = System.currentTimeMillis()) {
-        limit(keep ?: return, now)?.let { delete(snoreDao.getRecordedBefore(it)) }
+        val limit = limit(keep ?: return, now) ?: return
+        delete(snoreDao.getRecordedBefore(limit))
+        nightsBefore(limit).forEach { SessionRecordingStore.delete(nights, it) }
     }
 
+    private suspend fun nightsBefore(limit: Long): List<SessionRecording> =
+        withContext(Dispatchers.IO) { SessionRecordingStore.list(nights).filter { it.endTimeMillis < limit } }
+
     /**
-     * Deletes recordings that no entry refers to, for example those of the near misses of early betas
-     * or of an interrupted restore. Compares names, because the folder of an app can move. Leaves out
-     * new files, which may just be waiting for their entry.
+     * Deletes recordings that nothing in the history refers to, for example those of the near misses of
+     * early betas or of an interrupted restore. Compares names, because the folder of an app can move.
+     * Leaves out new files, which may just be waiting for their entry.
      */
     suspend fun deleteOrphans(now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
         val known = snoreDao.getRecordingPaths().mapTo(HashSet()) { File(it).name }
         folder.walkBottomUp().filter { it.isFile && it.name !in known && now - it.lastModified() > MILLIS_PER_DAY }.forEach { it.delete() }
+        val sessions = sessionDao.getAllSessionsOnce()
+        SessionRecordingStore.list(nights)
+            .filter { recording -> now - recording.endTimeMillis > MILLIS_PER_DAY && sessions.none { SessionRecordingStore.isOf(it, recording) } }
+            .forEach { SessionRecordingStore.delete(nights, it) }
+        SessionRecordingStore.deleteEmpty(nights, before = now - MILLIS_PER_DAY)
     }
 
     /** Everything that is due. A full or broken disk must not stop the app because of it. */
@@ -66,7 +80,10 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
         Log.e("ClipStorage", "Could not clean up the recordings", e)
     }
 
-    fun usedBytes(): Long = folder.listFiles()?.sumOf { it.length() } ?: 0L
+    /** By the recordings of episodes, which a backup can include. */
+    fun episodeBytes(): Long = folder.walkBottomUp().sumOf { if (it.isFile) it.length() else 0L }
+
+    fun usedBytes(): Long = episodeBytes() + SessionRecordingStore.list(nights).sumOf { it.sizeBytes }
 
     private fun limit(keep: KeepRecordings, now: Long): Long? = keep.days?.let { now - it * MILLIS_PER_DAY }
 

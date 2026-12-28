@@ -6,6 +6,8 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
+import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import kotlinx.coroutines.CoroutineScope
@@ -155,7 +157,7 @@ class BluetoothMediaStandbyTest {
     fun aFullSessionRecordingContinuesInOneFileAcrossAMediaPause() {
         val directory = SessionRecordingStore.directory(context)
         val shadow = shadowOf(audioManager)
-        startSession(recordFullSession = true)
+        startSession(recording = RecordingMode.NIGHTS)
         waitUntil("the recording to start") { SessionRecordingStore.list(directory).isNotEmpty() }
 
         waitUntil("the route to come up") { isRouteHeld() }
@@ -180,7 +182,7 @@ class BluetoothMediaStandbyTest {
 
     private fun isRouteHeld() = audioManager.communicationDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
 
-    private fun startSession(ignoreDuringMediaPlayback: Boolean = true, recordFullSession: Boolean = false) {
+    private fun startSession(ignoreDuringMediaPlayback: Boolean = true, recording: RecordingMode = RecordingMode.EPISODES) {
         val shadow = shadowOf(audioManager)
         shadow.setInputDevices(listOf(bluetoothMic))
         shadow.setAvailableCommunicationDevices(listOf(bluetoothMic))
@@ -188,7 +190,7 @@ class BluetoothMediaStandbyTest {
             .putExtra("audioInputId", bluetoothMic.id)
             .putExtra("audioInputName", "Sleep mask")
             .putExtra("ignoreDuringMediaPlayback", ignoreDuringMediaPlayback)
-            .putExtra("recordFullSession", recordFullSession)
+            .putExtra(RecordingSettings.MODE, recording.name)
         service = Robolectric.buildService(SnoreDetectionService::class.java, intent)
             .create()
             .startCommand(0, 1)

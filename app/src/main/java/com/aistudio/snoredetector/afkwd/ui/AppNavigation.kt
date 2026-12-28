@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,7 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
 
@@ -70,7 +71,7 @@ fun AppNavigation(selected: AppTab, onSelect: (AppTab) -> Unit, content: @Compos
                 containerColor = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.testTag("app_navigation_rail")
             ) {
-                val labelStyle = fittingLabelStyle(RAIL_LABEL_WIDTH)
+                val labelStyle = fittingLabelStyle { widths -> RAIL_LABEL_WIDTH.toPx() / widths.max() }
                 androidx.compose.foundation.layout.Column(
                     // Five items are taller than a phone on its side
                     modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())
@@ -104,8 +105,12 @@ fun AppNavigation(selected: AppTab, onSelect: (AppTab) -> Unit, content: @Compos
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 BoxWithConstraints {
-                    val gaps = NAVIGATION_BAR_GAP * (AppTab.entries.size - 1)
-                    val labelStyle = fittingLabelStyle((maxWidth - gaps) / AppTab.entries.size - NAVIGATION_ITEM_PADDING)
+                    val item = (maxWidth - NAVIGATION_BAR_GAP * (AppTab.entries.size - 1)) / AppTab.entries.size
+                    // A long label may use the room that the ones beside it leave
+                    val labelStyle = fittingLabelStyle { widths ->
+                        val distance = (item + NAVIGATION_BAR_GAP - LABEL_GAP).toPx()
+                        minOf(item.toPx() / maxOf(widths.first(), widths.last()), widths.zipWithNext { one, next -> distance / ((one + next) / 2f) }.min())
+                    }
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 8.dp,
@@ -115,7 +120,9 @@ fun AppNavigation(selected: AppTab, onSelect: (AppTab) -> Unit, content: @Compos
                             NavigationBarItem(
                                 selected = selected == tab,
                                 onClick = { onSelect(tab) },
-                                label = { Text(stringResource(tab.label), style = labelStyle, maxLines = 1, softWrap = false) },
+                                label = {
+                                    Text(stringResource(tab.label), style = labelStyle, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
+                                },
                                 icon = { Icon(imageVector = tab.icon, contentDescription = null) },
                                 modifier = Modifier.testTag(tab.testTag)
                             )
@@ -134,26 +141,25 @@ fun AppNavigation(selected: AppTab, onSelect: (AppTab) -> Unit, content: @Compos
     }
 }
 
-// What Material leaves free between the items, and beside the label inside each of them
+// What Material leaves free between the items, and the least that has to stay free between two labels
 private val NAVIGATION_BAR_GAP = 8.dp
-private val NAVIGATION_ITEM_PADDING = 8.dp
+private val LABEL_GAP = 6.dp
 private val RAIL_LABEL_WIDTH = 76.dp
 
 /**
- * The navigation label style in the user's font size, or the largest size at which the longest
- * label still fits [width]. The bar can't grow sideways, and a cut-off label helps nobody.
+ * The navigation label style in the user's font size, or smaller where the labels would not fit. The
+ * bar can't grow sideways, and a cut-off label helps nobody.
+ * @param room how many times larger the labels could be with these widths in pixels
  */
 @Composable
-private fun fittingLabelStyle(width: Dp): TextStyle {
+private fun fittingLabelStyle(room: Density.(widths: List<Int>) -> Float): TextStyle {
     val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val labels = AppTab.entries.map { stringResource(it.label) }
-    return remember(style, width, density, labels) {
-        val available = with(density) { width.toPx() }
-        val longest = labels.maxOf { measurer.measure(it, style, softWrap = false).size.width }
-        if (longest <= available) return@remember style
-        val factor = 0.95f * available / longest
+    val factor = density.room(labels.map { measurer.measure(it, style, softWrap = false).size.width })
+    return remember(style, density, factor) {
+        if (factor >= 1f) return@remember style
         with(density) {
             // In pixels, because Android does not scale all sp sizes by the same amount
             style.copy(

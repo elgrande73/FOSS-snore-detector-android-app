@@ -36,7 +36,7 @@ class ClipStorageTest {
         folder.deleteRecursively()
         folder.mkdirs()
         app.getSharedPreferences("snore_detector_preferences", 0).edit().clear().commit()
-        storage = ClipStorage(app, dao)
+        storage = ClipStorage(app, dao, AppDatabase.getDatabase(app).sessionDao())
     }
 
     @After

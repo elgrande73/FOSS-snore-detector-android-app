@@ -26,8 +26,16 @@ class SnoreRepository(
 
     /** Pass the event's [sessionId] so the session's summary and score stop counting it. */
     suspend fun deleteEventById(id: Int, sessionId: Long? = null) {
-        snoreDao.deleteEventById(id)
+        snoreDao.deleteEvents(listOf(id))
         if (sessionId != null) sessionDao?.refreshSession(sessionId, null)
+    }
+
+    /** Deletes [events] with their recordings. Their sessions stay, with new values. */
+    suspend fun deleteEvents(events: List<SnoreEvent>) {
+        for (event in events) event.audioFilePath?.let { File(it).delete() }
+        // SQLite limits the number of values in one statement
+        for (part in events.chunked(500)) snoreDao.deleteEvents(part.map { it.id })
+        for (id in events.mapNotNull { it.sessionId }.distinct()) sessionDao?.refreshSession(id, null)
     }
 
     /** Clears events and sessions; [activeSessionId] survives so the running night still saves. */
@@ -40,10 +48,7 @@ class SnoreRepository(
 
     /** Deletes a session with everything that belongs to it. */
     suspend fun deleteSession(id: Long) {
-        for (event in sessionDao?.getEventsForSession(id).orEmpty()) {
-            event.audioFilePath?.let { File(it).delete() }
-            snoreDao.deleteEventById(event.id)
-        }
+        deleteEvents(sessionDao?.getEventsForSession(id).orEmpty())
         sessionDao?.deleteSessionById(id)
         traceDao?.deleteOrphans()
     }
@@ -63,6 +68,10 @@ class SnoreRepository(
     /** Stores the running totals; also used for the final update when the session ends. */
     suspend fun updateSession(id: Long, progress: SessionProgress) {
         sessionDao?.refreshSession(id, progress)
+    }
+
+    suspend fun extendSession(id: Long, endTime: Long) {
+        sessionDao?.extendSession(id, endTime)
     }
 
     suspend fun getAllSessions(): List<MonitoringSession> = sessionDao?.getAllSessionsOnce() ?: emptyList()

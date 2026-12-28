@@ -28,13 +28,13 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Zero external network calls or tracking analytics. Your audio and sleep data never leave your device.
 
 * **Simple Settings**
-  Choose "Sensitive", "Balanced" or "Strict", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
+  Choose "Sensitive", "Balanced" or "Loud only", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
-* **Local Event Logging**
-  Records snoring episodes with their time, length, number of snores and loudness. The dB follow human hearing and are corrected for how sensitive the microphone is.
+* **A Complete History**
+  Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app could not listen. The durations add up and match the dashboard and the statistics. Show everything, only the snoring or only the time without it. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
 * **Timeline of the Night**
-  Every session in History has a chart of all its sounds with their values for the three criteria, also of those that did not count. Try other settings on it and see at once what they would have found.
+  Every night in History has a chart of all its sounds with their values for the three criteria, also of those that did not count. Look at the whole night or at a single minute, and move through it with a finger or the small overview. Try other settings on it, with every slider right below the chart that it changes. That works without any recording, and on the dashboard too.
 
 * **Intensity Grades**
   Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
@@ -42,8 +42,8 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Setup Test**
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.
 
-* **Recordings of Snoring**
-  Saves every episode from its first to its last snore, whatever interrupts them, to listen to in the app (about 15 MB per hour of snoring). You choose how long recordings are kept.
+* **Recordings the Way You Want Them**
+  Whole episodes from the first to the last snore, whatever interrupts them (about 15 MB per hour), only the loudest 5 to 60 seconds of each, whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment and save any part as `.aac`.
 
 * **Play Line**
   A line in the charts shows which moment of the night you hear. Drag it, or tap a sound, to listen from there: on the dashboard, in the timeline and in the list.
@@ -61,10 +61,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Layouts adapt to fonts up to 200%, small and large phones, foldables, tablets and landscape.
 
 * **Nightly Score & Trends**
-  A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
-
-* **Full-Session Recording (Optional)**
-  Off by default. Save the complete audio of a session (about 120 MB for 8 hours), to listen to the night from any moment and tune the detector. Only the last 7 recordings are kept on the device; save the ones you need for longer as `.aac`.
+  A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months, and a comparison with the period before. If you stop monitoring and go on later, it is still one night. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Data Export & Sovereignty**
   Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.

@@ -3,13 +3,16 @@ package com.aistudio.snoredetector.afkwd
 import android.content.Context
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreScore
-import com.aistudio.snoredetector.afkwd.data.SnoreSession
-import com.aistudio.snoredetector.afkwd.data.formatSessionRange
+import com.aistudio.snoredetector.afkwd.data.withSummary
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.ui.format
+import com.aistudio.snoredetector.afkwd.ui.historyTitle
+import com.aistudio.snoredetector.afkwd.ui.nightLines
 import com.aistudio.snoredetector.afkwd.ui.scoreExplanation
 import com.aistudio.snoredetector.afkwd.ui.titleWithLimit
 import java.io.File
@@ -69,20 +72,21 @@ class LanguageTest {
     }
 
     // 2020-11-05 23:00 UTC, a Thursday. A night of this year would be shown without the year
-    private val night = 1_604_617_200_000L
-    private fun session(hours: Int) = SnoreSession(
-        emptyList(), MonitoringSession(id = 1, startTime = night, endTime = night + hours * 3_600_000L, monitoredMinutes = hours * 60.0)
-    )
+    private val start = 1_604_617_200_000L
+    private val night = SnoreEvent(1, start + 3_600_000L, 600.0, 50f, sessionId = 1).let { event ->
+        History.of(listOf(event), listOf(MonitoringSession(1, start, start + 7 * 3_600_000L, 0.0, aboveRoomDb = 20f).withSummary(listOf(event)))).nights.single()
+    }
+    private fun describe() = (listOf(historyTitle(context, night)) + nightLines(context, context.resources, night, emptyMap())).joinToString("\n").withPlainSpaces()
 
     /** Android puts narrow or thin spaces around some parts, depending on its version. */
     private fun String.withPlainSpaces() = replace(Regex("[\\u2009\\u202f\\u00a0]"), " ")
 
     @Test
     fun anAmericanPhoneShowsAmericanTimesAndNumbers() {
-        assertEquals("Thu, Nov 5, 2020, 11:00 PM – Fri, Nov 6, 2020, 6:00 AM", formatSessionRange(context, session(7)).withPlainSpaces())
+        assertEquals("Thu, Nov 5, 2020\n11:00 PM – 6:00 AM, 7 h monitored\n10 min of snoring, 6 h 50 min without\n1 episode, snore score 2", describe())
         assertEquals("55%", Criterion.LIKENESS.format(context.resources, 55f))
         val text = scoreExplanation(context.resources, SnoreScore.calculate(480.0, 48.0, 20.0)!!)
-        assertTrue(text, "10.0%, so 20.0 points" in text && "20 dB above the room, so 1.3 times" in text)
+        assertTrue(text, "Here: 10.0%." in text && "20 dB above the room, so 1.3 times" in text)
         assertTrue("times" !in scoreExplanation(context.resources, SnoreScore.calculate(480.0, 48.0, null)!!))
     }
 
@@ -90,10 +94,10 @@ class LanguageTest {
     @Config(sdk = [34], qualifiers = "de-rDE")
     fun aGermanPhoneShowsGermanTimesAndNumbers() {
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
-        assertEquals("Do., 5. Nov. 2020, 23:00 – Fr., 6. Nov. 2020, 06:00", formatSessionRange(context, session(7)).withPlainSpaces())
+        assertEquals("Do., 5. Nov. 2020\n23:00 – 06:00, 7 h gemessen\n10 min Schnarchen, 6 h 50 min ohne\n1 Schnarchphase, Schnarch-Score 2", describe())
         assertEquals("55\u00a0%", Criterion.LIKENESS.format(context.resources, 55f))
-        assertEquals("Lautstärke: mindestens 7 dB lauter als der Raum", Criterion.LOUDNESS.titleWithLimit(context.resources, 7f))
-        assertTrue("10,0\u00a0%, also 20,0 Punkte" in scoreExplanation(context.resources, SnoreScore.calculate(480.0, 48.0, 20.0)!!))
+        assertEquals("Lautstärke: ab 7 dB über der Umgebung", Criterion.LOUDNESS.titleWithLimit(context.resources, 7f))
+        assertTrue("Hier: 10,0\u00a0%." in scoreExplanation(context.resources, SnoreScore.calculate(480.0, 48.0, 20.0)!!))
     }
 
     @Test

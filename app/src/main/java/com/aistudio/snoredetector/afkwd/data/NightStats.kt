@@ -28,7 +28,13 @@ data class NightSummary(
     val sessionIds: List<Long> = emptyList(),
     val tags: Set<String> = emptySet(),
     val mediaGapMinutes: Double = 0.0,
-    val microphoneGapMinutes: Double = 0.0
+    val microphoneGapMinutes: Double = 0.0,
+    /** The app was not running, although it should have been. */
+    val interruptedMinutes: Double = 0.0,
+    /** Monitoring was switched off between two sessions. */
+    val breakMinutes: Double = 0.0,
+    /** False for a nap or a test during the day. */
+    val isAtNight: Boolean = true
 ) {
     val score: Int? get() = breakdown?.score
 }
@@ -85,14 +91,16 @@ data class PeriodComparison(
  * java.time needs API 26 and the app supports API 24.
  */
 object NightStats {
-    /** A night runs noon to noon, so 23:50 and 00:20 are the same night. */
+    /** The date of a night changes at noon, so 23:50 and 00:20 are the same one. */
     const val NIGHT_START_HOUR = 12
+
+    /** During these hours it is day, for most people. */
+    private val DAYTIME_HOURS = 9 until 18
 
     /** Below this much monitored time a score is flagged and left out of trends by default. */
     const val MIN_RELIABLE_MINUTES = 120.0
 
     const val MOVING_AVERAGE_DAYS = 7
-    const val COMPARISON_DAYS = 30
 
     private const val MILLIS_PER_DAY = 86_400_000L
 
@@ -107,19 +115,53 @@ object NightStats {
         return utcDate.timeInMillis / MILLIS_PER_DAY
     }
 
+    /**
+     * Whether the night that began on [epochDay] is the last one at [now]: in the morning and by day the
+     * one of yesterday evening. The next one takes its place at midnight, so it is never two at once.
+     */
+    fun isLastNight(epochDay: Long, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): Boolean =
+        nightEpochDay(now - MILLIS_PER_DAY / 2, timeZone) == epochDay
+
     /** Midnight UTC of [epochDay], for formatting with a UTC date formatter. */
     fun epochDayToUtcMillis(epochDay: Long): Long = epochDay * MILLIS_PER_DAY
 
-    /** One [NightSummary] per night, oldest first. */
+    /**
+     * One [NightSummary] per night, oldest first. Two can have the same date, see [onePerDate]. Counts
+     * exactly what History lists, also the time without snoring: otherwise nights would look worse than
+     * they were.
+     */
     fun summarize(
         sessions: List<MonitoringSession>,
         timeZone: TimeZone = TimeZone.getDefault()
-    ): List<NightSummary> = sessions
-        .groupBy { nightEpochDay(it.startTime, timeZone) }
-        .toSortedMap()
-        .map { (day, group) -> mergeNight(day, group.sortedBy { it.startTime }) }
+    ): List<NightSummary> = groupIntoNights(sessions.filter { it.hasResult }, { it.startTime }, { it.endTime }, timeZone).map { summarizeNight(it, timeZone) }
 
-    private fun mergeNight(epochDay: Long, sessions: List<MonitoringSession>): NightSummary {
+    /**
+     * The sessions of each night, oldest first. Whoever stops monitoring and goes on later still has
+     * the same night: if less than [SESSION_GAP_MILLIS] lie in between, whatever the clock says, and
+     * otherwise if both began in the evening, the night or the morning of the same date.
+     */
+    fun <T> groupIntoNights(sessions: List<T>, start: (T) -> Long, end: (T) -> Long, timeZone: TimeZone = TimeZone.getDefault()): List<List<T>> {
+        val nights = ArrayList<MutableList<T>>()
+        for (session in sessions.sortedBy(start)) {
+            val night = nights.lastOrNull()
+            val isSame = night != null && (start(session) - night.maxOf(end) < SESSION_GAP_MILLIS || isSameNight(start(night.last()), start(session), timeZone))
+            if (isSame) night!! += session else nights += mutableListOf(session)
+        }
+        return nights
+    }
+
+    private fun isSameNight(first: Long, second: Long, timeZone: TimeZone): Boolean =
+        !isDaytime(first, timeZone) && !isDaytime(second, timeZone) && nightEpochDay(first, timeZone) == nightEpochDay(second, timeZone)
+
+    private fun isDaytime(timestamp: Long, timeZone: TimeZone): Boolean =
+        Calendar.getInstance(timeZone).apply { timeInMillis = timestamp }.get(Calendar.HOUR_OF_DAY) in DAYTIME_HOURS
+
+    /** For trends, in which a date has one value: a night counts, not the nap or the test on the same day. */
+    fun onePerDate(nights: List<NightSummary>): List<NightSummary> =
+        nights.groupBy { it.epochDay }.values.map { sameDate -> sameDate.maxBy { it.monitoredMinutes } }
+
+    /** @param sessions of one night, oldest first */
+    fun summarizeNight(sessions: List<MonitoringSession>, timeZone: TimeZone = TimeZone.getDefault()): NightSummary {
         // A backfilled session has events but no monitored time. Counting those events against
         // another session's hours would inflate the rates, so it only stands in when alone.
         val measured = sessions.filterNot { it.isBackfilled }
@@ -136,7 +178,7 @@ object NightStats {
             ?: if (avgPeak != null && background != null) (avgPeak - background).coerceAtLeast(0.0) else null
 
         return NightSummary(
-            epochDay = epochDay,
+            epochDay = nightEpochDay(sessions.first().startTime, timeZone),
             startTime = sessions.first().startTime,
             endTime = sessions.maxOf { it.endTime },
             sessionCount = sessions.size,
@@ -162,8 +204,27 @@ object NightStats {
             sessionIds = sessions.map { it.id },
             tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet(),
             mediaGapMinutes = used.sumOf { it.mediaGapMinutes ?: 0.0 },
-            microphoneGapMinutes = used.sumOf { it.microphoneGapMinutes ?: 0.0 }
+            microphoneGapMinutes = used.sumOf { it.microphoneGapMinutes ?: 0.0 },
+            interruptedMinutes = measured.sumOf(::interruptedMinutes),
+            breakMinutes = breakMillis(sessions) / 60_000.0,
+            isAtNight = sessions.any { !isDaytime(it.startTime, timeZone) || !isDaytime(it.endTime, timeZone) }
         )
+    }
+
+    /** Whatever is left of a session. */
+    private fun interruptedMinutes(session: MonitoringSession): Double = with(session) {
+        ((endTime - startTime) / 60_000.0 - monitoredMinutes - (mediaGapMinutes ?: 0.0) - (microphoneGapMinutes ?: 0.0)).coerceAtLeast(0.0)
+    }
+
+    /** Nobody knows what happened between two sessions of version 1. */
+    private fun breakMillis(sessions: List<MonitoringSession>): Long {
+        var end = sessions.first().endTime
+        var sum = 0L
+        for (session in sessions) {
+            if (session.startTime > end && !session.isBackfilled) sum += session.startTime - end
+            end = maxOf(end, session.endTime)
+        }
+        return sum
     }
 
     private fun weightedAverage(
@@ -180,8 +241,9 @@ object NightStats {
         nights.filter { it.score != null && (includeShort || it.status == NightStatus.OK) }
 
     /**
-     * For each night, the mean score of the nights within the [windowDays] calendar days ending on
-     * it. The window is measured in days, not rows, so a skipped week does not pull in old nights.
+     * For each night, the mean score of the nights within [windowDays] calendar days, with the night
+     * in the middle. If the window ended with the night, the line would lag half a week behind it. The
+     * window is measured in days, not rows, so a skipped week does not pull in old nights.
      */
     fun movingAverage(
         nights: List<NightSummary>,
@@ -189,7 +251,7 @@ object NightStats {
     ): List<TrendPoint> {
         val scored = nights.filter { it.score != null }
         return scored.map { night ->
-            val window = (night.epochDay - windowDays + 1)..night.epochDay
+            val window = night.epochDay - windowDays / 2..night.epochDay + windowDays / 2
             val values = scored.filter { it.epochDay in window }.mapNotNull { it.score }
             TrendPoint(night.epochDay, values.average())
         }
@@ -233,7 +295,7 @@ object NightStats {
     fun comparePeriods(
         nights: List<NightSummary>,
         today: Long,
-        days: Int = COMPARISON_DAYS
+        days: Int
     ): PeriodComparison {
         val recentStart = today - days + 1
         val recent = nights.filter { it.epochDay in recentStart..today }.mapNotNull { it.score }

@@ -82,12 +82,13 @@ object BackupManager {
     // Left out on purpose: the selected microphone, whose ID only means something on one device, and
     // automation control, which opens the app to other apps and so is only ever switched on by hand.
     private val BOOLEAN_SETTINGS = listOf(
-        "saveAudioClips", "notifyOnSnore", "ignoreDuringMediaPlayback", "dynamicColor",
-        "recordFullSession", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
+        RecordingSettings.OLDER_EPISODES, RecordingSettings.OLDER_NIGHTS, "notifyOnSnore", "ignoreDuringMediaPlayback", "dynamicColor",
+        ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
     )
     private val FLOAT_SETTINGS = listOf(DetectionSettings.MIN_LOUDNESS, DetectionSettings.MIN_LIKENESS)
     private val INT_SETTINGS = mapOf(
         DetectionSettings.MIN_SERIES to DetectionSettings.SERIES_RANGE,
+        RecordingSettings.SECONDS to RecordingSettings.SECONDS_RANGE,
         ScheduleSettings.KEY_START_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_MINUTE to (0 until 24 * 60),
         ScheduleSettings.KEY_STOP_DURATION to
@@ -98,7 +99,8 @@ object BackupManager {
     private val ENUM_SETTINGS = mapOf(
         THEME_SETTING to ThemeMode.entries.map { it.name },
         ScheduleSettings.KEY_STOP_MODE to AutoStopMode.entries.map { it.name },
-        ClipStorage.KEY to KeepRecordings.entries.map { it.name }
+        ClipStorage.KEY to KeepRecordings.entries.map { it.name },
+        RecordingSettings.MODE to RecordingMode.entries.map { it.name }
     )
     private const val DAYS_SETTING = ScheduleSettings.KEY_START_DAYS
 

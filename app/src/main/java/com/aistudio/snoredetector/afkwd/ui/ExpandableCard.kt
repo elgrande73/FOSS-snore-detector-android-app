@@ -1,7 +1,8 @@
 package com.aistudio.snoredetector.afkwd.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,7 +39,9 @@ import com.aistudio.snoredetector.afkwd.R
  * @param edge a colored edge that is easy to follow while scrolling.
  * @param trailing buttons that are always there.
  * @param onClick null if a tap opens the details, otherwise what it does instead.
+ * @param onLongClick with [onLongClickLabel] for screen readers.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExpandableCard(
     isExpanded: Boolean,
@@ -48,6 +51,8 @@ fun ExpandableCard(
     edge: Color? = null,
     isHighlighted: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
     details: @Composable ColumnScope.() -> Unit,
     summary: @Composable ColumnScope.() -> Unit
@@ -66,7 +71,7 @@ fun ExpandableCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clickable(onClickLabel = toggleLabel, onClick = onClick ?: onToggle)
+                    .combinedClickable(onClickLabel = toggleLabel, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, onClick = onClick ?: onToggle)
                     .padding(start = start, end = 4.dp, top = 4.dp, bottom = 4.dp)
             ) {
                 Column(

@@ -7,7 +7,30 @@ import kotlin.math.abs
 /** A file with sound, the time it covers, and the episode it belongs to if it is the recording of one. */
 data class SoundPart(val file: File, val startMillis: Long, val endMillis: Long, val eventId: Int? = null)
 
-/** The recording of an episode. Those of version 1 begin with the snoring, and only the file knows their length. */
+/** What can be heard of an entry: [parts] from [startMillis] to [endMillis]. */
+data class EntrySound(val parts: List<SoundPart>, val startMillis: Long, val endMillis: Long) {
+    val file: File get() = parts.first().file
+
+    /** Whether it is a recording of its own, or a piece of a whole night. */
+    val isOwn: Boolean get() = parts.first().eventId != null
+}
+
+/** The recording of an episode, or its piece of the whole night if there is one in [nights]. */
+fun SnoreEvent.soundIn(nights: List<SessionRecording>): EntrySound? {
+    sound()?.let { return EntrySound(listOf(it), it.startMillis, it.endMillis) }
+    return nights.soundBetween(timestamp - AROUND_EPISODE_MILLIS, endMillis + AROUND_EPISODE_MILLIS)
+}
+
+/** What was recorded between two moments in one of these nights, or null if nothing was. */
+fun List<SessionRecording>.soundBetween(from: Long, until: Long): EntrySound? {
+    val parts = filter { it.startTimeMillis < until && it.endTimeMillis > from }.flatMap { it.parts }.filter { it.startMillis < until && it.endMillis > from }.sortedBy { it.startMillis }
+    if (parts.isEmpty()) return null
+    return EntrySound(parts, maxOf(from, parts.first().startMillis), minOf(until, parts.last().endMillis))
+}
+
+private const val AROUND_EPISODE_MILLIS = 1_000L
+
+/** The own recording of an episode. Those of version 1 begin with the snoring, and only the file knows their length. */
 fun SnoreEvent.sound(): SoundPart? {
     val file = audioFilePath?.takeIf { it.isNotEmpty() }?.let(::File) ?: return null
     val start = recordingStart ?: timestamp
@@ -21,6 +44,8 @@ fun SnoreEvent.sound(): SoundPart? {
 class NightSound private constructor(
     /** Oldest first. */
     val parts: List<SoundPart>,
+    /** Those of [parts] that hold everything, not only an episode. */
+    val nightParts: List<SoundPart>,
     /** Where the episodes begin, for jumping from one to the next. */
     private val episodeStarts: List<Long>
 ) {
@@ -32,13 +57,13 @@ class NightSound private constructor(
         ranges
     }
 
+    val isWholeNight: Boolean get() = nightParts.isNotEmpty()
+    val hasEpisodes: Boolean get() = episodeStarts.isNotEmpty()
+
     /** Where the play line stands until the user puts it somewhere else: at the first snoring. */
     val start: Long = episodeStarts.firstOrNull() ?: parts.first().startMillis
 
     fun covers(millis: Long): Boolean = ranges.any { millis in it }
-
-    /** The line at [position] of any night, as seen from this one. */
-    fun line(position: Long?): Long = position?.takeIf { it in parts.first().startMillis..parts.last().endMillis } ?: start
 
     /** From [line] on, or from the beginning if there is nothing left to hear. */
     fun playFrom(line: Long): Long = if (line < parts.last().endMillis - ALMOST_OVER_MILLIS) line else start
@@ -63,8 +88,8 @@ class NightSound private constructor(
             fun isInNight(millis: Long) = night.any { millis in it.startMillis..it.endMillis }
             val parts = (night + own.filter { !isInNight(it.startMillis) || !isInNight(it.endMillis) }).sortedBy { it.startMillis }
             if (parts.isEmpty()) return null
-            val starts = episodes.map { it.recordingStart ?: it.timestamp }.filter { start -> parts.any { start in it.startMillis..it.endMillis } }
-            return NightSound(parts, starts.sorted())
+            val starts = episodes.map { it.recordingStart ?: (it.timestamp - AROUND_EPISODE_MILLIS) }.filter { start -> parts.any { start in it.startMillis..it.endMillis } }
+            return NightSound(parts, night.sortedBy { it.startMillis }, starts.sorted())
         }
     }
 }

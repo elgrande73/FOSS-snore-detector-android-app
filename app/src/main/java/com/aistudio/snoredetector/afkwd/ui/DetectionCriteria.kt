@@ -5,21 +5,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
@@ -61,6 +56,21 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+fun PresetChips(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
+    val active = DetectionPreset.of(config)
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (preset in DetectionPreset.entries) {
+            FilterChip(
+                selected = preset == active,
+                onClick = { onChange(preset.applyTo(config)) },
+                label = { Text(stringResource(preset.label)) },
+                modifier = Modifier.testTag("preset_${preset.name}")
+            )
+        }
+    }
+}
+
+@Composable
 private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
     val active = DetectionPreset.of(config)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -69,16 +79,7 @@ private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) ->
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (preset in DetectionPreset.entries) {
-                FilterChip(
-                    selected = preset == active,
-                    onClick = { onChange(preset.applyTo(config)) },
-                    label = { Text(stringResource(preset.label)) },
-                    modifier = Modifier.testTag("preset_${preset.name}")
-                )
-            }
-        }
+        PresetChips(config, onChange)
         Text(
             text = stringResource(active?.description ?: R.string.own_values_text),
             style = MaterialTheme.typography.bodySmall,
@@ -111,26 +112,24 @@ private fun CriterionCard(
     )
 }
 
-/** A slider without the explanations, for trying out values. */
+/** A slider without words, for below the chart whose title already has the name and the value. */
 @Composable
-fun CriterionSlider(criterion: Criterion, config: DetectionConfig, onChange: (DetectionConfig) -> Unit, testTag: String) {
+fun CriterionSlider(criterion: Criterion, config: DetectionConfig, onChange: (DetectionConfig) -> Unit, testTag: String, modifier: Modifier = Modifier) {
     val value = config.threshold(criterion)
-    val resources = currentResources()
     val title = stringResource(criterion.title)
-    val text = criterion.formatLimit(resources, value)
-    Column {
-        Text(criterion.titleWithLimit(resources, value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        Slider(
-            value = value,
-            onValueChange = { onChange(config.withThreshold(criterion, it)) },
-            valueRange = criterion.range,
-            steps = criterion.steps,
-            modifier = Modifier
-                .testTag(testTag)
-                .semantics {
-                    contentDescription = title
-                    stateDescription = text
-                }
-        )
-    }
+    val text = criterion.formatLimit(currentResources(), value)
+    SettingSlider(
+        value = value,
+        onValueChange = { onChange(config.withThreshold(criterion, it)) },
+        valueRange = criterion.range,
+        steps = criterion.steps,
+        description = title,
+        state = text,
+        modifier = modifier
+            .height(SLIDER_HEIGHT)
+            .testTag(testTag)
+    )
 }
+
+/** Low, but still easy to hit. */
+private val SLIDER_HEIGHT = 40.dp

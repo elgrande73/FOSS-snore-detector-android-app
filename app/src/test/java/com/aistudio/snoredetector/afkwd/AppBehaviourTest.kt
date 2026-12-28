@@ -131,15 +131,25 @@ class AppBehaviourTest {
     }
 
     @Test
+    fun choosingHistoryAgainLeadsBackToTheList() {
+        launch()
+        openHistory()
+        compose.onNodeWithTag("open_timeline_3").performClick()
+        compose.onNodeWithTag("episode_list").assertDoesNotExist()
+        openHistory()
+        compose.onNodeWithTag("episode_list").assertIsDisplayed()
+    }
+
+    @Test
     fun theRunningSessionCannotBeDeleted() {
         launch()
         val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
         openHistory()
         compose.onNodeWithTag("open_timeline_3").performClick()
-        compose.onNodeWithTag("delete_session_button").assertExists()
+        compose.onNodeWithTag("delete_night_button").assertExists()
         running.value = 3
         compose.waitForIdle()
-        compose.onNodeWithTag("delete_session_button").assertDoesNotExist()
+        compose.onNodeWithTag("delete_night_button").assertDoesNotExist()
         running.value = null
     }
 
@@ -266,8 +276,8 @@ class AppBehaviourTest {
             finishClip()
         }
 
-        // Newest first; every third event has no recording
-        val expected = (24 downTo 1).filter { (it - 1) % 8 % 3 != 2 }.map { "snore_event_card_$it" }
+        // The newest night first, and every night from its start on. Every third event has no recording. Closed nights open by themselves
+        val expected = ((17..24) + (9..16) + (1..8)).filter { (it - 1) % 8 % 3 != 2 }.map { "snore_event_card_$it" }
         assertEquals(expected.joinToString().replace("snore_event_card_", ""), played.joinToString().replace("snore_event_card_", ""))
         compose.onNodeWithTag("autoplay_button").assertTextContains("Autoplay")
     }
@@ -287,8 +297,8 @@ class AppBehaviourTest {
 
         compose.onNodeWithTag("back_to_current_button").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("snore_event_card_23").assertIsDisplayed()
-        assertEquals("snore_event_card_23", playingTag())
+        compose.onNodeWithTag("snore_event_card_18").assertIsDisplayed()
+        assertEquals("snore_event_card_18", playingTag())
     }
 
     @Test
@@ -297,7 +307,7 @@ class AppBehaviourTest {
         openHistory()
         press(KeyEvent.KEYCODE_SPACE)
         val first = playingTag()
-        assertEquals("snore_event_card_24", first)
+        assertEquals("snore_event_card_17", first)
         press(KeyEvent.KEYCODE_N)
         val second = playingTag()
         assertNotEquals(first, second)
@@ -400,14 +410,14 @@ class AppBehaviourTest {
         val before = nights()
         compose.onAllNodes(hasText("Timeline"))[0].performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("delete_session_button").performScrollTo().performClick()
+        compose.onNodeWithTag("delete_night_button").performScrollTo().performClick()
         compose.onNodeWithTag("confirm_delete_button").performClick()
         runBlocking {
             val db = AppDatabase.getDatabase(app)
             compose.waitUntil(10_000) { runBlocking { db.sessionDao().getAllSessionsOnce().size } == AppTestData.NIGHTS - 1 }
             assertEquals((AppTestData.NIGHTS - 1) * AppTestData.EVENTS_PER_NIGHT, db.snoreDao().getAllEvents().first().size)
         }
-        compose.onNodeWithTag("episode_list").assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("episode_list")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(before >= 1)
     }
 

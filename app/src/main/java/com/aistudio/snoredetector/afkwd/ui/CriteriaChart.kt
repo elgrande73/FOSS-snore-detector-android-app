@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +64,8 @@ class ChartData(
     val selected: TracePoint? = null,
     /** When the app was not listening. */
     val gaps: List<LongRange> = emptyList(),
+    /** Where [config] did not apply all the time: the settings in use, and when. */
+    val settings: List<Pair<LongRange, DetectionConfig>> = emptyList(),
     val isSnore: (TracePoint) -> Boolean = TracePoint::isSnore
 )
 
@@ -79,7 +83,10 @@ private val Criterion.top: Float
         Criterion.REPETITION -> SnoreDetector.LONGEST_SERIES.toFloat()
     }
 
-/** Every sound as a dot at its value, a dashed line at what the settings ask for, and the play line. */
+/**
+ * Every sound as a dot at its value, a dashed line at what the settings ask for, and the play line. From
+ * close up a dot gets as long as its sound.
+ */
 @Composable
 fun CriterionPanel(
     criterion: Criterion,
@@ -87,7 +94,9 @@ fun CriterionPanel(
     height: Dp,
     modifier: Modifier = Modifier,
     title: String = criterion.titleWithLimit(currentResources(), data.config.threshold(criterion)),
-    line: PlayLine? = null
+    line: PlayLine? = null,
+    /** With the moment that was tapped twice. */
+    onDoubleTap: ((Long) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val threshold = data.config.threshold(criterion)
@@ -95,6 +104,8 @@ fun CriterionPanel(
     val description = stringResource(R.string.chart_of_every_sound, stringResource(criterion.title))
     val currentData by rememberUpdatedState(data)
     val currentLine by rememberUpdatedState(line)
+    val doubleTapped by rememberUpdatedState(onDoubleTap)
+    val doubleTap = rememberDoubleTap()
 
     Column(modifier = modifier) {
         ChartTitle(title)
@@ -116,6 +127,7 @@ fun CriterionPanel(
                                 fun distance(sound: TracePoint) = (Offset(scale.x(sound.timeMillis), scale.y(sound.value(criterion))) - tap).getDistance()
                                 val nearest = currentData.visible().minByOrNull(::distance)?.takeIf { distance(it) < REACH.toPx() }
                                 currentLine?.tap(scale.time.millis(tap.x), nearest, scale.time.millisIn(REACH.toPx()))
+                                doubleTap(tap) { doubleTapped?.invoke(scale.time.millis(tap.x)) }
                             }
                         }
                     )
@@ -129,17 +141,25 @@ fun CriterionPanel(
                         if (to > from) drawRect(colors.outlineVariant, Offset(from, 0f), Size(to - from, size.height))
                     }
                     val (snores, others) = data.visible().partition(data.isSnore)
-                    fun dots(sounds: List<TracePoint>, color: Color, diameter: Dp) =
+                    fun dots(sounds: List<TracePoint>, color: Color, diameter: Dp) {
+                        // One dot is cheap, thousands of short lines are not
+                        val (long, short) = sounds.partition { scale.x(it.endMillis) - scale.x(it.timeMillis) > SNORE_DOT.toPx() / 2 }
                         drawPoints(
-                            scale.positions(sounds, criterion), PointMode.Points, color, strokeWidth = diameter.toPx(), cap = StrokeCap.Round
+                            scale.positions(short, criterion), PointMode.Points, color, strokeWidth = diameter.toPx(), cap = StrokeCap.Round
                         )
+                        for (sound in long) scale.y(sound.value(criterion)).let { y ->
+                            drawLine(color, Offset(scale.x(sound.timeMillis), y), Offset(scale.x(sound.endMillis), y), diameter.toPx(), StrokeCap.Round)
+                        }
+                    }
                     dots(others, colors.outline.copy(alpha = 0.6f), OTHER_DOT)
                     dots(snores, colors.surfaceVariant, SNORE_DOT + 2.dp) // a gap, so that neighbors stay apart
                     dots(snores, colors.error, SNORE_DOT)
-                    drawLine(
-                        colors.onSurface, Offset(scale.left, scale.y(threshold)), Offset(scale.right, scale.y(threshold)),
-                        1.5.dp.toPx(), pathEffect = dashes()
-                    )
+                    for ((range, config) in data.settings.ifEmpty { listOf(data.window to data.config) }) {
+                        val from = scale.x(range.first).coerceAtLeast(scale.left)
+                        val to = scale.x(range.last).coerceAtMost(scale.right)
+                        val y = scale.y(config.threshold(criterion))
+                        if (to > from) drawLine(colors.onSurface, Offset(from, y), Offset(to, y), 1.5.dp.toPx(), pathEffect = dashes())
+                    }
                     data.selected?.let { sound ->
                         drawCircle(colors.onSurface, 7.dp.toPx(), Offset(scale.x(sound.timeMillis), scale.y(sound.value(criterion))), style = Stroke(2.dp.toPx()))
                     }
@@ -236,10 +256,29 @@ fun ChartLegend(modifier: Modifier = Modifier, hasGaps: Boolean = false, hasReco
         if (hasRecordings) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Canvas(Modifier.size(16.dp, 12.dp)) {
-                    drawLine(colors.primary, Offset(4.dp.toPx(), center.y), Offset(size.width - 4.dp.toPx(), center.y), 8.dp.toPx(), StrokeCap.Round)
+                    drawLine(colors.primary, Offset(4.dp.toPx(), center.y), Offset(size.width - 4.dp.toPx(), center.y), RECORDED_WIDTH.toPx(), StrokeCap.Round)
                 }
                 Text(stringResource(R.string.legend_recorded), fontSize = 13.sp, color = colors.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/**
+ * Notices the second of two taps at the same place. The first one has its effect at once, instead of
+ * waiting whether there will be another.
+ */
+@Composable
+private fun rememberDoubleTap(): (Offset, () -> Unit) -> Unit {
+    val viewConfiguration = LocalViewConfiguration.current
+    val reach = with(LocalDensity.current) { REACH.toPx() }
+    return remember(viewConfiguration, reach) {
+        var last: Pair<Long, Offset>? = null
+        { at: Offset, onSecond: () -> Unit ->
+            val now = SystemClock.uptimeMillis()
+            val isSecond = last?.let { (time, place) -> now - time < viewConfiguration.doubleTapTimeoutMillis && (place - at).getDistance() < reach } == true
+            last = if (isSecond) null else now to at
+            if (isSecond) onSecond()
         }
     }
 }
@@ -290,11 +329,14 @@ private class Scale(
     }
 }
 
+/** Also those that began before the window, because they can reach into it. */
 private fun ChartData.visible(): List<TracePoint> {
-    val from = sounds.binarySearchBy(window.first) { it.timeMillis }.let { if (it < 0) -it - 1 else it }
+    val from = sounds.binarySearchBy(window.first - LONGEST_SOUND_MILLIS) { it.timeMillis }.let { if (it < 0) -it - 1 else it }
     val to = sounds.binarySearchBy(window.last) { it.timeMillis }.let { if (it < 0) -it - 1 else it + 1 }
     return sounds.subList(from, maxOf(from, to))
 }
+
+private const val LONGEST_SOUND_MILLIS = 26_000L
 
 private class AxisLabels(val labels: List<Pair<Float, TextLayoutResult>>, val width: Int)
 

@@ -67,7 +67,6 @@ import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.NightTags
 import com.aistudio.snoredetector.afkwd.data.PeriodComparison
 import com.aistudio.snoredetector.afkwd.data.ScoreBreakdown
-import com.aistudio.snoredetector.afkwd.data.SnoreScore
 import com.aistudio.snoredetector.afkwd.data.TagComparison
 import com.aistudio.snoredetector.afkwd.data.TrendPoint
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -75,6 +74,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private enum class TrendPeriod(@param:StringRes val label: Int, val days: Int) {
@@ -85,6 +85,9 @@ private enum class TrendPeriod(@param:StringRes val label: Int, val days: Int) {
 }
 
 private const val RECENT_NIGHTS_SHOWN = 7
+
+/** Highest values of the chart. Each of them can be halved. */
+private val SCORE_SCALES = listOf(20, 50, 100)
 
 /**
  * Night dates are UTC-based day numbers, so they must be formatted in UTC to stay on that date.
@@ -112,7 +115,7 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
     }
 
     StatisticsContent(
-        nights = nights,
+        allNights = nights,
         today = NightStats.nightEpochDay(System.currentTimeMillis()),
         onTagsChange = viewModel::setNightTags,
         onExportCsv = { csvLauncher.launch("snore_nightly_summaries.csv") }
@@ -125,11 +128,12 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatisticsContent(
-    nights: List<NightSummary>,
+    allNights: List<NightSummary>,
     today: Long,
     onTagsChange: (NightSummary, Set<String>) -> Unit = { _, _ -> },
     onExportCsv: () -> Unit
 ) {
+    val nights = remember(allNights) { NightStats.onePerDate(allNights) }
     var period by rememberSaveable { mutableStateOf(TrendPeriod.MONTH) }
     var includeShort by rememberSaveable { mutableStateOf(false) }
 
@@ -150,7 +154,7 @@ fun StatisticsContent(
     val trend = remember(nights, includeShort) { NightStats.trendNights(nights, includeShort) }
     val average = remember(trend) { NightStats.movingAverage(trend) }
     val markers = remember(nights) { NightStats.changeMarkers(nights) }
-    val comparison = remember(trend, today) { NightStats.comparePeriods(trend, today) }
+    val comparison = remember(trend, today, period) { NightStats.comparePeriods(trend, today, period.days) }
     val startDay = today - period.days + 1
     val range = startDay..today
 
@@ -208,7 +212,7 @@ fun StatisticsContent(
                 }
             }
 
-            ComparisonCard(comparison)
+            ComparisonCard(comparison, period.days)
             TagComparisonCard(remember(trend) { NightStats.compareTags(trend) })
             RecentNightsCard(nights, onEditTags = { editedNight = it.epochDay })
 
@@ -233,6 +237,7 @@ private fun LastNightCard(night: NightSummary, onEditTags: () -> Unit) {
 
     SettingCard("last_night_statistics") {
         SettingTitle(nightTitle(currentResources(), night))
+        SettingText(nightSpan(LocalContext.current, night))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = night.score?.toString() ?: "–",
@@ -275,9 +280,7 @@ private fun LastNightCard(night: NightSummary, onEditTags: () -> Unit) {
 /** The formula with the numbers of this night. */
 internal fun scoreExplanation(resources: Resources, breakdown: ScoreBreakdown): String {
     fun number(value: Double) = String.format(Locale.getDefault(), "%.1f", value)
-    val time = resources.getString(
-        R.string.score_time, SnoreScore.POINTS_PER_PERCENT.roundToInt(), number(breakdown.snoringPercent), number(breakdown.timePoints)
-    )
+    val time = resources.getString(R.string.score_time, number(breakdown.snoringPercent))
     val loudness = breakdown.loudness ?: return time
     return time + "\n" + resources.getString(R.string.score_loudness, loudness.roundToInt(), number(breakdown.loudnessFactor))
 }
@@ -319,10 +322,14 @@ private fun ScoreTrendChart(
         val bottom = size.height - dotRadius
         val daySpan = (endDay - startDay).coerceAtLeast(1L).toFloat()
 
-        fun xOf(day: Long) = left + (day - startDay) / daySpan * (right - left)
-        fun yOf(score: Double) = bottom - (score / 100.0).toFloat() * (bottom - top)
+        // Most scores are low. The whole scale would press them together at its lower edge
+        val highest = maxOf(nights.maxOfOrNull { it.score ?: 0 } ?: 100, average.maxOfOrNull { ceil(it.value).toInt() } ?: 0)
+        val scale = SCORE_SCALES.first { it >= highest }
 
-        for (gridScore in listOf(0, 50, 100)) {
+        fun xOf(day: Long) = left + (day - startDay) / daySpan * (right - left)
+        fun yOf(score: Double) = bottom - (score / scale).toFloat() * (bottom - top)
+
+        for (gridScore in listOf(0, scale / 2, scale)) {
             val y = yOf(gridScore.toDouble())
             drawLine(gridColor, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
             val label = textMeasurer.measure(gridScore.toString(), labelStyle)
@@ -396,9 +403,8 @@ private fun ChartLegend(showMarkerKey: Boolean) {
 }
 
 @Composable
-private fun ComparisonCard(comparison: PeriodComparison) {
+private fun ComparisonCard(comparison: PeriodComparison, days: Int) {
     val recent = comparison.recentAverage ?: return
-    val days = NightStats.COMPARISON_DAYS
     val resources = currentResources()
     SettingCard("comparison_card") {
         SettingTitle(stringResource(R.string.last_days, days))

@@ -34,7 +34,9 @@ data class SnoreEvent(
     val recordingStart: Long? = null,          // The recording begins a little before the first snore, ...
     val recordingSeconds: Double? = null       // ... and ends a little after the last one
 ) {
-    /** Time spent snoring. */
+    val endMillis: Long get() = timestamp + (durationSeconds * 1000).toLong()
+
+    /** Time spent snoring, without the longer pauses in the episode. */
     val snoringTime: Double get() = snoringSeconds ?: durationSeconds
 
     /** Level of the loudest moment. */

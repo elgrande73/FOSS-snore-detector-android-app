@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd
 
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
@@ -14,17 +15,15 @@ import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
-import com.aistudio.snoredetector.afkwd.ui.eventAtListIndex
 import com.aistudio.snoredetector.afkwd.ui.length
-import com.aistudio.snoredetector.afkwd.ui.listIndexOf
 import com.aistudio.snoredetector.afkwd.ui.moved
 import com.aistudio.snoredetector.afkwd.ui.ticks
 import com.aistudio.snoredetector.afkwd.ui.zoomed
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.TimeZone
 
 /** The logic behind the session timeline and the live chart. */
 class SessionTimelineTest {
@@ -62,7 +61,7 @@ class SessionTimelineTest {
 
     @Test
     fun otherSettingsCanBeTriedOnARecordedSession() {
-        val trace = Trace(
+        val trace = NightTrace.of(listOf(session(1, 0) to Trace(
             0, listOf(
                 snore(0), snore(4_000), snore(8_000),
                 snore(12_000, likeness = 50f, isSnore = false),
@@ -70,7 +69,7 @@ class SessionTimelineTest {
                 snore(70_000), // half a minute after the end of the last one: a new episode
                 snore(74_000, series = 2, isSnore = false)
             ), emptyList()
-        )
+        )))
         assertEquals(listOf(4, 1), trace.episodes { it.isSnore }.map { it.size })
         assertEquals(listOf(4, 1), trace.episodes { it.meets(DetectionConfig()) }.map { it.size })
         assertEquals(listOf(5, 2), trace.episodes { it.meets(DetectionConfig(minLikeness = 45f, minSeries = 2)) }.map { it.size })
@@ -99,16 +98,10 @@ class SessionTimelineTest {
     @Test
     fun nightsWithoutSnoringAreListedToo() {
         val events = listOf(SnoreEvent(7, 50 * hour, 3.0, 50f, sessionId = 2), SnoreEvent(6, 2 * hour, 3.0, 50f, sessionId = 1))
-        val sessions = allSessions(events, listOf(session(3, 72 * hour), session(2, 48 * hour), session(4, 24 * hour), session(1, 0), session(5, 90 * hour, minutes = 0.2)))
+        val sessions = allSessions(events, listOf(session(3, 72 * hour), session(2, 48 * hour), session(4, 24 * hour), session(1, 0)))
         assertEquals(listOf(3L, 2L, 4L, 1L), sessions.map { it.recorded?.id })
         assertEquals(sessions.size, sessions.map { it.key }.toSet().size)
         assertEquals(24 * hour to 32 * hour, sessions[2].startMillis to sessions[2].endMillis)
-
-        // Header, header, entry, header, header, entry
-        assertEquals(2, listIndexOf(sessions, 7))
-        assertEquals(5, listIndexOf(sessions, 6))
-        assertEquals(listOf(7, 7, 7, 6, 6, 6), (0..5).map { eventAtListIndex(sessions, it)?.id })
-        assertNull(eventAtListIndex(listOf(sessions[0]), 0))
     }
 
     @Test

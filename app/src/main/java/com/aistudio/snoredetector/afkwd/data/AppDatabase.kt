@@ -19,6 +19,7 @@ import java.util.TimeZone
  * - v5: + snore_events.snoringSeconds, and the loudness and gaps of monitoring_sessions
  * - v6: - near_misses, because the timeline of a session shows the sounds that did not count
  * - v7: + when the recording of an episode begins and how long it is, in snore_events
+ * - v8: + when exactly a session could not listen, in monitoring_sessions
  *
  * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS].
  * There is deliberately no destructive fallback: a missing migration fails loudly
@@ -26,7 +27,7 @@ import java.util.TimeZone
  */
 @Database(
     entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, SessionTrace::class],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -129,8 +130,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v7 -> v8: every second of a session belongs to an entry in History now, see [NightEntry]. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE monitoring_sessions ADD COLUMN gaps TEXT")
+                GapBackfill.run(db)
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration> =
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 
         @Volatile
         private var INSTANCE: AppDatabase? = null

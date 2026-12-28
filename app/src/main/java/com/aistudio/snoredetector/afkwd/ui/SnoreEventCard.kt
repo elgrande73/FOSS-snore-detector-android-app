@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.EntrySound
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.data.sound
@@ -42,6 +43,10 @@ import java.util.Date
 fun SnoreEventCard(
     event: SnoreEvent,
     intensity: SnoreIntensity?,
+    /** From the first snore to the last one. */
+    seconds: Double = event.durationSeconds,
+    /** Null if nothing was recorded. */
+    sound: EntrySound?,
     isPlaying: Boolean,
     onPlay: () -> Unit,
     /** Where the play line stands, and what moves it. */
@@ -51,12 +56,15 @@ fun SnoreEventCard(
     onShare: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
+    /** Null if nobody knows what else was heard. */
+    onOpenTimeline: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
     isSelected: Boolean? = null,
-    onSelect: () -> Unit = {}
+    onSelect: () -> Unit = {},
+    onStartSelecting: () -> Unit = {}
 ) {
     var isExpanded by rememberSaveable(event.id) { mutableStateOf(false) }
-    val hasAudio = !event.audioFilePath.isNullOrEmpty()
+    val hasAudio = sound != null
     val playing = stringResource(R.string.playing)
     val time = DateFormat.getTimeFormat(LocalContext.current).format(Date(event.timestamp))
 
@@ -70,6 +78,8 @@ fun SnoreEventCard(
         edge = intensity?.grade?.color(),
         isHighlighted = isPlaying || isSelected == true,
         onClick = if (isSelected != null) onSelect else null,
+        onLongClick = if (isSelected != null) null else onStartSelecting,
+        onLongClickLabel = stringResource(R.string.select),
         trailing = {
             if (isSelected != null) {
                 Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, modifier = Modifier.testTag("event_checkbox_${event.id}"))
@@ -85,16 +95,13 @@ fun SnoreEventCard(
         },
         details = {
             SnoreEventDetails(event, intensity)
-            val delete = Triple(stringResource(R.string.delete), "delete_button_${event.id}", onDelete)
-            if (hasAudio) {
-                EntryActions(
-                    Triple(stringResource(R.string.share), "share_audio_button_${event.id}", onShare),
-                    Triple(stringResource(R.string.save), "export_audio_button_${event.id}", onSave),
-                    delete
-                )
-            } else {
-                EntryActions(delete)
-            }
+            val actions = listOfNotNull(
+                onOpenTimeline?.let { Triple(stringResource(R.string.timeline), "show_in_timeline_${event.id}", it) },
+                if (hasAudio) Triple(stringResource(R.string.share), "share_audio_button_${event.id}", onShare) else null,
+                if (hasAudio) Triple(stringResource(R.string.save), "export_audio_button_${event.id}", onSave) else null,
+                Triple(stringResource(R.string.delete), "delete_button_${event.id}", onDelete)
+            )
+            EntryActions(*actions.toTypedArray())
         }
     ) {
         FlowRow(
@@ -114,17 +121,17 @@ fun SnoreEventCard(
         }
         SettingText(
             listOfNotNull(
-                formatDuration(event.snoringTime), event.snoreCount?.let { pluralStringResource(R.plurals.snore_count, it, it) }
+                formatDuration(seconds), event.snoreCount?.let { pluralStringResource(R.plurals.snore_count, it, it) }
             ).joinToString(", ")
         )
-        remember(event) { event.sound() }?.let { EventPlayer(it.startMillis..it.endMillis, playPosition, isPlaying, onDrag, onMove) }
+        if (sound != null) EntryPlayer(sound.startMillis..sound.endMillis, playPosition, isPlaying, onDrag, onMove)
     }
 }
 
 /** Appears while the play line is in this recording, whether it is playing or paused. */
 @Composable
-private fun EventPlayer(range: LongRange, position: State<Long?>, isPlaying: Boolean, onDrag: (Long) -> Unit, onMove: (Long) -> Unit) {
-    val second by remember(range) { derivedStateOf { position.value?.takeIf { it in range }?.let { (it - range.first) / 1000 } } }
+fun EntryPlayer(range: LongRange, position: State<Long?>, isPlaying: Boolean, onDrag: (Long) -> Unit, onMove: (Long) -> Unit) {
+    val second by remember(range, position) { derivedStateOf { position.value?.takeIf { it in range }?.let { (it - range.first) / 1000 } } }
     val time = stringResource(R.string.position_of, formatClock(second ?: return), formatClock(range.length / 1000))
     PlayTrack({ position.value }, range, listOf(range), time, isPlaying, onDrag, onRelease = { at, _ -> onMove(at.coerceIn(range)) })
     SettingText(time, Modifier.testTag("play_time"))

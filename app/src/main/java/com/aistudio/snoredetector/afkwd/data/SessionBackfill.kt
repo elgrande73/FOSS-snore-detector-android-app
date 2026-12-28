@@ -21,7 +21,7 @@ internal object SessionBackfill {
                 endTime = night.maxOf { it.timestamp + (it.durationSeconds * 1000).toLong() },
                 monitoredMinutes = 0.0,
                 isBackfilled = true
-            ).withSummary(EventSummary.from(night))
+            ).withSummary(night)
 
             val sessionId = db.insert("monitoring_sessions", SQLiteDatabase.CONFLICT_ABORT, session.toContentValues())
             night.forEach { event ->

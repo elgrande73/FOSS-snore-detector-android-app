@@ -32,12 +32,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,8 +50,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.KeepRecordings
-import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
@@ -77,8 +72,8 @@ private enum class SettingsSection(@param:StringRes val title: Int, val icon: Im
 fun SettingsTab(viewModel: SnoreViewModel) {
     val detection by viewModel.detection.collectAsState()
     val microphone by viewModel.selectedAudioInputName.collectAsState()
-    val savesClips by viewModel.saveAudioClips.collectAsState()
-    val savesSessions by viewModel.recordFullSession.collectAsState()
+    val recording by viewModel.recording.collectAsState()
+    val keep by viewModel.keepRecordings.collectAsState()
     val alerts by viewModel.notifyOnSnore.collectAsState()
     val schedule by viewModel.scheduleSettings.collectAsState()
     val weeklyBackup by viewModel.weeklyBackup.collectAsState()
@@ -88,7 +83,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     val microphoneState = microphoneName(microphone)
     val detectionState = stringResource(DetectionPreset.of(detection)?.label ?: R.string.own_values)
     val nightState = nightState(alerts, schedule)
-    val recordingsState = stringResource(recordingsState(savesClips, savesSessions))
+    val recordingsState = recordingsState(recording, keep)
     val backupState = stringResource(if (weeklyBackup.folder != null) R.string.every_week else R.string.no_automatic_backup)
     val appState = stringResource(R.string.theme_state, stringResource(themeMode.label))
 
@@ -143,19 +138,8 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             item(key = "reliability") { MonitoringReliabilityCard() }
         }
         section(SettingsSection.RECORDINGS, recordingsState) {
-            item(key = "clips") {
-                SettingCard("save_audio_card") {
-                    SwitchRow(
-                        title = stringResource(R.string.record_snores),
-                        text = stringResource(R.string.record_snores_text, SessionRecordingStore.formatSize(SessionRecordingStore.BYTES_PER_HOUR)),
-                        checked = savesClips,
-                        onCheckedChange = viewModel::updateSaveAudioClips,
-                        testTag = "save_audio_clips_switch"
-                    )
-                    KeepRecordingsPicker(viewModel)
-                }
-            }
-            item(key = "full_sessions") { SessionRecordingCard(viewModel) }
+            item(key = "recording_mode") { RecordingModeCard(recording, viewModel::updateRecording) }
+            item(key = "keep_recordings") { KeepRecordingsCard(viewModel) }
         }
         section(SettingsSection.BACKUP, backupState) {
             item(key = "backup") { BackupRestoreCard(viewModel) }
@@ -185,14 +169,6 @@ private fun nightState(alerts: Boolean, schedule: ScheduleSettings): String {
     return stringResource(if (alerts) R.string.night_alerts_on else R.string.night_alerts_off, stop)
 }
 
-@StringRes
-private fun recordingsState(clips: Boolean, sessions: Boolean): Int = when {
-    clips && sessions -> R.string.recordings_both
-    clips -> R.string.recordings_snores
-    sessions -> R.string.recordings_nights
-    else -> R.string.off
-}
-
 @get:StringRes
 private val ThemeMode.label: Int
     get() = when (this) {
@@ -200,53 +176,6 @@ private val ThemeMode.label: Int
         ThemeMode.LIGHT -> R.string.theme_light
         ThemeMode.DARK -> R.string.theme_dark
     }
-
-@get:StringRes
-private val KeepRecordings.label: Int
-    get() = when (this) {
-        KeepRecordings.WEEK -> R.string.keep_week
-        KeepRecordings.MONTH -> R.string.keep_month
-        KeepRecordings.QUARTER -> R.string.keep_quarter
-        KeepRecordings.ALWAYS -> R.string.keep_always
-    }
-
-/** Asks before anything is deleted at once. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun KeepRecordingsPicker(viewModel: SnoreViewModel) {
-    val keep by viewModel.keepRecordings.collectAsState()
-    val bytes by viewModel.recordingBytes.collectAsState()
-    val scope = rememberCoroutineScope()
-    var asksAbout by remember { mutableStateOf<Pair<KeepRecordings, Int>?>(null) }
-    LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
-
-    SettingTitle(stringResource(R.string.keep_recordings))
-    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        KeepRecordings.entries.forEach { option ->
-            FilterChip(
-                selected = keep == option,
-                onClick = {
-                    scope.launch {
-                        val old = viewModel.countRecordingsOlderThan(option)
-                        if (old > 0) asksAbout = option to old else viewModel.updateKeepRecordings(option)
-                    }
-                },
-                label = { Text(stringResource(option.label)) },
-                modifier = Modifier.testTag("keep_${option.name.lowercase()}")
-            )
-        }
-    }
-    SettingText(stringResource(R.string.recordings_size, SessionRecordingStore.formatSize(bytes)))
-
-    asksAbout?.let { (option, old) ->
-        ConfirmDeleteDialog(
-            title = pluralStringResource(R.plurals.delete_recordings_question, old, old),
-            text = stringResource(R.string.delete_old_text, stringResource(option.label)),
-            onConfirm = { viewModel.updateKeepRecordings(option) },
-            onDismiss = { asksAbout = null }
-        )
-    }
-}
 
 @Composable
 private fun AlertsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {

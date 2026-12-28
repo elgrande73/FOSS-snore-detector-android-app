@@ -27,9 +27,14 @@ class EpisodeWriter(
     private val freeBytes: () -> Long = { context.filesDir.usableSpace },
     private val sessionId: () -> Long?
 ) {
+    private val folder = File(context.filesDir, "snore_clips")
+
     /** What is known about an episode that is still going on. */
     private class Entry {
         var id = 0
+        var file: File? = null
+
+        /** While the recording can still grow. */
         var sound: SoundFile? = null
         var startMillis: Long? = null
         var samples = 0L
@@ -41,11 +46,10 @@ class EpisodeWriter(
         var hasLostSound = false
 
         fun deleteFile() {
-            sound?.run {
-                close()
-                file.delete()
-            }
+            sound?.close()
             sound = null
+            file?.delete()
+            file = null
         }
     }
 
@@ -73,9 +77,10 @@ class EpisodeWriter(
 
     private suspend fun store(update: EpisodeUpdate, entry: Entry) {
         // The entry is worth keeping if this fails
+        val replaced = entry.file.takeIf { update.replacesAudio && update.audio != null }
         if (update.audio != null && !entry.hasLostSound) {
-            entry.hasLostSound = (entry.sound == null && isStorageLow()) ||
-                !attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { record(update.audio, entry) }
+            entry.hasLostSound = (entry.file == null && isStorageLow()) ||
+                !attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { if (update.replacesAudio) replace(update.audio, entry) else record(update.audio, entry) }
         }
         val episode = update.episode
         val event = SnoreEvent(
@@ -83,7 +88,7 @@ class EpisodeWriter(
             timestamp = episode.startMillis,
             durationSeconds = episode.seconds,
             maxDb = episode.averageDb,
-            audioFilePath = entry.sound?.file?.absolutePath?.takeIf { entry.samples > 0 },
+            audioFilePath = entry.file?.absolutePath?.takeIf { entry.samples > 0 },
             sessionId = sessionId(),
             peakDb = episode.loudestDb,
             aboveRoomDb = episode.loudness,
@@ -100,6 +105,8 @@ class EpisodeWriter(
             entry.isDeleted = true
             entry.deleteFile()
         }
+        // Only now, because until here the entry had this one
+        if (replaced != null && replaced != entry.file) replaced.delete()
     }
 
     /** Recordings must not fill the phone. Says so once. */
@@ -113,12 +120,30 @@ class EpisodeWriter(
     }
 
     private fun record(piece: SoundPiece, entry: Entry) {
-        val sound = entry.sound ?: createFile(File(context.filesDir, "snore_clips"), "snore_${piece.startMillis}").also {
+        val sound = entry.sound ?: createFile(folder, "snore_${piece.startMillis}").also {
             entry.sound = it
+            entry.file = it.file
             entry.startMillis = piece.startMillis
         }
         sound.write(piece.samples)
         entry.samples += piece.samples.size
+    }
+
+    /** Puts [piece] into a new file. If that fails, the entry keeps the one it has. */
+    private fun replace(piece: SoundPiece, entry: Entry) {
+        val sound = createFile(folder, "snore_${piece.startMillis}_${piece.samples.size}")
+        try {
+            sound.write(piece.samples)
+            sound.close()
+        } catch (e: Exception) {
+            sound.file.delete()
+            throw e
+        }
+        entry.sound?.close()
+        entry.sound = null
+        entry.file = sound.file
+        entry.startMillis = piece.startMillis
+        entry.samples = piece.samples.size.toLong()
     }
 
     private suspend fun delete(entry: Entry) {

@@ -50,11 +50,29 @@ object AudioExportManager {
      * SnoreDetector_2026-08-18_23-41-12.aac.
      * @param number tells recordings of the same second apart.
      */
-    fun formatAudioFileName(event: SnoreEvent, number: Int = 0): String {
+    fun formatAudioFileName(event: SnoreEvent, sound: EntrySound, number: Int = 0): String {
         val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(event.timestamp))
         val suffix = if (number > 0) "_$number" else ""
-        return "SnoreDetector_$date$suffix.${event.audioFilePath?.substringAfterLast('.', "") ?: "wav"}"
+        return "SnoreDetector_$date$suffix.${SoundFile.typeOf(sound.parts)}"
     }
+
+    /** One name for each entry that can be heard, in the order of [events]. */
+    private fun fileNames(events: List<SnoreEvent>, soundOf: (SnoreEvent) -> EntrySound?): Map<Int, String> {
+        val used = HashMap<String, Int>()
+        val names = HashMap<Int, String>()
+        for (event in events) {
+            val sound = soundOf(event)?.takeIf { it.file.length() > 0 } ?: continue
+            val name = formatAudioFileName(event, sound)
+            val number = used.getOrDefault(name, 0)
+            used[name] = number + 1
+            names[event.id] = if (number == 0) name else formatAudioFileName(event, sound, number)
+        }
+        return names
+    }
+
+    /** Copies a recording of its own, and cuts out a piece of a whole night. */
+    private fun write(sound: EntrySound, output: OutputStream) =
+        if (sound.isOwn) FileInputStream(sound.file).use { it.copyTo(output) }.let { } else SoundFile.join(sound.parts, output, sound.startMillis, sound.endMillis)
 
     /**
      * Generates standard CSV text for a list of snore events.
@@ -62,12 +80,16 @@ object AudioExportManager {
      * Session_Start holds the start of the event's session: comment lines are not part of the
      * CSV format and break many parsers, while a column lets tools filter or group by session.
      */
-    fun generateCsvContent(events: List<SnoreEvent>, sessions: List<MonitoringSession> = emptyList()): String {
+    fun generateCsvContent(
+        events: List<SnoreEvent>,
+        sessions: List<MonitoringSession> = emptyList(),
+        soundOf: (SnoreEvent) -> EntrySound? = { it.soundIn(emptyList()) }
+    ): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
         csvBuilder.append("Timestamp,Datetime,Duration_Seconds,Snoring_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
 
-        val usedFileNames = mutableMapOf<String, Int>()
+        val names = fileNames(events, soundOf)
 
         fun decimal(value: Float?) = value?.let { String.format(Locale.US, "%.1f", it) } ?: ""
 
@@ -77,14 +99,7 @@ object AudioExportManager {
             val sessionStart = sdf.format(Date(session.startMillis))
             for (e in session.events) {
                 val formattedDate = sdf.format(Date(e.timestamp))
-                val clipName = if (e.audioFilePath != null && File(e.audioFilePath).exists()) {
-                    val base = formatAudioFileName(e)
-                    val count = usedFileNames.getOrDefault(base, 0)
-                    usedFileNames[base] = count + 1
-                    if (count == 0) base else formatAudioFileName(e, count)
-                } else {
-                    "None"
-                }
+                val clipName = names[e.id] ?: "None"
                 csvBuilder.append(
                     listOf(
                         e.timestamp, "\"$formattedDate\"", e.durationSeconds, e.snoringTime, decimal(e.maxDb), decimal(e.loudestDb),
@@ -137,42 +152,41 @@ object AudioExportManager {
         return csvBuilder.toString()
     }
 
-    /**
-     * Creates a standard Android ACTION_SEND intent to share an individual audio clip via FileProvider.
-     */
-    fun createShareAudioIntent(context: Context, event: SnoreEvent): Intent? {
-        val path = event.audioFilePath ?: return null
-        val sourceFile = File(path)
-        if (!sourceFile.exists() || sourceFile.length() == 0L) {
-            return null
-        }
-
-        return try {
-            val authority = "${context.packageName}.fileprovider"
-            val contentUri = FileProvider.getUriForFile(context, authority, sourceFile)
-
+    /** For sharing the recording of an entry with another app. Null if it is not there any more. */
+    fun createShareAudioIntent(context: Context, event: SnoreEvent, sound: EntrySound): Intent? = try {
+        if (sound.file.length() == 0L) null else {
+            val file = if (sound.isOwn) sound.file else exportFile(context, formatAudioFileName(event, sound)).also { file ->
+                file.outputStream().buffered().use { write(sound, it) }
+            }
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "audio/*"
-                putExtra(Intent.EXTRA_STREAM, contentUri)
+                putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
                 putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
                 val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(event.timestamp))
                 putExtra(Intent.EXTRA_TEXT, context.getString(R.string.share_text, time, event.loudestDb.roundToInt()))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             Intent.createChooser(shareIntent, context.getString(R.string.share_recording))
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to create share audio intent", e)
-            null
         }
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to create share audio intent", e)
+        null
+    }
+
+    /** A file for another app to read. The one before it is not needed any more. */
+    private fun exportFile(context: Context, name: String): File {
+        val folder = File(context.cacheDir, "exports").apply { mkdirs() }
+        folder.listFiles().orEmpty().forEach { it.delete() }
+        return File(folder, name)
     }
 
     /**
      * Shares the table as a file. Android refuses to pass on texts of more than about half a megabyte,
      * and some months of snoring are longer than that.
      */
-    fun createShareTableIntent(context: Context, events: List<SnoreEvent>, sessions: List<MonitoringSession>): Intent? = try {
-        val file = File(File(context.cacheDir, "exports").apply { mkdirs() }, "SnoreDetector_Episodes.csv")
-        file.writeText(generateCsvContent(events, sessions))
+    fun createShareTableIntent(context: Context, events: List<SnoreEvent>, sessions: List<MonitoringSession>, soundOf: (SnoreEvent) -> EntrySound?): Intent? = try {
+        val file = exportFile(context, "SnoreDetector_Episodes.csv")
+        file.writeText(generateCsvContent(events, sessions, soundOf))
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"
             putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
@@ -200,23 +214,27 @@ object AudioExportManager {
         false
     }
 
-    /** Copies a single recording to a file that the user has chosen. */
-    fun exportSingleAudioToUri(context: Context, sourcePath: String, destinationUri: Uri): Boolean {
-        val source = File(sourcePath)
-        if (!source.exists() || source.length() == 0L) return false
-        return write(context, destinationUri) { output -> FileInputStream(source).use { it.copyTo(output) } }
-    }
+    /** Saves the recording of an entry to a file that the user has chosen. */
+    fun exportEntryToUri(context: Context, sound: EntrySound, destinationUri: Uri): Boolean =
+        sound.file.length() > 0 && write(context, destinationUri) { output -> output.buffered().let { write(sound, it); it.flush() } }
 
-    /** Saves the recording of a whole night as one file. */
-    fun exportNightToUri(context: Context, recording: SessionRecording, destinationUri: Uri): Boolean =
-        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(recording.parts, it); it.flush() } }
+    /** Saves what was recorded of a night in [range] as one file. */
+    fun exportNightToUri(context: Context, parts: List<SoundPart>, range: LongRange, destinationUri: Uri): Boolean =
+        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(parts, it, range.first, range.last); it.flush() } }
+
+    /** The name to offer for it. The time lets the sound be lined up with the times in an exported table. */
+    fun nightFileName(parts: List<SoundPart>, range: LongRange): String {
+        val start = maxOf(range.first, parts.first().startMillis)
+        return "SnoreDetector_Night_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(start))}.${SoundFile.typeOf(parts)}"
+    }
 
     fun exportCsvToUri(
         context: Context,
         events: List<SnoreEvent>,
         destinationUri: Uri,
-        sessions: List<MonitoringSession> = emptyList()
-    ): Boolean = write(context, destinationUri) { it.write(generateCsvContent(events, sessions).toByteArray()) }
+        sessions: List<MonitoringSession> = emptyList(),
+        soundOf: (SnoreEvent) -> EntrySound? = { it.soundIn(emptyList()) }
+    ): Boolean = write(context, destinationUri) { it.write(generateCsvContent(events, sessions, soundOf).toByteArray()) }
 
     fun exportNightCsvToUri(context: Context, nights: List<NightSummary>, destinationUri: Uri): Boolean =
         write(context, destinationUri) { it.write(generateNightCsv(nights).toByteArray()) }
@@ -233,6 +251,7 @@ object AudioExportManager {
         includeAudio: Boolean = true,
         nightlyCsv: String? = null,
         sessions: List<MonitoringSession> = emptyList(),
+        soundOf: (SnoreEvent) -> EntrySound? = { it.soundIn(emptyList()) },
         onProgress: ((current: Int, total: Int) -> Unit)? = null
     ): ExportSummary {
         var exportedAudio = 0
@@ -246,7 +265,7 @@ object AudioExportManager {
             ZipOutputStream(outputStream).use { zipOut ->
                 // 1. Optionally write CSV index file at the root of the ZIP
                 if (includeCsv) {
-                    val csvContent = generateCsvContent(events, sessions)
+                    val csvContent = generateCsvContent(events, sessions, soundOf)
                     val csvEntry = ZipEntry("snoring_events.csv")
                     zipOut.putNextEntry(csvEntry)
                     zipOut.write(csvContent.toByteArray(Charsets.UTF_8))
@@ -261,32 +280,16 @@ object AudioExportManager {
 
                 // 2. Optionally write audio files in audio/ subfolder
                 if (includeAudio) {
-                    val usedFileNames = mutableMapOf<String, Int>()
-
+                    val names = fileNames(events, soundOf)
                     events.forEachIndexed { index, event ->
                         onProgress?.invoke(index + 1, total)
-
-                        val path = event.audioFilePath
-                        if (path != null) {
-                            val audioFile = File(path)
-                            if (audioFile.exists() && audioFile.length() > 0L) {
-                                val base = formatAudioFileName(event)
-                                val count = usedFileNames.getOrDefault(base, 0)
-                                usedFileNames[base] = count + 1
-                                val fileName = if (count == 0) base else formatAudioFileName(event, count)
-
-                                val entryPath = if (includeCsv) "audio/$fileName" else fileName
-                                val zipEntry = ZipEntry(entryPath)
-                                zipOut.putNextEntry(zipEntry)
-
-                                FileInputStream(audioFile).use { inStream ->
-                                    inStream.copyTo(zipOut)
-                                }
-                                zipOut.closeEntry()
-                                exportedAudio++
-                            } else {
-                                missingAudio++
-                            }
+                        val name = names[event.id]
+                        val sound = soundOf(event)
+                        if (name != null && sound != null) {
+                            zipOut.putNextEntry(ZipEntry(if (includeCsv) "audio/$name" else name))
+                            write(sound, zipOut)
+                            zipOut.closeEntry()
+                            exportedAudio++
                         } else {
                             missingAudio++
                         }

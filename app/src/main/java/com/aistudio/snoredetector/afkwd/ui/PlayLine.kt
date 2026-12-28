@@ -2,7 +2,11 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +45,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -57,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.viewmodel.NightPlayerKeys
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import kotlin.math.abs
 
@@ -80,14 +86,26 @@ class PlayLine(
     /** Whether the line can be put on a sound that was not recorded, to see its values. */
     private val showsValues: Boolean,
     private val position: State<Long?>,
-    private val isPlayingAnything: State<Boolean>
-) {
+    private val isPlayingAnything: State<Boolean>,
+    /** Null if the charts always show everything. */
+    private val visible: VisiblePart?
+) : NightPlayerKeys {
+    private val window: LongRange get() = visible?.window ?: limits
+
     /** Whether something put the line somewhere in this night. */
     val isSet: Boolean get() = position.value?.let { it in limits } == true
     val isPlaying: Boolean get() = isPlayingAnything.value && isSet
 
-    /** Changes many times per second while playing, so this is for drawing and for derived state. */
-    val millis: Long? get() = position.value?.takeIf { it in limits } ?: sound?.start
+    /** Where it was put, or the first snoring. Null if that is not on the screen. */
+    val anchor: Long? get() = own?.takeIf { it in window }
+    private val own: Long? get() = position.value?.takeIf { it in limits } ?: sound?.start
+
+    /**
+     * What is heard, or will be. While nothing is playing, that is always on the screen: if the line was
+     * left behind somewhere else, it waits at the left edge. Changes many times per second while playing,
+     * so this is for drawing and for derived state.
+     */
+    val millis: Long? get() = if (isPlaying) own else anchor ?: window.first.takeIf { sound != null }
 
     fun drag(to: Long) = viewModel.dragPlayLine(to)
 
@@ -103,57 +121,53 @@ class PlayLine(
     fun soundIn(sounds: List<TracePoint>): TracePoint? =
         if (isSet) position.value?.let { at -> sounds.lastOrNull { it.timeMillis <= at + LEAD_MILLIS + 50 } } else null
 
-    fun playOrPause() {
+    override fun playOrPause() {
         if (isPlaying) viewModel.stopAudio() else sound?.let { viewModel.playNight(it, millis ?: it.start) }
     }
 
-    fun skip(step: Int) {
-        sound?.let { viewModel.playNeighbour(it, step) }
+    override fun skip(step: Int) {
+        sound?.let { night -> night.neighbour(millis ?: night.start, step)?.let { viewModel.playNight(night, it) } }
     }
 }
 
 @Composable
-fun rememberPlayLine(viewModel: SnoreViewModel, sound: NightSound?, limits: LongRange, showsValues: Boolean): PlayLine {
+fun rememberPlayLine(viewModel: SnoreViewModel, sound: NightSound?, limits: LongRange, showsValues: Boolean, visible: VisiblePart? = null): PlayLine {
     val position = viewModel.playPosition.collectAsState()
     val isPlaying = viewModel.isPlaying.collectAsState()
-    return remember(viewModel, sound, limits, showsValues) { PlayLine(viewModel, sound, limits, showsValues, position, isPlaying) }
+    return remember(viewModel, sound, limits, showsValues, visible) { PlayLine(viewModel, sound, limits, showsValues, position, isPlaying, visible) }
 }
 
 /**
- * Dragging sideways on a chart moves the line. With [onPan], for a chart that shows only a part of
- * the night, it moves that part instead, unless the finger starts at the line.
+ * Dragging sideways on a chart moves the line.
+ * @param onlyAtLine whether the finger has to start at the line, for a chart that is moved everywhere else
  */
 @Composable
-fun Modifier.movesPlayLine(line: PlayLine, window: LongRange, onPan: ((fraction: Float) -> Unit)? = null): Modifier {
+fun Modifier.movesPlayLine(line: PlayLine, window: LongRange, onlyAtLine: Boolean = false): Modifier {
     val inset = chartInset().toFloat()
     val currentLine by rememberUpdatedState(line)
     val currentWindow by rememberUpdatedState(window)
-    val pan by rememberUpdatedState(onPan)
+    val needsLine by rememberUpdatedState(onlyAtLine)
     return pointerInput(inset) {
-        // Null while the chart is moved
-        var held: Long? = null
         fun scale() = TimeScale(currentWindow, inset, size.width.toFloat())
-        fun release() {
-            held?.let { currentLine.release(it, scale().millisIn(REACH.toPx())) }
-        }
-        detectHorizontalDragGestures(
-            onDragStart = { start ->
-                val distance = currentLine.millis?.let { abs(scale().x(it) - start.x) }
-                held = if (pan == null || (distance != null && distance < 1.5f * REACH.toPx())) scale().millis(start.x) else null
-            },
-            onDragEnd = ::release,
-            onDragCancel = ::release
-        ) { change, amount ->
-            if (held == null) pan?.invoke(amount / size.width) else {
-                held = scale().millis(change.position.x)
-                held?.let(currentLine::drag)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val distance = currentLine.millis?.let { abs(scale().x(it) - down.position.x) }
+            if (needsLine && (distance == null || distance > 1.5f * REACH.toPx())) return@awaitEachGesture
+            var at = scale().millis(down.position.x)
+            fun follow(change: PointerInputChange) {
+                change.consume()
+                at = scale().millis(change.position.x)
+                currentLine.drag(at)
             }
+            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> follow(change) } ?: return@awaitEachGesture
+            horizontalDrag(drag.id, ::follow)
+            currentLine.release(at, scale().millisIn(REACH.toPx()))
         }
     }
 }
 
 /**
- * Where a recording is being played, with a handle to move it. Everything that can be heard is thick.
+ * Where a recording is being played, with a handle to move it. A bar shows what can be heard.
  * Below a chart it shows the same [window] of time, and [inset] is the space that the chart leaves for
  * its labels, so that the handle is always exactly below the line.
  *
@@ -231,26 +245,30 @@ fun PlayTrack(
     ) {
         val scale = TimeScale(window, inset.toFloat(), size.width)
         val y = size.height / 2
-        drawLine(colors.outlineVariant, Offset(inset.toFloat(), y), Offset(size.width, y), 2.dp.toPx(), StrokeCap.Round)
+        drawLine(colors.outlineVariant, Offset(inset.toFloat(), y), Offset(size.width, y), 1.dp.toPx(), StrokeCap.Round)
         for (range in recorded) {
             if (range.last < window.first || range.first > window.last) continue
             val from = scale.x(maxOf(range.first, window.first))
             // A short episode in a long night must still be seen
             val to = maxOf(scale.x(minOf(range.last, window.last)), from + 3.dp.toPx())
-            drawRoundRect(colors.primary, Offset(from, y - 4.dp.toPx()), Size(to - from, 8.dp.toPx()), CornerRadius(4.dp.toPx()))
+            val width = RECORDED_WIDTH.toPx()
+            drawRoundRect(colors.primary, Offset(from, y - width / 2), Size(to - from, width), CornerRadius(width / 2))
         }
         position()?.takeIf { it in window }?.let { at ->
             val center = Offset(scale.x(at), y)
             // From the lower edge of the chart, over the space between them
             if (hasLine) drawLine(colors.primary, Offset(center.x, -12.dp.toPx()), center, LINE_WIDTH.toPx())
             if (isFocused) drawCircle(colors.primary.copy(alpha = 0.3f), 18.dp.toPx(), center)
-            drawCircle(colors.surfaceVariant, 11.dp.toPx(), center)
-            drawCircle(colors.primary, 9.dp.toPx(), center)
+            drawCircle(colors.surfaceVariant, 10.dp.toPx(), center)
+            drawCircle(colors.primary, 8.dp.toPx(), center)
         }
     }
 }
 
 val LINE_WIDTH = 2.dp
+
+/** Of the bar where something was recorded. */
+val RECORDED_WIDTH = 4.dp
 private const val KEY_STEP_MILLIS = 5_000L
 
 /**
@@ -265,6 +283,8 @@ fun NightPlayer(
     window: LongRange,
     formatTime: (Long) -> String,
     modifier: Modifier = Modifier,
+    /** Not needed where the line can be moved in charts that are further up. */
+    hasTrack: Boolean = true,
     axis: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {}
 ) {
@@ -273,9 +293,9 @@ fun NightPlayer(
         axis()
         return
     }
-    DisposableEffect(sound) {
-        viewModel.shownNight = sound
-        onDispose { if (viewModel.shownNight === sound) viewModel.shownNight = null }
+    DisposableEffect(line) {
+        viewModel.nightPlayer = line
+        onDispose { if (viewModel.nightPlayer === line) viewModel.nightPlayer = null }
     }
     // The text changes only once a second
     val second by remember(line) { derivedStateOf { line.millis?.let { it / 1000 } } }
@@ -284,14 +304,14 @@ fun NightPlayer(
     val time = second?.let { formatTime(it * 1000) }.orEmpty().let { if (isRecorded) it else stringResource(R.string.not_recorded_at, it) }
 
     Column(modifier = modifier) {
-        PlayTrack(
+        if (hasTrack) PlayTrack(
             position = { line.millis }, window = window, recorded = sound.ranges, time = time, isPlaying = isPlaying,
             onDrag = line::drag, onRelease = line::release, inset = chartInset(), hasLine = true
         )
         axis()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { line.skip(-1) }, modifier = Modifier.testTag("previous_episode_button")) {
+                if (sound.hasEpisodes) IconButton(onClick = { line.skip(-1) }, modifier = Modifier.testTag("previous_episode_button")) {
                     Icon(AppIcons.Previous, contentDescription = stringResource(R.string.previous_episode))
                 }
                 FilledIconButton(onClick = line::playOrPause, modifier = Modifier.testTag("play_night_button")) {
@@ -300,7 +320,7 @@ fun NightPlayer(
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play)
                     )
                 }
-                IconButton(onClick = { line.skip(1) }, modifier = Modifier.testTag("next_episode_button")) {
+                if (sound.hasEpisodes) IconButton(onClick = { line.skip(1) }, modifier = Modifier.testTag("next_episode_button")) {
                     Icon(AppIcons.Next, contentDescription = stringResource(R.string.next_episode))
                 }
             }

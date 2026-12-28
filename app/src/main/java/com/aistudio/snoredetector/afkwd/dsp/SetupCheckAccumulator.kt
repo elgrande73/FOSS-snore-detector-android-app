@@ -36,7 +36,7 @@ data class SetupCheckReport(
  * the result into a [SetupCheckReport]. Holds no Android state, so a check can be replayed in a test.
  */
 class SetupCheckAccumulator(private val config: DetectionConfig, hiss: MicrophoneHiss = MicrophoneHiss()) {
-    private val monitor = SnoreMonitor(config, keepsAudio = false, hiss = hiss)
+    private val monitor = SnoreMonitor(config, recordedSeconds = 0, hiss = hiss)
     private val sounds = ArrayList<Sound>()
     private var samplesSeen = 0L
     private var hasSignal = false

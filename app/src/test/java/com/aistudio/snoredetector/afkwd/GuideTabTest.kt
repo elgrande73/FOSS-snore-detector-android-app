@@ -1,10 +1,12 @@
 package com.aistudio.snoredetector.afkwd
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.aistudio.snoredetector.afkwd.ui.GuideTab
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Rule
@@ -35,6 +37,7 @@ class GuideTabTest {
         // The first section is open, the others only show their titles
         composeTestRule.onNodeWithTag("guide_section_0_details").assertExists()
         composeTestRule.onNodeWithTag("guide_section_1_details").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("guide_tab").performScrollToNode(hasTestTag("guide_section_1_toggle"))
         composeTestRule.onNodeWithTag("guide_section_1_toggle").performClick()
         composeTestRule.onNodeWithTag("guide_section_1_details").assertExists()
     }

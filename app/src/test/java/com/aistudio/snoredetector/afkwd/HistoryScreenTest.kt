@@ -1,0 +1,328 @@
+package com.aistudio.snoredetector.afkwd
+
+import android.app.Application
+import androidx.activity.viewModels
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightStats
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.ui.AppTab
+import com.aistudio.snoredetector.afkwd.ui.NightDurations
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.util.ReflectionHelpers
+
+/** History with everything in it: nights that open, a filter, time without snoring, and the same numbers as on the dashboard. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w414dp-h922dp-420dpi")
+class HistoryScreenTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val recordings = SessionRecordingStore.directory(app)
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    @Before
+    fun clear() {
+        AppTestData.resetDatabase()
+        SessionRecordingStore.deleteAll(recordings)
+        AppTestData.grantPermissions()
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
+    }
+
+    @After
+    fun close() {
+        scenario.close()
+        clear()
+    }
+
+    private fun launch() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("night_span")
+    }
+
+    private fun openHistory() {
+        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
+        waitFor("episode_list")
+    }
+
+    private val model: SnoreViewModel
+        get() {
+            lateinit var model: SnoreViewModel
+            scenario.onActivity { model = it.viewModels<SnoreViewModel>().value }
+            return model
+        }
+
+    private val nights: List<HistoryNight> get() = model.history.value!!.nights
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(tag: String) = compose.waitUntil(15_000) { exists(tag) }
+    private fun shows(text: String) = compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun scrollTo(tag: String) {
+        if (!exists(tag)) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag(tag))
+        compose.waitForIdle()
+    }
+
+    private fun tap(tag: String) {
+        scrollTo(tag)
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun texts(tag: String): String = buildString {
+        fun add(node: androidx.compose.ui.semantics.SemanticsNode) {
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.forEach { append(it).append('|') }
+            node.children.forEach(::add)
+        }
+        add(compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode())
+    }
+
+    private fun night(index: Int) = "night_${nights[index].sessions.first().startMillis}"
+    private fun toggle(index: Int) = "toggle_night_${nights[index].sessions.first().startMillis}"
+    private fun screenshot(name: String) {
+        System.getenv("SCREENSHOTS")?.let { compose.onAllNodes(isRoot())[0].captureRoboImage("$it/nights-$name.png") }
+    }
+
+    @Test
+    fun theDashboardAndHistorySayTheSame() {
+        AppTestData.seed()
+        launch()
+        val dashboard = texts("last_night_card")
+        val night = nights.first()
+        val shown = NightDurations.of(night)
+        assertEquals("8 min 32 s", shown.snoring)
+        assertEquals("6 h 25 min", shown.monitored)
+        for (text in listOf(shown.snoring, shown.monitored, "8 episodes, 4 strong", "|${night.summary!!.score}|")) assertTrue("$text in $dashboard", dashboard.contains(text))
+
+        openHistory()
+        val history = texts(night(0))
+        for (text in listOf("${shown.monitored} monitored", "${shown.snoring} of snoring, ${shown.quiet} without", "8 episodes, 4 strong", "snore score ${night.summary!!.score}")) {
+            assertTrue("$text in $history", history.contains(text))
+        }
+        assertTrue("The reason why it is not eight hours", history.contains("Paused for 1 h 35 min while media was playing."))
+        assertEquals(NightStats.summarize(runBlocking { AppDatabase.getDatabase(app).sessionDao().getAllSessionsOnce() }), nights.asReversed().map { it.summary })
+        screenshot("all")
+    }
+
+    @Test
+    fun aRunningNightIsStoredMoreOftenOnlyWhileSomebodyLooks() {
+        AppTestData.seed()
+        launch()
+        val isSaveDue = ReflectionHelpers.getStaticField<AtomicBoolean>(SnoreDetectionService::class.java, "isSaveDue")
+        val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
+        fun isSaved(seconds: Long): Boolean {
+            isSaveDue.set(false)
+            // The screen has a clock of its own in tests
+            compose.mainClock.advanceTimeBy(seconds * 1000)
+            ShadowLooper.idleMainLooper(seconds, TimeUnit.SECONDS)
+            compose.waitForIdle()
+            return isSaveDue.get()
+        }
+        running.value = 3
+        try {
+            assertFalse("Not on the dashboard, which shows what the microphone hears right now", isSaved(60))
+            openHistory()
+            assertTrue(isSaved(6))
+            assertTrue(isSaved(6))
+            // Whoever falls asleep here must not keep the phone busy all night
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertFalse(isSaved(60))
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            assertTrue(isSaved(6))
+            running.value = null
+            compose.waitForIdle()
+            assertFalse(isSaved(60))
+        } finally {
+            running.value = null
+            isSaveDue.set(false)
+        }
+    }
+
+    @Test
+    fun aNightShowsEverythingFromItsStartToItsEnd() {
+        AppTestData.seed()
+        launch()
+        openHistory()
+        // The newest one is open. Every entry is there and says how long it was
+        for (entry in nights.first().entries) when (entry) {
+            is NightEntry.Snoring -> scrollTo("snore_event_card_${entry.event.id}")
+            is NightEntry.Quiet -> {
+                scrollTo("quiet_${entry.startMillis}")
+                assertTrue(texts("quiet_${entry.startMillis}").contains("without snoring"))
+                assertFalse("Only a whole night has a recording of it", exists("play_quiet_${entry.startMillis}"))
+            }
+            is NightEntry.NotMonitored -> {
+                scrollTo("not_monitored_${entry.startMillis}")
+                assertTrue(texts("not_monitored_${entry.startMillis}").contains("1 h 35 min not monitored, because media was playing"))
+            }
+        }
+        // The others are one tap away
+        val older = nights[1].events.first().id
+        scrollTo(night(1))
+        assertFalse(exists("snore_event_card_$older"))
+        tap(toggle(1))
+        scrollTo("snore_event_card_$older")
+        tap(toggle(1))
+        assertFalse(exists("snore_event_card_$older"))
+    }
+
+    @Test
+    fun theFilterShowsSnoringOrTheRest() {
+        AppTestData.seed()
+        launch()
+        openHistory()
+        compose.onNodeWithTag("filter_all").assertIsSelected()
+        val snoring = nights.first().events.first().id
+        val quiet = nights.first().entries.first { it is NightEntry.Quiet }.startMillis
+
+        tap("filter_snoring")
+        assertTrue(exists("snore_event_card_$snoring") && !exists("quiet_$quiet"))
+        screenshot("snoring")
+        tap("filter_quiet")
+        assertTrue(!exists("snore_event_card_$snoring") && exists("quiet_$quiet"))
+        assertFalse("There is nothing to play one after another", exists("autoplay_button"))
+        assertTrue("The totals stay those of the night", texts(night(0)).contains("8 min 32 s of snoring"))
+        screenshot("quiet")
+        tap("filter_all")
+        assertTrue(exists("quiet_$quiet"))
+    }
+
+    @Test
+    fun timeWithoutSnoringLeadsToItsPlotsWhereOtherSettingsCanBeTried() {
+        AppTestData.seed()
+        launch()
+        openHistory()
+        val quiet = nights.first().entries.filterIsInstance<NightEntry.Quiet>()[1]
+        tap("quiet_${quiet.startMillis}")
+        waitFor("chart_likeness")
+        val window = model.openedTimeline.value!!.focus!!
+        assertEquals(quiet.startMillis..quiet.endMillis, window)
+        val shown = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
+        assertEquals("With a little around it", quiet.seconds * 1.2, shown / 1000.0, 2.0)
+        screenshot("timeline-of-quiet")
+
+        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
+        val before = texts("try_settings_result")
+        compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
+        assertNotEquals("Other settings find something", before, texts("try_settings_result"))
+    }
+
+    @Test
+    fun anEpisodeCanBeShownInThePlotsToo() {
+        AppTestData.seed()
+        launch()
+        openHistory()
+        val episode = nights.first().entries.filterIsInstance<NightEntry.Snoring>().first()
+        tap("event_${episode.event.id}_toggle")
+        tap("show_in_timeline_${episode.event.id}")
+        waitFor("chart_likeness")
+        assertEquals(episode.startMillis..episode.endMillis, model.openedTimeline.value!!.focus)
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("episode_list")
+    }
+
+    @Test
+    fun aWholeNightCanBeHeardWithoutSnoringToo() {
+        val start = Calendar.getInstance().apply { add(Calendar.DATE, -1); set(Calendar.HOUR_OF_DAY, 21); set(Calendar.MINUTE, 30) }.timeInMillis
+        AppTestData.seedLongNight(start)
+        launch()
+        openHistory()
+        val night = nights.single()
+        val quiet = night.entries.filterIsInstance<NightEntry.Quiet>().first { it.seconds > 600 }
+        tap("play_quiet_${quiet.startMillis}")
+        compose.waitUntil(5_000) { model.isPlaying.value }
+        assertEquals(quiet.startMillis.toDouble(), model.playPosition.value!!.toDouble(), 3_000.0)
+        assertTrue("Where it is, right in the row", texts("quiet_${quiet.startMillis}").contains(" of "))
+        assertEquals("And only there", 1, compose.onAllNodes(hasTestTag("play_time"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        screenshot("whole-night")
+        compose.onNodeWithTag("play_quiet_${quiet.startMillis}").performClick()
+        compose.waitUntil(5_000) { !model.isPlaying.value }
+
+        // The break is a part of the night, and what was switched off has no plots
+        val pause = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
+        scrollTo("not_monitored_${pause.startMillis}")
+        assertTrue(texts("not_monitored_${pause.startMillis}").contains("40 min break"))
+    }
+
+    @Test
+    fun wholeNightsAndTheirPartsCanBeDeleted() {
+        val start = Calendar.getInstance().apply { add(Calendar.DATE, -1); set(Calendar.HOUR_OF_DAY, 21); set(Calendar.MINUTE, 30) }.timeInMillis
+        val (first, second) = AppTestData.seedLongNight(start, isRecorded = false)
+        launch()
+        openHistory()
+        compose.onNodeWithTag(night(0)).performTouchInput { longClick(topCenter.copy(y = 30f)) }
+        compose.waitForIdle()
+        assertEquals(setOf(first, second), model.selection.value!!.sessions)
+        // After a break, only a part of the night can go
+        val sessions = nights.single().sessions
+        tap("select_session_${sessions[0].startMillis}")
+        assertEquals(setOf(second), model.selection.value!!.sessions)
+        screenshot("selecting")
+        tap("delete_selected_button")
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.waitUntil(10_000) { nights.singleOrNull()?.sessions?.size == 1 }
+        assertEquals(first, nights.single().sessions.single().recorded!!.id)
+    }
+
+    @Test
+    fun settingsCanBeTriedRightOnTheDashboard() {
+        AppTestData.seed()
+        launch()
+        waitFor("try_on_dashboard_button")
+        compose.onNodeWithTag("try_on_dashboard_button").performScrollTo().performClick()
+        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
+        val before = texts("try_settings_result")
+        compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        assertNotEquals(before, texts("try_settings_result"))
+        compose.onNodeWithTag("try_likeness").performScrollTo()
+        screenshot("dashboard-trying")
+        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().performClick()
+        assertEquals(30f, model.detection.value.minLikeness)
+        compose.onNodeWithTag("close_try_button").performScrollTo().performClick()
+        waitFor("try_on_dashboard_button")
+        compose.onNodeWithTag("dashboard_start_button").performScrollTo().assertIsDisplayed()
+    }
+}

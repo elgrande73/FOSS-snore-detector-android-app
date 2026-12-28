@@ -3,21 +3,12 @@ package com.aistudio.snoredetector.afkwd.data
 import android.content.Context
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 /** The recording of a whole night, in one or more parts that follow each other. */
 data class SessionRecording(val startTimeMillis: Long, val parts: List<SoundPart>) {
-    val sizeBytes: Long = parts.sumOf { it.file.length() }
-    val durationSeconds: Long get() = (parts.last().endMillis - parts.first().startMillis) / 1000
-
-    /** Name offered when saving; the start time lets the audio be lined up with exported event timestamps. */
-    val exportFileName: String
-        get() {
-            val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(startTimeMillis))
-            return "SnoreDetector_Session_$date.${parts.first().file.extension}"
-        }
+    val sizeBytes: Long get() = parts.sumOf { it.file.length() }
+    val endTimeMillis: Long get() = parts.last().endMillis
 }
 
 /**
@@ -37,9 +28,6 @@ object SessionRecordingStore {
 
     /** Recording stops when free space falls below this, so episodes and the database can still be written. */
     const val MIN_FREE_BYTES = 500_000_000L
-
-    /** Together less than 1 GB; a forgotten switch must not fill the device. */
-    const val MAX_KEPT_RECORDINGS = 7
 
     const val PART_MINUTES = 20
 
@@ -75,21 +63,24 @@ object SessionRecordingStore {
     }
 
     /** Recordings that belong to a session, which can be several if the microphone was changed. */
-    fun of(directory: File, session: MonitoringSession): List<SessionRecording> =
-        list(directory).filter { it.startTimeMillis in session.startTime - STARTS_EARLIER_MILLIS..session.endTime }
+    fun of(directory: File, session: MonitoringSession): List<SessionRecording> = list(directory).filter { isOf(session, it) }
+
+    /** Not by their starts, because Android can correct the clock in between. */
+    fun isOf(session: MonitoringSession, recording: SessionRecording): Boolean =
+        recording.startTimeMillis < session.endTime && recording.endTimeMillis > session.startTime
 
     fun delete(directory: File, recording: SessionRecording) {
         newRecording(directory, recording.startTimeMillis).deleteRecursively()
         File(directory, "$PREFIX${recording.startTimeMillis}$OLD_SUFFIX").delete()
     }
 
-    /** Deletes the oldest recordings until at most [keep] remain, and folders in which nothing arrived. */
-    fun prune(directory: File, keep: Int) {
-        list(directory).drop(keep).forEach { delete(directory, it) }
-        directory.listFiles().orEmpty().filter { it.isDirectory && it.list().isNullOrEmpty() }.forEach { it.delete() }
-    }
+    /** @param before leaves out what was recorded later, such as the night that is going on */
+    fun deleteAll(directory: File, before: Long = Long.MAX_VALUE) =
+        list(directory).filter { it.endTimeMillis < before }.forEach { delete(directory, it) }
 
-    fun deleteAll(directory: File) = prune(directory, 0)
+    /** Folders in which nothing arrived, because the app was ended at once. Leaves out new ones. */
+    fun deleteEmpty(directory: File, before: Long) =
+        directory.listFiles().orEmpty().filter { it.isDirectory && it.lastModified() < before && it.list().isNullOrEmpty() }.forEach { it.delete() }
 
     fun formatSize(bytes: Long): String =
         if (bytes >= 1_000_000_000L) {
@@ -97,6 +88,4 @@ object SessionRecordingStore {
         } else {
             "${bytes / 1_000_000L} MB"
         }
-
-    private const val STARTS_EARLIER_MILLIS = 5_000L
 }

@@ -39,7 +39,9 @@ class EpisodeUpdate(
     /** Numbers of episodes reported before that turned out to belong to this one. Their sound is in [audio]. */
     val absorbed: List<Int>,
     /** What its recording goes on with. Null if there is nothing new, or recordings are off. */
-    val audio: SoundPiece?
+    val audio: SoundPiece?,
+    /** Whether [audio] takes the place of what came before, because it is stronger. */
+    val replacesAudio: Boolean = false
 )
 
 /** Splits snores, oldest first, wherever there is a pause of [pauseMillis] or more. */
@@ -99,21 +101,23 @@ data class LiveReading(
  * them. Whoever listens would also miss snores right before and after that did not count. So it goes
  * on as long as there are sounds that were like a snore, with pauses as in an episode, and includes
  * whatever else was loud within the next breath: a snore can hide in the end of a sentence.
+ *
+ * It can also be limited to the strongest seconds of each episode.
  */
 class SnoreMonitor(
     config: DetectionConfig = DetectionConfig(),
-    keepsAudio: Boolean = true,
+    recordedSeconds: Int = WHOLE_EPISODE,
     /** What is known about the microphone from earlier sessions. */
     private val hiss: MicrophoneHiss = MicrophoneHiss()
 ) {
     private val detector = SnoreDetector(config, hiss)
-    private var history = if (keepsAudio) AudioHistory() else null
+    private var history = if (recordedSeconds > 0) AudioHistory() else null
 
-    /** Whether to hand over the sound of episodes. */
-    var keepsAudio: Boolean = keepsAudio
+    /** How much of an episode to hand over: [WHOLE_EPISODE], its strongest seconds, or 0 for nothing. */
+    var recordedSeconds: Int = recordedSeconds
         set(value) {
             if (value != field) {
-                history = if (value) AudioHistory() else null
+                history = if (value > 0) AudioHistory() else null
                 recorded = 0L
                 // Half a recording with a hole in it would mislead
                 open.forEach { it.isRecorded = false }
@@ -196,13 +200,15 @@ class SnoreMonitor(
         return open.reversed().mapNotNull { episode ->
             val isFinished = all || isOver(episode)
             val hasNews = episode.snores.size != episode.reportedSnores && (episode.isNew || now - episode.reportedMillis >= UPDATE_MILLIS)
-            if (isFinished || hasNews) report(episode, isFinished, nextPiece(episode, isEnd = all)) else null
+            if (!isFinished && !hasNews) null
+            else if (recordedSeconds == WHOLE_EPISODE) report(episode, isFinished, nextPiece(episode, isEnd = all))
+            else report(episode, isFinished, strongestPiece(episode), replacesAudio = !episode.isNew)
         }.also { updates -> open.removeAll { episode -> updates.any { it.isFinished && it.number == episode.number } } }
     }
 
-    private fun report(episode: OpenEpisode, isFinished: Boolean, audio: SoundPiece?): EpisodeUpdate {
+    private fun report(episode: OpenEpisode, isFinished: Boolean, audio: SoundPiece?, replacesAudio: Boolean = false): EpisodeUpdate {
         val update = EpisodeUpdate(
-            episode.number, SnoreEpisode(episode.snores.toList(), hiss.correction), episode.isNew, isFinished, episode.absorbed.toList(), audio
+            episode.number, SnoreEpisode(episode.snores.toList(), hiss.correction), episode.isNew, isFinished, episode.absorbed.toList(), audio, replacesAudio
         )
         episode.absorbed.clear()
         episode.reportedSnores = episode.snores.size
@@ -229,6 +235,25 @@ class SnoreMonitor(
         episode.recorded = piece.end
         recorded = maxOf(recorded, piece.end)
         return piece.takeIf { it.samples.isNotEmpty() }
+    }
+
+    /** The seconds with the most snoring, if they are stronger than those handed over before. */
+    private fun strongestPiece(episode: OpenEpisode): SoundPiece? {
+        val history = history ?: return null
+        if (!episode.isRecorded) return null
+        val recent = episode.snores.filter { now - it.startMillis < (AudioHistory.SECONDS - 1) * 1000L }
+        val best = recent.map { first ->
+            val start = first.startMillis - LEAD_MILLIS
+            val range = start..minOf(start + recordedSeconds * 1000L, episode.endMillis + MARGIN_MILLIS, now)
+            range to recent.sumOf { snore -> (minOf(snore.endMillis, range.last) - maxOf(snore.startMillis, range.first)).coerceAtLeast(0) * 10.0.pow(snore.averageLevel / 10.0) }
+        }.maxWithOrNull(compareBy({ it.second }, { it.first.last })) ?: return null
+        val (range, strength) = best
+        // The first one is handed over before it is complete
+        val isLonger = range.first == episode.strongest?.first && range.last > episode.strongest!!.last
+        if (strength <= episode.strength * 1.02 && !isLonger) return null
+        episode.strongest = range
+        episode.strength = strength
+        return history.cut(history.position(range.first), history.position(range.last)).takeIf { it.samples.isNotEmpty() }
     }
 
     private val loudSounds get() = sounds.filter { it.loudness >= config.minLoudness }
@@ -269,6 +294,10 @@ class SnoreMonitor(
         var isRecorded = true
         var recordingStart: Long? = null
         var recorded: Long? = null
+
+        /** With only the strongest seconds: which ones these are, and how strong. */
+        var strongest: LongRange? = null
+        var strength = 0.0
     }
 
     companion object {
@@ -289,5 +318,11 @@ class SnoreMonitor(
 
         /** Before the first and after the last sound of a recording. */
         private const val MARGIN_MILLIS = 1_000L
+
+        /** Before the first snore, if only the strongest seconds are recorded. */
+        private const val LEAD_MILLIS = 500L
+
+        /** For [recordedSeconds]. */
+        const val WHOLE_EPISODE = Int.MAX_VALUE
     }
 }

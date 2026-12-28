@@ -88,11 +88,11 @@ class ThresholdAndDetailsUiTest {
         var config by mutableStateOf(DetectionConfig())
         compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config) { config = it } } } }
         compose.onNodeWithTag("preset_BALANCED").assertIsSelected()
-        compose.onNodeWithTag("preset_STRICT").performClick()
-        assertEquals(DetectionPreset.STRICT.applyTo(DetectionConfig()), config)
-        compose.onNodeWithTag("preset_STRICT").assertIsSelected()
+        compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
+        assertEquals(DetectionPreset.LOUD_ONLY.applyTo(DetectionConfig()), config)
+        compose.onNodeWithTag("preset_LOUD_ONLY").assertIsSelected()
         compose.onNodeWithTag("criterion_loudness_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
-        compose.onNodeWithTag("preset_STRICT").assertIsNotSelected()
+        compose.onNodeWithTag("preset_LOUD_ONLY").assertIsNotSelected()
         compose.onNodeWithTag("preset_description").assertTextContains("Your own values", substring = true)
     }
 
@@ -139,7 +139,7 @@ class ThresholdAndDetailsUiTest {
         compose.setContent {
             MyApplicationTheme {
                 SnoreEventCard(
-                    event = event, intensity = SnoreIntensity(IntensityGrade.STRONG, 21f), isPlaying = false,
+                    event = event, intensity = SnoreIntensity(IntensityGrade.STRONG, 21f), sound = null, isPlaying = false,
                     onPlay = {}, onShare = {}, onSave = {}, onDelete = {}
                 )
             }

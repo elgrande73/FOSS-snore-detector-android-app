@@ -89,9 +89,10 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         waitFor("chart_loudness")
         check("timeline")
         compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
-        compose.onNodeWithTag("try_settings_button").performClick()
-        repeat(4) { compose.onNodeWithTag("zoom_in_button").performClick() }
+        compose.onNodeWithTag("zoom_10").performClick()
         check("timeline details")
+        compose.onNodeWithTag("try_settings_button").performClick()
+        check("timeline trying")
         compose.onNodeWithTag("timeline_back_button").performClick()
         compose.onNodeWithTag("export_csv_button").performClick()
         check("export dialog")

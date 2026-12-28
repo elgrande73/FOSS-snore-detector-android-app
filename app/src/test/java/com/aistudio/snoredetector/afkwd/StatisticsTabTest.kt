@@ -53,7 +53,7 @@ class StatisticsTabTest {
     private fun show(nights: List<NightSummary>, onExport: () -> Unit = {}) {
         composeTestRule.setContent {
             MyApplicationTheme {
-                StatisticsContent(nights = nights, today = today, onExportCsv = onExport)
+                StatisticsContent(allNights = nights, today = today, onExportCsv = onExport)
             }
         }
     }
@@ -66,7 +66,7 @@ class StatisticsTabTest {
     fun showsLastNightScoreAndDisclaimer() {
         show(NightStats.summarize(listOf(night(1, 480.0)), utc))
 
-        composeTestRule.onNodeWithTag("last_night_score").assertTextEquals("23")
+        composeTestRule.onNodeWithTag("last_night_score").assertTextEquals("12")
         composeTestRule.onNodeWithText("1 h of 8 h").assertIsDisplayed()
         composeTestRule
             .onNodeWithText("It is not a medical diagnosis and cannot detect sleep apnea", substring = true)
@@ -79,7 +79,7 @@ class StatisticsTabTest {
 
         composeTestRule.onNodeWithTag("score_calculation").assertDoesNotExist()
         composeTestRule.onNodeWithTag("score_calculation_button").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("12.5%, so 25.0 points", substring = true).assertExists()
+        composeTestRule.onNodeWithText("in percent. Here: 12.5%.", substring = true).assertExists()
     }
 
     @Test
@@ -122,8 +122,12 @@ class StatisticsTabTest {
             )
         )
 
-        // Scores: 47 before (25% of the night, 15 dB above the room), 23 after
-        composeTestRule.onNodeWithTag("score_change").performScrollTo().assertTextEquals("24 points better")
+        // Scores: 23 before (25% of the night, 15 dB above the room), 12 after
+        composeTestRule.onNodeWithTag("score_change").performScrollTo().assertTextEquals("11 points better")
+        // The period above the chart is the one that is compared
+        composeTestRule.onNodeWithText("Week").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("score_change").assertDoesNotExist()
+        composeTestRule.onNodeWithText("There are no nights from the 7 days before to compare with.").assertExists()
     }
 
     @Test

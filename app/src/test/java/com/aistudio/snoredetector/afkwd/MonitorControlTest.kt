@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
+import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
@@ -106,7 +108,8 @@ class MonitorControlTest {
     fun startButtonSendsEverySettingChangedInTheApp() {
         val viewModel = SnoreViewModel(app)
         viewModel.updateDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1))
-        viewModel.updateSaveAudioClips(false)
+        val recording = RecordingSettings(RecordingMode.STRONGEST, strongestSeconds = 40)
+        viewModel.updateRecording(recording)
         viewModel.updateNotifyOnSnore(true)
         viewModel.updateIgnoreDuringMediaPlayback(false)
         viewModel.updateSelectedAudioInput(AudioInputDevice(id = 7, name = "USB Mic", typeDescription = "USB", type = 0))
@@ -118,7 +121,7 @@ class MonitorControlTest {
             DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1, ignoreDuringMediaPlayback = false),
             DetectionSettings.readFrom(started)
         )
-        assertFalse(started.getBooleanExtra("saveAudioClips", true))
+        assertEquals(recording, RecordingSettings.readFrom(started))
         assertTrue(started.getBooleanExtra("notifyOnSnore", false))
         assertEquals(7, started.getIntExtra("audioInputId", -1))
         assertEquals("USB Mic", started.getStringExtra("audioInputName"))

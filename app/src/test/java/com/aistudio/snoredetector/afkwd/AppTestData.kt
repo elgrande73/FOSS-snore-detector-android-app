@@ -12,6 +12,9 @@ import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.SessionGap
+import com.aistudio.snoredetector.afkwd.data.SessionProgress
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
@@ -24,6 +27,7 @@ import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
+import com.aistudio.snoredetector.afkwd.dsp.groupIntoEpisodes
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
 import kotlin.random.Random
@@ -60,11 +64,8 @@ object AppTestData {
             val start = now - (NIGHTS - night) * 24 * hour
             val session = db.sessionDao().insertSession(
                 MonitoringSession(
-                    startTime = start, endTime = start + 8 * hour, monitoredMinutes = 480.0,
-                    snoreEventCount = EVENTS_PER_NIGHT, totalSnoreMinutes = 12.0 + 20 * night,
-                    longestEpisodeSeconds = 42.5, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f, detectionSettings = DetectionConfig().toSnapshot(),
-                    appVersion = "2.0.0", tags = if (night == 1) "Alcohol\nSide sleeping" else null, aboveRoomDb = 17f,
-                    mediaGapMinutes = if (night == NIGHTS - 1) 95.0 else 0.0, microphoneGapMinutes = 0.0
+                    startTime = start, endTime = start, monitoredMinutes = 0.0,
+                    appVersion = "2.0.0", tags = if (night == 1) "Alcohol\nSide sleeping" else null
                 )
             )
             db.traceDao().save(SessionTrace(session, TraceCodec.encode(night(start, night))))
@@ -82,6 +83,9 @@ object AppTestData {
                     )
                 )
             }
+            // The rest follows from the times, as in the app
+            val gaps = if (night == NIGHTS - 1) listOf(SessionGap(start + 5 * hour, start + 5 * hour + 95 * MINUTE, Gap.MEDIA)) else emptyList()
+            db.sessionDao().refreshSession(session, SessionProgress(start + 8 * hour, gaps, 31f, DetectionConfig().toSnapshot()))
         }
         db.errorLogDao().insertLog(
             ErrorLog(
@@ -92,6 +96,63 @@ object AppTestData {
         context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear()
             .putBoolean("dynamicColor", false).commit()
     }
+
+    /**
+     * The longest night there can be, with a break: 12 hours and more than 10,000 sounds in two sessions.
+     * All of it is recorded, in parts of 20 minutes like those of the app.
+     * @return the IDs of the two sessions
+     */
+    fun seedLongNight(start: Long, breakAt: Long = 4 * HOUR, breakMillis: Long = 40 * MINUTE, isRecorded: Boolean = true): List<Long> = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(context)
+        listOf(start to start + breakAt, start + breakAt + breakMillis to start + 12 * HOUR).mapIndexed { index, (from, to) ->
+            val random = Random(index + 7)
+            val points = ArrayList<TracePoint>()
+            var time = from + 5_000
+            val last = to - 5_000
+            while (time < last) {
+                // Snoring for 25 to 55 minutes, with half an hour to an hour of quiet after it
+                val until = minOf(time + (25 + random.nextInt(30)) * MINUTE, last)
+                val level = 9f + 12 * random.nextFloat()
+                while (time < until) {
+                    val isSnore = random.nextInt(12) > 0
+                    points += if (isSnore) TracePoint(time, 1.1f + random.nextFloat(), level + 8 * random.nextFloat(), 62f + 36 * random.nextFloat(), 4 + random.nextInt(9), null)
+                    else TracePoint(time, 0.4f + random.nextFloat(), 6f + 10 * random.nextFloat(), 20f + 60 * random.nextFloat(), 1 + random.nextInt(3), Rejection.UNSTEADY)
+                    time += 3_400 + random.nextLong(1_200)
+                }
+                val quiet = minOf(time + (30 + random.nextInt(30)) * MINUTE, last)
+                while (time < quiet) {
+                    points += TracePoint(time, 0.3f + random.nextFloat(), 6f + 9 * random.nextFloat() * random.nextFloat(), 70 * random.nextFloat(), 1 + random.nextInt(4), Rejection.BREATHING)
+                    time += 1_500 + random.nextLong(9_000)
+                }
+            }
+            val trace = Trace(from, points, List(((to - from) / MINUTE).toInt()) { 30f + it % 3 })
+            val episodes = points.filter { it.isSnore }.groupIntoEpisodes({ it.timeMillis }, { it.endMillis })
+            val snoringMinutes = episodes.sumOf { it.last().endMillis - it.first().timeMillis } / MINUTE.toDouble()
+            val id = db.sessionDao().insertSession(
+                MonitoringSession(
+                    startTime = from, endTime = to, monitoredMinutes = (to - from) / MINUTE.toDouble(), snoreEventCount = episodes.size, totalSnoreMinutes = snoringMinutes,
+                    longestEpisodeSeconds = episodes.maxOf { it.last().endMillis - it.first().timeMillis } / 1000.0, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f,
+                    detectionSettings = DetectionConfig().toSnapshot(), appVersion = "2.0.0", aboveRoomDb = 17f
+                )
+            )
+            db.traceDao().save(SessionTrace(id, TraceCodec.encode(trace)))
+            for (episode in episodes) db.snoreDao().insertEvent(
+                SnoreEvent(
+                    timestamp = episode.first().timeMillis, durationSeconds = (episode.last().endMillis - episode.first().timeMillis) / 1000.0, maxDb = 45f, peakDb = 58f,
+                    aboveRoomDb = episode.map { it.loudness }.average().toFloat(), likeness = 80f, snoreCount = episode.size, sessionId = id
+                )
+            )
+            if (isRecorded) {
+                val folder = SessionRecordingStore.newRecording(SessionRecordingStore.directory(context), from)
+                for (part in from until to step 20 * MINUTE) PcmFile(folder, "$part-${minOf(20 * MINUTE, to - part)}").write(ShortArray(1600))
+            }
+            id
+        }
+    }
+
+    private const val MINUTE = 60_000L
+    private const val HOUR = 60 * MINUTE
 
     /**
      * Lets the dashboard show a session in progress, without a microphone.

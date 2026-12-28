@@ -5,8 +5,10 @@ import android.media.MediaPlayer
 import android.view.KeyEvent
 import androidx.activity.viewModels
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -20,8 +22,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
@@ -32,6 +32,8 @@ import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -50,8 +52,6 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.util.ReflectionHelpers
-import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 
 /** There is one play line in the whole app. It shows and decides which moment of a night can be heard. */
 @OptIn(ExperimentalTestApi::class)
@@ -305,7 +305,7 @@ class PlayLineTest {
         recordWholeNight()
         openTimeline()
         moveTo(nightStart + 4 * HOUR)
-        repeat(3) { tap("zoom_in_button") }
+        tap("zoom_60")
         fun range() = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals("One hour around the line", HOUR.toFloat(), range().range.endInclusive, 10f)
         val before = range().current / HOUR
@@ -332,18 +332,19 @@ class PlayLineTest {
     fun theChartGoesAlongWithTheLine() {
         openTimeline()
         moveTo(episodes[0].recordingStart!! + 5_000)
-        repeat(4) { tap("zoom_in_button") }
+        tap("zoom_60")
+        tap("zoom_10")
         fun current() = compose.onNodeWithTag("play_track").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current / 60_000
         tap("play_night_button")
         finishPart()
         assertLineAt(episodes[1].recordingStart!!)
-        assertEquals("The chart shows the next episode a tenth from its left edge", 3f, current(), 1f)
+        assertEquals("The chart shows the next episode a tenth from its left edge", 1f, current(), 0.3f)
         // Whoever looks at something else is left alone
         compose.onNodeWithTag("chart_likeness").performTouchInput { down(center); repeat(8) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 20) }; up() }
         compose.waitForIdle()
         finishPart()
         assertLineAt(episodes[3].recordingStart!!)
-        assertTrue("${current()}", current() !in 2f..4f)
+        assertTrue("${current()}", current() !in 0.7f..1.3f)
     }
 
     @Test
@@ -379,7 +380,7 @@ class PlayLineTest {
     fun anEntryOfTheListHasTheLineToo() {
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("autoplay_button")
-        val event = episodes.last()
+        val event = episodes.first()
         compose.onNodeWithTag("play_track").assertDoesNotExist()
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         listen(7)
@@ -394,8 +395,8 @@ class PlayLineTest {
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         assertLineAt(event.recordingStart!! + 2_000, 1_000)
         // Another entry takes the line with it
-        compose.onNodeWithTag("play_button_${episodes[6].id}").performClick()
-        assertLineAt(episodes[6].recordingStart!!)
+        compose.onNodeWithTag("play_button_${episodes[1].id}").performClick()
+        assertLineAt(episodes[1].recordingStart!!)
         assertEquals(1, compose.onAllNodes(hasTestTag("play_track")).fetchSemanticsNodes().size)
     }
 
@@ -405,11 +406,11 @@ class PlayLineTest {
         waitFor("autoplay_button")
         compose.onNodeWithTag("autoplay_button").performClick()
         listen(1)
-        val event = episodes.last()
+        val event = episodes.first()
         moveTo(event.recordingStart!! + 100_000_000, event.recordingStart!!..event.recordingStart!! + 200_000_000)
         assertTrue("Not even at the very end", isPlaying)
         finishPart()
-        assertEquals(episodes[6].id, model.playingEventId.value)
+        assertEquals(episodes[1].id, model.playingEventId.value)
         assertTrue(model.isAutoplaying.value)
     }
 
