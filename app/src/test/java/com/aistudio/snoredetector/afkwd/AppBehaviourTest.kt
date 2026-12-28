@@ -284,14 +284,15 @@ class AppBehaviourTest {
     }
 
     @Test
-    fun anIdleDialShowsNoNumberAndTheAlertSwitchAlwaysHasItsWarning() {
+    fun theDashboardShowsTheLastNightAndTheAlertSwitchAlwaysHasItsWarning() {
         launch()
-        compose.onNodeWithText("–").assertIsDisplayed()
+        compose.onNodeWithTag("decibel_dial").assertDoesNotExist()
+        compose.onNodeWithTag("last_night_card").assertIsDisplayed()
         screenshot("dashboard")
         compose.onNodeWithTag(AppTab.SETTINGS.testTag).performClick()
         val list = compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
-        list.performScrollToNode(hasTestTag("general_section_header"))
-        compose.onNodeWithTag("general_section_header").performClick()
+        list.performScrollToNode(hasTestTag("section_night"))
+        compose.onNodeWithTag("section_night").performClick()
         list.performScrollToNode(hasTestTag("notify_on_snore_card"))
         compose.onNodeWithTag("snore_alert_warning").assertIsDisplayed()
         screenshot("notification_warning")

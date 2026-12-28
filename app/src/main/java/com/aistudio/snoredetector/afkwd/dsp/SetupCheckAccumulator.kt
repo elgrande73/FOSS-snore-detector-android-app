@@ -35,8 +35,8 @@ data class SetupCheckReport(
  * Runs the audio of a setup check through [SnoreMonitor], exactly like monitoring does, and turns
  * the result into a [SetupCheckReport]. Holds no Android state, so a check can be replayed in a test.
  */
-class SetupCheckAccumulator(private val config: DetectionConfig) {
-    private val monitor = SnoreMonitor(config, keepsAudio = false)
+class SetupCheckAccumulator(private val config: DetectionConfig, hiss: MicrophoneHiss = MicrophoneHiss()) {
+    private val monitor = SnoreMonitor(config, keepsAudio = false, hiss = hiss)
     private val sounds = ArrayList<Sound>()
     private var samplesSeen = 0L
     private var hasSignal = false
@@ -66,7 +66,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig) {
     fun report(): SetupCheckReport {
         monitor.takeEpisodes(all = true)
         sounds += monitor.takeSettled()
-        val roomDb = LevelScale.toDecibels(monitor.reading.roomLevel)
+        val roomDb = monitor.reading.roomDb
         if (!hasSignal || sounds.isEmpty()) {
             val verdict = if (hasSignal) SetupVerdict.NO_TEST_SOUND else SetupVerdict.NO_SIGNAL
             return SetupCheckReport(roomDb, verdict, pausedForMedia = pausedForMedia)

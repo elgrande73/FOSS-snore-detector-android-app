@@ -3,10 +3,8 @@ package com.aistudio.snoredetector.afkwd
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -17,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import com.aistudio.snoredetector.afkwd.ui.AppTab
+import com.aistudio.snoredetector.afkwd.ui.GUIDE
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -70,7 +69,7 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         open(AppTab.HISTORY)
         waitFor("autoplay_button")
         check("history")
-        compose.onAllNodes(hasText("Details") and hasClickAction())[0].performClick()
+        compose.onAllNodes(hasContentDescription("Show details"))[0].performClick()
         check("history details")
         compose.onNodeWithTag("export_csv_button").performClick()
         check("export dialog")
@@ -79,7 +78,9 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         waitFor("apply_suggestion_button")
         check("near misses")
         compose.onNodeWithTag("filter_errors_tab").performClick()
-        check("errors")
+        check("problems")
+        compose.onAllNodes(hasContentDescription("Show details"))[0].performClick()
+        check("problem details")
 
         open(AppTab.STATISTICS)
         waitFor("edit_tags_button")
@@ -88,14 +89,19 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
 
         open(AppTab.SETTINGS)
         check("settings")
+        toggleSection("detection")
         listOf("loudness", "likeness", "repeats").forEach {
             compose.onNodeWithTag("criterion_${it}_info").performClick()
         }
         check("detection settings")
-        compose.onNodeWithTag("dsp_section_header").performClick() // closes it
-        compose.onNodeWithTag("schedule_section_header").performClick()
-        compose.onNodeWithTag("general_section_header").performClick()
-        check("general settings")
+        toggleSection("detection")
+        for (section in listOf("microphone", "night", "recordings", "backup")) {
+            toggleSection(section)
+            check("settings $section")
+            toggleSection(section)
+        }
+        toggleSection("app")
+        check("settings app")
         compose.onNodeWithText("Show all shortcuts").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
         check("shortcut list")
@@ -105,19 +111,16 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         compose.onNodeWithText("Cancel").performClick()
 
         open(AppTab.GUIDE)
-        (listOf("+") + (1..9).map { it.toString() }).map { "guide_section_$it" }.forEach { tag ->
-            toggleGuideSection(tag)
-            check("guide $tag")
-            toggleGuideSection(tag) // a fully opened guide is taller than the window
+        for (index in GUIDE.indices) {
+            if (index > 0) compose.onNodeWithTag("guide_section_${index}_toggle").performClick() // the first is open already
+            check("guide ${index + 1}")
+            compose.onNodeWithTag("guide_section_${index}_toggle").performClick() // a fully opened guide is taller than the window
         }
 
         assertTrue(problems.joinToString("\n", prefix = "$name, font ${fontScale}x:\n"), problems.isEmpty())
     }
 
-    private fun toggleGuideSection(tag: String) {
-        val header = hasClickAction() and hasAnyAncestor(hasTestTag(tag))
-        compose.onAllNodes(header)[0].performClick()
-    }
+    private fun toggleSection(name: String) = compose.onNodeWithTag("section_$name").performClick()
 
     private fun open(tab: AppTab) = compose.onNodeWithTag(tab.testTag).performClick()
 

@@ -20,7 +20,7 @@ data class MonitoringSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val startTime: Long,                       // Epoch millis
     val endTime: Long,                         // Epoch millis
-    val monitoredMinutes: Double,              // Audio analysed, excluding media standby and dead input
+    val monitoredMinutes: Double,              // Audio analyzed, excluding media standby and dead input
     val snoreEventCount: Int = 0,
     val totalSnoreMinutes: Double = 0.0,
     val longestEpisodeSeconds: Double = 0.0,

@@ -1,0 +1,341 @@
+package com.aistudio.snoredetector.afkwd.ui
+
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.data.IntensityGrade
+import com.aistudio.snoredetector.afkwd.data.IntensityGrader
+import com.aistudio.snoredetector.afkwd.data.NightStats
+import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.groupEventsIntoSessions
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.DetectionPreset
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+import java.util.TimeZone
+import kotlin.math.roundToInt
+
+/** Starts and stops monitoring. In between it shows what the app hears, and afterwards how the night was. */
+@Composable
+fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
+    val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
+    val error by SnoreDetectionService.serviceError.collectAsState()
+    val reliability = rememberMonitoringReliabilityState()
+    val context = LocalContext.current
+
+    LaunchedEffect(error) { error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("dashboard"),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item(key = "header") { DashboardHeader(isRunning) }
+        if (isRunning) {
+            item(key = "dial") { DecibelDial() }
+            item(key = "progress") { SessionProgressRow() }
+            item(key = "stop") {
+                BigButton("STOP", "dashboard_stop_button", MaterialTheme.colorScheme.error, viewModel::stopServiceDetection)
+            }
+            item(key = "microphone_in_use") { MicrophoneInUse() }
+            item(key = "live") { LiveSession(viewModel) }
+        } else {
+            if (reliability.hasBanner) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
+            item(key = "start") { StartSection(viewModel) }
+            item(key = "last_night") { LastNight(viewModel, onOpenHistory) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DashboardHeader(isRunning: Boolean) {
+    val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
+    val isPaused by SnoreDetectionService.isDetectionSuspendedForMedia.collectAsState()
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Snore Detector", fontSize = 22.sp, color = colors.onBackground, modifier = Modifier.align(Alignment.CenterVertically))
+        if (isRunning) {
+            val (label, background, foreground) = when {
+                isSnoring -> Triple("Snoring", colors.errorContainer, colors.onErrorContainer)
+                isPaused -> Triple("Paused for media", colors.tertiaryContainer, colors.onTertiaryContainer)
+                else -> Triple("Monitoring", colors.primaryContainer, colors.onPrimaryContainer)
+            }
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = foreground,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(background)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("dashboard_status")
+            )
+        }
+    }
+}
+
+@Composable
+private fun BigButton(text: String, testTag: String, color: Color, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = color),
+        shape = RoundedCornerShape(28.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .testTag(testTag)
+    ) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+}
+
+/** Isolated from the rest of the screen, because it changes 15 times per second. */
+@Composable
+private fun DecibelDial() {
+    val reading by SnoreDetectionService.liveReading.collectAsState()
+    val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
+    val colors = MaterialTheme.colorScheme
+    // Smaller in landscape and on cover screens, so that the button below it stays in reach
+    val size = LocalConfiguration.current.let { minOf(it.screenWidthDp * 0.65f, it.screenHeightDp * 0.4f) }.coerceIn(160f, 240f).dp
+
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Card(
+            modifier = Modifier
+                .size(size)
+                .testTag("decibel_dial"),
+            shape = CircleShape,
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(1.dp, colors.outlineVariant)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.size(size - 50.dp)) {
+                    // From 20 dB, quieter than any bedroom, to 90 dB
+                    fun angle(db: Float) = ((db - 20f) / 70f).coerceIn(0f, 1f) * 270f
+                    fun arc(color: Color, from: Float, sweep: Float, width: Float, cap: StrokeCap) =
+                        drawArc(color, 135f + from, sweep, useCenter = false, style = Stroke(width.dp.toPx(), cap = cap))
+                    arc(colors.surfaceVariant, 0f, 270f, 10f, StrokeCap.Round)
+                    reading?.let {
+                        if (angle(it.db) > 0f) arc(if (isSnoring) colors.error else colors.primary, 0f, angle(it.db), 11f, StrokeCap.Round)
+                        // The room, as a mark that everything louder has to pass
+                        arc(colors.onSurface, angle(it.roomDb) - 1.5f, 3f, 18f, StrokeCap.Butt)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = reading?.db?.roundToInt()?.toString() ?: "–",
+                        fontSize = cappedSp(48f, maxScale = 1.3f),
+                        fontWeight = FontWeight.Black,
+                        color = colors.onSurface
+                    )
+                    Text(
+                        text = reading?.let { "dB, room ${it.roomDb.roundToInt()} dB" } ?: "Starting",
+                        fontSize = cappedSp(13f, maxScale = if (size < 200.dp) 1f else 1.3f),
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SessionProgressRow() {
+    val start by SnoreDetectionService.sessionStartTime.collectAsState()
+    val episodes by SnoreDetectionService.sessionEventCount.collectAsState()
+    val seconds by produceState(0L, start) {
+        while (start > 0L) {
+            value = (System.currentTimeMillis() - start) / 1000
+            delay(1000)
+        }
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Figure(formatDuration(seconds.toDouble()), "monitored")
+        Figure(episodes.toString(), if (episodes == 1) "snoring episode" else "snoring episodes")
+    }
+}
+
+/** A number that matters, with what it stands for. */
+@Composable
+private fun Figure(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Says which microphone records. Stands out if it isn't the chosen one. */
+@Composable
+private fun MicrophoneInUse() {
+    val active by SnoreDetectionService.activeInputDeviceName.collectAsState()
+    val configured by SnoreDetectionService.configuredInputDeviceName.collectAsState()
+    val isFallback by SnoreDetectionService.isFallbackActive.collectAsState()
+    Text(
+        text = if (isFallback) "$configured is not available. Recording with: $active" else "Recording with: $active",
+        fontSize = 13.sp,
+        fontWeight = if (isFallback) FontWeight.Bold else FontWeight.Normal,
+        color = if (isFallback) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("dashboard_microphone")
+    )
+}
+
+@Composable
+private fun LiveSession(viewModel: SnoreViewModel) {
+    val config by viewModel.detection.collectAsState()
+    val timeline by viewModel.timelineDisplayState.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LastSound(config)
+        if (timeline.size > 1) SettingCard("live_graph") {
+            SettingTitle("This session")
+            AmplitudeGraph(timeline)
+            SettingText("Snores are red. They are marked up to 40 seconds late, once similar ones have followed.")
+        }
+    }
+}
+
+@Composable
+private fun LastSound(config: DetectionConfig) {
+    val reading by SnoreDetectionService.liveReading.collectAsState()
+    LastSoundCard(reading?.lastSound, config)
+}
+
+@Composable
+private fun StartSection(viewModel: SnoreViewModel) {
+    val microphone by viewModel.selectedAudioInputName.collectAsState()
+    val config by viewModel.detection.collectAsState()
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BigButton("START MONITORING", "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
+        Text(
+            text = "${microphone.ifBlank { "Phone microphone" }}, ${(DetectionPreset.of(config)?.label ?: "own").lowercase()} detection",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** What most people open the app for in the morning. */
+@Composable
+private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
+    val nights by viewModel.nights.collectAsState()
+    val timeline by viewModel.timelineDisplayState.collectAsState()
+    val night = nights.lastOrNull()
+    SettingCard("last_night_card") {
+        if (night == null) {
+            SettingTitle("No nights yet")
+            SettingText("Put the phone near your bed, connect it to power and start monitoring before you go to sleep. In the morning you'll see here how the night was.")
+            return@SettingCard
+        }
+        SettingTitle(nightTitle(night))
+        NightFigures(night)
+        StrongEpisodes(viewModel, night)
+        AmplitudeGraph(timeline)
+        TextButton(onClick = onOpenHistory, modifier = Modifier.testTag("open_history_button")) { Text("Listen in History") }
+    }
+}
+
+private fun nightTitle(night: NightSummary): String {
+    val today = NightStats.nightEpochDay(System.currentTimeMillis())
+    // During the day, the last night is the one that began yesterday evening
+    if (today - night.epochDay in 0..1) return "Last night"
+    val format = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    return "Night of ${format.format(Date(NightStats.epochDayToUtcMillis(night.epochDay)))}"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NightFigures(night: NightSummary) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Figure(formatDuration(night.totalSnoreMinutes * 60), "snoring")
+        if (night.monitoredMinutes > 0) Figure(formatDuration(night.monitoredMinutes * 60), "monitored")
+        night.score?.let { Figure(it.toString(), "snore score") }
+    }
+}
+
+@Composable
+private fun StrongEpisodes(viewModel: SnoreViewModel, night: NightSummary) {
+    val events by viewModel.hLogs.collectAsState()
+    val sessions by viewModel.recordedSessions.collectAsState()
+    val grades by produceState<List<IntensityGrade>?>(null, events, sessions, night) {
+        value = withContext(Dispatchers.Default) {
+            val all = IntensityGrader.grade(groupEventsIntoSessions(events, sessions))
+            events.filter { it.sessionId in night.sessionIds }.mapNotNull { all[it.id]?.grade }
+        }
+    }
+    val found = grades ?: return
+    Row {
+        SettingText(
+            if (found.isEmpty()) {
+                "No snoring was detected."
+            } else {
+                (listOf(count(found.size, "episode")) + strongCounts(found)).joinToString(", ")
+            }
+        )
+    }
+}
+
+/** For example "2 very strong", for the grades that are worth a look. */
+fun strongCounts(grades: List<IntensityGrade>): List<String> =
+    listOf(IntensityGrade.VERY_STRONG, IntensityGrade.STRONG).mapNotNull { grade ->
+        grades.count { it == grade }.takeIf { it > 0 }?.let { "$it ${grade.label.lowercase()}" }
+    }

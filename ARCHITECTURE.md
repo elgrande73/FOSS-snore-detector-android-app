@@ -60,10 +60,10 @@ The application adheres to modern Android Architecture (MVVM + Foreground Servic
 graph TB
     subgraph UI_Layer ["Presentation Layer (Jetpack Compose & Material 3)"]
         MainActivity["MainActivity<br/>(Compose Viewport & Permissions)"]
-        DashboardTab["DashboardTab<br/>(Live Meters & Real-time Graph)"]
-        HistoryTab["HistoryTab<br/>(Timeline, Waveform Playback, ZIP Export)"]
+        DashboardTab["DashboardTab<br/>(Start/Stop, Live Level, Last Night)"]
+        HistoryTab["HistoryTab<br/>(Episodes, Near Misses, Playback, Export)"]
         SettingsTab["SettingsTab<br/>(Detection Criteria & Hardware Selectors)"]
-        GuideTab["GuideTab<br/>(Acoustic Help & Device Placement)"]
+        GuideTab["GuideTab<br/>(First Steps, Detection, Troubleshooting)"]
         StatisticsTab["StatisticsTab<br/>(Nightly Score, Trend Chart, Period Comparison)"]
     end
 
@@ -135,11 +135,12 @@ graph TB
 | **`MonitorControl`** / **`MonitorControlActivity`** | Activity / SharedPreferences | Builds the service start intent from saved settings for the UI and automation apps. The invisible exported activity accepts start and stop actions once the user opts in. | `ACTION_START_MONITORING`, `ACTION_STOP_MONITORING` |
 | **`AudioInputManager`** | Android HAL API | Probes physical microphone endpoints, initiates Bluetooth SCO / `setCommunicationDevice`, handles fallback to built-in mic. | `AudioManager.getDevices()`, `AudioDeviceInfo` |
 | **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
-| **`SetupCheckController`** | Coroutines | Runs the 40-second setup check from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
+| **`SetupCheckController`** | Coroutines | Runs the 40-second setup test from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
 | **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
 | **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes, picks near misses and cuts their recordings out of the last 80 seconds. | `process()`, `takeEpisodes()`, `takeNearMisses()` |
 | **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
+| **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
 | **`EpisodeWriter`** | Coroutines / Room | Stores episodes, near misses and their recordings on its own thread. An episode that is going on is stored once a minute. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
@@ -191,7 +192,13 @@ flowchart LR
 | Room | Per band: quietest moment of every half second, nearly the lowest of the last 25 s (`RoomBackground`) | A fan becomes part of the room. Snoring doesn't, because it is quiet between breaths. |
 | Sounds | Start at 6 dB above the room, end when back at the room or 14 dB below their own loudest moment for 0.25 s (`SoundSplitter`) | One snore, one word, one creak at a time. |
 
-The dB shown in the app assume the sensitivity that Android recommends to phone makers: 90 dB arrive as an average of 2500 in 16-bit samples. Phones differ, so these are estimates. Detection does not use them. It only compares sounds with the room and with each other, which is why the same settings fit every microphone.
+### Decibels on different phones
+
+Detection only compares sounds with the room and with each other, so the same settings fit every microphone. The dB shown need more: the same sound can arrive 20 dB louder on one phone than on another.
+
+The starting point is the sensitivity that Android recommends to phone makers, 90 dB for an average of 2500 in 16-bit samples (`LevelScale`). `MicrophoneHiss` then corrects it. All small microphones hiss about as loud as a sound of 30 dB(A). In a quiet room there is nothing else above 2.4 kHz, so the quietest level ever heard there shows how much the phone amplifies. It is only trusted if it is equally strong at 3 and 5 kHz, as hiss is and a fan isn't. The correction is limited to +8 and -20 dB, and is remembered for each microphone (`MicrophoneMemory`). Below 28 dB nothing is shown, because no phone can measure it.
+
+In a simulation of ten phones with different sensitivity, hiss and frequency response, the same quiet to normal bedrooms read 28 to 53 dB without the correction and 31 to 36 dB with it. Headsets, USB and Bluetooth microphones read 28 to 37 dB. These are simulated microphones, not measurements with real phones. A steady noise machine can mislead the correction until the room has been quiet once.
 
 ### Snore likeness
 
@@ -215,7 +222,9 @@ Two sounds are similar when they start 1.6 to 30 seconds apart, their tone diffe
 
 ### How it was tuned and tested
 
-The numbers were set with recordings from public collections: 737 of snoring and about 5,000 of other sounds (speech, television, humming, movement, coughs, breathing, pets, traffic, appliances), plus five hours of real nights. All were also played through simulated rooms, distances, phone microphones and Bluetooth. Half of the recordings were only used to check the result. The recordings are not part of this repository, because their licences differ. To test a change with your own recordings, run `RECORDINGS=<folder with 16 kHz mono WAV files> ./gradlew testDebugUnitTest --tests '*RecordingsCheck'`, which lists every sound with its values.
+The numbers were set with recordings from public collections: 737 of snoring and about 5,000 of other sounds (speech, television, humming, movement, coughs, breathing, pets, traffic, appliances), plus five hours of real nights. All were also played through simulated rooms, distances, phone microphones and Bluetooth. Half of the recordings were only used to check the result. The recordings are not part of this repository, because their licenses differ. In the half kept apart, mixed into 60-second scenes on ten simulated phones, the default settings found 72% of the snoring clips. There was one false entry in 20 minutes of constant talking, in 30 minutes of movement and in 45 minutes of humming, and practically none for breathing and coughing. On headsets, USB and Bluetooth microphones it was 69%, with a similar number of false entries. Clips are harder than nights, because each has only a few seconds of often faint snoring.
+
+To test a change with your own recordings, run `RECORDINGS=<folder with 16 kHz mono WAV files> ./gradlew testDebugUnitTest --tests '*RecordingsCheck'`, which lists every sound with its values.
 
 ---
 

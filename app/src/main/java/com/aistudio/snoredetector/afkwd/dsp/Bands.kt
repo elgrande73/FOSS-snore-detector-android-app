@@ -26,12 +26,14 @@ object Bands {
     /** First spectrum step of every band, and the end of the last one. */
     val STEPS = IntArray(EDGES_HZ.size) { (EDGES_HZ[it] / SpectrumAnalyzer.HZ_PER_STEP).roundToInt() }
 
+    val WIDTH_HZ = FloatArray(COUNT) { (STEPS[it + 1] - STEPS[it]) * SpectrumAnalyzer.HZ_PER_STEP }
+
     /** How strongly the ear hears each band: the A-weighting of sound level meters, as a power factor. */
     val HEARING = FloatArray(COUNT) { band ->
         (STEPS[band] until STEPS[band + 1]).map { hearing(it * SpectrumAnalyzer.HZ_PER_STEP.toDouble()) }.average().toFloat()
     }
 
-    /** The quietest background that is assumed, -87 dB below full scale. Some microphones deliver pure silence. */
+    /** The quietest background that is assumed, 25 dB(A) or -87 dB full scale. Some microphones deliver pure silence. */
     val QUIETEST = FloatArray(COUNT).also { floor ->
         for (band in 0 until COUNT) floor[band] = 1f / sqrt(sqrt(EDGES_HZ[band].toFloat() * EDGES_HZ[band + 1]))
         val scale = 10.0.pow(-8.7).toFloat() / loudness(floor, 0)
@@ -53,7 +55,7 @@ object Bands {
     }
 
     /**
-     * How differently two sounds are coloured, from 0 (the same) to 100 percent. Only the
+     * How differently two sounds are colored, from 0 (the same) to 100 percent. Only the
      * distribution over the bands counts, not how loud the sounds are.
      */
     fun toneDifference(a: FloatArray, aOffset: Int, b: FloatArray, bOffset: Int): Float {

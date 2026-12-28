@@ -1,5 +1,7 @@
 package com.aistudio.snoredetector.afkwd.dsp
 
+import kotlin.math.pow
+
 /**
  * Follows how the room sounds when nothing happens, separately for every band.
  *
@@ -16,11 +18,17 @@ class RoomBackground {
     private var next = 0
     private var filled = 0
 
-    /** Power of the background per band, relative to full scale. */
+    /** What the background really is, relative to full scale. */
+    private val measured = FloatArray(Bands.COUNT)
+
+    /** Power of the background per band, relative to full scale, and at least that of a very quiet bedroom. */
     val bands: FloatArray = Bands.QUIETEST.copyOf()
 
-    /** Takes in the band powers of the next 32 ms. */
-    fun update(sound: FloatArray) {
+    /**
+     * Takes in the band powers of the next 32 ms.
+     * @param hiss learns from the background and tells how sensitive the microphone is.
+     */
+    fun update(sound: FloatArray, hiss: MicrophoneHiss) {
         for (band in 0 until Bands.COUNT) {
             if (steps == 0 && filled == 0) {
                 smoothed[band] = sound[band]
@@ -42,15 +50,17 @@ class RoomBackground {
             for (band in 0 until Bands.COUNT) {
                 history[band].copyInto(sorted, 0, 0, filled)
                 sorted.sort(0, filled)
-                set(band, sorted[minOf(MAX_IGNORED, filled / 10)])
+                measured[band] = sorted[minOf(MAX_IGNORED, filled / 10)] * QUIETEST_TO_AVERAGE
             }
+            hiss.update(measured)
         } else if (filled == 0) {
-            for (band in 0 until Bands.COUNT) set(band, lowest[band])
+            for (band in 0 until Bands.COUNT) measured[band] = lowest[band] * QUIETEST_TO_AVERAGE
+        } else {
+            return
         }
-    }
-
-    private fun set(band: Int, quietest: Float) {
-        bands[band] = maxOf(quietest * QUIETEST_TO_AVERAGE, Bands.QUIETEST[band])
+        // An insensitive microphone delivers a quiet bedroom at a lower level
+        val quietest = 10f.pow(-hiss.correction / 10)
+        for (band in 0 until Bands.COUNT) bands[band] = maxOf(measured[band], Bands.QUIETEST[band] * quietest)
     }
 
     private companion object {

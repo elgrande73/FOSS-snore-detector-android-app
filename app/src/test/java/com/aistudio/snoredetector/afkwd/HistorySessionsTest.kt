@@ -82,11 +82,11 @@ class HistorySessionsTest {
     }
 
     @Test
-    fun headerShowsTheNumberOfIncidents() {
+    fun headerSumsUpTheSession() {
         showHistory()
 
-        composeTestRule.onNodeWithText("2 incidents", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("1 incident", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("2 episodes, 4 s of snoring", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("1 episode, 2 s of snoring", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

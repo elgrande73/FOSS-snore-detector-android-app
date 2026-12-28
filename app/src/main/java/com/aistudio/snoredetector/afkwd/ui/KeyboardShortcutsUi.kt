@@ -1,6 +1,5 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -48,34 +45,18 @@ fun KeyboardShortcutsCard(shortcut: KeyChord, onShortcutChange: (KeyChord) -> Un
     var showList by rememberSaveable { mutableStateOf(false) }
     var showRecorder by rememberSaveable { mutableStateOf(false) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().testTag("keyboard_shortcuts_card")
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Keyboard Shortcuts",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "With a keyboard connected, you can use the whole app without touching the screen. Shortcuts work while the app is open.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            LabelValueRow("Start or stop monitoring", shortcut.toString())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { showRecorder = true },
-                    modifier = Modifier.testTag("change_shortcut_button")
-                ) { Text("Change shortcut") }
-                TextButton(onClick = { showList = true }) { Text("Show all shortcuts") }
-            }
+    SettingCard("keyboard_shortcuts_card") {
+        SettingTitle("Keyboard")
+        SettingText("With a keyboard connected, you can use the whole app without touching the screen, while it is open.")
+        LabelValueRow("Start or stop monitoring", shortcut.toString())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { showRecorder = true },
+                modifier = Modifier.testTag("change_shortcut_button")
+            ) { Text("Change shortcut") }
+            TextButton(onClick = { showList = true }) { Text("Show all shortcuts") }
         }
-    }
+        }
 
     if (showList) ShortcutListDialog(shortcut) { showList = false }
     if (showRecorder) {

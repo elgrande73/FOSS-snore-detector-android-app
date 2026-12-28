@@ -33,7 +33,7 @@ class SpectrumAnalyzer {
     }
 
     /**
-     * How clear a pitch the last analysed sound has, 0 (noise) to about 1 (a hummed note).
+     * How clear a pitch the last analyzed sound has, 0 (noise) to about 1 (a hummed note).
      *
      * Looks for the repetition of a voice between 70 and 390 Hz in the part of the sound that rises
      * above the background: [share] is that part for every band, 0 to 1.

@@ -4,6 +4,7 @@ import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
+import com.aistudio.snoredetector.afkwd.ui.formatDuration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -218,8 +219,8 @@ class SessionRecorderTest {
         )
 
         assertEquals(7200L, recording.durationSeconds)
-        assertEquals("2 h 0 min", SessionRecordingStore.formatDuration(recording.durationSeconds))
-        assertEquals("42 min", SessionRecordingStore.formatDuration(42 * 60L))
+        assertEquals("2 h", formatDuration(recording.durationSeconds.toDouble()))
+        assertEquals("42 min", formatDuration(42 * 60.0))
         assertEquals("230 MB", SessionRecordingStore.formatSize(recording.sizeBytes))
         assertEquals("1.4 GB", SessionRecordingStore.formatSize(12 * SessionRecordingStore.BYTES_PER_HOUR))
         assertTrue(recording.exportFileName.matches(Regex("SnoreDetector_Session_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.wav")))

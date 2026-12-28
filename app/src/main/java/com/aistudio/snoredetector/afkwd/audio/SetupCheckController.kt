@@ -98,7 +98,7 @@ class SetupCheckController(
         } ?: return SetupCheckState.Failed(SetupCheckProblem.MIC_UNAVAILABLE)
 
         try {
-            val accumulator = SetupCheckAccumulator(config)
+            val accumulator = SetupCheckAccumulator(config, source.hiss)
             val buffer = ShortArray(FRAME_SIZE)
             var shortReads = 0
 

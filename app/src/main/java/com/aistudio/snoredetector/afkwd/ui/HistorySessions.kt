@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
@@ -41,15 +40,14 @@ fun LazyListScope.sessionItems(
 }
 
 /**
- * Separator shown above the events of a session: its time span and number of incidents.
+ * Separator shown above the events of a session: its time span and how it was.
  */
 @Composable
 fun SessionHeader(session: SnoreSession, showDivider: Boolean, intensities: Map<Int, SnoreIntensity> = emptyMap()) {
-    val count = session.events.size
-    val strong = listOf(IntensityGrade.VERY_STRONG, IntensityGrade.STRONG).mapNotNull { grade ->
-        val number = session.events.count { intensities[it.id]?.grade == grade }
-        if (number > 0) "$number ${grade.label.lowercase()}" else null
-    }
+    val summary = listOf(
+        count(session.events.size, "episode"),
+        "${formatDuration(session.events.sumOf { it.durationSeconds })} of snoring"
+    ) + strongCounts(session.events.mapNotNull { intensities[it.id]?.grade })
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -69,8 +67,8 @@ fun SessionHeader(session: SnoreSession, showDivider: Boolean, intensities: Map<
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = (listOf(if (count == 1) "1 incident" else "$count incidents") + strong).joinToString(" · "),
-            fontSize = 12.sp,
+            text = summary.joinToString(", "),
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

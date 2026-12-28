@@ -62,8 +62,8 @@ object DetectionSettings {
 
 /**
  * Ready-made settings, from finding as much as possible to counting only what is clear. In the test
- * recordings described in ARCHITECTURE.md, the sensitive one lets three times as many other sounds
- * through as the balanced one, and the strict one a fifth of that.
+ * recordings described in ARCHITECTURE.md, the sensitive one lets three to four times as many other
+ * sounds through as the balanced one, and the strict one about a fifth of what the balanced one does.
  */
 enum class DetectionPreset(
     val label: String,

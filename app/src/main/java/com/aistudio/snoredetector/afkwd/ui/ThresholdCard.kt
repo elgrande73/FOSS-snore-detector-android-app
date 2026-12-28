@@ -1,6 +1,5 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,11 +7,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,15 +68,8 @@ fun ThresholdCard(
     var shown by remember(value) { mutableFloatStateOf(value) }
     val colors = MaterialTheme.colorScheme
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-        border = BorderStroke(1.dp, colors.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+    SettingCard(testTag) {
+        Column {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
@@ -145,8 +134,8 @@ fun ThresholdCard(
                 )
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("◀ More snores, more noise", fontSize = 11.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("Less noise, fewer snores ▶", fontSize = 11.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                Text("◀ Finds more", fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("Stricter ▶", fontSize = 12.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             }
         }
     }

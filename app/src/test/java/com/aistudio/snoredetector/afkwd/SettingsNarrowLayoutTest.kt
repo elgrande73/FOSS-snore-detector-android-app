@@ -1,12 +1,9 @@
 package com.aistudio.snoredetector.afkwd
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,6 +13,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.aistudio.snoredetector.afkwd.ui.SettingsSectionHeader
+import com.aistudio.snoredetector.afkwd.ui.SwitchRow
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,33 +51,29 @@ class SettingsNarrowLayoutTest {
     }
 
     @Test
-    fun sectionHeaderBadgeIsNotSqueezed() {
+    fun sectionHeaderIsNotSqueezed() {
         setLargeFontContent {
             SettingsSectionHeader(
-                title = "General & Additional Settings",
-                subtitle = "Audio input hardware, recordings, notifications, theming, and reset",
+                title = "Appearance, keyboard and automation",
+                state = "Alerts on, stops at 07:00",
                 icon = Icons.Default.Settings,
                 expanded = false,
                 onToggle = {},
-                badgeText = "Hardware & Preferences",
                 testTag = "header"
             )
         }
 
-        assertNotSqueezed("Hardware & Preferences")
+        assertNotSqueezed("Alerts on, stops at 07:00")
         val height = composeTestRule.onNodeWithTag("header").getUnclippedBoundsInRoot().height
         assertTrue("Header unexpectedly tall: $height", height < 200.dp)
     }
 
     @Test
-    fun settingTitleWithDefaultLabelIsNotSqueezed() {
+    fun switchTitleIsNotSqueezed() {
         setLargeFontContent {
-            // About the width the title gets on a 360dp screen, next to the switch.
-            Box(Modifier.width(260.dp)) {
-                SettingTitleWithDefault(title = "Pause Triggers During Media Playback", defaultLabel = "(Default: Enabled)")
-            }
+            SwitchRow("Pause while media plays", "Goes on by itself afterwards.", checked = true, onCheckedChange = {}, testTag = "switch")
         }
 
-        assertNotSqueezed("(Default: Enabled)")
+        assertNotSqueezed("Pause while media plays")
     }
 }

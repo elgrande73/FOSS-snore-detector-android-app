@@ -20,6 +20,7 @@ import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleReceiver
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.ui.ScheduleSettingsCard
+import com.aistudio.snoredetector.afkwd.ui.SettingsTab
 import com.aistudio.snoredetector.afkwd.ui.formatDuration
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -140,11 +141,11 @@ class ScheduleIntegrationTest {
             }
         }
 
-        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("schedule_section_header"))
-        composeTestRule.onNodeWithTag("schedule_section_header").assertIsDisplayed()
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("section_night"))
+        composeTestRule.onNodeWithTag("section_night").assertIsDisplayed()
         composeTestRule.onNodeWithTag("schedule_settings_card").assertDoesNotExist()
 
-        composeTestRule.onNodeWithTag("schedule_section_header").performClick()
+        composeTestRule.onNodeWithTag("section_night").performClick()
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("schedule_settings_card"))
         composeTestRule.onNodeWithTag("schedule_start_switch").performClick()
         composeTestRule.waitForIdle()
@@ -162,15 +163,14 @@ class ScheduleIntegrationTest {
         }
 
         composeTestRule.onNodeWithText(
-            "Monitoring always stops after 12 hours at the latest, regardless of the settings above. " +
-                "This prevents unnecessary battery drain if you forget to stop it, for example after waking up."
+            "Every session ends after 12 hours at the latest."
         ).assertExists()
         composeTestRule.onNodeWithTag("schedule_next_reminder").assertExists()
     }
 
     @Test
     fun durationLabels() {
-        assertEquals("8 hours", formatDuration(480))
-        assertEquals("1 hour 30 min", formatDuration(90))
+        assertEquals("8 h", formatDuration(480 * 60.0))
+        assertEquals("1 h 30 min", formatDuration(90 * 60.0))
     }
 }

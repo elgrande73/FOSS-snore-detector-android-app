@@ -2,7 +2,6 @@ package com.aistudio.snoredetector.afkwd.data
 
 import android.content.Context
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.LevelScale
 import com.aistudio.snoredetector.afkwd.dsp.NearMissSound
 import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
 import com.aistudio.snoredetector.afkwd.dsp.Sound
@@ -44,10 +43,10 @@ class EpisodeWriter(
                         id = known ?: 0,
                         timestamp = episode.startMillis,
                         durationSeconds = episode.seconds,
-                        maxDb = LevelScale.toDecibels(episode.averageLevel),
+                        maxDb = episode.averageDb,
                         audioFilePath = saveClip("snore_${episode.startMillis}.wav", episode.audio),
                         sessionId = sessionId(),
-                        peakDb = LevelScale.toDecibels(episode.loudest.loudestLevel),
+                        peakDb = episode.loudestDb,
                         aboveRoomDb = episode.loudness,
                         likeness = episode.likeness,
                         snoreCount = episode.snores.size
@@ -67,7 +66,7 @@ class EpisodeWriter(
                     NearMiss(
                         timestamp = sound.startMillis,
                         durationSeconds = sound.seconds.toDouble(),
-                        meanDb = LevelScale.toDecibels(sound.averageLevel),
+                        meanDb = nearMiss.averageDb,
                         audioFilePath = saveClip("near_miss_${sound.startMillis}.wav", nearMiss.audio),
                         aboveRoomDb = sound.loudness,
                         likeness = sound.likeness,

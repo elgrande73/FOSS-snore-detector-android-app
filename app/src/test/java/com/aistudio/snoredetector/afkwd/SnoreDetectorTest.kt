@@ -29,7 +29,7 @@ class SnoreDetectorTest {
             sounds += detector.takeSettled()
         }
         detector.finish()
-        return Result(sounds + detector.takeSettled(), LevelScale.toDecibels(detector.roomLevel))
+        return Result(sounds + detector.takeSettled(), LevelScale.toDecibels(detector.roomLevel, detector.hiss.correction))
     }
 
     @Test
@@ -40,17 +40,17 @@ class SnoreDetectorTest {
         val snore = result.snores[3]
         assertTrue("Length ${snore.seconds}", snore.seconds in 0.9f..1.7f)
         assertTrue("Loudness ${snore.loudness}", snore.loudness in 14f..26f)
-        assertTrue("Level ${snore.averageLevel}", LevelScale.toDecibels(snore.averageLevel) in 44f..56f)
+        assertTrue("Level ${snore.averageLevel}", LevelScale.toDecibels(snore.averageLevel, 0f) in 44f..56f)
     }
 
     @Test
-    fun theSensitivityOfTheMicrophoneChangesTheLevelButNotTheResult() {
-        val sounds = TestSounds(60.0, room = 34.0).snoring(10.0, 58.0, level = 55.0)
+    fun theSensitivityOfTheMicrophoneChangesNothing() {
+        val sounds = TestSounds(60.0).snoring(10.0, 58.0, level = 55.0)
         val normal = detect(sounds.samples())
-        for (gain in listOf(-9.0, 10.0, 20.0)) {
+        for (gain in listOf(-8.0, 10.0, 20.0)) {
             val other = detect(sounds.samples(gain))
             assertEquals("$gain dB", normal.snores.size, other.snores.size)
-            assertEquals(normal.roomDb + gain.toFloat(), other.roomDb, 1.5f)
+            assertEquals("$gain dB", normal.roomDb, other.roomDb, 1.5f)
         }
     }
 
@@ -58,6 +58,7 @@ class SnoreDetectorTest {
     fun aQuietBedroomReadsAboutThirtyDecibelsWhateverRumblesBelowHearing() {
         assertEquals(30f, detect(TestSounds(40.0).samples()).roomDb, 1.5f)
         assertEquals(30f, detect(TestSounds(40.0).rumble(55.0).samples()).roomDb, 2f)
+        assertEquals("After noise suppression", 28f, detect(ShortArray(16000 * 40)).roomDb, 0f)
     }
 
     @Test
@@ -80,7 +81,7 @@ class SnoreDetectorTest {
     @Test
     fun aFanBecomesPartOfTheRoom() {
         val result = detect(TestSounds(120.0).fan(30.0, 45.0).snoring(70.0, 118.0, level = 62.0).samples())
-        assertEquals(45f, result.roomDb, 2f)
+        assertEquals("The hiss from before the fan is remembered", 45f, result.roomDb, 3f)
         assertTrue(result.sounds.filter { it.startMillis < 65_000 }.none { it.isSnore })
         assertTrue("${result.snores.size}", result.snores.size >= 10)
     }

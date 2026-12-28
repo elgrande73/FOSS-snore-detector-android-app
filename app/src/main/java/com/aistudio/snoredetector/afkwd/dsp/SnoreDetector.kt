@@ -14,8 +14,11 @@ import kotlin.math.ln
  * other settings would have done. Because of the third one, a snore is only confirmed once others
  * have followed. Knows nothing about Android, so recordings can be run through it in a test.
  */
-class SnoreDetector(@Volatile var config: DetectionConfig = DetectionConfig()) {
-    private val splitter = SoundSplitter(::onSound)
+class SnoreDetector(
+    @Volatile var config: DetectionConfig = DetectionConfig(),
+    val hiss: MicrophoneHiss = MicrophoneHiss()
+) {
+    private val splitter = SoundSplitter(hiss, ::onSound)
     private val recent = ArrayDeque<Sound>()
     private val confirmed = ArrayList<Sound>()
     private val settled = ArrayList<Sound>()

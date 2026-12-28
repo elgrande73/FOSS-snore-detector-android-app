@@ -138,7 +138,7 @@ private fun BatteryActions(trailing: @Composable () -> Unit = {}) {
 private fun ReliabilityCardBody(title: String, body: String, color: Color, actions: @Composable () -> Unit) {
     Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)) {
         Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
-        Text(text = body, fontSize = 12.sp, color = color.copy(alpha = 0.85f), modifier = Modifier.padding(top = 2.dp))
+        Text(text = body, fontSize = 13.sp, color = color.copy(alpha = 0.85f), modifier = Modifier.padding(top = 2.dp))
         actions()
     }
 }
@@ -155,7 +155,7 @@ internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {
             ) {
                 ReliabilityCardBody(
                     title = "Monitoring was interrupted",
-                    body = "$notice Snoring during that time was not recorded. Details are in History under System Errors.",
+                    body = "$notice Snoring during that time was not recorded. Details are in History under Problems.",
                     color = MaterialTheme.colorScheme.onErrorContainer
                 ) {
                     BatteryActions { TextButton(onClick = state::dismissNotice) { Text("Dismiss") } }
@@ -169,8 +169,8 @@ internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 ReliabilityCardBody(
-                    title = "Keep monitoring running all night",
-                    body = "Battery optimization can stop monitoring while you sleep, and the night would then look quiet. In Battery settings, show all apps, choose Snore Detector and select \"Don't optimize\".",
+                    title = "Keep running all night",
+                    body = "Android may stop the app at night to save power. In Battery settings, show all apps, choose Snore Detector and select \"Don't optimize\".",
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 ) {
                     BatteryActions { TextButton(onClick = state::dismissBatteryHint) { Text("Not now") } }
@@ -184,21 +184,15 @@ internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {
 @Composable
 internal fun MonitoringReliabilityCard() {
     val state = rememberMonitoringReliabilityState()
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().testTag("monitoring_reliability_card")
-    ) {
-        ReliabilityCardBody(
-            title = "Overnight Reliability",
-            body = if (state.isBatteryOptimizationDisabled) {
-                "Battery optimization is off for Snore Detector. Some phones have extra background limits of their own."
+    SettingCard("monitoring_reliability_card") {
+        SettingTitle("Keep running all night")
+        SettingText(
+            if (state.isBatteryOptimizationDisabled) {
+                "Battery optimization is off for this app, as it should be. Some phones have extra limits of their own."
             } else {
-                "Battery optimization is on for Snore Detector and can stop monitoring while you sleep. In Battery settings, show all apps, choose Snore Detector and select \"Don't optimize\"."
-            },
-            color = MaterialTheme.colorScheme.onSurface
-        ) {
-            BatteryActions()
-        }
+                "Battery optimization is on, so Android may stop the app at night. In Battery settings, show all apps, choose Snore Detector and select \"Don't optimize\"."
+            }
+        )
+        BatteryActions()
     }
 }

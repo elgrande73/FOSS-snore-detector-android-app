@@ -3,22 +3,14 @@ package com.aistudio.snoredetector.afkwd.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -104,85 +95,48 @@ fun SessionRecordingCardContent(
 ) {
     var pendingDelete by remember { mutableStateOf<SessionRecording?>(null) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().testTag("session_recording_card")
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Record Full Session (.WAV)",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "(Default: Disabled)",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = onEnabledChange,
-                    enabled = !isMonitoring,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.testTag("record_full_session_switch")
-                )
-            }
-
+    SettingCard("session_recording_card") {
+        SwitchRow(
+            title = "Record whole nights",
+            text = "Keeps all sound of a session, for example to try something out with it later. That includes speech. The files stay on this phone unless you save them elsewhere.",
+            checked = enabled,
+            onCheckedChange = onEnabledChange,
+            testTag = "record_full_session_switch",
+            enabled = !isMonitoring
+        )
+        Text(
+            text = storageSummary(freeBytes),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("session_storage_summary")
+        )
+        if (isMonitoring) {
             Text(
-                text = "Saves all the audio of a session for analysing it later and tuning the detector, on top of normal detection. Everything the microphone hears is recorded, including speech. Files stay on this device unless you save them elsewhere.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "Stop monitoring to change this setting or manage recordings.",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
             )
-            Text(
-                text = storageSummary(freeBytes),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("session_storage_summary")
-            )
-            if (isMonitoring) {
-                Text(
-                    text = "Stop monitoring to change this setting or manage recordings.",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            recordings.forEach { recording ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SessionRecordingRow(
-                    recording = recording,
-                    actionsEnabled = !isMonitoring && exportProgress == null,
-                    onSave = { onSave(recording) },
-                    onDelete = { pendingDelete = recording }
-                )
-            }
-
-            if (exportProgress != null) {
-                Text(
-                    text = exportProgress,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
         }
-    }
+
+        recordings.forEach { recording ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SessionRecordingRow(
+                recording = recording,
+                actionsEnabled = !isMonitoring && exportProgress == null,
+                onSave = { onSave(recording) },
+                onDelete = { pendingDelete = recording }
+            )
+        }
+
+        if (exportProgress != null) {
+            Text(
+                text = exportProgress,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        }
 
     pendingDelete?.let { recording ->
         AlertDialog(
@@ -241,8 +195,8 @@ private fun SessionRecordingRow(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "${SessionRecordingStore.formatDuration(recording.durationSeconds)} • ${SessionRecordingStore.formatSize(recording.sizeBytes)}",
-                fontSize = 11.sp,
+                text = "${formatDuration(recording.durationSeconds.toDouble())} • ${SessionRecordingStore.formatSize(recording.sizeBytes)}",
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

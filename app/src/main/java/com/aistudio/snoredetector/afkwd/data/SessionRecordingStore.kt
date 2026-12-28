@@ -77,10 +77,4 @@ object SessionRecordingStore {
         } else {
             "${bytes / 1_000_000L} MB"
         }
-
-    fun formatDuration(seconds: Long): String {
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        return if (hours > 0) "$hours h $minutes min" else "$minutes min"
-    }
 }

@@ -3,16 +3,9 @@ package com.aistudio.snoredetector.afkwd.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,11 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -94,61 +85,44 @@ fun SetupCheckCardContent(
     onRequestPermission: () -> Unit,
     onUseSuggestion: (DetectionConfig) -> Unit = {}
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("setup_check_card")
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Test your setup",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+    SettingCard("setup_check_card") {
+        SettingTitle("Test your setup")
 
-            when (state) {
-                is SetupCheckState.Running -> RunningContent(state, onStop)
-                is SetupCheckState.Finished -> {
-                    ReportContent(state.report)
-                    state.report.suggestion?.let { Suggestion(it, config, onUse = { onUseSuggestion(it) }) }
-                }
-                is SetupCheckState.Failed -> Hint(problemText(state.problem), isError = true)
-                SetupCheckState.Idle -> Hint(
-                    "Listens for ${SetupCheckController.DURATION_SECONDS} seconds with the selected microphone. First " +
-                        "stay quiet, then snore from where you sleep. Nothing is saved."
+        when (state) {
+            is SetupCheckState.Running -> RunningContent(state, onStop)
+            is SetupCheckState.Finished -> {
+                ReportContent(state.report)
+                state.report.suggestion?.let { Suggestion(it, config, onUse = { onUseSuggestion(it) }) }
+            }
+            is SetupCheckState.Failed -> Hint(problemText(state.problem), isError = true)
+            SetupCheckState.Idle -> Hint(
+                "Listens for ${SetupCheckController.DURATION_SECONDS} seconds with the selected microphone. First " +
+                    "stay quiet, then snore from where you sleep. Nothing is saved."
+            )
+        }
+
+        if (state !is SetupCheckState.Running) {
+            if (isMonitoring) {
+                Hint("Stop monitoring on the Dashboard to run the test.")
+            }
+            val needsPermission = state == SetupCheckState.Failed(SetupCheckProblem.PERMISSION_MISSING)
+            Button(
+                onClick = if (needsPermission) onRequestPermission else onStart,
+                enabled = !isMonitoring,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("setup_check_start")
+            ) {
+                Text(
+                    when {
+                        needsPermission -> "Allow the microphone"
+                        state == SetupCheckState.Idle -> "Start the test"
+                        else -> "Test again"
+                    }
                 )
             }
-
-            if (state !is SetupCheckState.Running) {
-                if (isMonitoring) {
-                    Hint("Stop monitoring on the Dashboard to run the check.")
-                }
-                val needsPermission = state == SetupCheckState.Failed(SetupCheckProblem.PERMISSION_MISSING)
-                Button(
-                    onClick = if (needsPermission) onRequestPermission else onStart,
-                    enabled = !isMonitoring,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("setup_check_start")
-                ) {
-                    Text(
-                        when {
-                            needsPermission -> "Grant Microphone Access"
-                            state == SetupCheckState.Idle -> "Run Setup Check"
-                            else -> "Run Again"
-                        }
-                    )
-                }
-            }
         }
-    }
+        }
 }
 
 @Composable
@@ -203,7 +177,7 @@ private fun ReportContent(report: SetupCheckReport) {
     if (report.pausedForMedia) {
         Hint(
             "Media was playing, which pauses detection just as it does during monitoring. " +
-                "Stop playback and run the check again, or play the test sound from another device.",
+                "Stop playback and test again, or play the test sound from another device.",
             isError = true
         )
     }
@@ -235,7 +209,8 @@ private fun Suggestion(suggested: DetectionConfig, current: DetectionConfig, onU
 private fun Hint(text: String, modifier: Modifier = Modifier, isError: Boolean = false) {
     Text(
         text = text,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )
@@ -260,7 +235,7 @@ private fun verdictText(report: SetupCheckReport): String = when (report.verdict
 }
 
 private fun problemText(problem: SetupCheckProblem): String = when (problem) {
-    SetupCheckProblem.PERMISSION_MISSING -> "The setup check needs microphone access."
-    SetupCheckProblem.MONITORING_ACTIVE -> "The setup check can't run while monitoring is active."
+    SetupCheckProblem.PERMISSION_MISSING -> "The test needs the microphone."
+    SetupCheckProblem.MONITORING_ACTIVE -> "The test can't run while monitoring is active."
     SetupCheckProblem.MIC_UNAVAILABLE -> "The microphone isn't available. It may be in use by another app."
 }

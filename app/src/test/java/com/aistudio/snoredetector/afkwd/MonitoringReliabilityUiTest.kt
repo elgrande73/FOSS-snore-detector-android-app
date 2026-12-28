@@ -63,7 +63,7 @@ class MonitoringReliabilityUiTest {
     fun hintIsShownWhileBatteryOptimizationIsOn() {
         setBatteryOptimizationDisabled(false)
         setBanner()
-        composeTestRule.onNodeWithText("Keep monitoring running all night").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Keep running all night").assertIsDisplayed()
     }
 
     @Test

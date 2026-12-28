@@ -1,18 +1,13 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,44 +30,35 @@ import java.util.Locale
 /** The last sound the microphone picked up and how it did, so that nobody has to guess what a setting does. */
 @Composable
 fun LastSoundCard(sound: Sound?, config: DetectionConfig) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("last_sound_card")
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    SettingCard("last_sound_card") {
+        Text(
+            text = if (sound == null) "Last sound" else String.format(Locale.getDefault(), "Last sound: %.1f s", sound.seconds),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (sound == null) {
             Text(
-                text = if (sound == null) "Last sound" else String.format(Locale.getDefault(), "Last sound: %.1f s", sound.seconds),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (sound == null) {
-                Text(
-                    text = "Nothing has stood out from the room yet.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                return@Column
-            }
-            CriterionResult(Criterion.LOUDNESS, sound.loudness, config.minLoudness).Row()
-            CriterionResult(Criterion.LIKENESS, sound.likeness, config.minLikeness).Row()
-            CriterionResult(Criterion.REPEATS, sound.repeats.toFloat(), config.minRepeats.toFloat()).Row()
-            Text(
-                text = when (val rejection = sound.rejection(config)) {
-                    null -> "Counts as a snore."
-                    Rejection.NOT_REPEATED -> "Could be a snore. It counts once similar sounds follow."
-                    else -> "Not a snore: ${rejection.text.replaceFirstChar { it.lowercase() }}."
-                },
+                text = "Nothing has stood out from the room yet.",
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            return@SettingCard
         }
-    }
+        CriterionResult(Criterion.LOUDNESS, sound.loudness, config.minLoudness).Row()
+        CriterionResult(Criterion.LIKENESS, sound.likeness, config.minLikeness).Row()
+        CriterionResult(Criterion.REPEATS, sound.repeats.toFloat(), config.minRepeats.toFloat()).Row()
+        Text(
+            text = when (val rejection = sound.rejection(config)) {
+                null -> "Counts as a snore."
+                Rejection.NOT_REPEATED -> "Could be a snore. It counts once similar sounds follow."
+                else -> "Not a snore: ${rejection.text.replaceFirstChar { it.lowercase() }}."
+            },
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        }
 }
 
 /** A criterion with the measured and the required value. */

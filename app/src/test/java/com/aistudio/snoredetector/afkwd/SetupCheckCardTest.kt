@@ -32,6 +32,7 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
 import com.aistudio.snoredetector.afkwd.dsp.SetupVerdict
+import com.aistudio.snoredetector.afkwd.ui.SettingsTab
 import com.aistudio.snoredetector.afkwd.ui.SetupCheckCardContent
 import com.aistudio.snoredetector.afkwd.ui.StopSetupCheckWhenLeaving
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
@@ -102,7 +103,7 @@ class SetupCheckCardTest {
         composeTestRule.onNodeWithTag("setup_check_start").assertIsNotEnabled().performClick()
 
         assertEquals(0, started)
-        composeTestRule.onNodeWithText("Stop monitoring on the Dashboard to run the check.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stop monitoring on the Dashboard to run the test.").assertIsDisplayed()
     }
 
     @Test
@@ -139,7 +140,7 @@ class SetupCheckCardTest {
             .assertTextContains("Repetition: 2 similar sounds")
             .assertContentDescriptionContains("Not met")
         composeTestRule.onNodeWithTag("setup_check_verdict").assertTextContains("don't count as snores: nothing similar", substring = true)
-        composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Run Again")
+        composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Test again")
     }
 
     @Test
@@ -178,9 +179,9 @@ class SetupCheckCardTest {
             onRequestPermission = { requested++ }
         )
 
-        composeTestRule.onNodeWithText("The setup check needs microphone access.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("The test needs the microphone.").assertIsDisplayed()
         composeTestRule.onNodeWithTag("setup_check_start")
-            .assertTextContains("Grant Microphone Access")
+            .assertTextContains("Allow the microphone")
             .performClick()
 
         assertEquals(1, requested)
@@ -192,7 +193,7 @@ class SetupCheckCardTest {
         var started = 0
         setCard(SetupCheckState.Failed(SetupCheckProblem.MIC_UNAVAILABLE), onStart = { started++ })
 
-        composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Run Again").performClick()
+        composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Test again").performClick()
 
         assertEquals(1, started)
     }
@@ -281,7 +282,10 @@ class SetupCheckCardTest {
         composeTestRule.onNodeWithTag("setup_check_start").performClick()
         live.awaitRunning()
 
-        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("general_section_header"))
+        val list = composeTestRule.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasTestTag("section_detection"))
+        composeTestRule.onNodeWithTag("section_detection").performClick()
+        list.performScrollToNode(hasTestTag("reset_settings_card"))
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("setup_check_card").assertDoesNotExist()
         assertTrue(live.viewModel.setupCheck.state.value is SetupCheckState.Running)

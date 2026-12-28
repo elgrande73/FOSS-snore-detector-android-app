@@ -27,6 +27,7 @@ import com.aistudio.snoredetector.afkwd.MainActivity
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.MediaPlaybackDetector
+import com.aistudio.snoredetector.afkwd.audio.MicrophoneMemory
 import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.EpisodeWriter
@@ -39,9 +40,8 @@ import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.AmplitudePoint
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.LevelScale
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
-import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
+import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import kotlinx.coroutines.CancellationException
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
@@ -746,7 +746,9 @@ class SnoreDetectionService : Service() {
                 _currentSessionData.value = emptyList() // clear previous session data
             }
 
-            val monitor = SnoreMonitor(currentConfig, keepsAudio = isSaveClipsEnabled, collectsNearMisses = ::isSaveNearMissesEnabled)
+            var microphone = record.routedDevice ?: targetDeviceInfo
+            val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
+            val monitor = SnoreMonitor(currentConfig, isSaveClipsEnabled, hiss, ::isSaveNearMissesEnabled)
             val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope, { sessionId }) {
                 if (isRecording.get()) _sessionEventCount.value += 1
             }
@@ -851,7 +853,7 @@ class SnoreDetectionService : Service() {
                     sessionTracker.onAudio(
                         durationMs = readResult * 1000.0 / sampleRate,
                         nowMillis = currentMillis,
-                        roomDb = LevelScale.toDecibels(reading.roomLevel),
+                        roomDb = reading.roomDb,
                         isPaused = isMediaActive || !hasNonZeroAudio
                     )
                     sessionTracker.onSounds(monitor.takeSettled(), monitor.config)
@@ -875,7 +877,8 @@ class SnoreDetectionService : Service() {
                     monitor.takeNearMisses().forEach { nearMiss -> writer.save(nearMiss, currentConfig) }
                     if (currentMillis - lastSessionCheckpointMillis >= SESSION_CHECKPOINT_MS) {
                         lastSessionCheckpointMillis = currentMillis
-                        monitor.currentEpisode.takeIf { it.isNotEmpty() }?.let { writer.save(SnoreEpisode(it), isFinished = false) }
+                        monitor.currentEpisode?.let { writer.save(it, isFinished = false) }
+                        MicrophoneMemory.save(applicationContext, microphone, hiss)
                         launch { saveSessionProgress() }
                     }
 
@@ -887,19 +890,24 @@ class SnoreDetectionService : Service() {
                     // Diagnostic logging every ~5 seconds (~75 frames)
                     diagnosticFrameCount++
                     if (diagnosticFrameCount % 78 == 0) {
-                        val routed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) record.routedDevice else null
+                        val routed = record.routedDevice
+                        if (routed != null && routed.id != microphone?.id) {
+                            MicrophoneMemory.save(applicationContext, microphone, hiss)
+                            microphone = routed
+                            hiss.switchTo(MicrophoneMemory.load(applicationContext, routed))
+                        }
                         val routedName = routed?.productName?.takeIf { it.isNotBlank() }?.toString()
                             ?: routed?.let { AudioInputManager.getDeviceTypeName(it.type) }
                             ?: _activeInputDeviceName.value
                         Log.d(
                             TAG,
                             "Audio: $routedName (type=${routed?.type ?: "N/A"}), source $audioSource, peak $maxAbsSample, " +
-                                "level ${reading.level.toInt()} dBFS, room ${reading.roomLevel.toInt()} dBFS, " +
+                                "level ${reading.db.toInt()} dB, room ${reading.roomDb.toInt()} dB, hiss ${hiss.level}, " +
                                 "zero frames $consecutiveZeroFrames, paused for media: $isMediaActive"
                         )
                     }
 
-                    // A snore is confirmed late, so its part of the curve is coloured afterwards
+                    // A snore is confirmed late, so its part of the curve is colored afterwards
                     for (snore in snores) {
                         for (i in timeline.indices.reversed()) {
                             val point = timeline[i]
@@ -909,7 +917,7 @@ class SnoreDetectionService : Service() {
                     }
                     if (currentMillis - timelineTimer >= 500L) {
                         timelineTimer = currentMillis
-                        timeline.add(AmplitudePoint(LevelScale.toDecibels(reading.level), isSnore = false, timestamp = currentMillis))
+                        timeline.add(AmplitudePoint(reading.db, isSnore = false, timestamp = currentMillis))
                         if (timeline.size > 25000) timeline.removeAt(0)
                         _currentSessionData.value = ArrayList(timeline)
                     }
@@ -925,6 +933,7 @@ class SnoreDetectionService : Service() {
                     monitor.takeNearMisses(all = true).forEach { nearMiss -> writer.save(nearMiss, currentConfig) }
                     writer.finish()
                 }
+                MicrophoneMemory.save(applicationContext, microphone, hiss)
                 _isCurrentlySnoring.value = false
 
                 releaseAudioEffects()

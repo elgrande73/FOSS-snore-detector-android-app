@@ -7,25 +7,18 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -65,110 +57,59 @@ fun ScheduleSettingsCard(settings: ScheduleSettings, onChange: (ScheduleSettings
         onPauseOrDispose { }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().testTag("schedule_settings_card")
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            ScheduleToggleRow(
-                title = "Remind me to start monitoring",
-                description = "Android doesn't let apps turn on the microphone from the background. " +
-                    "At this time you get a notification instead: tap it and monitoring starts, " +
-                    "using your current detection settings and microphone.",
-                checked = settings.startReminderEnabled,
-                onCheckedChange = { onChange(settings.copy(startReminderEnabled = it)) },
-                testTag = "schedule_start_switch"
-            )
-            if (settings.startReminderEnabled) {
-                ScheduleTimeRow("Reminder time", settings.startMinuteOfDay, "schedule_start_time") {
-                    onChange(settings.copy(startMinuteOfDay = it))
-                }
-                ScheduleDayChips(settings, onChange)
-                key(resumeCount) {
-                    val context = LocalContext.current
-                    ScheduleNote(nextReminderText(context, settings), "schedule_next_reminder")
-                    ReminderPermissionWarnings(context)
-                }
-            }
-
-            HorizontalDivider()
-
-            ScheduleToggleRow(
-                title = "Stop monitoring automatically",
-                description = "Applies to every session, including sessions you start by hand.",
-                checked = settings.autoStopEnabled,
-                onCheckedChange = { onChange(settings.copy(autoStopEnabled = it)) },
-                testTag = "schedule_stop_switch"
-            )
-            if (settings.autoStopEnabled) {
-                ScheduleModeRow("At a set time", settings.stopMode == AutoStopMode.AT_TIME, "schedule_stop_at_time") {
-                    onChange(settings.copy(stopMode = AutoStopMode.AT_TIME))
-                }
-                ScheduleModeRow("After a duration", settings.stopMode == AutoStopMode.AFTER_DURATION, "schedule_stop_after_duration") {
-                    onChange(settings.copy(stopMode = AutoStopMode.AFTER_DURATION))
-                }
-                if (settings.stopMode == AutoStopMode.AT_TIME) {
-                    ScheduleTimeRow("Stop time", settings.stopMinuteOfDay, "schedule_stop_time") {
-                        onChange(settings.copy(stopMinuteOfDay = it))
-                    }
-                } else {
-                    ScheduleDurationSlider(settings, onChange)
-                }
-            }
-
-            HorizontalDivider()
-
-            ScheduleNote(
-                "Monitoring always stops after 12 hours at the latest, regardless of the settings above. " +
-                    "This prevents unnecessary battery drain if you forget to stop it, for example after waking up.",
-                "schedule_safety_note"
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScheduleToggleRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    testTag: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = description,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.primary,
-                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-            ),
-            modifier = Modifier.testTag(testTag)
+    SettingCard("schedule_settings_card") {
+        SwitchRow(
+            title = "Remind me to start monitoring",
+            text = "You get a notification at this time. Tap it and monitoring starts. " +
+                "Android doesn't let apps switch on the microphone by themselves.",
+            checked = settings.startReminderEnabled,
+            onCheckedChange = { onChange(settings.copy(startReminderEnabled = it)) },
+            testTag = "schedule_start_switch"
         )
-    }
+        if (settings.startReminderEnabled) {
+            ScheduleTimeRow("Reminder time", settings.startMinuteOfDay, "schedule_start_time") {
+                onChange(settings.copy(startMinuteOfDay = it))
+            }
+            ScheduleDayChips(settings, onChange)
+            key(resumeCount) {
+                val context = LocalContext.current
+                ScheduleNote(nextReminderText(context, settings), "schedule_next_reminder")
+                ReminderPermissionWarnings(context)
+            }
+        }
+
+        HorizontalDivider()
+
+        SwitchRow(
+            title = "Stop monitoring automatically",
+            text = "Also ends sessions that you start by hand.",
+            checked = settings.autoStopEnabled,
+            onCheckedChange = { onChange(settings.copy(autoStopEnabled = it)) },
+            testTag = "schedule_stop_switch"
+        )
+        if (settings.autoStopEnabled) {
+            ScheduleModeRow("At a set time", settings.stopMode == AutoStopMode.AT_TIME, "schedule_stop_at_time") {
+                onChange(settings.copy(stopMode = AutoStopMode.AT_TIME))
+            }
+            ScheduleModeRow("After a duration", settings.stopMode == AutoStopMode.AFTER_DURATION, "schedule_stop_after_duration") {
+                onChange(settings.copy(stopMode = AutoStopMode.AFTER_DURATION))
+            }
+            if (settings.stopMode == AutoStopMode.AT_TIME) {
+                ScheduleTimeRow("Stop time", settings.stopMinuteOfDay, "schedule_stop_time") {
+                    onChange(settings.copy(stopMinuteOfDay = it))
+                }
+            } else {
+                ScheduleDurationSlider(settings, onChange)
+            }
+        }
+
+        HorizontalDivider()
+
+        ScheduleNote(
+            "Every session ends after 12 hours at the latest.",
+            "schedule_safety_note"
+        )
+        }
 }
 
 @Composable
@@ -239,7 +180,7 @@ private fun ScheduleDurationSlider(settings: ScheduleSettings, onChange: (Schedu
     val step = ScheduleSettings.STOP_DURATION_STEP_MINUTES
     Column {
         Text(
-            text = "Stop after ${formatDuration(settings.stopDurationMinutes)}",
+            text = "Stop after ${formatDuration(settings.stopDurationMinutes * 60.0)}",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -310,9 +251,3 @@ private fun formatMinuteOfDay(context: Context, minuteOfDay: Int): String {
 
 // The slider reports floats, which can land a hair below a step.
 private fun Float.roundToStep(step: Int): Int = Math.round(this / step) * step
-
-internal fun formatDuration(minutes: Int): String {
-    val hours = minutes / 60
-    val hourText = if (hours == 1) "1 hour" else "$hours hours"
-    return if (minutes % 60 == 0) hourText else "$hourText ${minutes % 60} min"
-}

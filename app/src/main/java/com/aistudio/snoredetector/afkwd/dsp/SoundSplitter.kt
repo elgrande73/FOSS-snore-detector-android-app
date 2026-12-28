@@ -8,7 +8,7 @@ import kotlin.math.abs
  * A sound starts when it rises [START_DB] above the background and ends when it has fallen back or
  * dropped far below its own loudest moment for a quarter of a second.
  */
-class SoundSplitter(private val onSound: (Sound) -> Unit) {
+class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Sound) -> Unit) {
     private val spectrum = SpectrumAnalyzer()
     private val background = RoomBackground()
     private val window = FloatArray(SpectrumAnalyzer.WINDOW)
@@ -55,7 +55,7 @@ class SoundSplitter(private val onSound: (Sound) -> Unit) {
 
     private fun analyzeStep(endMillis: Long) {
         spectrum.analyze(window)
-        background.update(spectrum.bands)
+        background.update(spectrum.bands, hiss)
         val now = index(step)
         val offset = now * Bands.COUNT
         for (band in 0 until Bands.COUNT) {

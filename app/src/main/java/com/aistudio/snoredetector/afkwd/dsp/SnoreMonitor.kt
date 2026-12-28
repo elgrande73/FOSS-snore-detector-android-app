@@ -5,6 +5,8 @@ import kotlin.math.pow
 /** Snores that follow each other without a longer pause, oldest first: one entry in the history. */
 class SnoreEpisode(
     val snores: List<Sound>,
+    /** See [MicrophoneHiss.correction]. */
+    correction: Float,
     /** Up to [SnoreMonitor.CLIP_SECONDS] seconds around the loudest snore. Empty if no audio is kept. */
     val audio: ShortArray = ShortArray(0)
 ) {
@@ -13,10 +15,12 @@ class SnoreEpisode(
     val seconds = (endMillis - startMillis) / 1000.0
     val loudest: Sound = snores.maxBy { it.loudestLevel }
 
-    /** Average level of the snores without the pauses between them, in dB relative to full scale. */
-    val averageLevel = decibels(
-        (snores.sumOf { it.seconds * 10.0.pow(it.averageLevel / 10.0) } / snores.sumOf { it.seconds.toDouble() }).toFloat()
+    /** Average level of the snores without the pauses between them. */
+    val averageDb = LevelScale.toDecibels(
+        decibels((snores.sumOf { it.seconds * 10.0.pow(it.averageLevel / 10.0) } / snores.sumOf { it.seconds.toDouble() }).toFloat()),
+        correction
     )
+    val loudestDb = LevelScale.toDecibels(loudest.loudestLevel, correction)
     val loudness = snores.map { it.loudness }.average().toFloat()
     val likeness = snores.map { it.likeness }.average().toFloat()
 }
@@ -37,12 +41,12 @@ private fun Deductions.largest(): Rejection = listOf(
 ).maxBy { it.first }.second
 
 /** A loud sound that came close to counting as a snore. */
-class NearMissSound(val sound: Sound, val audio: ShortArray)
+class NearMissSound(val sound: Sound, val averageDb: Float, val audio: ShortArray)
 
-/** The state of the room at this moment, for the dashboard. Levels are in dB relative to full scale. */
+/** The state of the room at this moment, for the dashboard. */
 data class LiveReading(
-    val level: Float,
-    val roomLevel: Float,
+    val db: Float,
+    val roomDb: Float,
     /** How far the sound is above the room at this moment, in dB. */
     val aboveRoom: Float,
     val lastSound: Sound?,
@@ -57,9 +61,11 @@ class SnoreMonitor(
     config: DetectionConfig = DetectionConfig(),
     /** Whether to cut out recordings of episodes and near misses. */
     private val keepsAudio: Boolean = true,
+    /** What is known about the microphone from earlier sessions. */
+    private val hiss: MicrophoneHiss = MicrophoneHiss(),
     private val collectsNearMisses: () -> Boolean = { false }
 ) {
-    private val detector = SnoreDetector(config)
+    private val detector = SnoreDetector(config, hiss)
     private val history = if (keepsAudio) AudioHistory() else null
 
     /** Confirmed snores that don't belong to a finished episode yet, oldest first. */
@@ -80,12 +86,13 @@ class SnoreMonitor(
 
     val reading: LiveReading
         get() = LiveReading(
-            detector.level, detector.roomLevel, detector.aboveRoom, detector.lastSound,
+            LevelScale.toDecibels(detector.level, hiss.correction), LevelScale.toDecibels(detector.roomLevel, hiss.correction),
+            detector.aboveRoom, detector.lastSound,
             isSnoring = open.isNotEmpty() && now - open.last().endMillis < MAX_PAUSE_MILLIS
         )
 
-    /** The snores of the episode that is going on or has just ended. */
-    val currentEpisode: List<Sound> get() = episodes().lastOrNull().orEmpty()
+    /** The episode that is going on or has just ended, without audio. */
+    val currentEpisode: SnoreEpisode? get() = episodes().lastOrNull()?.let { SnoreEpisode(it, hiss.correction) }
 
     /**
      * Takes in the next [count] samples; [endMillis] is when the last of them was recorded.
@@ -117,7 +124,7 @@ class SnoreMonitor(
         return finished.map { snores ->
             open.removeAll(snores.toSet())
             val loudest = snores.maxBy { it.loudestLevel }
-            SnoreEpisode(snores, clip(snores, loudest) ?: clips.remove(loudest) ?: ShortArray(0))
+            SnoreEpisode(snores, hiss.correction, clip(snores, loudest) ?: clips.remove(loudest) ?: ShortArray(0))
         }
     }
 
@@ -170,7 +177,7 @@ class SnoreMonitor(
             if (best != null && sound.startMillis - best.sound.endMillis >= MAX_PAUSE_MILLIS) closeNearMiss()
             if (bestNearMiss == null || sound.likeness > bestNearMiss!!.sound.likeness) {
                 val audio = history?.cut(sound.startMillis - CLIP_MARGIN_MILLIS, sound.endMillis + CLIP_MARGIN_MILLIS)
-                bestNearMiss = NearMissSound(sound, audio ?: ShortArray(0))
+                bestNearMiss = NearMissSound(sound, LevelScale.toDecibels(sound.averageLevel, hiss.correction), audio ?: ShortArray(0))
             }
         }
         bestNearMiss?.let { if (now - it.sound.endMillis > FINAL_MILLIS + MAX_PAUSE_MILLIS) closeNearMiss() }

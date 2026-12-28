@@ -16,13 +16,13 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds follow as they do with breathing. No black box: the dashboard shows how the last sound did on each of the three criteria. See [how it works](ARCHITECTURE.md#3-snore-detection).
   
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
-  Optional immediate Android notification when a snoring incident is confirmed, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
+  Optional notification when snoring starts, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
   
 * **Audio Input Selection** 
   Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls.
 
 * **Screen-Free Start and Stop**
-  Optional Automation Control setting lets apps such as Tasker or MacroDroid start and stop monitoring, for example from a button, a timer, or a Bluetooth device. See [Automation](#-automation).
+  An optional setting lets apps such as Tasker or MacroDroid start and stop monitoring, for example from a button, a timer, or a Bluetooth device. See [Automation](#-automation).
 
 * **100% On-Device & Private**
   Zero external network calls or tracking analytics. Your audio and sleep data never leave your device.
@@ -31,13 +31,13 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Choose "Sensitive", "Balanced" or "Strict", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
 * **Local Event Logging**
-  Records snoring episodes with their time, length, number of snores and loudness in dB.
+  Records snoring episodes with their time, length, number of snores and loudness. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
 * **Intensity Grades**
   Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
 
-* **Setup Check**
-  A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognised. Nothing is saved.
+* **Setup Test**
+  A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.
 
 * **Audio Clip Capturing**
   Option to record and save short `.wav` clips of snoring episodes for playback directly within the app history.
@@ -55,10 +55,10 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Review sounds that came close to counting as a snore, with the reason. Once you have marked three as snoring, the app suggests detection settings that fit them.
 
 * **Nightly Score & Trends**
-  A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarises recorded sound and is not a medical diagnosis.
+  A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Full-Session Recording (Optional)**
-  Off by default. Save the complete audio of a session (about 115 MB per hour) to analyse it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
+  Off by default. Save the complete audio of a session (about 115 MB per hour) to analyze it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
 
 * **Data Export & Sovereignty**
   Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.

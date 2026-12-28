@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -63,7 +64,7 @@ class TestSounds(seconds: Double, private val room: Double = 30.0, seed: Int = 1
     /** @param gainDb how much more sensitive the microphone is than recommended. */
     fun samples(gainDb: Double = 0.0): ShortArray {
         val gain = 10.0.pow(gainDb / 20) * 32768
-        return ShortArray(sound.size) { (sound[it] * gain).toInt().coerceIn(-32768, 32767).toShort() }
+        return ShortArray(sound.size) { (sound[it] * gain).roundToInt().coerceIn(-32768, 32767).toShort() }
     }
 
     private fun add(at: Double, seconds: Double, level: Double, wave: (t: Double, x: Double) -> Double) {

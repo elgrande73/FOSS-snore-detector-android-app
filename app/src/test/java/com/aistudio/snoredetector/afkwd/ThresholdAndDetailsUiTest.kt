@@ -23,6 +23,7 @@ import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.ui.LastSoundCard
+import com.aistudio.snoredetector.afkwd.ui.SnoreEventCard
 import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
 import com.aistudio.snoredetector.afkwd.ui.detectionCriteria
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
@@ -32,7 +33,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.text.SimpleDateFormat
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
@@ -111,14 +111,14 @@ class ThresholdAndDetailsUiTest {
         compose.setContent {
             MyApplicationTheme {
                 SnoreEventCard(
-                    event = event, isPlaying = false, onPlayClick = {}, onDeleteClick = {},
-                    dateFormatter = SimpleDateFormat("HH:mm", Locale.US), intensity = SnoreIntensity(IntensityGrade.STRONG, 21f)
+                    event = event, intensity = SnoreIntensity(IntensityGrade.STRONG, 21f), isPlaying = false,
+                    onPlay = {}, onShare = {}, onSave = {}, onDelete = {}
                 )
             }
         }
-        compose.onNodeWithTag("intensity_1").assertContentDescriptionEquals("Intensity: Strong, 3 of 4")
+        compose.onNodeWithTag("intensity_1", useUnmergedTree = true).assertContentDescriptionEquals("Intensity: Strong, 3 of 4")
         compose.onNodeWithText("Snore likeness").assertDoesNotExist()
-        compose.onNodeWithTag("event_details_1").performClick()
+        compose.onNodeWithTag("event_1_toggle").performClick()
         compose.onNodeWithText("Snore likeness").assertExists()
         compose.onNodeWithText("83%").assertExists()
         compose.onNodeWithText("21 dB").assertExists()

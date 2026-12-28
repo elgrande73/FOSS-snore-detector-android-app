@@ -8,6 +8,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.util.Log
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
+import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 
 /** Audio feed for one setup check. It holds the microphone until [close]. */
@@ -16,6 +17,9 @@ interface SetupCheckAudioSource {
     fun read(buffer: ShortArray): Int
     fun isMediaPlaying(): Boolean
     fun close()
+
+    /** What is known about the microphone in use, and learns during the check. */
+    val hiss: MicrophoneHiss get() = MicrophoneHiss()
 }
 
 /**
@@ -30,6 +34,8 @@ class AudioRecordSetupCheckSource private constructor(
 
     private val mediaDetector = MediaPlaybackDetector(context)
     private var echoCanceler: AcousticEchoCanceler? = null
+    private val microphone: AudioDeviceInfo? by lazy { record.routedDevice ?: record.preferredDevice }
+    override val hiss: MicrophoneHiss by lazy { MicrophoneHiss(MicrophoneMemory.load(context, microphone)) }
 
     private fun start(target: AudioDeviceInfo?) {
         try {
@@ -52,6 +58,7 @@ class AudioRecordSetupCheckSource private constructor(
         mediaDetector.isMediaPlaying.value && mediaDetector.checkCurrentPlaybackState().isMediaPlaying
 
     override fun close() {
+        MicrophoneMemory.save(context, microphone, hiss)
         mediaDetector.stopMonitoring()
         try {
             echoCanceler?.release()

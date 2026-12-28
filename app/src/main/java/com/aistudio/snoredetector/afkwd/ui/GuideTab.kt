@@ -1,845 +1,188 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package com.aistudio.snoredetector.afkwd.ui
 
-import androidx.compose.foundation.layout.FlowRow
-import com.aistudio.snoredetector.afkwd.SnoreAlertWarning
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.BuildConfig
-import kotlinx.coroutines.launch
+
+/** @param text paragraphs. A line that starts with "- " becomes a bullet, and "Word: " at the start of one is set in bold. */
+class GuideSection(val title: String, val text: String)
 
 @Composable
 fun GuideTab() {
-    var selectedFilterIndex by remember { mutableStateOf(0) }
-    val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
-
-    val categories = listOf(
-        "All Sections",
-        "1-3 Setup & Metrics",
-        "4 Troubleshooting",
-        "5-6 Lifestyle & Habits",
-        "7-8 Medical & Scope",
-        "9 Privacy & FOSS"
-    )
-
     LazyColumn(
-        state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
             .testTag("guide_tab"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        item(key = "guide_hero_header") {
-            Spacer(modifier = Modifier.height(8.dp))
-            // Hero Title Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "How to use Snore Detector",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "User Guide & Information Reference",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "Snore Detector listens to the sound around your bed and detects acoustic events that resemble snoring. It processes the audio locally on your phone and records detected events, their timing, duration and acoustic characteristics.",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "The app is intended for personal self-monitoring, not for diagnosing medical conditions.",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
+        item(key = "intro") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                Text("How to use Snore Detector", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
+                SettingText("The app listens at night and tells you when, how long and how strongly you snored. Everything happens on this phone. It is not a medical device.")
             }
         }
-
-        // Quick Category Filter Row
-        item(key = "guide_category_chips") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(categories.size, key = { categories[it] }) { index ->
-                    FilterChip(
-                        selected = selectedFilterIndex == index,
-                        onClick = {
-                            selectedFilterIndex = index
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(0)
-                            }
-                        },
-                        label = { Text(categories[index], fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    )
-                }
-            }
-        }
-
-            // SECTION 1: Getting Started
-        if (selectedFilterIndex == 0 || selectedFilterIndex == 1) {
-            item(key = "guide_section_1") {
-                GuideSectionCard(
-                    sectionNumber = "1",
-                    title = "Getting started",
-                    defaultExpanded = false
-                ) {
-                    Text(
-                        text = "For the best results:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    BulletPoint("Place your phone near the bed, with the microphone unobstructed and pointing roughly toward your head.")
-                    BulletPoint("Keep the phone in a similar position on different nights.")
-                    BulletPoint("Connect it to power if necessary.")
-                    BulletPoint("Minimize background noise where practical.")
-                    BulletPoint("Start detection before going to sleep.")
-                    
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HighlightBox(
-                        text = "You do not need to place the phone directly under your pillow. Covering the microphone can interfere with recording.\n\nFor meaningful comparisons, use the same phone and approximately the same setup whenever possible."
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "External Microphones & Audio Devices:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "If you use a device with a built-in microphone, select it under Settings → Audio Input Source. Snore Detector captures audio from the selected device's microphone while allowing simultaneous Bluetooth or wired media playback (such as bedtime audiobooks, podcasts, or music) and use of the device's hardware buttons.",
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // SECTION 2: Record a night
-            item(key = "guide_section_2") {
-                GuideSectionCard(
-                    sectionNumber = "2",
-                    title = "Record a night",
-                    defaultExpanded = false
-                ) {
-                    Text(
-                        text = "Let Snore Detector run overnight without moving the phone.\n\nIn the morning, review:",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    BulletPoint("Detected snoring events")
-                    BulletPoint("Time and duration of events")
-                    BulletPoint("Intensity from light to very strong")
-                    BulletPoint("Measured values, under Details")
-                    BulletPoint("Optional audio clips")
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HighlightBox(
-                        text = "A single night can be misleading. For personal tracking, it is more useful to compare several nights and look for recurring patterns.\n\nYou may also note factors such as sleep position, alcohol consumption, congestion, meal timing or unusual fatigue. This can help you identify personal patterns."
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Real-Time Snoring Alerts:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "If enabled in Settings, the app sends a notification when snoring is confirmed, about 20 to 40 seconds after it starts. A smartwatch or another connected device can pass it on.",
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SnoreAlertWarning()
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Schedule & Auto-Stop:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Under Settings → Schedule & Auto-Stop you can get a reminder on selected days and have monitoring stop by itself.\n\nAndroid doesn't let apps turn on the microphone from the background, so monitoring can't start entirely on its own. At the set time you get a notification: tap it and monitoring starts. Without permission for exact alarms, the reminder can arrive later than the set time.\n\nAutomatic stop works at a set time or after a duration, also for sessions you start by hand. A stop time earlier than the session start means the next morning. Whatever you choose, every session stops after 12 hours at the latest.",
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            item(key = "guide_section_more") {
-                GuideSectionCard(sectionNumber = "+", title = "Listen, tag, tune and use a keyboard") {
-                    listOf(
-                        "Autoplay" to "In History, tap Autoplay to hear the recordings one after another. The list follows along. If you scroll away it stays where you are until you tap \"Back to current\". A phone call or unplugged headphones stop playback.",
-                        "Intensity" to "Each entry in History is light, moderate, strong or very strong. The grade depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of this and recent nights. So it still fits if the phone lies somewhere else. It is a guide to the most disturbing moments, not a medical rating.",
-                        "Tags" to "In Stats, add tags such as \"Alcohol\" or \"Side sleeping\" to a night. Once you have nights with and without a tag, the app compares their average scores. A difference is a hint, not proof of a cause.",
-                        "Near misses" to "If snores are missing from History, switch on \"Save near misses\" there. After the next night, mark which sounds were snores. After three marks the app can suggest settings.",
-                        "Weekly backup" to "Under Settings → General you can pick a folder for an automatic weekly backup. The newest four are kept.",
-                        "Keyboard" to "Ctrl+M starts and stops monitoring, Ctrl+1 to Ctrl+5 switch screens, and Tab with Enter reaches everything else. In History, Space plays, N and P move, and A is autoplay. Press ? for the full list. You can change the start/stop shortcut in Settings."
-                    ).forEach { (title, text) ->
-                        Text(text = title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            text = text,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
-                        )
-                    }
-                }
-            }
-
-            // SECTION 3: Understanding the results
-            item(key = "guide_section_3") {
-                GuideSectionCard(
-                    sectionNumber = "3",
-                    title = "Understanding the results",
-                    defaultExpanded = false
-                ) {
-                    Text(
-                        text = "Snore Detector identifies sounds that match characteristics of snoring. Its measurements are acoustic measurements, not clinical measurements of sleep or breathing.",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    MetricExplanationItem(
-                        title = "What counts as a snore",
-                        description = "A sound that meets three criteria. Loudness: it stands out from the room. Snore likeness: it is like a snore and not like speech, humming, movement or breathing. Repetition: similar sounds come back within 30 seconds, as they do with every breath. While monitoring, the Dashboard shows how the last sound did."
-                    )
-                    MetricExplanationItem(
-                        title = "Episodes",
-                        description = "Snores that follow each other without a pause of ten seconds are one entry. Its recording is taken around the loudest snore."
-                    )
-                    MetricExplanationItem(
-                        title = "Decibels (dB)",
-                        description = "Loudness as the ear hears it. A quiet bedroom has about 30 dB, a conversation about 60 dB. Phones aren't sound level meters, so the values can be off by several dB. Detection doesn't depend on that, because it compares sounds with your room."
-                    )
-                    MetricExplanationItem(
-                        title = "Why snores appear late",
-                        description = "A snore is only confirmed once similar ones have followed. That takes up to 40 seconds."
-                    )
-                }
-            }
-        }
-
-        // SECTION 4: No snoring detected?
-        if (selectedFilterIndex == 0 || selectedFilterIndex == 2) {
-            item(key = "guide_section_4") {
-                GuideSectionCard(
-                    sectionNumber = "4",
-                    title = "No snoring detected?",
-                    defaultExpanded = false
-                ) {
-                    Text(
-                        text = "\"No detection\" does not necessarily mean that you did not snore.\n\nPossible reasons include:",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    BulletPoint("You did not snore that night")
-                    BulletPoint("The phone was too far away")
-                    BulletPoint("The microphone was obstructed")
-                    BulletPoint("The selected audio input device was disconnected or unselected")
-                    BulletPoint("Background noise affected detection")
-                    BulletPoint("The detection settings were too strict")
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Before changing parameters, check the phone placement and microphone.\n\nIf detection appears too insensitive, try:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    BulletPoint("Move the phone somewhat closer.")
-                    BulletPoint("Make sure the microphone is unobstructed.")
-                    BulletPoint("Run \"Test your setup\" in Settings. It tells you what is missing.")
-                    BulletPoint("Choose \"Sensitive\" in Settings → Snore Detection.")
-                    BulletPoint("Compare several nights.")
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HighlightBox(
-                        text = "⚠️ Sensitive settings find more snores, but also count more other sounds."
-                    )
-                }
-            }
-        }
-
-        // SECTION 5: What can help with snoring?
-        if (selectedFilterIndex == 0 || selectedFilterIndex == 3) {
-            item(key = "guide_section_5") {
-                GuideSectionCard(
-                    sectionNumber = "5",
-                    title = "What can help with snoring?",
-                    defaultExpanded = false,
-                    badgeText = "Evidence-Based Lifestyle Factors",
-                    badgeColor = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "Some factors are associated with snoring and sleep-disordered breathing. Depending on the individual situation, you may consider:",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 13.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    MetricExplanationItem(
-                        title = "Sleeping position",
-                        description = "If you notice more snoring while sleeping on your back, try sleeping on your side or using an appropriate positional strategy. Positional therapy and head-of-bed elevation have some evidence for reducing snoring in certain people, although the effect varies between individuals."
-                    )
-                    MetricExplanationItem(
-                        title = "Alcohol",
-                        description = "Alcohol close to bedtime can worsen snoring and sleep-disordered breathing in some people. Avoiding alcohol near bedtime may therefore be worth trying."
-                    )
-                    MetricExplanationItem(
-                        title = "Healthy weight",
-                        description = "If you are overweight, healthy and sustainable weight management may improve sleep-disordered breathing. This does not mean that everyone who snores needs to lose weight."
-                    )
-                    MetricExplanationItem(
-                        title = "Physical activity",
-                        description = "Regular physical activity is beneficial for general health and is also part of lifestyle approaches used in managing sleep-disordered breathing."
-                    )
-                    MetricExplanationItem(
-                        title = "Nasal congestion",
-                        description = "A blocked nose can contribute to snoring in some people. If nasal congestion is persistent, consider discussing the cause and appropriate treatment with a healthcare professional."
-                    )
-                }
-            }
-
-            // SECTION 6: Commonly suggested lifestyle ideas — evidence is limited or unclear
-            item(key = "guide_section_6") {
-                GuideSectionCard(
-                    sectionNumber = "6",
-                    title = "Commonly suggested lifestyle ideas — evidence is limited or unclear",
-                    defaultExpanded = false,
-                    badgeText = "🟡 Evidence: Limited / Unclear",
-                    badgeColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f)
-                ) {
-                    Text(
-                        text = "You may encounter many additional \"anti-snoring hacks\" online.\n\nSome are harmless lifestyle experiments, but there is not enough evidence to say that they reliably reduce snoring or prevent sleep apnea.\n\n🟡 The following are included as ideas people commonly try, not as medical recommendations.",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    MetricExplanationItem(
-                        title = "Intermittent fasting",
-                        description = "Sometimes suggested because of its potential effects on weight and metabolic health. There is currently not enough evidence to recommend intermittent fasting specifically as a treatment for snoring."
-                    )
-                    MetricExplanationItem(
-                        title = "Not eating shortly before sleep",
-                        description = "You may hear advice such as \"don't eat for three hours before bed.\" Avoiding large or late meals may work well for some people's sleep habits, but a universal 3-hour rule has not been established as a treatment for snoring. If you notice that late meals consistently coincide with more snoring, you can experiment with eating earlier."
-                    )
-                    MetricExplanationItem(
-                        title = "Low-carbohydrate diets",
-                        description = "Low-carb diets are sometimes promoted online for snoring and sleep apnea. There is not enough evidence to recommend a low-carbohydrate diet specifically as a treatment for snoring. Different healthy dietary approaches may be appropriate for different people."
-                    )
-                    MetricExplanationItem(
-                        title = "\"Anti-inflammatory\" diets",
-                        description = "Healthy dietary patterns can be beneficial for general health, but there is insufficient evidence to recommend a particular \"anti-inflammatory diet\" as a treatment for snoring."
-                    )
-                    MetricExplanationItem(
-                        title = "Drinking more water",
-                        description = "Adequate hydration is important for general health, but simply drinking more water has not been established as a reliable treatment for snoring. Drink according to your normal hydration needs rather than deliberately drinking large amounts immediately before bed."
-                    )
-                    MetricExplanationItem(
-                        title = "Natural materials in the bedroom",
-                        description = "You may encounter claims that replacing synthetic furniture, curtains, mattresses or bedding with \"natural\" materials reduces snoring. There is no established evidence that natural materials themselves reduce snoring. If you have a known allergy, sensitivity, dust exposure or mold problem, addressing that specific environmental issue may nevertheless be worthwhile."
-                    )
-                    MetricExplanationItem(
-                        title = "Air purifiers and bedroom air",
-                        description = "A comfortable, clean and well-ventilated bedroom can be beneficial for general sleep comfort. However, there is insufficient evidence to claim that an air purifier or a particular type of indoor-air treatment reliably reduces snoring."
-                    )
-                    MetricExplanationItem(
-                        title = "Stretching and throat exercises",
-                        description = "Various tongue, throat, jaw, neck and breathing exercises are promoted online. Some specific exercise-based approaches have been studied, but evidence is not strong enough to present generic exercises as a reliable treatment for snoring."
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HighlightBox(
-                        text = "Try one change at a time:\n• Change one thing at a time\n• Keep your phone in approximately the same position\n• Compare several nights\n• Avoid conclusions based on a single night\n\nA reduction in detected snoring is an observation, not proof that the intervention is medically effective. And \"unproven\" does not necessarily mean \"harmful\" — it means that reliable evidence is currently insufficient."
-                    )
-                }
-            }
-        }
-
-        // SECTION 7: When should I talk to a doctor?
-        if (selectedFilterIndex == 0 || selectedFilterIndex == 4) {
-            item(key = "guide_section_7") {
-                GuideSectionCard(
-                    sectionNumber = "7",
-                    title = "When should I talk to a doctor?",
-                    defaultExpanded = false,
-                    badgeText = "Important Medical Guidance",
-                    badgeColor = MaterialTheme.colorScheme.errorContainer
-                ) {
-                    Text(
-                        text = "Loudness alone does not determine whether snoring is medically significant.\n\nSome people with relatively quiet snoring have sleep apnea, while others who snore loudly do not.",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Consider discussing your symptoms with a healthcare professional if snoring is accompanied by:",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    BulletPoint("Witnessed pauses in breathing")
-                    BulletPoint("Choking or gasping during sleep")
-                    BulletPoint("Excessive daytime sleepiness")
-                    BulletPoint("Morning headaches")
-                    BulletPoint("High blood pressure")
-                    BulletPoint("Persistent or severe snoring")
-                    BulletPoint("Unexplained fatigue or concentration problems")
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HighlightBox(
-                        text = "A healthcare professional may recommend an appropriate sleep evaluation.\n\nImportantly, an improvement in your Snore Detector recordings does not rule out sleep apnea, and continued snoring does not prove that you have it.\n\nIf obstructive sleep apnea is diagnosed, treatment should be discussed with a healthcare professional. Depending on the individual situation, treatment may include positive airway pressure (PAP/CPAP), among other options."
-                    )
-                }
-            }
-
-            // SECTION 8: What Snore Detector can and cannot tell you
-            item(key = "guide_section_8") {
-                GuideSectionCard(
-                    sectionNumber = "8",
-                    title = "What Snore Detector can and cannot tell you",
-                    defaultExpanded = false
-                ) {
-                    Text(
-                        text = "The app analyzes sound, not your complete sleep physiology.",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Snore Detector can help you:",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            BulletPoint("Detect sounds resembling snoring")
-                            BulletPoint("Observe patterns across multiple nights")
-                            BulletPoint("Identify possible environmental influences")
-                            BulletPoint("Compare recordings before and after personal changes")
-                            BulletPoint("Listen to selected audio clips")
-                            BulletPoint("Keep a local history")
-                            BulletPoint("Export your data for personal analysis or discussion with a healthcare professional")
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Snore Detector cannot determine:",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            BulletPoint("Whether you have sleep apnea")
-                            BulletPoint("Your apnea-hypopnea index (AHI)")
-                            BulletPoint("Your blood oxygen level")
-                            BulletPoint("Whether breathing actually stopped")
-                            BulletPoint("Your sleep stages")
-                            BulletPoint("Respiratory effort")
-                            BulletPoint("The medical severity of snoring")
-                            BulletPoint("Which treatment is appropriate for you")
-                        }
-                    }
-                }
-            }
-        }
-
-        // SECTION 9: Privacy & FOSS
-        if (selectedFilterIndex == 0 || selectedFilterIndex == 5) {
-            item(key = "guide_section_9") {
-                GuideSectionCard(
-                    sectionNumber = "9",
-                    title = "Privacy & FOSS",
-                    defaultExpanded = false,
-                    badgeText = "100% On-Device & FOSS",
-                    badgeColor = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "Snore Detector is designed around local, user-controlled data.\n\nAudio processing and event detection take place on your device. Your recordings and detection history do not need to be uploaded to a server.\n\nYou can review your history locally and export your detection data when you choose.\n\nThe application is free and open source, allowing users to inspect and contribute to the software.\n\nLike other consumer self-monitoring tools, Snore Detector provides information rather than a medical diagnosis.",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        FlowRow(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "Snore Detector",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Version ${BuildConfig.VERSION_NAME}",
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bottom Disclaimer Box
-        item(key = "guide_disclaimer") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = "Medical Disclaimer",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = "Important Medical Disclaimer",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Snore Detector is a self-monitoring and information tool. It is not a medical diagnostic device and cannot diagnose or rule out sleep apnea or other medical conditions.\n\nIf you are concerned about your breathing during sleep or have symptoms such as pauses in breathing, gasping/choking, excessive daytime sleepiness, morning headaches or high blood pressure, please discuss them with a qualified healthcare professional.",
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
+        itemsIndexed(GUIDE, key = { index, _ -> index }) { index, section ->
+            // The first steps are what most people come for
+            var isExpanded by rememberSaveable(index) { mutableStateOf(index == 0) }
+            ExpandableCard(
+                isExpanded = isExpanded,
+                onToggle = { isExpanded = !isExpanded },
+                testTag = "guide_section_$index",
+                details = { GuideText(section.text) }
+            ) { SettingTitle(section.title) }
         }
     }
 }
 
 @Composable
-fun GuideSectionCard(
-    sectionNumber: String,
-    title: String,
-    defaultExpanded: Boolean = false,
-    badgeText: String? = null,
-    badgeColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-    content: @Composable () -> Unit
-) {
-    var expanded by remember { mutableStateOf(defaultExpanded) }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("guide_section_$sectionNumber")
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = sectionNumber,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = cappedSp(14f, maxScale = 1.2f),
-                            lineHeight = cappedSp(18f, maxScale = 1.2f),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = title,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (badgeText != null) {
-                            Surface(
-                                color = badgeColor,
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.padding(top = 4.dp)
-                            ) {
-                                Text(
-                                    text = badgeText,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            AnimatedVisibility(visible = expanded) {
-                Column(modifier = Modifier.padding(top = 14.dp)) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        thickness = 1.dp,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                    content()
-                }
-            }
+private fun GuideText(text: String) {
+    for (line in text.trimIndent().lines().filter { it.isNotBlank() }) {
+        val isBullet = line.startsWith("- ")
+        val content = line.removePrefix("- ")
+        val term = content.substringBefore(": ", "").takeIf { isBullet && it.length in 1..40 }
+        val styled = buildAnnotatedString {
+            if (term != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("$term: ") }
+            append(if (term != null) content.substringAfter(": ") else content)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isBullet) Text("•", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+            Text(styled, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
 
-@Composable
-fun BulletPoint(text: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = "•",
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(end = 8.dp)
-        )
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
-@Composable
-fun HighlightBox(text: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = text,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(12.dp)
-        )
-    }
-}
-
-@Composable
-fun MetricExplanationItem(title: String, description: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Text(
-            text = title,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = description,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-    }
-}
-
+val GUIDE = listOf(
+    GuideSection(
+        "First steps",
+        """
+        - Place: Put the phone near the head of your bed, about an arm's length away. Don't cover it and don't put it under the pillow.
+        - Power: Connect it to the charger.
+        - Test: In Settings, "Test your setup" tells you whether snores from your bed are recognized.
+        - Evening: Tap START MONITORING. You can switch the screen off.
+        - Morning: Tap STOP. The Dashboard shows how the night was, and in History you can listen to it.
+        A single night says little. Leave the phone in the same place and compare several nights.
+        """
+    ),
+    GuideSection(
+        "How snoring is recognized",
+        """
+        A sound counts as a snore when it meets three criteria:
+        - Loudness: It stands out from the room. The app follows how loud the room is, so a fan or a distant phone makes little difference.
+        - Snore likeness: It is steady and about as long as a breath. Speech, humming, movement and breathing lose points here.
+        - Repetition: Similar sounds come back within 30 seconds, as they do with every breath.
+        This is why snores appear up to 40 seconds late. While monitoring, the Dashboard shows how the last sound did on each criterion.
+        Under Settings, Snore detection, "Sensitive" finds more and "Strict" less. Each criterion also has its own slider.
+        """
+    ),
+    GuideSection(
+        "Decibels",
+        """
+        The app shows loudness as the ear hears it, dB(A). A quiet bedroom has about 30 dB, whispering 40 dB and a conversation 60 dB. Ten more sound twice as loud.
+        Phones are not equally sensitive. In quiet moments the app hears the faint hiss of the microphone itself, which is similar in all phones, and corrects its readings with it. They can still be off by about 5 dB, and by more until the room has been quiet once.
+        Snore detection doesn't depend on this, because it compares sounds with your room.
+        """
+    ),
+    GuideSection(
+        "Reading the results",
+        """
+        - Episodes: Snores without a pause of ten seconds are one entry in History. Its recording is taken around the loudest snore.
+        - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.
+        - Snore score: Stats sums up each night from 0 (none) to 100 (heavy) and explains how the number comes about.
+        - Tags: Add notes such as "Alcohol" to a night in Stats. The app compares nights with and without them. A difference is a hint, not proof.
+        """
+    ),
+    GuideSection(
+        "Too little or too much found?",
+        """
+        If snoring is missing:
+        - Run "Test your setup" in Settings. It says what is in the way.
+        - Move the phone closer and uncover it.
+        - Choose "Sensitive" under Snore detection.
+        - Switch on "Save near misses" in History. Mark which sounds were snores, and the app suggests settings.
+        If other sounds are counted:
+        - Listen to them in History to find out what they are.
+        - Choose "Strict" under Snore detection.
+        The app can't tell people apart. A partner or a dog that snores counts too.
+        """
+    ),
+    GuideSection(
+        "Headsets, sleep masks and breathing masks",
+        """
+        - Headsets: Choose the microphone in Settings. The same detection settings fit, and music keeps playing.
+        - Bluetooth: Many headsets are made for calls and remove everything that isn't speech, sometimes snoring too. Try yours with "Test your setup". The phone's own microphone usually hears more.
+        - Breathing masks: The steady sound of a CPAP device becomes part of the room. Keep the phone out of the air stream of the mask.
+        """
+    ),
+    GuideSection(
+        "What can help against snoring",
+        """
+        What helps differs from person to person. There is evidence for these:
+        - Sleeping position: Many people snore more on their back.
+        - Alcohol: Drinking in the hours before bed can make snoring worse.
+        - Weight: Losing weight can help if you are overweight.
+        - Nose: A blocked nose can add to snoring. See a doctor if it lasts.
+        - Exercise: Regular activity is part of the usual advice for sleep-related breathing problems.
+        Not proven to help against snoring: fasting, special diets, drinking more water, no food before bed, natural materials, air purifiers and general throat exercises. They may still be good for you.
+        Change one thing at a time, tag those nights and compare several of them. Less recorded snoring is an observation, not proof of a medical effect.
+        """
+    ),
+    GuideSection(
+        "When to see a doctor",
+        """
+        How loud you snore doesn't show whether it is harmful. Some quiet snorers have sleep apnea, and some loud ones don't. See a doctor if you snore and one of these applies:
+        - Somebody has noticed pauses in your breathing
+        - You wake up choking or gasping
+        - You are very sleepy during the day, or often have headaches in the morning
+        - You have high blood pressure
+        - The snoring is severe or doesn't go away
+        If you are sleepy during the day, take particular care when driving.
+        """
+    ),
+    GuideSection(
+        "What the app can't tell you",
+        """
+        It only hears sounds. It can't tell whether you have sleep apnea, whether your breathing stopped, how much oxygen is in your blood, which sleep stage you are in or how serious your snoring is. A night without entries doesn't rule out a problem.
+        """
+    ),
+    GuideSection(
+        "More features",
+        """
+        - Autoplay: Plays the recordings in History one after another.
+        - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn't let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.
+        - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.
+        - Backup: Saves everything to a file, by hand or every week.
+        - Whole nights: Records all sound of a night, for example to try something out later.
+        - Keyboard: Ctrl+M starts and stops, Ctrl+1 to Ctrl+5 change the screen, and ? shows all shortcuts.
+        - Automation: Apps such as Tasker can start and stop monitoring if you allow it.
+        """
+    ),
+    GuideSection(
+        "Privacy and license",
+        """
+        The app has no internet access, no account and no advertising. Recordings and history stay on this phone unless you share, export or back them up.
+        Snore Detector ${BuildConfig.VERSION_NAME} is free and open source software under the Apache License 2.0. The source code is at github.com/elgrande73/FOSS-snore-detector-android-app.
+        """
+    )
+)

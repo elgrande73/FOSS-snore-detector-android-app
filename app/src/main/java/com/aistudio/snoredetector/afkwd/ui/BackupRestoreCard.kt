@@ -1,15 +1,9 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import java.text.DateFormat
-import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.HorizontalDivider
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,15 +13,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.data.BackupResult
+import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -85,79 +81,57 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
         }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("backup_restore_card")
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    SettingCard("backup_restore_card") {
+        SettingText("Saves your history and settings to a file, for a new phone or after reinstalling the app. The file is not encrypted, so keep it somewhere private.")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Backup & Restore",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                text = "Include recordings",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
             )
+            Switch(
+                checked = includeRecordings,
+                onCheckedChange = { includeRecordings = it },
+                modifier = Modifier.testTag("backup_include_recordings_switch")
+            )
+        }
+        Button(
+            onClick = {
+                val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                exportLauncher.launch("SnoreDetector_Backup_$date.zip")
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("backup_export_button"),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Save a backup")
+        }
+        OutlinedButton(
+            onClick = { showRestoreConfirmation = true },
+            enabled = !isRunning,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("backup_restore_button"),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Restore a backup")
+        }
+        if (isRunning) {
             Text(
-                text = "Save your history and settings to a .zip file in a location you choose, and restore them after a reinstall or on a new phone. The file is not encrypted, so keep it somewhere private.",
-                fontSize = 11.sp,
+                text = "Stop monitoring to restore a backup.",
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Include recordings",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = includeRecordings,
-                    onCheckedChange = { includeRecordings = it },
-                    modifier = Modifier.testTag("backup_include_recordings_switch")
-                )
-            }
-            Button(
-                onClick = {
-                    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                    exportLauncher.launch("SnoreDetector_Backup_$date.zip")
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("backup_export_button"),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(text = "Export Backup", fontWeight = FontWeight.SemiBold)
-            }
-            OutlinedButton(
-                onClick = { showRestoreConfirmation = true },
-                enabled = !isRunning,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("backup_restore_button"),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(text = "Restore Backup", fontWeight = FontWeight.SemiBold)
-            }
-            if (isRunning) {
-                Text(
-                    text = "Stop detection to restore a backup.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            WeeklyBackupSection(viewModel)
         }
-    }
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+        WeeklyBackupSection(viewModel)
+        }
 
     if (showRestoreConfirmation) {
         AlertDialog(
@@ -231,14 +205,14 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     }
 
     LabelledSwitch(
-        text = "Weekly automatic backup",
+        text = "Backup every week",
         checked = state.folder != null,
         onCheckedChange = { if (it) folderLauncher.launch(null) else viewModel.disableWeeklyBackup() },
         testTag = "weekly_backup_switch"
     )
     Text(
         text = "Saves a backup once a week to a folder you pick and keeps the newest ${WeeklyBackup.KEEP}. Nothing is uploaded, unless another app syncs that folder.",
-        fontSize = 11.sp,
+        fontSize = 13.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     if (state.folder != null) {

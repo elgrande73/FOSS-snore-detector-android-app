@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.aistudio.snoredetector.afkwd.ui.GuideTab
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Rule
@@ -30,6 +31,11 @@ class GuideTabTest {
         // Verify Guide Tab root and hero header are present
         composeTestRule.onNodeWithTag("guide_tab").assertIsDisplayed()
         composeTestRule.onNodeWithText("How to use Snore Detector").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Getting started").assertIsDisplayed()
+        composeTestRule.onNodeWithText("First steps").assertIsDisplayed()
+        // The first section is open, the others only show their titles
+        composeTestRule.onNodeWithTag("guide_section_0_details").assertExists()
+        composeTestRule.onNodeWithTag("guide_section_1_details").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("guide_section_1_toggle").performClick()
+        composeTestRule.onNodeWithTag("guide_section_1_details").assertExists()
     }
 }

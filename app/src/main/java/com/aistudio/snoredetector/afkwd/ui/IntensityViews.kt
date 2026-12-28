@@ -39,7 +39,7 @@ fun IntensityGrade.color(): Color {
     }
 }
 
-/** The grade as colour, bars and text, so that it doesn't depend on telling colours apart. */
+/** The grade as color, bars and text, so that it doesn't depend on telling colors apart. */
 @Composable
 fun IntensityBadge(grade: IntensityGrade, modifier: Modifier = Modifier) {
     val color = grade.color()
