@@ -11,7 +11,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
@@ -32,21 +31,24 @@ import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.EpisodeWriter
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
+import com.aistudio.snoredetector.afkwd.data.LiveTrace
+import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
-import com.aistudio.snoredetector.afkwd.data.SessionTracker
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.SessionTracker
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
-import com.aistudio.snoredetector.afkwd.dsp.AmplitudePoint
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
-import kotlinx.coroutines.CancellationException
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleTime
 import com.aistudio.snoredetector.afkwd.schedule.StopPlan
+import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,9 +60,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import java.util.TimeZone
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Foreground Service that continuously tracks breathing and snoring audio patterns in the background.
@@ -95,6 +94,7 @@ class SnoreDetectionService : Service() {
 
     // The stored session spans capture restarts, so it belongs to the service, not the read loop
     private val sessionTracker = SessionTracker()
+    private val liveTraceRecorder = LiveTraceRecorder()
     @Volatile private var sessionId: Long? = null
     @Volatile private var resumedRowId: Long? = null
     private var resumedFromMillis: Long? = null
@@ -197,8 +197,9 @@ class SnoreDetectionService : Service() {
         private val _isCurrentlySnoring = MutableStateFlow(false)
         val isCurrentlySnoring = _isCurrentlySnoring.asStateFlow()
 
-        private val _currentSessionData = MutableStateFlow<List<AmplitudePoint>>(emptyList())
-        val currentSessionData = _currentSessionData.asStateFlow()
+        private val _liveTrace = MutableStateFlow(LiveTrace())
+        /** The last two minutes, renewed twice a second. */
+        val liveTrace = _liveTrace.asStateFlow()
 
         private val _configuredInputDeviceName = MutableStateFlow(AudioInputDevice.PHONE_MIC.name)
         val configuredInputDeviceName = _configuredInputDeviceName.asStateFlow()
@@ -247,6 +248,7 @@ class SnoreDetectionService : Service() {
         }
         
         _isServiceRunning.value = true
+        _liveTrace.value = LiveTrace()
         _serviceError.value = null
         startTimeMillis = System.currentTimeMillis()
         _sessionStartTime.value = startTimeMillis
@@ -737,15 +739,7 @@ class SnoreDetectionService : Service() {
 
             Log.d(TAG, "AudioRecord started successfully with audioSource=$audioSource")
             
-            // The curve on the dashboard, one point every half second
-            var timelineTimer = 0L
-            val timeline = mutableListOf<AmplitudePoint>()
-            if (resumingAfterMediaStandby) {
-                timeline.addAll(_currentSessionData.value)
-            } else {
-                _currentSessionData.value = emptyList() // clear previous session data
-            }
-
+            var liveTraceMillis = 0L
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
             val monitor = SnoreMonitor(currentConfig, isSaveClipsEnabled, hiss, ::isSaveNearMissesEnabled)
@@ -846,7 +840,7 @@ class SnoreDetectionService : Service() {
                     _isDetectionSuspendedForMedia.value = isMediaActive
 
                     monitor.config = currentConfig
-                    val snores = monitor.process(audioBuffer, readResult, currentMillis, isPaused = isMediaActive)
+                    monitor.process(audioBuffer, readResult, currentMillis, isPaused = isMediaActive)
                     val reading = monitor.reading
                     _liveReading.value = reading
 
@@ -907,19 +901,10 @@ class SnoreDetectionService : Service() {
                         )
                     }
 
-                    // A snore is confirmed late, so its part of the curve is colored afterwards
-                    for (snore in snores) {
-                        for (i in timeline.indices.reversed()) {
-                            val point = timeline[i]
-                            if (point.timestamp < snore.startMillis) break
-                            if (point.timestamp <= snore.endMillis && !point.isSnore) timeline[i] = point.copy(isSnore = true)
-                        }
-                    }
-                    if (currentMillis - timelineTimer >= 500L) {
-                        timelineTimer = currentMillis
-                        timeline.add(AmplitudePoint(reading.db, isSnore = false, timestamp = currentMillis))
-                        if (timeline.size > 25000) timeline.removeAt(0)
-                        _currentSessionData.value = ArrayList(timeline)
+                    liveTraceRecorder.add(reading, currentMillis)
+                    if (currentMillis - liveTraceMillis >= 500L) {
+                        liveTraceMillis = currentMillis
+                        _liveTrace.value = liveTraceRecorder.snapshot(currentConfig)
                     }
                 }
             } finally {

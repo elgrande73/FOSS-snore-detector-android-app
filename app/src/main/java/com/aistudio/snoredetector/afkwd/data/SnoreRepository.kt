@@ -39,6 +39,16 @@ class SnoreRepository(
         traceDao?.deleteOrphans()
     }
 
+    /** Deletes a session with everything that belongs to it. */
+    suspend fun deleteSession(id: Long) {
+        for (event in sessionDao?.getEventsForSession(id).orEmpty()) {
+            event.audioFilePath?.let { File(it).delete() }
+            snoreDao.deleteEventById(event.id)
+        }
+        sessionDao?.deleteSessionById(id)
+        traceDao?.deleteOrphans()
+    }
+
     suspend fun getTrace(sessionId: Long): Trace? = traceDao?.get(sessionId)?.let { TraceCodec.decode(it.data) }
 
     suspend fun saveTrace(sessionId: Long, trace: Trace) {

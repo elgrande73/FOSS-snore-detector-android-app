@@ -1,7 +1,6 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import com.aistudio.snoredetector.afkwd.dsp.Sound
-import com.aistudio.snoredetector.afkwd.dsp.rejection
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 
 /**
@@ -39,9 +38,7 @@ class SessionTracker {
         if (traceStart == 0L) traceStart = sounds.firstOrNull()?.startMillis ?: return
         for (sound in sounds) {
             if (points.size >= MAX_POINTS) return
-            points += TracePoint(
-                sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.repeats, sound.rejection(config)
-            )
+            points += TracePoint.of(sound, config)
         }
     }
 

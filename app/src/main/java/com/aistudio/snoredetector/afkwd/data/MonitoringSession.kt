@@ -76,5 +76,16 @@ fun DetectionConfig.toSnapshot(): String = listOf(
     "ignoreMedia=$ignoreDuringMediaPlayback"
 ).joinToString(";")
 
+/** Reads [toSnapshot] back. Null for the settings of versions before 2.0, which had other criteria. */
+fun parseDetectionSnapshot(text: String?): DetectionConfig? {
+    val values = text?.split(';')?.associate { it.substringBefore('=') to it.substringAfter('=') } ?: return null
+    return DetectionConfig(
+        minLoudness = values["minLoudness"]?.toFloatOrNull() ?: return null,
+        minLikeness = values["minLikeness"]?.toFloatOrNull() ?: return null,
+        minRepeats = values["minRepeats"]?.toIntOrNull() ?: return null,
+        ignoreDuringMediaPlayback = values["ignoreMedia"].toBoolean()
+    )
+}
+
 /** Whether the session was recorded with the detector of 2.0, which also measures dB differently. */
 val MonitoringSession.usesHearingScale: Boolean get() = detectionSettings?.startsWith("minLoudness=") == true

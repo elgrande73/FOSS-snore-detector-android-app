@@ -3,8 +3,10 @@ package com.aistudio.snoredetector.afkwd
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import com.aistudio.snoredetector.afkwd.ui.AppTab
@@ -57,6 +60,7 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
 
     @After
     fun closeApp() {
+        AppTestData.pretendMonitoring(false)
         scenario.close()
         AppTestData.resetDatabase()
         RuntimeEnvironment.setFontScale(1f)
@@ -65,12 +69,24 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
     @Test
     fun everyTextFitsOnEveryScreen() {
         check("dashboard")
+        AppTestData.pretendMonitoring(true)
+        waitFor("live_chart")
+        check("dashboard running")
+        AppTestData.pretendMonitoring(false)
 
         open(AppTab.HISTORY)
         waitFor("autoplay_button")
         check("history")
         compose.onAllNodes(hasContentDescription("Show details"))[0].performClick()
         check("history details")
+        compose.onAllNodes(hasText("Timeline"))[0].performClick()
+        waitFor("chart_loudness")
+        check("timeline")
+        compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
+        compose.onNodeWithTag("try_settings_button").performClick()
+        repeat(4) { compose.onNodeWithTag("zoom_in_button").performClick() }
+        check("timeline details")
+        compose.onNodeWithTag("timeline_back_button").performClick()
         compose.onNodeWithTag("export_csv_button").performClick()
         check("export dialog")
         compose.onNodeWithText("Cancel").performClick()

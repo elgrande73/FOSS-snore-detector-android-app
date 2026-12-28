@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd.ui
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import kotlin.math.roundToInt
 
 // The wording of the detection criteria, so that every screen uses the same names and units.
@@ -35,6 +36,19 @@ fun DetectionConfig.withThreshold(criterion: Criterion, value: Float): Detection
     Criterion.LIKENESS -> copy(minLikeness = (value / 5).roundToInt() * 5f)
     Criterion.REPEATS -> copy(minRepeats = value.roundToInt())
 }
+
+/** What the slider of a criterion offers. */
+val Criterion.range: ClosedFloatingPointRange<Float>
+    get() = when (this) {
+        Criterion.LOUDNESS -> DetectionSettings.LOUDNESS_RANGE
+        Criterion.LIKENESS -> DetectionSettings.LIKENESS_RANGE
+        Criterion.REPEATS -> DetectionSettings.REPEATS_RANGE.first.toFloat()..DetectionSettings.REPEATS_RANGE.last.toFloat()
+    }
+
+val Criterion.stepSize: Float get() = if (this == Criterion.LIKENESS) 5f else 1f
+
+/** Values between the ends of the slider. */
+val Criterion.steps: Int get() = ((range.endInclusive - range.start) / stepSize).roundToInt() - 1
 
 /** Why a sound did not count, in words that name what it was like. */
 val Rejection.text: String

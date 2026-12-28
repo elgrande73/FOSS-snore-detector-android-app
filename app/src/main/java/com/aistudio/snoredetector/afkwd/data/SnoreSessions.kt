@@ -15,14 +15,16 @@ const val SESSION_GAP_MILLIS = 4L * 60L * 60L * 1000L
 /**
  * The snore events of one night. [recorded] is the stored monitoring session they belong to. Events
  * without one are grouped by the gaps between them, so their span is that of the events themselves.
+ * A night without snoring has no [events], but always [recorded].
  */
 data class SnoreSession(val events: List<SnoreEvent>, val recorded: MonitoringSession? = null) {
-    private val firstEvent = events.minOf { it.timestamp }
-    private val lastEvent = events.maxOf { it.timestamp }
     private val measured = recorded?.takeUnless { it.isBackfilled }
 
-    val startMillis: Long = measured?.startTime?.coerceAtMost(firstEvent) ?: firstEvent
-    val endMillis: Long = measured?.endTime?.coerceAtLeast(lastEvent) ?: lastEvent
+    val startMillis: Long = listOfNotNull(events.minOfOrNull { it.timestamp }, measured?.startTime).min()
+    val endMillis: Long = listOfNotNull(events.maxOfOrNull { it.timestamp }, measured?.endTime).max()
+
+    /** Different for every session in a list. */
+    val key: String = recorded?.let { "session_${it.id}" } ?: "events_from_${events.first().id}"
 }
 
 /**
@@ -53,6 +55,17 @@ fun groupEventsIntoSessions(
         }
     }
     return groups.map { SnoreSession(it, recordedById[it.first().sessionId]) }
+}
+
+/**
+ * All sessions, newest first, including nights in which no snoring was found: that is a result too,
+ * and the timeline shows why. Tests of a few seconds are left out.
+ */
+fun allSessions(events: List<SnoreEvent>, recorded: List<MonitoringSession>): List<SnoreSession> {
+    val withSnoring = groupEventsIntoSessions(events, recorded)
+    val known = withSnoring.mapNotNull { it.recorded?.id }.toSet()
+    val without = recorded.filter { it.id !in known && it.usesHearingScale && it.monitoredMinutes >= 1 }.map { SnoreSession(emptyList(), it) }
+    return if (without.isEmpty()) withSnoring else (withSnoring + without).sortedByDescending { it.startMillis }
 }
 
 /**

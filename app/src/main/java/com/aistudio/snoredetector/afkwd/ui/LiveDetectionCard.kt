@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
@@ -30,35 +31,44 @@ import java.util.Locale
 /** The last sound the microphone picked up and how it did, so that nobody has to guess what a setting does. */
 @Composable
 fun LastSoundCard(sound: Sound?, config: DetectionConfig) {
-    SettingCard("last_sound_card") {
-        Text(
-            text = if (sound == null) "Last sound" else String.format(Locale.getDefault(), "Last sound: %.1f s", sound.seconds),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (sound == null) {
-            Text(
-                text = "Nothing has stood out from the room yet.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            return@SettingCard
+    if (sound == null) {
+        SettingCard("last_sound_card") {
+            SettingTitle("Last sound")
+            SettingText("Nothing has stood out from the room yet.")
         }
+        return
+    }
+    SoundCard(
+        title = "Last sound",
+        sound = TracePoint.of(sound, config),
+        config = config,
+        verdict = when (val rejection = sound.rejection(config)) {
+            null -> "Counts as a snore."
+            Rejection.NOT_REPEATED -> "Could be a snore. It counts once similar sounds follow."
+            else -> "Not a snore: ${rejection.text.replaceFirstChar { it.lowercase() }}."
+        },
+        testTag = "last_sound_card"
+    )
+}
+
+/** One sound with its values for the three criteria. */
+@Composable
+fun SoundCard(
+    title: String,
+    sound: TracePoint,
+    config: DetectionConfig,
+    verdict: String,
+    testTag: String,
+    actions: @Composable () -> Unit = {}
+) {
+    SettingCard(testTag) {
+        SettingTitle(String.format(Locale.getDefault(), "%s: %.1f s", title, sound.seconds))
         CriterionResult(Criterion.LOUDNESS, sound.loudness, config.minLoudness).Row()
         CriterionResult(Criterion.LIKENESS, sound.likeness, config.minLikeness).Row()
         CriterionResult(Criterion.REPEATS, sound.repeats.toFloat(), config.minRepeats.toFloat()).Row()
-        Text(
-            text = when (val rejection = sound.rejection(config)) {
-                null -> "Counts as a snore."
-                Rejection.NOT_REPEATED -> "Could be a snore. It counts once similar sounds follow."
-                else -> "Not a snore: ${rejection.text.replaceFirstChar { it.lowercase() }}."
-            },
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        }
+        Text(verdict, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        actions()
+    }
 }
 
 /** A criterion with the measured and the required value. */

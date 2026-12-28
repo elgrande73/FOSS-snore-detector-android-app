@@ -147,6 +147,8 @@ graph TB
 | **`WavWriter`** | Java I/O | Encodes 16-bit 16kHz PCM frames into RIFF/WAVE header and data chunks. | `saveWavFile(File, sampleRate, List<ShortArray>)` |
 | **`AppDatabase` / `SnoreDao`** | Room / SQLite v4 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
 | **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, so an unclean end loses at most a minute. The tracker measures monitored time and background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
+| **`SessionTimeline` / `CriteriaChart`** | Compose | Chart of a session with one panel per criterion, also used live on the dashboard. The values of a sound don't depend on the settings, so other settings can be tried on a stored session without its audio (`Trace.episodes()`). | `CriterionPanel`, `LevelPanel` |
+| **`LiveTraceRecorder`** | Pure Kotlin | Keeps the level and the sounds of the last two minutes for the dashboard. | `snapshot()` |
 | **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |
 | **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score; noon-to-noon night grouping; moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `summarize()` |
 | **`AudioExportManager`**| Java Zip / SAF | Streams database records and audio files into standardized ZIP and CSV formats via `DocumentUri`. | `ZipOutputStream`, `FileProvider` |
@@ -352,7 +354,7 @@ graph TD
     subgraph Volatile_Memory ["1. Volatile In-Memory Streams (Short-Lived)"]
         PCM_Buffer["Raw PCM Buffer: ShortArray(1024)<br/>• Retention: ~64 milliseconds<br/>• Cleared immediately on next read"]
         Recent_Frames["AudioHistory: ShortArray<br/>• The last 80 seconds, for cutting out recordings<br/>• Overwritten continuously"]
-        Live_Timeline["_currentSessionData: StateFlow<List<AmplitudePoint>><br/>• 500ms decibel decimation for UI graph"]
+        Live_Timeline["liveTrace: StateFlow<LiveTrace><br/>• Level and sounds of the last two minutes"]
     end
 
     subgraph Persistent_Storage ["2. Local App-Private Storage (Persistent)"]
@@ -390,7 +392,7 @@ graph TD
 | Data Item | Storage Location | Retention Policy | Leaves Device? |
 | :--- | :--- | :--- | :--- |
 | **Raw PCM Frame (64ms)** | In-Memory (`ShortArray`) | **Volatile**: Overwritten every ~64ms. | **Never** |
-| **Live Timeline Decibels**| StateFlow (`List<AmplitudePoint>`) | **Session Scope**: Cleared when a new recording starts. | **Never** |
+| **Live level and sounds**| StateFlow (`LiveTrace`) | **Two minutes**: Older values are dropped. | **Never** |
 | **Snore Incidents (Metrics)**| SQLite (`snore_events` table) | **Persistent**: Retained until user deletes manually or clears app data. | **Only via User-Initiated SAF Export or Backup** |
 | **Audio Incident Clips (.wav)**| App Internal Storage (`filesDir/snore_clips/`)| **Persistent**: Retained until user deletes records or toggles saving off. | **Only via User-Initiated SAF / Share Intent or Backup** |
 | **Monitoring Sessions** | SQLite (`monitoring_sessions` table) | **Persistent**: Cleared with the snoring history. Deleting an event recalculates its session. Sessions rebuilt from pre-v3 events have no monitored time and therefore no score. | **Only via User-Initiated SAF Export or Backup** |

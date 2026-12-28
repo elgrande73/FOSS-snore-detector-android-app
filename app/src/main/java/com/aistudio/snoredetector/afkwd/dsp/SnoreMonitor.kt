@@ -25,6 +25,17 @@ class SnoreEpisode(
     val likeness = snores.map { it.likeness }.average().toFloat()
 }
 
+/** Splits snores, oldest first, wherever there is a pause of [SnoreMonitor.MAX_PAUSE_SECONDS] seconds or more. */
+fun <T> List<T>.groupIntoEpisodes(startMillis: (T) -> Long, endMillis: (T) -> Long): List<List<T>> {
+    val episodes = ArrayList<MutableList<T>>()
+    for (snore in this) {
+        val current = episodes.lastOrNull()
+        val isNew = current == null || startMillis(snore) - endMillis(current.last()) >= SnoreMonitor.MAX_PAUSE_SECONDS * 1000L
+        if (isNew) episodes += mutableListOf(snore) else current!! += snore
+    }
+    return episodes
+}
+
 /** What stopped a sound from counting as a snore. */
 enum class Rejection { TOO_QUIET, UNSTEADY, VOICE, LENGTH, BREATHING, NOT_REPEATED }
 
@@ -133,15 +144,7 @@ class SnoreMonitor(
         return if (nearMisses.isEmpty()) emptyList() else nearMisses.toList().also { nearMisses.clear() }
     }
 
-    private fun episodes(): List<List<Sound>> {
-        val result = ArrayList<MutableList<Sound>>()
-        for (snore in open) {
-            val last = result.lastOrNull()
-            if (last != null && snore.startMillis - last.last().endMillis < MAX_PAUSE_MILLIS) last += snore
-            else result += mutableListOf(snore)
-        }
-        return result
-    }
+    private fun episodes(): List<List<Sound>> = open.groupIntoEpisodes({ it.startMillis }, { it.endMillis })
 
     /** An episode can outlast [history], so its loudest moment is cut out as soon as it is complete. */
     private fun keepLoudest() {

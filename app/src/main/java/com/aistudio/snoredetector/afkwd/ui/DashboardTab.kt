@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,20 +48,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.IntensityGrader
+import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.groupEventsIntoSessions
+import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
+import com.aistudio.snoredetector.afkwd.data.usesHearingScale
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Starts and stops monitoring. In between it shows what the app hears, and afterwards how the night was. */
 @Composable
@@ -239,14 +246,30 @@ private fun MicrophoneInUse() {
 @Composable
 private fun LiveSession(viewModel: SnoreViewModel) {
     val config by viewModel.detection.collectAsState()
-    val timeline by viewModel.timelineDisplayState.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LastSound(config)
-        if (timeline.size > 1) SettingCard("live_graph") {
-            SettingTitle("This session")
-            AmplitudeGraph(timeline)
-            SettingText("Snores are red. They are marked up to 40 seconds late, once similar ones have followed.")
-        }
+        LiveChart(config)
+    }
+}
+
+/** The last two minutes: the loudness, and below it a dot per sound for the other two criteria. */
+@Composable
+private fun LiveChart(config: DetectionConfig) {
+    val trace by SnoreDetectionService.liveTrace.collectAsState()
+    val now = trace.levels.lastOrNull()?.timeMillis ?: return
+    val minute = 60_000L
+    val data = ChartData(trace.sounds, now - LiveTraceRecorder.SECONDS * 1000L..now, config)
+    SettingCard("live_chart") {
+        SettingTitle("Last two minutes")
+        LevelPanel(trace.levels, data, height = 96.dp)
+        CriterionPanel(Criterion.LIKENESS, data, height = 48.dp)
+        CriterionPanel(Criterion.REPEATS, data, height = 48.dp)
+        TimeAxis(
+            data.window,
+            format = { if (it == now) "now" else "${(now - it) / minute} min ago" },
+            ticks = { listOf(now - minute, now) }
+        )
+        SettingText("A sound counts as a snore when it reaches all three dashed lines. Then it turns red.")
     }
 }
 
@@ -263,7 +286,8 @@ private fun StartSection(viewModel: SnoreViewModel) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BigButton("START MONITORING", "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
         Text(
-            text = "${microphone.ifBlank { "Phone microphone" }}, ${(DetectionPreset.of(config)?.label ?: "own").lowercase()} detection",
+            text = "${microphone.ifBlank { "Phone microphone" }}, " +
+                (DetectionPreset.of(config)?.let { "${it.label.lowercase()} detection" } ?: "your own detection settings"),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -274,7 +298,7 @@ private fun StartSection(viewModel: SnoreViewModel) {
 @Composable
 private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
     val nights by viewModel.nights.collectAsState()
-    val timeline by viewModel.timelineDisplayState.collectAsState()
+    val sessions by viewModel.recordedSessions.collectAsState()
     val night = nights.lastOrNull()
     SettingCard("last_night_card") {
         if (night == null) {
@@ -285,9 +309,41 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         SettingTitle(nightTitle(night))
         NightFigures(night)
         StrongEpisodes(viewModel, night)
-        AmplitudeGraph(timeline)
-        TextButton(onClick = onOpenHistory, modifier = Modifier.testTag("open_history_button")) { Text("Listen in History") }
+        // A night can have several sessions, but the longest one is the one people slept in
+        val longest = sessions.filter { it.id in night.sessionIds }.maxByOrNull { it.monitoredMinutes }
+        if (longest != null) NightChart(viewModel, longest)
+        Row {
+            TextButton(
+                onClick = {
+                    viewModel.openSession(null)
+                    onOpenHistory()
+                },
+                modifier = Modifier.testTag("open_history_button")
+            ) { Text("Listen") }
+            if (longest?.usesHearingScale == true) {
+                TextButton(
+                    onClick = {
+                        viewModel.openSession(longest.id)
+                        onOpenHistory()
+                    },
+                    modifier = Modifier.testTag("open_last_timeline_button")
+                ) { Text("Timeline") }
+            }
+        }
     }
+}
+
+/** When it was loud during the night. The timeline in History shows the rest. */
+@Composable
+private fun NightChart(viewModel: SnoreViewModel, session: MonitoringSession) {
+    val trace by produceState<Trace?>(null, session.id, session.endTime) { value = viewModel.loadTrace(session.id) }
+    val sounds = trace?.points?.takeIf { it.isNotEmpty() } ?: return
+    val config = remember(session) { parseDetectionSnapshot(session.detectionSettings) } ?: return
+    val window = session.startTime..maxOf(session.endTime, sounds.last().endMillis)
+    val time = DateFormat.getTimeInstance(DateFormat.SHORT)
+    CriterionPanel(Criterion.LOUDNESS, ChartData(sounds, window, config), height = 72.dp, title = "Sounds, in dB above the room")
+    TimeAxis(window, format = { time.format(Date(it)) })
+    ChartLegend()
 }
 
 private fun nightTitle(night: NightSummary): String {
@@ -316,22 +372,16 @@ private fun NightFigures(night: NightSummary) {
 private fun StrongEpisodes(viewModel: SnoreViewModel, night: NightSummary) {
     val events by viewModel.hLogs.collectAsState()
     val sessions by viewModel.recordedSessions.collectAsState()
-    val grades by produceState<List<IntensityGrade>?>(null, events, sessions, night) {
+    val strong by produceState(emptyList<String>(), events, sessions, night) {
         value = withContext(Dispatchers.Default) {
-            val all = IntensityGrader.grade(groupEventsIntoSessions(events, sessions))
-            events.filter { it.sessionId in night.sessionIds }.mapNotNull { all[it.id]?.grade }
+            val grades = IntensityGrader.grade(groupEventsIntoSessions(events, sessions))
+            strongCounts(events.filter { it.sessionId in night.sessionIds }.mapNotNull { grades[it.id]?.grade })
         }
     }
-    val found = grades ?: return
-    Row {
-        SettingText(
-            if (found.isEmpty()) {
-                "No snoring was detected."
-            } else {
-                (listOf(count(found.size, "episode")) + strongCounts(found)).joinToString(", ")
-            }
-        )
-    }
+    SettingText(
+        if (night.snoreEventCount == 0) "No snoring was detected."
+        else (listOf(count(night.snoreEventCount, "episode")) + strong).joinToString(", ")
+    )
 }
 
 /** For example "2 very strong", for the grades that are worth a look. */

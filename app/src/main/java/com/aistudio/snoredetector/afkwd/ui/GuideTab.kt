@@ -92,7 +92,7 @@ val GUIDE = listOf(
         - Loudness: It stands out from the room. The app follows how loud the room is, so a fan or a distant phone makes little difference.
         - Snore likeness: It is steady and about as long as a breath. Speech, humming, movement and breathing lose points here.
         - Repetition: Similar sounds come back within 30 seconds, as they do with every breath.
-        This is why snores appear up to 40 seconds late. While monitoring, the Dashboard shows how the last sound did on each criterion.
+        This is why snores appear up to 40 seconds late. While monitoring, the Dashboard shows how the sounds of the last two minutes did on each criterion.
         Under Settings, Snore detection, "Sensitive" finds more and "Strict" less. Each criterion also has its own slider.
         """
     ),
@@ -109,6 +109,7 @@ val GUIDE = listOf(
         """
         - Episodes: Snores without a pause of ten seconds are one entry in History. Its recording is taken around the loudest snore.
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.
+        - Timeline: Every session in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red.
         - Snore score: Stats sums up each night from 0 (none) to 100 (heavy) and explains how the number comes about.
         - Tags: Add notes such as "Alcohol" to a night in Stats. The app compares nights with and without them. A difference is a hint, not proof.
         """
@@ -119,11 +120,11 @@ val GUIDE = listOf(
         If snoring is missing:
         - Run "Test your setup" in Settings. It says what is in the way.
         - Move the phone closer and uncover it.
-        - Choose "Sensitive" under Snore detection.
+        - Open the timeline of the night in History and try other settings there. You see at once what they would have found.
         - Switch on "Save near misses" in History. Mark which sounds were snores, and the app suggests settings.
         If other sounds are counted:
         - Listen to them in History to find out what they are.
-        - Choose "Strict" under Snore detection.
+        - Try stricter settings in the timeline of that night.
         The app can't tell people apart. A partner or a dog that snores counts too.
         """
     ),

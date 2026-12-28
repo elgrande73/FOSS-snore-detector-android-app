@@ -14,6 +14,9 @@
 - Automation: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
 - New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds follow like breaths do. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Presets from "Sensitive" to "Strict" and one slider per criterion replace the old settings. The same values fit every microphone (#9).
 - The dashboard shows the last sound and how it did on each criterion. While monitoring is off, it sums up the last night.
+- Timeline for every session in History: each sound is a dot with its value for each of the three criteria, over the whole night or zoomed in. You can try other settings on a night that is already over and see at once what they would have found.
+- While monitoring, the dashboard shows the sounds of the last two minutes on the same three criteria, so you can see which one is keeping a sound out.
+- Nights without snoring are listed in History too, and single sessions can be deleted.
 - "Test your setup" in Settings: a 40-second test of the microphone and detection settings. If a single criterion is in the way, it offers settings that fit.
 - Intensity grades in History: every snoring episode is light, moderate, strong or very strong, shown in color and text. The grade compares it with the background noise and with your other snoring of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
 - Full-session recording (off by default): saves the complete audio of a session.

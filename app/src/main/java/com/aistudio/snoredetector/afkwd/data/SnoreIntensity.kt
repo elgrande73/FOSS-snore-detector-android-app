@@ -36,7 +36,7 @@ object IntensityGrader {
         val grades = HashMap<Int, SnoreIntensity>()
         val recentNights = mapOf(true to ArrayDeque<List<Float>>(), false to ArrayDeque())
 
-        for (session in sessions.sortedBy { it.startMillis }) {
+        for (session in sessions.filter { it.events.isNotEmpty() }.sortedBy { it.startMillis }) {
             val background = session.recorded?.backgroundDb
             val aboveRoom = session.events.map { it.aboveRoomDb ?: (level(it) - (background ?: usualBackground)) }
             val strengths = session.events.zip(aboveRoom, ::strength)

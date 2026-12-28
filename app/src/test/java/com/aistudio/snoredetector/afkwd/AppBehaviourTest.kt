@@ -9,12 +9,17 @@ import android.view.InputEvent
 import android.view.KeyEvent
 import androidx.activity.viewModels
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -22,15 +27,20 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -296,6 +306,49 @@ class AppBehaviourTest {
         list.performScrollToNode(hasTestTag("notify_on_snore_card"))
         compose.onNodeWithTag("snore_alert_warning").assertIsDisplayed()
         screenshot("notification_warning")
+    }
+
+    @Test
+    fun theTimelineShowsASoundAndTriesOtherSettingsOnThatNight() {
+        launch()
+        openHistory()
+        compose.onAllNodes(hasText("Timeline"))[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
+        screenshot("timeline")
+
+        compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
+        compose.onNodeWithTag("selected_sound_card").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()
+        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
+        val before = compose.onNodeWithTag("try_settings_result").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
+        compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        val after = compose.onNodeWithTag("try_settings_result").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
+        assertNotEquals(before, after)
+
+        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().performClick()
+        scenario.onActivity { assertEquals(30f, it.viewModels<SnoreViewModel>().value.detection.value.minLikeness) }
+        compose.onNodeWithTag("timeline_back_button").performScrollTo().performClick()
+        compose.onNodeWithTag("episode_list").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSessionCanBeDeleted() {
+        launch()
+        openHistory()
+        val nights = { compose.onAllNodes(hasText("Timeline")).fetchSemanticsNodes().size }
+        val before = nights()
+        compose.onAllNodes(hasText("Timeline"))[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("delete_session_button").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        runBlocking {
+            val db = AppDatabase.getDatabase(app)
+            compose.waitUntil(10_000) { runBlocking { db.sessionDao().getAllSessionsOnce().size } == AppTestData.NIGHTS - 1 }
+            assertEquals((AppTestData.NIGHTS - 1) * AppTestData.EVENTS_PER_NIGHT, db.snoreDao().getAllEvents().first().size)
+        }
+        compose.onNodeWithTag("episode_list").assertIsDisplayed()
+        assertTrue(before >= 1)
     }
 
     @Test

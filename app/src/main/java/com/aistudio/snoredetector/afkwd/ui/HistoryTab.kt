@@ -45,7 +45,9 @@ import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.IntensityGrader
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
-import com.aistudio.snoredetector.afkwd.data.groupEventsIntoSessions
+import com.aistudio.snoredetector.afkwd.data.SnoreSession
+import com.aistudio.snoredetector.afkwd.data.allSessions
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -57,11 +59,20 @@ private enum class HistoryView { EPISODES, NEAR_MISSES, PROBLEMS }
 @Composable
 fun HistoryTab(viewModel: SnoreViewModel) {
     val events by viewModel.hLogs.collectAsState()
+    val recordedSessions by viewModel.recordedSessions.collectAsState()
+    val sessions = remember(events, recordedSessions) { allSessions(events, recordedSessions) }
+    val openedId by viewModel.openedSessionId.collectAsState()
     val problems by viewModel.errorLogs.collectAsState()
     val context = LocalContext.current
     val dateFormat = remember { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMdjm"), Locale.getDefault()) }
     var chosen by rememberSaveable { mutableStateOf(HistoryView.EPISODES) }
     val view = if (chosen == HistoryView.PROBLEMS && problems.isEmpty()) HistoryView.EPISODES else chosen
+
+    val opened = openedId?.let { id -> sessions.firstOrNull { it.recorded?.id == id } }
+    if (opened != null) {
+        SessionTimeline(viewModel, opened, onBack = { viewModel.openSession(null) }, Modifier.padding(horizontal = 16.dp))
+        return
+    }
 
     var problemToSave by remember { mutableStateOf<ErrorLog?>(null) }
     var asksToDeleteProblems by remember { mutableStateOf(false) }
@@ -97,7 +108,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             )
         }
         when (view) {
-            HistoryView.EPISODES -> Episodes(viewModel, events, Modifier.weight(1f))
+            HistoryView.EPISODES -> Episodes(viewModel, events, sessions, Modifier.weight(1f))
             HistoryView.NEAR_MISSES -> NearMissList(viewModel, dateFormat, Modifier.weight(1f))
             HistoryView.PROBLEMS -> ProblemList(
                 problems = problems,
@@ -124,15 +135,14 @@ fun HistoryTab(viewModel: SnoreViewModel) {
 }
 
 @Composable
-private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, modifier: Modifier) {
+private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, sessions: List<SnoreSession>, modifier: Modifier) {
     val playingId by viewModel.playingEventId.collectAsState()
     val isAutoplaying by viewModel.isAutoplaying.collectAsState()
     val isSelecting by viewModel.isMultiSelectMode.collectAsState()
     val selectedIds by viewModel.selectedEventIds.collectAsState()
-    val recordedSessions by viewModel.recordedSessions.collectAsState()
+    val runningId by SnoreDetectionService.activeSessionId.collectAsState()
     val context = LocalContext.current
 
-    val sessions = remember(events, recordedSessions) { groupEventsIntoSessions(events, recordedSessions) }
     val intensities = remember(sessions) { IntensityGrader.grade(sessions) }
     val listState = rememberLazyListState()
     val autoplayScroll = rememberAutoplayScroll(listState, sessions, playingId, isAutoplaying)
@@ -155,9 +165,9 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, modifi
         onDispose { viewModel.isEpisodeListOpen = false }
     }
 
-    if (events.isEmpty()) {
+    if (sessions.isEmpty()) {
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            SettingText("No snoring recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, your snoring is listed here.")
+            SettingText("Nothing recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, you find the night here.")
         }
         return
     }
@@ -188,7 +198,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, modifi
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            sessionItems(sessions, intensities) { event ->
+            sessionItems(sessions, intensities, runningId, onOpenTimeline = { viewModel.openSession(it.recorded?.id) }) { event ->
                 SnoreEventCard(
                     event = event,
                     intensity = intensities[event.id],

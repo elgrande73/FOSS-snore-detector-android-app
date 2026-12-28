@@ -35,8 +35,8 @@ fun listIndexOf(sessions: List<SnoreSession>, eventId: Int): Int? {
 fun eventAtListIndex(sessions: List<SnoreSession>, index: Int): SnoreEvent? {
     var remaining = index
     for (session in sessions) {
-        if (remaining <= session.events.size) return session.events[(remaining - 1).coerceAtLeast(0)]
-        remaining -= session.events.size + 1
+        if (remaining <= session.events.size && session.events.isNotEmpty()) return session.events[(remaining - 1).coerceAtLeast(0)]
+        remaining = (remaining - session.events.size - 1).coerceAtLeast(0)
     }
     return null
 }

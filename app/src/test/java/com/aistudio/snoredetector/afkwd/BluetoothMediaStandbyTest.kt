@@ -114,9 +114,9 @@ class BluetoothMediaStandbyTest {
         startSession()
         waitUntil("the route to come up") { isRouteHeld() }
         waitUntil("a first timeline point") {
-            SnoreDetectionService.currentSessionData.value.any { it.timestamp >= sessionStart }
+            SnoreDetectionService.liveTrace.value.levels.any { it.timeMillis >= sessionStart }
         }
-        val firstPoint = SnoreDetectionService.currentSessionData.value.first()
+        val firstPoint = SnoreDetectionService.liveTrace.value.levels.first()
 
         shadow.setIsMusicActive(true)
         shadow.setActivePlaybackConfigurationsFor(
@@ -135,7 +135,7 @@ class BluetoothMediaStandbyTest {
         ShadowLooper.idleMainLooper()
 
         waitUntil("the route to be restored") { isRouteHeld() }
-        assertEquals(firstPoint, SnoreDetectionService.currentSessionData.value.first())
+        assertEquals(firstPoint, SnoreDetectionService.liveTrace.value.levels.first())
     }
 
     @Test

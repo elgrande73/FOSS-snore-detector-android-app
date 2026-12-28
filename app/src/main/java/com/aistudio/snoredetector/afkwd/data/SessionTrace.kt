@@ -6,7 +6,12 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
+import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.groupIntoEpisodes
+import com.aistudio.snoredetector.afkwd.dsp.rejection
 import java.nio.ByteBuffer
 
 /** Everything heard during one session, packed by [TraceCodec]. A night takes well under 100 KB. */
@@ -35,10 +40,26 @@ data class TracePoint(
     val repeats: Int,
     /** Null for a snore. */
     val rejection: Rejection?
-)
+) {
+    val endMillis get() = timeMillis + (seconds * 1000).toLong()
+    val isSnore get() = rejection == null
 
-/** What a session sounded like: every sound, and the level of the room once a minute. */
+    fun meets(config: DetectionConfig) =
+        loudness >= config.minLoudness && likeness >= config.minLikeness && repeats >= config.minRepeats
+
+    companion object {
+        fun of(sound: Sound, config: DetectionConfig) = TracePoint(
+            sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.repeats, sound.rejection(config)
+        )
+    }
+}
+
+/** What a session sounded like: every sound, oldest first, and the level of the room once a minute. */
 class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: List<Float>) {
+    /** The episodes of snores that [isSnore] accepts, in the same way as [SnoreMonitor] forms them. */
+    fun episodes(isSnore: (TracePoint) -> Boolean): List<List<TracePoint>> =
+        points.filter(isSnore).groupIntoEpisodes({ it.timeMillis }, { it.endMillis })
+
     companion object {
         const val ROOM_STEP_MILLIS = 60_000L
     }
@@ -47,6 +68,7 @@ class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: Lis
 /**
  * Packs a [Trace] into eight bytes per sound: time (0.1 s, three bytes), length (0.1 s),
  * loudness (0.25 dB), likeness (percent), repeats and what stopped it from being a snore.
+ * Values are rounded down, so that a sound never reaches a threshold here that it had missed.
  */
 object TraceCodec {
     private const val VERSION: Byte = 1
@@ -93,5 +115,5 @@ object TraceCodec {
         )
     }
 
-    private fun byte(value: Float) = Math.round(value).coerceIn(0, 255).toByte()
+    private fun byte(value: Float) = value.toInt().coerceIn(0, 255).toByte()
 }

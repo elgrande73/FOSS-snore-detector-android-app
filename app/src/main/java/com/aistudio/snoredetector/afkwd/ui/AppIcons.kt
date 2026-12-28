@@ -23,6 +23,12 @@ object AppIcons {
         }
     }
 
+    val Minus: ImageVector by lazy {
+        icon("Minus") {
+            moveTo(5f, 11f); horizontalLineTo(19f); verticalLineTo(13f); horizontalLineTo(5f); close()
+        }
+    }
+
     /** "mic" from the Material icons, Apache License 2.0. */
     val Microphone: ImageVector by lazy {
         icon("Microphone") {

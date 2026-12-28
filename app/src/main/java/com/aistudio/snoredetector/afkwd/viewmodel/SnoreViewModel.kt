@@ -19,6 +19,7 @@ import androidx.lifecycle.viewModelScope
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.AudioRecordSetupCheckSource
+import com.aistudio.snoredetector.afkwd.audio.ClipPlayer
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
@@ -28,26 +29,26 @@ import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
-import com.aistudio.snoredetector.afkwd.audio.ClipPlayer
-import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
-import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
-import com.aistudio.snoredetector.afkwd.data.PlaybackOrder
-import com.aistudio.snoredetector.afkwd.data.NearMissLabel
 import com.aistudio.snoredetector.afkwd.data.NearMiss
+import com.aistudio.snoredetector.afkwd.data.NearMissLabel
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.PlaybackOrder
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
-import com.aistudio.snoredetector.afkwd.dsp.AmplitudePoint
-import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
-import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
+import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,10 +58,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Android Architecture ViewModel managing user interactions, configurations, data exports, and audio playbacks.
@@ -186,12 +183,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamicColor", true))
     val dynamicColor = _dynamicColor.asStateFlow()
 
-    // Last measurement timeline persistent cache
-    private val _lastSavedTimeline = MutableStateFlow<List<AmplitudePoint>>(emptyList())
-    val lastSavedTimeline = _lastSavedTimeline.asStateFlow()
-
-    // Combined Live timeline state
-    val timelineDisplayState: StateFlow<List<AmplitudePoint>>
+    private val _openedSessionId = MutableStateFlow<Long?>(null)
+    /** The session whose timeline History shows instead of the list. */
+    val openedSessionId = _openedSessionId.asStateFlow()
 
     init {
         val database = AppDatabase.getDatabase(context)
@@ -236,8 +230,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Load cached last-measurement points from disk if any
-        loadLastSavedTimelineOffline()
+        // The curve of the last session up to 1.1.1. Sessions keep their values in the database now.
+        viewModelScope.launch(Dispatchers.IO) { File(context.filesDir, "last_measurement.txt").delete() }
 
         // Alarms don't survive a force-stop, and no broadcast announces the return from one
         ScheduleAlarms.reschedule(context)
@@ -245,27 +239,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         DetectionSettings.removeOutdated(prefs)
 
         MonitoringInterruptions.reportAbandonedSession(context)
-
-        // Bind timeline state combining either background service data (in-progress) or our saved historical timeline
-        timelineDisplayState = combine(
-            SnoreDetectionService.isServiceRunning,
-            SnoreDetectionService.currentSessionData,
-            _lastSavedTimeline
-        ) { isRunning, liveSession, lastSaved ->
-            if (isRunning) liveSession else lastSaved
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-        // Monitor background service state transitions to cache completed sessions
-        viewModelScope.launch {
-            SnoreDetectionService.isServiceRunning.collect { isRunning ->
-                if (!isRunning) {
-                    val completedSession = SnoreDetectionService.currentSessionData.value
-                    if (completedSession.isNotEmpty()) {
-                        saveTimelineLocally(completedSession)
-                    }
-                }
-            }
-        }
     }
 
     // --- SERVICE CONTROLS ---
@@ -573,6 +546,20 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             }
             repository.deleteEventById(event.id, event.sessionId)
         }
+    }
+
+    // --- SESSION TIMELINE ---
+
+    fun openSession(id: Long?) {
+        _openedSessionId.value = id
+    }
+
+    /** Null for sessions recorded before 2.0. */
+    suspend fun loadTrace(sessionId: Long): Trace? = withContext(Dispatchers.IO) { repository.getTrace(sessionId) }
+
+    fun deleteSession(id: Long) {
+        stopAudio()
+        viewModelScope.launch(Dispatchers.IO) { repository.deleteSession(id) }
     }
 
     fun clearAllHistory() {
@@ -940,48 +927,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadMonitoringShortcut(): KeyChord =
         KeyChord.parse(prefs.getString(BackupManager.SHORTCUT_SETTING, null))?.takeIf { it.isAllowedForMonitoring }
             ?: KeyChord.DEFAULT_MONITORING
-
-    // --- TIMELINE OFFLINE PERSISTENCE ---
-
-    private fun saveTimelineLocally(points: List<AmplitudePoint>) {
-        _lastSavedTimeline.value = points
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val file = File(context.filesDir, "last_measurement.txt")
-                val serialized = points.joinToString("\n") { p ->
-                    "${p.dbValue},${p.isSnore},${p.timestamp}"
-                }
-                file.writeText(serialized)
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Failed to cache timeline", e)
-            }
-        }
-    }
-
-    private fun loadLastSavedTimelineOffline() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val file = File(context.filesDir, "last_measurement.txt")
-                if (file.exists()) {
-                    val points = file.readLines().mapNotNull { line ->
-                        val parts = line.split(",")
-                        if (parts.size == 3) {
-                            AmplitudePoint(
-                                dbValue = parts[0].toFloatOrNull() ?: 0.0f,
-                                isSnore = parts[1].toBooleanStrictOrNull() ?: false,
-                                timestamp = parts[2].toLongOrNull() ?: System.currentTimeMillis()
-                            )
-                        } else null
-                    }
-                    withContext(Dispatchers.Main) {
-                        _lastSavedTimeline.value = points
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Failed to read cached timeline", e)
-            }
-        }
-    }
 
     override fun onCleared() {
         stopAudio()

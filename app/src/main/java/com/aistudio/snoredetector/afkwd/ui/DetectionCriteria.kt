@@ -8,11 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
@@ -26,8 +32,6 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
             criterion = Criterion.LOUDNESS,
             purpose = "How far a sound has to stand out from the room.",
             details = "The app follows how loud your room is and compares every sound with it. So the same value fits a silent room, a room with a fan, a phone on the bedside table or one farther away.",
-            range = DetectionSettings.LOUDNESS_RANGE,
-            stepSize = 1f,
             config = config,
             onChange = onChange
         )
@@ -41,8 +45,6 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
                 "• A clear pitch, as in a voice or a hum: up to 60\n" +
                 "• Much longer than a breath: up to 80, or much shorter: up to 40\n" +
                 "• Quiet and without deep sound, as in breathing: up to 60",
-            range = DetectionSettings.LIKENESS_RANGE,
-            stepSize = 5f,
             config = config,
             onChange = onChange
         )
@@ -52,8 +54,6 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
             criterion = Criterion.REPEATS,
             purpose = "How often a similar sound has to come back within 30 seconds.",
             details = "Snores follow the breath, so they come back every few seconds and sound alike. A cough, a creak or a word doesn't. The app counts similar sounds up to 30 seconds before and after, which is why a snore is confirmed a little later than it happens. At 0, single sounds count too.",
-            range = DetectionSettings.REPEATS_RANGE.first.toFloat()..DetectionSettings.REPEATS_RANGE.last.toFloat(),
-            stepSize = 1f,
             config = config,
             onChange = onChange
         )
@@ -94,8 +94,6 @@ private fun CriterionCard(
     criterion: Criterion,
     purpose: String,
     details: String,
-    range: ClosedFloatingPointRange<Float>,
-    stepSize: Float,
     config: DetectionConfig,
     onChange: (DetectionConfig) -> Unit
 ) {
@@ -106,9 +104,31 @@ private fun CriterionCard(
         value = config.threshold(criterion),
         default = DetectionSettings.DEFAULTS.threshold(criterion),
         onValueChange = { onChange(config.withThreshold(criterion, it)) },
-        valueRange = range,
-        steps = ((range.endInclusive - range.start) / stepSize).toInt() - 1,
+        valueRange = criterion.range,
+        steps = criterion.steps,
         valueText = { "At least ${criterion.format(it)}" },
         testTag = "criterion_${criterion.name.lowercase()}"
     )
+}
+
+/** A slider without the explanations, for trying out values. */
+@Composable
+fun CriterionSlider(criterion: Criterion, config: DetectionConfig, onChange: (DetectionConfig) -> Unit, testTag: String) {
+    val value = config.threshold(criterion)
+    val text = "at least ${criterion.format(value)}"
+    Column {
+        Text("${criterion.title}: $text", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Slider(
+            value = value,
+            onValueChange = { onChange(config.withThreshold(criterion, it)) },
+            valueRange = criterion.range,
+            steps = criterion.steps,
+            modifier = Modifier
+                .testTag(testTag)
+                .semantics {
+                    contentDescription = criterion.title
+                    stateDescription = text
+                }
+        )
+    }
 }

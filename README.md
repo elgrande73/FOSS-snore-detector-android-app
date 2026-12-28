@@ -33,6 +33,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Local Event Logging**
   Records snoring episodes with their time, length, number of snores and loudness. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
+* **Timeline of the Night**
+  Every session in History has a chart of all its sounds with their values for the three criteria. Try other settings on it and see at once what they would have found.
+
 * **Intensity Grades**
   Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
 
