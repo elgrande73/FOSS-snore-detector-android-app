@@ -5,10 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
+import com.aistudio.snoredetector.afkwd.R
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.OutputStream
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -150,14 +151,12 @@ object AudioExportManager {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "audio/wav"
                 putExtra(Intent.EXTRA_STREAM, contentUri)
-                putExtra(Intent.EXTRA_SUBJECT, "Snore Recording - ${formatAudioFileName(event.timestamp, event.id)}")
-                putExtra(
-                    Intent.EXTRA_TEXT,
-                    "Recorded with Snore Detector on ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(event.timestamp))} (${String.format(Locale.US, "%.1f", event.durationSeconds)}s, loudest ${event.loudestDb.roundToInt()} dB)."
-                )
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
+                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(event.timestamp))
+                putExtra(Intent.EXTRA_TEXT, context.getString(R.string.share_text, time, event.loudestDb.roundToInt()))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            Intent.createChooser(shareIntent, "Share Snore Audio Recording")
+            Intent.createChooser(shareIntent, context.getString(R.string.share_recording))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to create share audio intent", e)
             null
@@ -243,7 +242,7 @@ object AudioExportManager {
 
         try {
             val outputStream: OutputStream = context.contentResolver.openOutputStream(destinationUri)
-                ?: return ExportSummary(false, 0, 0, total, "Cannot open output destination")
+                ?: return ExportSummary(false, 0, 0, total, context.getString(R.string.file_not_written))
 
             ZipOutputStream(outputStream).use { zipOut ->
                 // 1. Optionally write CSV index file at the root of the ZIP
@@ -310,7 +309,7 @@ object AudioExportManager {
                 exportedAudioCount = exportedAudio,
                 missingAudioCount = missingAudio,
                 totalEventsCount = total,
-                errorMessage = e.localizedMessage ?: "Unknown export error"
+                errorMessage = context.getString(R.string.file_not_written)
             )
         }
     }

@@ -73,7 +73,7 @@ object SessionRecordingStore {
 
     fun formatSize(bytes: Long): String =
         if (bytes >= 1_000_000_000L) {
-            String.format(Locale.US, "%.1f GB", bytes / 1_000_000_000.0)
+            String.format(Locale.getDefault(), "%.1f GB", bytes / 1_000_000_000.0)
         } else {
             "${bytes / 1_000_000L} MB"
         }

@@ -69,7 +69,7 @@ android {
     create("beta") {
         initWith(getByName("release"))
         applicationIdSuffix = ".beta"
-        versionNameSuffix = "-beta9"
+        versionNameSuffix = "-beta10"
         signingConfig = signingConfigs.getByName("debug")
         matchingFallbacks += "release"
     }
@@ -90,6 +90,12 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+
+  // Lets people choose the app's language in Android's settings, from the ones in res/values-xx
+  androidResources { generateLocaleConfig = true }
+
+  // A new English text is no reason to fail a build. Until it is translated, it appears in English
+  lint { informational += "MissingTranslation" }
 }
 
 // Export Room schemas so every database version is reviewable and migrations can be tested.

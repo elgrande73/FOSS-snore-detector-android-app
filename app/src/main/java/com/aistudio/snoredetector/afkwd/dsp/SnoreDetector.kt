@@ -24,6 +24,7 @@ class SnoreDetector(
     private val confirmed = ArrayList<Sound>()
     private val settled = ArrayList<Sound>()
     private var isPaused = false
+    private var judgedBy = config
 
     /** See [SoundSplitter.level]. */
     val level: Float get() = splitter.level
@@ -43,6 +44,11 @@ class SnoreDetector(
      */
     fun process(samples: ShortArray, count: Int, endMillis: Long, isPaused: Boolean = false) {
         this.isPaused = isPaused
+        if (config != judgedBy) {
+            // Whoever lowers a limit while monitoring sees at once that the last sounds count
+            judgedBy = config
+            recent.forEach(::judge)
+        }
         splitter.process(samples, count, endMillis)
         while (recent.isNotEmpty() && isSettled(recent.first(), endMillis)) settle(recent.removeFirst())
     }
@@ -82,18 +88,20 @@ class SnoreDetector(
         recent.addLast(sound)
         lastSound = sound
         // The series got longer for all that belong to it
-        val config = config
         var member: Sound? = sound
         for (step in 0 until LONGEST_SERIES) {
             val current = member ?: break
             current.series = maxOf(current.series, sound.position)
             current.seriesEndMillis = sound.startMillis
-            if (!current.isSnore && current.meets(config)) {
-                current.isSnore = true
-                confirmed += current
-            }
+            judge(current)
             member = current.previous
         }
+    }
+
+    private fun judge(sound: Sound) {
+        if (sound.isSnore || !sound.meets(judgedBy)) return
+        sound.isSnore = true
+        confirmed += sound
     }
 
     private fun <T> take(list: ArrayList<T>): List<T> = if (list.isEmpty()) emptyList() else list.toList().also { list.clear() }

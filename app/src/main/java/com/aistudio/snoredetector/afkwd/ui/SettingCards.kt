@@ -22,12 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 
 /** The frame all settings share. */
 @Composable
@@ -104,6 +106,7 @@ fun SettingsSectionHeader(
     testTag: String
 ) {
     val colors = MaterialTheme.colorScheme
+    val openOrClosed = stringResource(if (expanded) R.string.section_open else R.string.section_closed)
     Card(
         onClick = onToggle,
         colors = CardDefaults.cardColors(containerColor = if (expanded) colors.primaryContainer else colors.surface),
@@ -112,7 +115,7 @@ fun SettingsSectionHeader(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
-            .semantics { stateDescription = if (expanded) "Open" else "Closed" }
+            .semantics { stateDescription = openOrClosed }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

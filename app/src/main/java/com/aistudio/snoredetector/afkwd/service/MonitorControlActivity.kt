@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 
 /**
@@ -49,9 +51,9 @@ open class MonitorControlActivity : Activity() {
             }
             MonitorControl.Decision.STOP -> MonitorControl.stopMonitoring(this)
             MonitorControl.Decision.REJECT_DISABLED ->
-                showToast("Automation is off. Turn it on in the settings of Snore Detector.")
+                showToast(R.string.automation_off)
             MonitorControl.Decision.REJECT_NO_MICROPHONE_PERMISSION ->
-                showToast("Open Snore Detector and allow the microphone first.")
+                showToast(R.string.automation_no_microphone)
             MonitorControl.Decision.IGNORE -> Unit
         }
         finish()
@@ -94,18 +96,17 @@ open class MonitorControlActivity : Activity() {
     }
 
     private fun reportStartFailure(cause: Throwable?) {
-        val message = "Monitoring could not be started."
         ErrorLogger.log(
             context = applicationContext,
             errorType = "AUTOMATION_START_FAILED",
-            message = message,
+            message = getString(R.string.start_failed),
             throwable = cause,
             component = "MonitorControl"
         )
-        showToast(message)
+        showToast(R.string.start_failed)
     }
 
-    private fun showToast(message: String) {
+    private fun showToast(@StringRes message: Int) {
         Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
     }
 }

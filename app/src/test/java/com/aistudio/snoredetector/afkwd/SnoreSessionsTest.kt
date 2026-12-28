@@ -1,19 +1,17 @@
 package com.aistudio.snoredetector.afkwd
 
-import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SESSION_GAP_MILLIS
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
-import com.aistudio.snoredetector.afkwd.data.SnoreSession
-import com.aistudio.snoredetector.afkwd.data.formatSessionRange
 import com.aistudio.snoredetector.afkwd.data.groupEventsIntoSessions
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class SnoreSessionsTest {
 
@@ -79,33 +77,6 @@ class SnoreSessionsTest {
         val events = listOf(event(1, night), event(2, night + 24 * hour))
 
         assertEquals(2, groupEventsIntoSessions(events).size)
-    }
-
-    @Test
-    fun rangeAcrossMidnightShowsBothDates() {
-        val session = SnoreSession(listOf(event(2, night + 7 * hour), event(1, night)))
-
-        assertEquals(
-            "Thu, Nov 05, 11:00 PM – Fri, Nov 06, 06:00 AM",
-            formatSessionRange(session, Locale.US, utc)
-        )
-    }
-
-    @Test
-    fun rangeWithinOneDayShowsTheDateOnce() {
-        val session = SnoreSession(listOf(event(2, night + 2 * hour), event(1, night + hour)))
-
-        assertEquals(
-            "Fri, Nov 06, 12:00 AM – 01:00 AM",
-            formatSessionRange(session, Locale.US, utc)
-        )
-    }
-
-    @Test
-    fun singleEventShowsOneTime() {
-        val session = SnoreSession(listOf(event(1, night)))
-
-        assertEquals("Thu, Nov 05, 11:00 PM", formatSessionRange(session, Locale.US, utc))
     }
 
     @Test

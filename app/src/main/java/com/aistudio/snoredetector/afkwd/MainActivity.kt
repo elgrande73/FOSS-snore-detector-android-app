@@ -18,7 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -202,9 +202,9 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleMonitoring() {
         val message = when {
-            !isGranted(this, Manifest.permission.RECORD_AUDIO) -> "Allow the microphone first"
-            SnoreDetectionService.isServiceRunning.value -> "Monitoring stopped"
-            else -> "Monitoring started"
+            !isGranted(this, Manifest.permission.RECORD_AUDIO) -> R.string.allow_microphone_first
+            SnoreDetectionService.isServiceRunning.value -> R.string.monitoring_stopped
+            else -> R.string.monitoring_started
         }
         if (isGranted(this, Manifest.permission.RECORD_AUDIO)) viewModel.toggleMonitoring()
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -276,7 +276,7 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = "Allow the microphone",
+            text = stringResource(R.string.permission_title),
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -284,7 +284,7 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Snore Detector listens for snoring while you sleep, so it needs the microphone. Everything stays on this phone: the app has no internet access.",
+            text = stringResource(R.string.permission_text),
             fontSize = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -300,7 +300,7 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
                 .heightIn(min = 50.dp)
                 .testTag("request_permission_button")
         ) {
-            Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.continue_button), fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
 }

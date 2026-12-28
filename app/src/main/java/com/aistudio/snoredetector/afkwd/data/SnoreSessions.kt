@@ -1,9 +1,7 @@
 package com.aistudio.snoredetector.afkwd.data
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import android.content.Context
+import android.text.format.DateUtils
 import kotlin.math.abs
 
 /**
@@ -77,25 +75,11 @@ fun allSessions(events: List<SnoreEvent>, recorded: List<MonitoringSession>): Li
 }
 
 /**
- * Human-readable time span of a session, for example "Thu, Nov 05, 11:12 PM – Fri, Nov 06, 06:41 AM".
- * The date is not repeated when the session starts and ends on the same day.
+ * Time span of a session as people of the language write it, with 12 or 24 hours as set in Android,
+ * for example "Thu, Nov 5, 11:12 PM – Fri, Nov 6, 6:41 AM". The year only appears if it is another one.
  */
-fun formatSessionRange(
-    session: SnoreSession,
-    locale: Locale = Locale.getDefault(),
-    timeZone: TimeZone = TimeZone.getDefault()
-): String {
-    val dateTime = SimpleDateFormat("EEE, MMM dd, hh:mm a", locale).apply { this.timeZone = timeZone }
-    val time = SimpleDateFormat("hh:mm a", locale).apply { this.timeZone = timeZone }
-    val day = SimpleDateFormat("yyyyMMdd", Locale.US).apply { this.timeZone = timeZone }
-
-    val start = Date(session.startMillis)
-    val end = Date(session.endMillis)
-    val startText = dateTime.format(start)
-    val sameDay = day.format(start) == day.format(end)
-    return when {
-        !sameDay -> "$startText – ${dateTime.format(end)}"
-        time.format(start) == time.format(end) -> startText
-        else -> "$startText – ${time.format(end)}"
-    }
-}
+fun formatSessionRange(context: Context, session: SnoreSession): String = DateUtils.formatDateRange(
+    context, session.startMillis, session.endMillis,
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_TIME or
+        DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_ABBREV_MONTH
+)

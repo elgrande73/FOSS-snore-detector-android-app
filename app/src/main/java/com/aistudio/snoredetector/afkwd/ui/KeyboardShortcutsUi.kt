@@ -34,9 +34,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,17 +48,17 @@ fun KeyboardShortcutsCard(shortcut: KeyChord, onShortcutChange: (KeyChord) -> Un
     var showRecorder by rememberSaveable { mutableStateOf(false) }
 
     SettingCard("keyboard_shortcuts_card") {
-        SettingTitle("Keyboard")
-        SettingText("With a keyboard connected, you can use the whole app without touching the screen, while it is open.")
-        LabelValueRow("Start or stop monitoring", shortcut.toString())
+        SettingTitle(stringResource(R.string.keyboard))
+        SettingText(stringResource(R.string.keyboard_text))
+        LabelValueRow(stringResource(R.string.start_or_stop), shortcut.label())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { showRecorder = true },
                 modifier = Modifier.testTag("change_shortcut_button")
-            ) { Text("Change shortcut") }
-            TextButton(onClick = { showList = true }) { Text("Show all shortcuts") }
+            ) { Text(stringResource(R.string.change_shortcut)) }
+            TextButton(onClick = { showList = true }, modifier = Modifier.testTag("show_shortcuts_button")) { Text(stringResource(R.string.show_shortcuts)) }
         }
-        }
+    }
 
     if (showList) ShortcutListDialog(shortcut) { showList = false }
     if (showRecorder) {
@@ -71,6 +73,13 @@ fun KeyboardShortcutsCard(shortcut: KeyChord, onShortcutChange: (KeyChord) -> Un
     }
 }
 
+/** With the key names of the language, for example "Strg+M" in German. */
+@Composable
+private fun KeyChord.label(): String = label(
+    ctrl = stringResource(R.string.key_ctrl), alt = stringResource(R.string.key_alt),
+    shift = stringResource(R.string.key_shift), space = stringResource(R.string.key_space)
+)
+
 @Composable
 private fun ShortcutRecorderDialog(current: KeyChord, onSave: (KeyChord) -> Unit, onDismiss: () -> Unit) {
     var recorded by remember { mutableStateOf(current) }
@@ -79,7 +88,7 @@ private fun ShortcutRecorderDialog(current: KeyChord, onSave: (KeyChord) -> Unit
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Start/stop shortcut", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        title = { Text(stringResource(R.string.shortcut_title), fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             // In here, because the dialog's content comes later than the dialog itself
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -87,7 +96,7 @@ private fun ShortcutRecorderDialog(current: KeyChord, onSave: (KeyChord) -> Unit
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Press the new shortcut on your keyboard: Ctrl or Alt with a letter or Space, or one of F1 to F12.")
+                Text(stringResource(R.string.shortcut_prompt))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -111,21 +120,21 @@ private fun ShortcutRecorderDialog(current: KeyChord, onSave: (KeyChord) -> Unit
                         .testTag("shortcut_recorder"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(recorded.toString(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(recorded.label(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 if (isRejected) {
                     Text(
-                        text = "That key can't be used. A single letter would start monitoring by accident, and some combinations are taken by Android.",
+                        text = stringResource(R.string.shortcut_rejected),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 13.sp
                     )
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(recorded) }) { Text("Save") } },
+        confirmButton = { Button(onClick = { onSave(recorded) }) { Text(stringResource(R.string.save)) } },
         dismissButton = {
-            TextButton(onClick = { recorded = KeyChord.DEFAULT_MONITORING }) { Text("Use default") }
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = { recorded = KeyChord.DEFAULT_MONITORING }) { Text(stringResource(R.string.use_default)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
@@ -134,24 +143,24 @@ private fun ShortcutRecorderDialog(current: KeyChord, onSave: (KeyChord) -> Unit
 @Composable
 fun ShortcutListDialog(monitoring: KeyChord, onDismiss: () -> Unit) {
     val groups = listOf(
-        "Everywhere" to listOf(
-            monitoring.toString() to "Start or stop monitoring",
-            "Ctrl+1 … Ctrl+5" to AppTab.entries.joinToString(", ") { it.label },
-            "Tab, arrows" to "Move between controls",
-            "Enter" to "Press the outlined control",
-            "?" to "This list"
+        stringResource(R.string.everywhere) to listOf(
+            monitoring.label() to stringResource(R.string.start_or_stop),
+            stringResource(R.string.keys_tabs, stringResource(R.string.key_ctrl)) to AppTab.entries.map { stringResource(it.label) }.joinToString(", "),
+            stringResource(R.string.keys_move) to stringResource(R.string.move_between_controls),
+            stringResource(R.string.key_enter) to stringResource(R.string.press_control),
+            "?" to stringResource(R.string.this_list)
         ),
-        "History" to listOf(
-            "Space" to "Play or stop the recording",
-            "N" to "Next recording",
-            "P" to "Previous recording",
-            "A" to "Autoplay on or off"
+        stringResource(R.string.tab_history) to listOf(
+            stringResource(R.string.key_space) to stringResource(R.string.play_or_stop),
+            "N" to stringResource(R.string.next_recording),
+            "P" to stringResource(R.string.previous_recording),
+            "A" to stringResource(R.string.autoplay_on_off)
         )
     )
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("shortcut_list_dialog"),
-        title = { Text("Keyboard shortcuts", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        title = { Text(stringResource(R.string.shortcuts_title), fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -170,11 +179,11 @@ fun ShortcutListDialog(monitoring: KeyChord, onDismiss: () -> Unit) {
                     }
                 }
                 Text(
-                    text = "Android gives no app the keyboard while another one is open. To start monitoring from anywhere, turn on Automation in Settings and let a key-mapping app send its start and stop commands.",
+                    text = stringResource(R.string.shortcuts_note),
                     fontSize = 12.sp
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
     )
 }

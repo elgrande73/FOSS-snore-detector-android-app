@@ -31,21 +31,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleTime
+import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-
-private val DAY_LABELS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 /** Content of the "Schedule & Auto-Stop" section in Settings. */
 @Composable
@@ -59,15 +60,14 @@ fun ScheduleSettingsCard(settings: ScheduleSettings, onChange: (ScheduleSettings
 
     SettingCard("schedule_settings_card") {
         SwitchRow(
-            title = "Remind me to start monitoring",
-            text = "You get a notification at this time. Tap it and monitoring starts. " +
-                "Android doesn't let apps switch on the microphone by themselves.",
+            title = stringResource(R.string.reminder_switch),
+            text = stringResource(R.string.reminder_text),
             checked = settings.startReminderEnabled,
             onCheckedChange = { onChange(settings.copy(startReminderEnabled = it)) },
             testTag = "schedule_start_switch"
         )
         if (settings.startReminderEnabled) {
-            ScheduleTimeRow("Reminder time", settings.startMinuteOfDay, "schedule_start_time") {
+            ScheduleTimeRow(stringResource(R.string.reminder_time), settings.startMinuteOfDay, "schedule_start_time") {
                 onChange(settings.copy(startMinuteOfDay = it))
             }
             ScheduleDayChips(settings, onChange)
@@ -81,21 +81,21 @@ fun ScheduleSettingsCard(settings: ScheduleSettings, onChange: (ScheduleSettings
         HorizontalDivider()
 
         SwitchRow(
-            title = "Stop monitoring automatically",
-            text = "Also ends sessions that you start by hand.",
+            title = stringResource(R.string.auto_stop_switch),
+            text = stringResource(R.string.auto_stop_text),
             checked = settings.autoStopEnabled,
             onCheckedChange = { onChange(settings.copy(autoStopEnabled = it)) },
             testTag = "schedule_stop_switch"
         )
         if (settings.autoStopEnabled) {
-            ScheduleModeRow("At a set time", settings.stopMode == AutoStopMode.AT_TIME, "schedule_stop_at_time") {
+            ScheduleModeRow(stringResource(R.string.at_set_time), settings.stopMode == AutoStopMode.AT_TIME, "schedule_stop_at_time") {
                 onChange(settings.copy(stopMode = AutoStopMode.AT_TIME))
             }
-            ScheduleModeRow("After a duration", settings.stopMode == AutoStopMode.AFTER_DURATION, "schedule_stop_after_duration") {
+            ScheduleModeRow(stringResource(R.string.after_duration), settings.stopMode == AutoStopMode.AFTER_DURATION, "schedule_stop_after_duration") {
                 onChange(settings.copy(stopMode = AutoStopMode.AFTER_DURATION))
             }
             if (settings.stopMode == AutoStopMode.AT_TIME) {
-                ScheduleTimeRow("Stop time", settings.stopMinuteOfDay, "schedule_stop_time") {
+                ScheduleTimeRow(stringResource(R.string.stop_time), settings.stopMinuteOfDay, "schedule_stop_time") {
                     onChange(settings.copy(stopMinuteOfDay = it))
                 }
             } else {
@@ -106,10 +106,10 @@ fun ScheduleSettingsCard(settings: ScheduleSettings, onChange: (ScheduleSettings
         HorizontalDivider()
 
         ScheduleNote(
-            "Every session ends after 12 hours at the latest.",
+            stringResource(R.string.session_limit),
             "schedule_safety_note"
         )
-        }
+    }
 }
 
 @Composable
@@ -141,6 +141,7 @@ private fun ScheduleTimeRow(label: String, minuteOfDay: Int, testTag: String, on
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleDayChips(settings: ScheduleSettings, onChange: (ScheduleSettings) -> Unit) {
+    val names = DateFormatSymbols.getInstance(Locale.getDefault()).shortWeekdays
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -148,17 +149,17 @@ private fun ScheduleDayChips(settings: ScheduleSettings, onChange: (ScheduleSett
         FilterChip(
             selected = settings.startDays == ScheduleSettings.ALL_DAYS,
             onClick = { onChange(settings.copy(startDays = ScheduleSettings.ALL_DAYS)) },
-            label = { Text("Every day") },
+            label = { Text(stringResource(R.string.every_day)) },
             modifier = Modifier.testTag("schedule_every_day")
         )
-        ScheduleSettings.WEEK_DAYS.forEachIndexed { index, day ->
+        ScheduleSettings.WEEK_DAYS.forEach { day ->
             val selected = day in settings.startDays
             FilterChip(
                 selected = selected,
                 onClick = {
                     onChange(settings.copy(startDays = if (selected) settings.startDays - day else settings.startDays + day))
                 },
-                label = { Text(DAY_LABELS[index]) },
+                label = { Text(names[day]) },
                 modifier = Modifier.testTag("schedule_day_$day")
             )
         }
@@ -180,7 +181,7 @@ private fun ScheduleDurationSlider(settings: ScheduleSettings, onChange: (Schedu
     val step = ScheduleSettings.STOP_DURATION_STEP_MINUTES
     Column {
         Text(
-            text = "Stop after ${formatDuration(settings.stopDurationMinutes * 60.0)}",
+            text = stringResource(R.string.stop_after, formatDuration(settings.stopDurationMinutes * 60.0)),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -198,13 +199,13 @@ private fun ScheduleDurationSlider(settings: ScheduleSettings, onChange: (Schedu
 private fun ReminderPermissionWarnings(context: Context) {
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
         ScheduleNote(
-            "Notifications are turned off for this app, so the reminder can't be shown. Allow them in the system settings.",
+            stringResource(R.string.reminder_no_notifications),
             "schedule_notifications_warning"
         )
     }
     if (!ScheduleAlarms.canUseExactAlarms(context)) {
         ScheduleNote(
-            "Exact alarms aren't allowed, so the reminder can arrive later than the set time.",
+            stringResource(R.string.reminder_inexact),
             "schedule_exact_alarm_warning"
         )
         TextButton(
@@ -217,7 +218,7 @@ private fun ReminderPermissionWarnings(context: Context) {
             },
             modifier = Modifier.testTag("schedule_exact_alarm_button")
         ) {
-            Text("Allow exact alarms")
+            Text(stringResource(R.string.allow_exact_alarms))
         }
     }
 }
@@ -235,13 +236,13 @@ private fun ScheduleNote(text: String, testTag: String) {
 
 private fun nextReminderText(context: Context, settings: ScheduleSettings): String {
     val next = ScheduleTime.nextStartMillis(settings, System.currentTimeMillis(), TimeZone.getDefault())
-        ?: return "No days selected, so no reminder will be sent."
-    val date = Date(next)
-    val day = SimpleDateFormat("EEE", Locale.getDefault()).format(date)
-    return "Next reminder: $day ${DateFormat.getTimeFormat(context).format(date)}"
+        ?: return context.getString(R.string.no_days)
+    val hours = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEE$hours"), Locale.getDefault())
+    return context.getString(R.string.next_reminder, format.format(Date(next)))
 }
 
-private fun formatMinuteOfDay(context: Context, minuteOfDay: Int): String {
+internal fun formatMinuteOfDay(context: Context, minuteOfDay: Int): String {
     // A fixed date, so that today's daylight saving change can't alter the displayed time.
     val time = Calendar.getInstance().apply {
         set(2000, Calendar.JANUARY, 1, minuteOfDay / 60, minuteOfDay % 60, 0)

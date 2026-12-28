@@ -1,0 +1,22 @@
+Snore Detector hört zu, während du schläfst, und zeigt dir, wann, wie lange und wie stark du geschnarcht hast. Alles passiert auf deinem Telefon. Die App hat keinen Internetzugang, kein Konto und keine Werbung.
+
+<b>Erkennung zum Nachvollziehen</b>
+Ein Geräusch zählt als Schnarchen, wenn es sich vom Raum abhebt, nach Schnarchen klingt und ähnliche Geräusche folgen, wie bei jedem Atemzug. Sprache, Summen, Bewegung und Fernseher werden aussortiert. Die App zeigt für jedes Geräusch, wie es bei diesen drei Kriterien abschneidet, und du kannst jedes davon anpassen. Sie stellt sich auf deinen Raum ein und funktioniert mit dem Mikrofon des Telefons, mit Headsets und mit Bluetooth.
+
+<b>Die Nacht auf einen Blick</b>
+* Schnarchwert, Dauer des Schnarchens und das lauteste Schnarchen zum Anhören
+* Zeitleiste mit jedem Geräusch der Nacht. Probiere andere Werte daran aus und sieh sofort, was sie gefunden hätten
+* Schnarchphasen in Stufen von leicht bis sehr stark
+* Verlauf über Wochen und Monate, und Stichwörter wie „Alkohol“ zum Vergleichen der Nächte
+
+<b>Für echte Nächte gemacht</b>
+* Startet mit einem Tipp, erinnert dich am Abend und endet am Morgen von selbst
+* Macht nach Unterbrechungen weiter und sagt dir, wenn ein Teil der Nacht fehlt
+* Pausiert auf Wunsch, solange Musik oder Videos laufen
+* Aufnahmen bleiben so lange, wie du willst
+
+<b>Deine Daten gehören dir</b>
+* Export als Tabelle und Tondateien, Sicherung von Hand oder jede Woche
+* Bedienbar mit Tastatur, großer Schrift, Tablets und Automatisierungs-Apps
+
+Snore Detector ist kein Medizinprodukt und kann keine Schlafapnoe erkennen. Lass dich ärztlich untersuchen, wenn du nachts Atemaussetzer hast oder tagsüber sehr schläfrig bist.

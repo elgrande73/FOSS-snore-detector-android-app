@@ -76,7 +76,7 @@ class SessionRecordingCardTest {
     fun listsRecordingWithDurationAndSizeAndSaves() {
         setCard()
 
-        composeTestRule.onNodeWithText("7 h 59 min • 921 MB").assertExists()
+        composeTestRule.onNodeWithText("8 h • 921 MB").assertExists()
         composeTestRule.onNodeWithTag("save_session_recording_1771372800000").performClick()
         assertEquals(recording, saved)
     }

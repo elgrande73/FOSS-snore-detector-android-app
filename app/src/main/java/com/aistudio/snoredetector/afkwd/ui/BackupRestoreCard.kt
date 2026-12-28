@@ -31,9 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -57,7 +59,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     var showRestoreConfirmation by rememberSaveable { mutableStateOf(false) }
 
     val showResult: (BackupResult, String) -> Unit = { result, successText ->
-        val text = if (result.success) successText else result.errorMessage ?: "Operation failed"
+        val text = if (result.success) successText else result.errorMessage ?: context.getString(R.string.file_not_written)
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }
 
@@ -66,7 +68,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     ) { uri ->
         if (uri != null) {
             viewModel.exportBackup(uri, includeRecordings) { result ->
-                showResult(result, "Backup saved: ${result.eventCount} events, ${result.recordingCount} recordings")
+                showResult(result, context.resources.count(R.plurals.backup_saved, result.eventCount))
             }
         }
     }
@@ -76,20 +78,20 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     ) { uri ->
         if (uri != null) {
             viewModel.restoreBackup(uri) { result ->
-                showResult(result, "Backup restored: ${result.eventCount} events, ${result.recordingCount} recordings")
+                showResult(result, context.resources.count(R.plurals.backup_restored, result.eventCount))
             }
         }
     }
 
     SettingCard("backup_restore_card") {
-        SettingText("Saves your history and settings to a file, for a new phone or after reinstalling the app. The file is not encrypted, so keep it somewhere private.")
+        SettingText(stringResource(R.string.backup_text))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Include recordings",
+                text = stringResource(R.string.include_recordings),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
@@ -110,7 +112,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
                 .testTag("backup_export_button"),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text("Save a backup")
+            Text(stringResource(R.string.save_backup))
         }
         OutlinedButton(
             onClick = { showRestoreConfirmation = true },
@@ -120,28 +122,28 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
                 .testTag("backup_restore_button"),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text("Restore a backup")
+            Text(stringResource(R.string.restore_backup))
         }
         if (isRunning) {
             Text(
-                text = "Stop monitoring to restore a backup.",
+                text = stringResource(R.string.restore_stop_first),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         WeeklyBackupSection(viewModel)
-        }
+    }
 
     if (showRestoreConfirmation) {
         AlertDialog(
             onDismissRequest = { showRestoreConfirmation = false },
             title = {
-                Text(text = "Restore Backup?", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(text = stringResource(R.string.restore_question), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             },
             text = {
                 Text(
-                    text = "A valid backup replaces your current history, recordings, error logs and settings. Recordings that aren't in the backup are deleted. The file is checked first, and nothing changes if it can't be used. Your microphone selection is kept.",
+                    text = stringResource(R.string.restore_text),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -155,12 +157,12 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
                     },
                     modifier = Modifier.testTag("backup_restore_confirm_button")
                 ) {
-                    Text("Choose File")
+                    Text(stringResource(R.string.choose_file))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRestoreConfirmation = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -171,7 +173,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
         AlertDialog(
             onDismissRequest = { /* non-cancellable while working */ },
             title = {
-                Text(text = "Backup & Restore", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = stringResource(R.string.backup_progress_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
                 Row(
@@ -199,46 +201,46 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
         if (folder != null) {
             viewModel.enableWeeklyBackup(folder) { error ->
-                Toast.makeText(context, error ?: "Weekly backup is on. The first one is saved.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, error ?: context.getString(R.string.weekly_backup_on), Toast.LENGTH_LONG).show()
             }
         }
     }
 
     LabelledSwitch(
-        text = "Backup every week",
+        text = stringResource(R.string.weekly_backup),
         checked = state.folder != null,
         onCheckedChange = { if (it) folderLauncher.launch(null) else viewModel.disableWeeklyBackup() },
         testTag = "weekly_backup_switch"
     )
     Text(
-        text = "Saves a backup once a week to a folder you pick and keeps the newest ${WeeklyBackup.KEEP}. Nothing is uploaded, unless another app syncs that folder.",
+        text = stringResource(R.string.weekly_backup_text, WeeklyBackup.KEEP),
         fontSize = 13.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     if (state.folder != null) {
         LabelledSwitch(
-            text = "Include recordings in weekly backups",
+            text = stringResource(R.string.weekly_backup_recordings),
             checked = state.includeRecordings,
             onCheckedChange = viewModel::updateWeeklyBackupRecordings,
             testTag = "weekly_backup_recordings_switch"
         )
         Text(
             text = if (state.lastSuccessMillis == 0L) {
-                "No weekly backup saved yet."
+                stringResource(R.string.no_weekly_backup_yet)
             } else {
-                "Last saved: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(state.lastSuccessMillis))}"
+                stringResource(R.string.last_backup, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(state.lastSuccessMillis)))
             },
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurface
         )
         state.lastError?.let {
             Text(
-                text = "The last attempt failed: $it. The app tries again every day.",
+                text = stringResource(R.string.backup_failed_retry, it.removeSuffix(".")),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.error
             )
         }
-        TextButton(onClick = { folderLauncher.launch(state.folder) }) { Text("Change folder") }
+        TextButton(onClick = { folderLauncher.launch(state.folder) }) { Text(stringResource(R.string.change_folder)) }
     }
 }
 

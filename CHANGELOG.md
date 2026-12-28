@@ -28,6 +28,7 @@
 - Start with one tap: a tile for Android's quick settings and a shortcut on the app icon.
 - Recordings no longer fill the phone: the 30 loudest of each night are kept, for a week, a month, three months or always. If you already have older recordings, nothing is deleted until you choose.
 - The app tells when it could not listen during the night, because media was playing or the microphone gave no sound.
+- The app speaks German. On Android 13 and later you can choose its language in Android's settings. More languages only need a translated text file, see the README.
 - Themed icon for Android 13 and later.
 - Backup: save your history, error logs, settings and optionally recordings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. A damaged or wrong file is refused and leaves your data untouched (#18).
 
@@ -42,6 +43,7 @@
 - Android's automatic cloud backup now only includes settings, never your history or recordings (#18).
 - The dashboard shows "–" instead of a made-up decibel value while monitoring is off (#36).
 - Bluetooth permission is only requested when you choose a Bluetooth microphone, and notification permission only once (#22).
+- Dates and times follow the language and the 12 or 24 hour setting of the phone. History showed AM and PM to everybody.
 - Every detection slider gets stricter to the right and says what each direction does and whether it is at its default. Further information opens with the info symbol.
 - All screens are simpler. Settings fits on one screen and shows what is set without opening anything. Entries in History show time, intensity and length, and open with a tap for the values and to share, save or delete. The Guide is shorter and describes the new detection.
 - The measured values of an episode open with a tap on its entry in History. The value called "Peak" was the average level, so there are now both.

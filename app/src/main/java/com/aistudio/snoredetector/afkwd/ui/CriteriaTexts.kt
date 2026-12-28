@@ -1,5 +1,8 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
@@ -8,32 +11,38 @@ import kotlin.math.roundToInt
 
 // The wording of the detection criteria, so that every screen uses the same names and units.
 
-val Criterion.title: String
+@get:StringRes
+val Criterion.title: Int
     get() = when (this) {
-        Criterion.LOUDNESS -> "Loudness"
-        Criterion.LIKENESS -> "Snore likeness"
-        Criterion.REPETITION -> "Repetition"
+        Criterion.LOUDNESS -> R.string.loudness
+        Criterion.LIKENESS -> R.string.likeness
+        Criterion.REPETITION -> R.string.repetition
     }
 
 /**
  * [value] with its unit, for example "12 dB above the room". Rounded down, so that a value never
  * seems to reach a limit that it missed by a little.
  */
-fun Criterion.format(value: Float): String {
-    val number = value.toInt()
-    return when (this) {
-        Criterion.LOUDNESS -> "$number dB above the room"
-        Criterion.LIKENESS -> "$number%"
-        Criterion.REPETITION -> "$number in a row"
-    }
-}
+fun Criterion.format(resources: Resources, value: Float): String = resources.getString(
+    when (this) {
+        Criterion.LOUDNESS -> R.string.above_room
+        Criterion.LIKENESS -> R.string.percent
+        Criterion.REPETITION -> R.string.in_a_row
+    },
+    value.toInt()
+)
 
 /** What a criterion asks for. */
-fun Criterion.formatLimit(value: Float): String =
-    if (this == Criterion.REPETITION && value <= 1f) "Single sounds count" else "At least ${format(value)}"
+fun Criterion.formatLimit(resources: Resources, value: Float): String = when {
+    this == Criterion.LOUDNESS -> resources.getString(R.string.at_least_above_room, value.toInt())
+    this == Criterion.LIKENESS -> resources.getString(R.string.at_least_percent, value.toInt())
+    value > 1f -> resources.getString(R.string.at_least_in_a_row, value.toInt())
+    else -> resources.getString(R.string.single_sounds_count)
+}
 
 /** For example "Loudness: at least 7 dB above the room". */
-fun Criterion.titleWithLimit(value: Float): String = "$title: ${formatLimit(value).replaceFirstChar { it.lowercase() }}"
+fun Criterion.titleWithLimit(resources: Resources, value: Float): String =
+    resources.getString(R.string.title_with_limit, resources.getString(title), formatLimit(resources, value).afterColon())
 
 fun DetectionConfig.threshold(criterion: Criterion): Float = when (criterion) {
     Criterion.LOUDNESS -> minLoudness
@@ -61,12 +70,13 @@ val Criterion.stepSize: Float get() = if (this == Criterion.LIKENESS) 5f else 1f
 val Criterion.steps: Int get() = ((range.endInclusive - range.start) / stepSize).roundToInt() - 1
 
 /** Why a sound did not count, in words that name what it was like. */
-val Rejection.text: String
+@get:StringRes
+val Rejection.text: Int
     get() = when (this) {
-        Rejection.TOO_QUIET -> "Too quiet compared with the room"
-        Rejection.UNSTEADY -> "Changes too much, like speech or movement"
-        Rejection.VOICE -> "Has a clear pitch, like a voice or a hum"
-        Rejection.LENGTH -> "Too long or too short for a breath"
-        Rejection.BREATHING -> "Quiet and not deep, like breathing"
-        Rejection.NOT_REPEATED -> "Too few similar sounds in a row"
+        Rejection.TOO_QUIET -> R.string.too_quiet
+        Rejection.UNSTEADY -> R.string.unsteady
+        Rejection.VOICE -> R.string.voice
+        Rejection.LENGTH -> R.string.wrong_length
+        Rejection.BREATHING -> R.string.like_breathing
+        Rejection.NOT_REPEATED -> R.string.not_repeated
     }

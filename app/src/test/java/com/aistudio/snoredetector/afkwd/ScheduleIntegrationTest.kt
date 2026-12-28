@@ -123,7 +123,7 @@ class ScheduleIntegrationTest {
 
         val notification = notifications.getNotification(ScheduleAlarms.REMINDER_NOTIFICATION_ID)
         assertNotNull(notification)
-        assertEquals("Tap to start snore monitoring", shadowOf(notification).contentText)
+        assertEquals("Tap to start monitoring", shadowOf(notification).contentText)
         assertEquals(
             ScheduleAlarms.ACTION_START_MONITORING,
             shadowOf(notification.contentIntent).savedIntent.action

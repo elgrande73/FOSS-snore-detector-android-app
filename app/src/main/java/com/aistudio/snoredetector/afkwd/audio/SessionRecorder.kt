@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.audio
 
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import java.io.BufferedOutputStream
@@ -29,7 +30,8 @@ class SessionRecorder(
     queueCapacity: Int = QUEUE_CAPACITY_FRAMES,
     private val minFreeBytes: Long = SessionRecordingStore.MIN_FREE_BYTES,
     private val freeBytes: () -> Long = { directory.usableSpace },
-    private val onFailure: (message: String, cause: Throwable?) -> Unit
+    /** With the size of the storage reserve, if the text has a place for it. */
+    private val onFailure: (message: Int, cause: Throwable?) -> Unit
 ) {
     private val queue = ArrayBlockingQueue<ShortArray>(queueCapacity)
     private val droppedSamples = AtomicLong(0L)
@@ -69,7 +71,7 @@ class SessionRecorder(
             directory.mkdirs()
             SessionRecordingStore.prune(directory, SessionRecordingStore.MAX_KEPT_RECORDINGS - 1)
             if (freeBytes() < minFreeBytes) {
-                onFailure("Full-session recording skipped: less than ${SessionRecordingStore.formatSize(minFreeBytes)} of storage free", null)
+                onFailure(R.string.night_recording_skipped, null)
                 return
             }
 
@@ -86,7 +88,7 @@ class SessionRecorder(
                 }
             }
         } catch (e: Exception) {
-            onFailure("Full-session recording stopped early: ${e.message}", e)
+            onFailure(R.string.night_recording_failed, e)
         } finally {
             accepting.set(false)
             queue.clear()
@@ -106,7 +108,7 @@ class SessionRecorder(
 
             val missing = droppedSamples.getAndSet(0L)
             if (missing > 0L && missing * 2 > freeBytes() - minFreeBytes) {
-                onFailure("Full-session recording stopped early: less than ${SessionRecordingStore.formatSize(minFreeBytes)} of storage free", null)
+                onFailure(R.string.night_recording_stopped, null)
                 return
             }
             writeSilence(out, missing)
@@ -117,7 +119,7 @@ class SessionRecorder(
                 out.flush()
                 WavWriter.updateHeaderSizes(channel)
                 if (freeBytes() < minFreeBytes) {
-                    onFailure("Full-session recording stopped early: less than ${SessionRecordingStore.formatSize(minFreeBytes)} of storage free", null)
+                    onFailure(R.string.night_recording_stopped, null)
                     return
                 }
             }

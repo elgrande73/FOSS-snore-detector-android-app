@@ -40,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -118,8 +119,13 @@ class ThresholdAndDetailsUiTest {
         reading = reading(last = sound())
         compose.onNodeWithTag("detection_verdict").assertTextEquals("Could be a snore. It counts with 2 more like it, the next within 8 s.")
         reading = reading(last = sound(), now = 111_000)
-        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("0 of 3 in a row")
+        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("1 of 3 in a row")
         compose.onNodeWithTag("detection_verdict").assertTextEquals("Could have been a snore, but no similar sound came within 10 s.")
+
+        // A sound that counted stays full, also when nothing follows
+        reading = reading(last = sound().apply { series = 3 }, now = 140_000)
+        for (criterion in listOf("loudness", "likeness", "repetition")) compose.onNodeWithTag("criterion_result_$criterion").assert(hasStateDescription("Met"))
+        compose.onNodeWithTag("detection_verdict").assertTextEquals("Counted as a snore.")
 
         reading = reading(last = sound(change = 9f))
         compose.onNodeWithText("Not a snore: changes too much", substring = true).assertExists()
@@ -127,10 +133,11 @@ class ThresholdAndDetailsUiTest {
 
     @Test
     fun aValueJustBelowItsLimitNeverLooksAsIfItWasReached() {
-        assertEquals("6 dB above the room", Criterion.LOUDNESS.format(6.96f))
-        assertEquals("54%", Criterion.LIKENESS.format(54.9f))
-        assertEquals("Single sounds count", Criterion.REPETITION.formatLimit(1f))
-        assertEquals("At least 3 in a row", Criterion.REPETITION.formatLimit(3f))
+        val resources = RuntimeEnvironment.getApplication().resources
+        assertEquals("6 dB above the room", Criterion.LOUDNESS.format(resources, 6.96f))
+        assertEquals("54%", Criterion.LIKENESS.format(resources, 54.9f))
+        assertEquals("Single sounds count", Criterion.REPETITION.formatLimit(resources, 1f))
+        assertEquals("At least 3 in a row", Criterion.REPETITION.formatLimit(resources, 3f))
     }
 
     @Test

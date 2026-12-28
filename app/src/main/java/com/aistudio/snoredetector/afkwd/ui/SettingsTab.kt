@@ -6,6 +6,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,17 +62,16 @@ import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** The groups of settings, in the order in which most people need them. */
-private enum class SettingsSection(val title: String, val icon: ImageVector) {
-    MICROPHONE("Microphone", AppIcons.Microphone),
-    DETECTION("Snore detection", Icons.AutoMirrored.Filled.List),
-    NIGHT("During the night", Icons.Default.DateRange),
-    RECORDINGS("Recordings", Icons.Default.PlayArrow),
-    BACKUP("Backup", AppIcons.Save),
-    APP("Appearance, keyboard and automation", Icons.Default.Settings)
+private enum class SettingsSection(@param:StringRes val title: Int, val icon: ImageVector) {
+    MICROPHONE(R.string.section_microphone, AppIcons.Microphone),
+    DETECTION(R.string.section_detection, Icons.AutoMirrored.Filled.List),
+    NIGHT(R.string.section_night, Icons.Default.DateRange),
+    RECORDINGS(R.string.section_recordings, Icons.Default.PlayArrow),
+    BACKUP(R.string.section_backup, AppIcons.Save),
+    APP(R.string.section_app, Icons.Default.Settings)
 }
 
 @Composable
@@ -84,6 +85,14 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     val weeklyBackup by viewModel.weeklyBackup.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
 
+    // What each section says about itself while it is closed
+    val microphoneState = microphoneName(microphone)
+    val detectionState = stringResource(DetectionPreset.of(detection)?.label ?: R.string.own_values)
+    val nightState = nightState(alerts, schedule)
+    val recordingsState = stringResource(recordingsState(savesClips, savesSessions))
+    val backupState = stringResource(if (weeklyBackup.folder != null) R.string.every_week else R.string.no_automatic_backup)
+    val appState = stringResource(R.string.theme_state, stringResource(themeMode.label))
+
     val open = rememberSaveable { mutableStateOf(emptyList<String>()) }
     StopSetupCheckWhenLeaving(onLeave = viewModel.setupCheck::stop)
 
@@ -91,7 +100,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
         val isOpen = section.name in open.value
         item(key = "header_${section.name}") {
             SettingsSectionHeader(
-                title = section.title,
+                title = stringResource(section.title),
                 state = state,
                 icon = section.icon,
                 expanded = isOpen,
@@ -111,19 +120,19 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     ) {
         item(key = "setup_check") { SetupCheckCard(viewModel) }
 
-        section(SettingsSection.MICROPHONE, microphone.ifBlank { "Phone microphone" }) {
+        section(SettingsSection.MICROPHONE, microphoneState) {
             item(key = "microphone") { MicrophoneCard(viewModel) }
         }
-        section(SettingsSection.DETECTION, DetectionPreset.of(detection)?.label ?: "Your own values") {
+        section(SettingsSection.DETECTION, detectionState) {
             detectionCriteria(detection, viewModel::updateDetection)
         }
-        section(SettingsSection.NIGHT, nightState(alerts, schedule)) {
+        section(SettingsSection.NIGHT, nightState) {
             item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }
             item(key = "media_pause") {
                 SettingCard("media_coexistence_card") {
                     SwitchRow(
-                        title = "Pause while media plays",
-                        text = "Nothing counts as a snore while this phone plays music, a podcast or a video. Detection goes on by itself afterwards.",
+                        title = stringResource(R.string.media_switch),
+                        text = stringResource(R.string.media_switch_text),
                         checked = detection.ignoreDuringMediaPlayback,
                         onCheckedChange = viewModel::updateIgnoreDuringMediaPlayback,
                         testTag = "ignore_during_media_playback_switch"
@@ -134,12 +143,12 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             item(key = "quick_start") { QuickStartCard() }
             item(key = "reliability") { MonitoringReliabilityCard() }
         }
-        section(SettingsSection.RECORDINGS, recordingsState(savesClips, savesSessions)) {
+        section(SettingsSection.RECORDINGS, recordingsState) {
             item(key = "clips") {
                 SettingCard("save_audio_card") {
                     SwitchRow(
-                        title = "Record snores",
-                        text = "Up to 12 seconds of the ${ClipStorage.KEPT_PER_NIGHT} loudest episodes of each night, to listen to in History. The recordings stay on this phone.",
+                        title = stringResource(R.string.record_snores),
+                        text = stringResource(R.string.record_snores_text, ClipStorage.KEPT_PER_NIGHT),
                         checked = savesClips,
                         onCheckedChange = viewModel::updateSaveAudioClips,
                         testTag = "save_audio_clips_switch"
@@ -149,10 +158,10 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             }
             item(key = "full_sessions") { SessionRecordingCard(viewModel) }
         }
-        section(SettingsSection.BACKUP, if (weeklyBackup.folder != null) "Every week" else "No automatic backup") {
+        section(SettingsSection.BACKUP, backupState) {
             item(key = "backup") { BackupRestoreCard(viewModel) }
         }
-        section(SettingsSection.APP, "${themeMode.label} theme") {
+        section(SettingsSection.APP, appState) {
             item(key = "theme") { ThemeCard(viewModel) }
             item(key = "keyboard") {
                 val shortcut by viewModel.monitoringShortcut.collectAsState()
@@ -167,31 +176,39 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     }
 }
 
+@Composable
 private fun nightState(alerts: Boolean, schedule: ScheduleSettings): String {
     val stop = when {
-        !schedule.autoStopEnabled -> "stops by hand"
-        schedule.stopMode == AutoStopMode.AT_TIME ->
-            String.format(Locale.US, "stops at %02d:%02d", schedule.stopMinuteOfDay / 60, schedule.stopMinuteOfDay % 60)
-        else -> String.format(Locale.US, "stops after %d:%02d h", schedule.stopDurationMinutes / 60, schedule.stopDurationMinutes % 60)
+        !schedule.autoStopEnabled -> stringResource(R.string.stops_by_hand)
+        schedule.stopMode == AutoStopMode.AT_TIME -> stringResource(R.string.stops_at, formatMinuteOfDay(LocalContext.current, schedule.stopMinuteOfDay))
+        else -> stringResource(R.string.stops_after, formatDuration(schedule.stopDurationMinutes * 60.0))
     }
-    return "Alerts ${if (alerts) "on" else "off"}, $stop"
+    return stringResource(if (alerts) R.string.night_alerts_on else R.string.night_alerts_off, stop)
 }
 
-private fun recordingsState(clips: Boolean, sessions: Boolean): String = when {
-    clips && sessions -> "Snores and whole nights"
-    clips -> "Snores only"
-    sessions -> "Whole nights only"
-    else -> "Off"
+@StringRes
+private fun recordingsState(clips: Boolean, sessions: Boolean): Int = when {
+    clips && sessions -> R.string.recordings_both
+    clips -> R.string.recordings_snores
+    sessions -> R.string.recordings_nights
+    else -> R.string.off
 }
 
-private val ThemeMode.label: String get() = name.lowercase().replaceFirstChar(Char::uppercase)
-
-private val KeepRecordings.label: String
+@get:StringRes
+private val ThemeMode.label: Int
     get() = when (this) {
-        KeepRecordings.WEEK -> "1 week"
-        KeepRecordings.MONTH -> "1 month"
-        KeepRecordings.QUARTER -> "3 months"
-        KeepRecordings.ALWAYS -> "Always"
+        ThemeMode.SYSTEM -> R.string.theme_system
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.DARK -> R.string.theme_dark
+    }
+
+@get:StringRes
+private val KeepRecordings.label: Int
+    get() = when (this) {
+        KeepRecordings.WEEK -> R.string.keep_week
+        KeepRecordings.MONTH -> R.string.keep_month
+        KeepRecordings.QUARTER -> R.string.keep_quarter
+        KeepRecordings.ALWAYS -> R.string.keep_always
     }
 
 /** Asks before anything is deleted at once. */
@@ -204,7 +221,7 @@ private fun KeepRecordingsPicker(viewModel: SnoreViewModel) {
     var asksAbout by remember { mutableStateOf<Pair<KeepRecordings, Int>?>(null) }
     LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
 
-    SettingTitle("Keep recordings for")
+    SettingTitle(stringResource(R.string.keep_recordings))
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         KeepRecordings.entries.forEach { option ->
             FilterChip(
@@ -215,17 +232,17 @@ private fun KeepRecordingsPicker(viewModel: SnoreViewModel) {
                         if (old > 0) asksAbout = option to old else viewModel.updateKeepRecordings(option)
                     }
                 },
-                label = { Text(option.label) },
+                label = { Text(stringResource(option.label)) },
                 modifier = Modifier.testTag("keep_${option.name.lowercase()}")
             )
         }
     }
-    SettingText("They take ${SessionRecordingStore.formatSize(bytes)} now. Entries and their values always stay.")
+    SettingText(stringResource(R.string.recordings_size, SessionRecordingStore.formatSize(bytes)))
 
     asksAbout?.let { (option, old) ->
         ConfirmDeleteDialog(
-            title = "Delete ${count(old, "recording")}?",
-            text = "They are older than ${option.label}. Their entries in History stay.",
+            title = pluralStringResource(R.plurals.delete_recordings_question, old, old),
+            text = stringResource(R.string.delete_old_text, stringResource(option.label)),
             onConfirm = { viewModel.updateKeepRecordings(option) },
             onDismiss = { asksAbout = null }
         )
@@ -237,13 +254,13 @@ private fun AlertsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) {
-            Toast.makeText(context, "Alerts need the notification permission. You can allow it in Android's settings.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, R.string.alerts_need_permission, Toast.LENGTH_LONG).show()
         }
     }
     SettingCard("notify_on_snore_card") {
         SwitchRow(
-            title = "Snore alerts",
-            text = "Sends a notification when snoring starts, which a smartwatch can pass on. It comes a few breaths later, when enough similar snores have followed.",
+            title = stringResource(R.string.snore_alerts),
+            text = stringResource(R.string.snore_alerts_text),
             checked = isOn,
             onCheckedChange = { enable ->
                 onChange(enable)
@@ -261,13 +278,12 @@ private fun AlertsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
 private fun QuickStartCard() {
     val context = LocalContext.current
     SettingCard("quick_start_card") {
-        SettingTitle("Start with one tap")
+        SettingTitle(stringResource(R.string.quick_start))
         SettingText(
-            "Hold the app icon for a shortcut, or add the tile \"${stringResource(R.string.app_name)}\" to Android's quick settings" +
-                if (QuickStart.canOfferTile) "." else ": pull them down, tap the pencil and drag the tile up."
+            stringResource(if (QuickStart.canOfferTile) R.string.quick_start_text else R.string.quick_start_text_old, stringResource(R.string.app_name))
         )
         if (QuickStart.canOfferTile) {
-            TextButton(onClick = { QuickStart.offerTile(context) }, modifier = Modifier.testTag("add_tile_button")) { Text("Add the tile") }
+            TextButton(onClick = { QuickStart.offerTile(context) }, modifier = Modifier.testTag("add_tile_button")) { Text(stringResource(R.string.add_tile)) }
         }
     }
 }
@@ -278,21 +294,21 @@ private fun ThemeCard(viewModel: SnoreViewModel) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dynamicColor by viewModel.dynamicColor.collectAsState()
     SettingCard("theme_settings_card") {
-        SettingTitle("Theme")
+        SettingTitle(stringResource(R.string.theme))
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeMode.entries.forEach { mode ->
                 FilterChip(
                     selected = themeMode == mode,
                     onClick = { viewModel.updateThemeMode(mode) },
-                    label = { Text(mode.label) },
+                    label = { Text(stringResource(mode.label)) },
                     modifier = Modifier.testTag("theme_chip_${mode.name.lowercase()}")
                 )
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SwitchRow(
-                title = "Colors of the wallpaper",
-                text = "Uses the colors Android derives from your wallpaper.",
+                title = stringResource(R.string.wallpaper_colors),
+                text = stringResource(R.string.wallpaper_colors_text),
                 checked = dynamicColor,
                 onCheckedChange = viewModel::updateDynamicColor,
                 testTag = "dynamic_color_switch"
@@ -310,14 +326,14 @@ private fun ResetAndVersion(onReset: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("restore_defaults_button")
-        ) { Text("Restore default settings") }
-        SettingText("Snore Detector ${BuildConfig.VERSION_NAME}. Free and open source, without internet access.")
+        ) { Text(stringResource(R.string.restore_defaults)) }
+        SettingText(stringResource(R.string.version, BuildConfig.VERSION_NAME))
     }
     if (asks) {
         AlertDialog(
             onDismissRequest = { asks = false },
-            title = { Text("Restore default settings?") },
-            text = { Text("All settings go back to their defaults, including the microphone. Your history and recordings stay.") },
+            title = { Text(stringResource(R.string.restore_defaults_question)) },
+            text = { Text(stringResource(R.string.restore_defaults_text)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -326,9 +342,9 @@ private fun ResetAndVersion(onReset: () -> Unit) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag("confirm_reset_button")
-                ) { Text("Restore") }
+                ) { Text(stringResource(R.string.restore)) }
             },
-            dismissButton = { TextButton(onClick = { asks = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { asks = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -337,7 +353,7 @@ private fun ResetAndVersion(onReset: () -> Unit) {
 @Composable
 fun SnoreAlertWarning(modifier: Modifier = Modifier) {
     Text(
-        text = "⚠ May disturb your sleep. Alerts can wake you or your partner. This is not a treatment for snoring.",
+        text = stringResource(R.string.snore_alerts_warning),
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onErrorContainer,

@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.AudioRecordSetupCheckSource
@@ -473,10 +474,10 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             ErrorLogger.log(
                 context = context,
                 errorType = "PLAYBACK_ERROR",
-                message = "Audio playback failed for $description: ${e.message}",
+                message = context.getString(R.string.playback_failed),
                 throwable = e,
                 component = "MediaPlayer",
-                additionalDiagnostics = mapOf("FilePath" to path)
+                additionalDiagnostics = mapOf("Recording" to description, "FilePath" to path)
             )
         }
         stopAudio()
@@ -521,12 +522,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** Switches the weekly backup on and saves the first one straight away, so problems show up now. */
     fun enableWeeklyBackup(folder: Uri, onComplete: (error: String?) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            _backupProgressText.value = "Saving the first weekly backup..."
+            _backupProgressText.value = context.getString(R.string.saving_first_backup)
             val error = try {
                 WeeklyBackup.enable(context, folder)
                 WeeklyBackup.run(context)
             } catch (e: SecurityException) {
-                "This folder can't be used: ${e.message}"
+                context.getString(R.string.folder_unusable)
             }
             refreshWeeklyBackup()
             _backupProgressText.value = null
@@ -674,7 +675,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             putExtra(Intent.EXTRA_SUBJECT, "Snore Detector Error Log - ${log.errorType}")
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        return Intent.createChooser(shareIntent, "Share Error Log")
+        return Intent.createChooser(shareIntent, context.getString(R.string.share_problem))
     }
 
     fun exportErrorLogToUri(log: ErrorLog, targetUri: Uri, onComplete: (Boolean) -> Unit) {
@@ -737,7 +738,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun exportSingleAudio(sourcePath: String, targetUri: Uri, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
-            _exportProgressText.value = "Exporting audio recording..."
+            _exportProgressText.value = context.getString(R.string.writing_files)
             val result = try {
                 AudioExportManager.exportSingleAudioToUri(context, sourcePath, targetUri)
             } catch (e: Exception) {
@@ -745,7 +746,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_AUDIO_ERROR",
-                    message = "Failed to export audio to selected URI: ${e.message}",
+                    message = context.getString(R.string.recording_not_saved),
                     throwable = e,
                     component = "AudioExportManager",
                     additionalDiagnostics = mapOf("SourcePath" to sourcePath)
@@ -756,8 +757,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_AUDIO_IO_FAILURE",
-                    message = "Output stream could not be written for $sourcePath",
-                    component = "AudioExportManager"
+                    message = context.getString(R.string.recording_not_saved),
+                    component = "AudioExportManager",
+                    additionalDiagnostics = mapOf("SourcePath" to sourcePath)
                 )
             }
             withContext(Dispatchers.Main) {
@@ -774,7 +776,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun exportCsv(events: List<SnoreEvent>, targetUri: Uri, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
-            _exportProgressText.value = "Exporting CSV log..."
+            _exportProgressText.value = context.getString(R.string.writing_files)
             val result = try {
                 AudioExportManager.exportCsvToUri(context, events, targetUri, repository.getAllSessions())
             } catch (e: Exception) {
@@ -782,7 +784,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_CSV_ERROR",
-                    message = "Failed to write CSV export: ${e.message}",
+                    message = context.getString(R.string.table_not_saved),
                     throwable = e,
                     component = "AudioExportManager",
                     additionalDiagnostics = mapOf("EventCount" to events.size.toString())
@@ -828,7 +830,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
-            _exportProgressText.value = "Preparing export package (0/${events.size})..."
+            _exportProgressText.value = context.getString(R.string.writing_files)
             
             val summary = try {
                 AudioExportManager.exportZipArchiveToUri(
@@ -840,7 +842,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                     nightlyCsv = if (includeCsv) nightlyCsvFor(events) else null,
                     sessions = repository.getAllSessions(),
                     onProgress = { current, total ->
-                        _exportProgressText.value = "Exporting recording $current of $total..."
+                        _exportProgressText.value = context.getString(R.string.exporting_recording, current, total)
                     }
                 )
             } catch (e: Exception) {
@@ -848,7 +850,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_ZIP_ERROR",
-                    message = "Failed to create ZIP export archive: ${e.message}",
+                    message = context.getString(R.string.export_failed),
                     throwable = e,
                     component = "AudioExportManager",
                     additionalDiagnostics = mapOf("EventCount" to events.size.toString())
@@ -858,7 +860,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                     exportedAudioCount = 0,
                     missingAudioCount = 0,
                     totalEventsCount = events.size,
-                    errorMessage = e.message ?: "Failed to create ZIP package"
+                    errorMessage = context.getString(R.string.file_not_written)
                 )
             }
 
@@ -884,13 +886,13 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 putExtra(Intent.EXTRA_SUBJECT, "Snore Detector Session Log")
                 putExtra(Intent.EXTRA_TEXT, csvContent)
             }
-            Intent.createChooser(shareIntent, "Share Snoring Log CSV")
+            Intent.createChooser(shareIntent, context.getString(R.string.share_table))
         } catch (e: Exception) {
             Log.e("SnoreVM", "Error creating CSV share intent", e)
             ErrorLogger.log(
                 context = context,
                 errorType = "SHARE_CSV_ERROR",
-                message = "Failed to generate CSV share payload: ${e.message}",
+                message = context.getString(R.string.table_not_saved),
                 throwable = e,
                 component = "AudioExportManager"
             )
@@ -905,15 +907,15 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun exportBackup(targetUri: Uri, includeRecordings: Boolean, onComplete: (BackupResult) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            _backupProgressText.value = "Creating backup..."
+            _backupProgressText.value = context.getString(R.string.creating_backup)
             val result = BackupManager.exportBackupToUri(context, targetUri, includeRecordings) { current, total ->
-                _backupProgressText.value = "Backing up entry $current of $total..."
+                _backupProgressText.value = context.getString(R.string.backing_up_entry, current, total)
             }
             if (!result.success) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "BACKUP_ERROR",
-                    message = "Failed to create backup: ${result.errorMessage}",
+                    message = result.errorMessage ?: context.getString(R.string.backup_not_written),
                     component = "BackupManager"
                 )
             }
@@ -930,20 +932,20 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun restoreBackup(sourceUri: Uri, onComplete: (BackupResult) -> Unit) {
         if (SnoreDetectionService.isServiceRunning.value) {
-            onComplete(BackupResult(false, errorMessage = "Stop detection before restoring a backup."))
+            onComplete(BackupResult(false, errorMessage = context.getString(R.string.restore_stop_first)))
             return
         }
         stopAudio()
         viewModelScope.launch(Dispatchers.IO) {
-            _backupProgressText.value = "Checking backup..."
+            _backupProgressText.value = context.getString(R.string.checking_backup)
             val result = BackupManager.restoreBackupFromUri(context, sourceUri) { recordings ->
-                _backupProgressText.value = "Reading recording $recordings..."
+                _backupProgressText.value = context.getString(R.string.reading_recording, recordings)
             }
             if (!result.success) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "RESTORE_ERROR",
-                    message = "Backup was not restored: ${result.errorMessage}",
+                    message = result.errorMessage ?: context.getString(R.string.backup_unreadable),
                     component = "BackupManager"
                 )
             }

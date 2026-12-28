@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.audio
 
+import com.aistudio.snoredetector.afkwd.R
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -114,7 +115,7 @@ class AudioRecordSetupCheckSource private constructor(
                 ErrorLogger.log(
                     context = appContext,
                     errorType = "SETUP_CHECK_MIC_ERROR",
-                    message = "Setup check could not start the microphone: ${e.message}",
+                    message = appContext.getString(R.string.test_unavailable),
                     throwable = e,
                     component = "AudioRecord"
                 )

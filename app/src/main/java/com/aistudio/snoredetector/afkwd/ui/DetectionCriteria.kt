@@ -13,12 +13,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
@@ -31,8 +33,8 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
     item(key = "criterion_loudness") {
         CriterionCard(
             criterion = Criterion.LOUDNESS,
-            purpose = "How far a sound has to stand out from the room.",
-            details = "The app follows how loud your room is and compares every sound with it. So the same value fits a silent room, a room with a fan, a phone on the bedside table or one farther away.",
+            purpose = stringResource(R.string.loudness_purpose),
+            details = stringResource(R.string.loudness_details),
             config = config,
             onChange = onChange
         )
@@ -40,12 +42,8 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
     item(key = "criterion_likeness") {
         CriterionCard(
             criterion = Criterion.LIKENESS,
-            purpose = "How much a single sound has to be like a snore.",
-            details = "Every sound starts at 100% and loses points for what speaks against a snore:\n" +
-                "• Loudness and tone jump around, as in speech or movement: up to 100\n" +
-                "• A clear pitch, as in a voice or a hum: up to 60\n" +
-                "• Much longer than a breath: up to 80, or much shorter: up to 40\n" +
-                "• Quiet and without deep sound, as in breathing: up to 60",
+            purpose = stringResource(R.string.likeness_purpose),
+            details = stringResource(R.string.likeness_details),
             config = config,
             onChange = onChange
         )
@@ -53,8 +51,8 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
     item(key = "criterion_repeats") {
         CriterionCard(
             criterion = Criterion.REPETITION,
-            purpose = "How many similar sounds have to come in a row.",
-            details = "Snores come back with every breath and sound alike. A cough, a creak or a word doesn't. Each sound has to start within ${SnoreDetector.NEXT_SECONDS} seconds of the one before. As soon as there are enough, all of them count, the first ones too.\n\nWith each step more, about four times fewer other sounds get through, and it takes one breath longer until snoring is noticed.",
+            purpose = stringResource(R.string.repetition_purpose),
+            details = stringResource(R.string.repetition_details, SnoreDetector.NEXT_SECONDS),
             config = config,
             onChange = onChange
         )
@@ -67,7 +65,7 @@ private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) ->
     val active = DetectionPreset.of(config)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = "A sound counts as a snore when it meets all three criteria below.",
+            text = stringResource(R.string.criteria_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -76,13 +74,13 @@ private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) ->
                 FilterChip(
                     selected = preset == active,
                     onClick = { onChange(preset.applyTo(config)) },
-                    label = { Text(preset.label) },
+                    label = { Text(stringResource(preset.label)) },
                     modifier = Modifier.testTag("preset_${preset.name}")
                 )
             }
         }
         Text(
-            text = active?.description ?: "Your own values. Choose a preset to go back.",
+            text = stringResource(active?.description ?: R.string.own_values_text),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("preset_description")
@@ -98,8 +96,9 @@ private fun CriterionCard(
     config: DetectionConfig,
     onChange: (DetectionConfig) -> Unit
 ) {
+    val resources = currentResources()
     ThresholdCard(
-        title = criterion.title,
+        title = stringResource(criterion.title),
         purpose = purpose,
         details = details,
         value = config.threshold(criterion),
@@ -107,7 +106,7 @@ private fun CriterionCard(
         onValueChange = { onChange(config.withThreshold(criterion, it)) },
         valueRange = criterion.range,
         steps = criterion.steps,
-        valueText = criterion::formatLimit,
+        valueText = { criterion.formatLimit(resources, it) },
         testTag = "criterion_${criterion.name.lowercase()}"
     )
 }
@@ -116,9 +115,11 @@ private fun CriterionCard(
 @Composable
 fun CriterionSlider(criterion: Criterion, config: DetectionConfig, onChange: (DetectionConfig) -> Unit, testTag: String) {
     val value = config.threshold(criterion)
-    val text = criterion.formatLimit(value)
+    val resources = currentResources()
+    val title = stringResource(criterion.title)
+    val text = criterion.formatLimit(resources, value)
     Column {
-        Text(criterion.titleWithLimit(value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Text(criterion.titleWithLimit(resources, value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         Slider(
             value = value,
             onValueChange = { onChange(config.withThreshold(criterion, it)) },
@@ -127,7 +128,7 @@ fun CriterionSlider(criterion: Criterion, config: DetectionConfig, onChange: (De
             modifier = Modifier
                 .testTag(testTag)
                 .semantics {
-                    contentDescription = criterion.title
+                    contentDescription = title
                     stateDescription = text
                 }
         )

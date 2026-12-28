@@ -5,3 +5,4 @@
 * Schedule, quick start, autoplay, backup, keyboard support
 * Layouts for large fonts and all screen sizes
 * Bluetooth microphones are used reliably
+* German translation

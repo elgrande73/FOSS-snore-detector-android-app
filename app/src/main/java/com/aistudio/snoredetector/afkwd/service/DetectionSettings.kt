@@ -2,6 +2,8 @@ package com.aistudio.snoredetector.afkwd.service
 
 import android.content.Intent
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SoundSplitter
 
@@ -66,15 +68,15 @@ object DetectionSettings {
  * than the balanced one, and the strict one a quarter of what the balanced one does.
  */
 enum class DetectionPreset(
-    val label: String,
-    val description: String,
+    @param:StringRes val label: Int,
+    @param:StringRes val description: Int,
     private val minLoudness: Float,
     private val minLikeness: Float,
     private val minSeries: Int
 ) {
-    SENSITIVE("Sensitive", "Finds more faint and irregular snores, but also counts more sounds that aren't snores.", 6f, 45f, 3),
-    BALANCED("Balanced", "Fits most bedrooms.", DetectionSettings.DEFAULTS.minLoudness, DetectionSettings.DEFAULTS.minLikeness, DetectionSettings.DEFAULTS.minSeries),
-    STRICT("Strict", "Only counts clear and regular snoring, and misses more of the rest.", 7f, 60f, 4);
+    SENSITIVE(R.string.sensitive, R.string.sensitive_text, 6f, 45f, 3),
+    BALANCED(R.string.balanced, R.string.balanced_text, DetectionSettings.DEFAULTS.minLoudness, DetectionSettings.DEFAULTS.minLikeness, DetectionSettings.DEFAULTS.minSeries),
+    STRICT(R.string.strict, R.string.strict_text, 7f, 60f, 4);
 
     fun applyTo(config: DetectionConfig) =
         config.copy(minLoudness = minLoudness, minLikeness = minLikeness, minSeries = minSeries)

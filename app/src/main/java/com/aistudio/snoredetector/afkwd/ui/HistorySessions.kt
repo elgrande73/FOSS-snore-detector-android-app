@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +15,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
@@ -66,7 +70,8 @@ fun SessionHeader(
                 color = MaterialTheme.colorScheme.outline
             )
         }
-        val summary = sessionSummary(session, intensities) + if (isRunning) ", still running" else ""
+        val summary = sessionSummary(currentResources(), session, intensities)
+            .let { if (isRunning) stringResource(R.string.still_running, it) else it }
         val timelineId = session.recorded?.takeIf { it.usesHearingScale }?.id
         if (isNarrowForText()) {
             SessionTexts(session, summary)
@@ -84,13 +89,13 @@ fun SessionHeader(
 private fun SessionTexts(session: SnoreSession, summary: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         Text(
-            text = formatSessionRange(session),
+            text = formatSessionRange(LocalContext.current, session),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Text(text = summary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        gapNote(session.recorded?.mediaGapMinutes ?: 0.0, session.recorded?.microphoneGapMinutes ?: 0.0)?.let {
+        gapNote(currentResources(), session.recorded?.mediaGapMinutes ?: 0.0, session.recorded?.microphoneGapMinutes ?: 0.0)?.let {
             Text(text = it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
         }
     }
@@ -98,15 +103,15 @@ private fun SessionTexts(session: SnoreSession, summary: String, modifier: Modif
 
 @Composable
 private fun TimelineButton(sessionId: Long, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.testTag("open_timeline_$sessionId")) { Text("Timeline") }
+    TextButton(onClick = onClick, modifier = Modifier.testTag("open_timeline_$sessionId")) { Text(stringResource(R.string.timeline)) }
 }
 
-private fun sessionSummary(session: SnoreSession, intensities: Map<Int, SnoreIntensity>): String {
-    if (session.events.isEmpty()) return "No snoring detected"
+private fun sessionSummary(resources: Resources, session: SnoreSession, intensities: Map<Int, SnoreIntensity>): String {
+    if (session.events.isEmpty()) return resources.getString(R.string.no_snoring_in_session)
     return (
         listOf(
-            count(session.events.size, "episode"),
-            "${formatDuration(session.events.sumOf { it.snoringTime })} of snoring"
-        ) + strongCounts(session.events.mapNotNull { intensities[it.id]?.grade })
+            resources.count(R.plurals.episode_count, session.events.size),
+            resources.getString(R.string.of_snoring, formatDuration(session.events.sumOf { it.snoringTime }))
+        ) + strongCounts(resources, session.events.mapNotNull { intensities[it.id]?.grade })
         ).joinToString(", ")
 }

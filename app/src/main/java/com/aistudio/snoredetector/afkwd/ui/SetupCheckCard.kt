@@ -1,9 +1,10 @@
 package com.aistudio.snoredetector.afkwd.ui
 
 import android.Manifest
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Row
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -16,11 +17,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckProblem
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckState
@@ -86,7 +89,7 @@ fun SetupCheckCardContent(
     onUseSuggestion: (DetectionConfig) -> Unit = {}
 ) {
     SettingCard("setup_check_card") {
-        SettingTitle("Test your setup")
+        SettingTitle(stringResource(R.string.test_title))
 
         when (state) {
             is SetupCheckState.Running -> RunningContent(state, onStop)
@@ -94,16 +97,13 @@ fun SetupCheckCardContent(
                 ReportContent(state.report)
                 state.report.suggestion?.let { Suggestion(it, config, onUse = { onUseSuggestion(it) }) }
             }
-            is SetupCheckState.Failed -> Hint(problemText(state.problem), isError = true)
-            SetupCheckState.Idle -> Hint(
-                "Listens for ${SetupCheckController.DURATION_SECONDS} seconds with the selected microphone. First " +
-                    "stay quiet, then snore from where you sleep. Nothing is saved."
-            )
+            is SetupCheckState.Failed -> Hint(stringResource(problemText(state.problem)), isError = true)
+            SetupCheckState.Idle -> Hint(stringResource(R.string.test_intro, SetupCheckController.DURATION_SECONDS))
         }
 
         if (state !is SetupCheckState.Running) {
             if (isMonitoring) {
-                Hint("Stop monitoring on the Dashboard to run the test.")
+                Hint(stringResource(R.string.test_stop_first))
             }
             val needsPermission = state == SetupCheckState.Failed(SetupCheckProblem.PERMISSION_MISSING)
             Button(
@@ -114,26 +114,24 @@ fun SetupCheckCardContent(
                     .testTag("setup_check_start")
             ) {
                 Text(
-                    when {
-                        needsPermission -> "Allow the microphone"
-                        state == SetupCheckState.Idle -> "Start the test"
-                        else -> "Test again"
-                    }
+                    stringResource(
+                        when {
+                            needsPermission -> R.string.permission_title
+                            state == SetupCheckState.Idle -> R.string.test_start
+                            else -> R.string.test_again
+                        }
+                    )
                 )
             }
         }
-        }
+    }
 }
 
 @Composable
 private fun RunningContent(state: SetupCheckState.Running, onStop: () -> Unit) {
     val quiet = state.elapsedSeconds < SetupCheckController.QUIET_SECONDS
     Text(
-        text = if (quiet) {
-            "Stay quiet: measuring the room"
-        } else {
-            "Now snore six times, about every three seconds, and breathe out quietly in between"
-        },
+        text = stringResource(if (quiet) R.string.test_quiet else R.string.test_snore),
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
@@ -143,9 +141,10 @@ private fun RunningContent(state: SetupCheckState.Running, onStop: () -> Unit) {
         progress = { state.elapsedSeconds.toFloat() / SetupCheckController.DURATION_SECONDS },
         modifier = Modifier.fillMaxWidth()
     )
+    val secondsLeft = SetupCheckController.DURATION_SECONDS - state.elapsedSeconds
     Hint(
-        "${SetupCheckController.DURATION_SECONDS - state.elapsedSeconds} s left" +
-            if (quiet) "" else ", sounds heard: ${state.soundsHeard}",
+        if (quiet) stringResource(R.string.test_seconds_left, secondsLeft)
+        else stringResource(R.string.test_seconds_left_heard, secondsLeft, state.soundsHeard),
         modifier = Modifier.testTag("setup_check_progress")
     )
     OutlinedButton(
@@ -154,7 +153,7 @@ private fun RunningContent(state: SetupCheckState.Running, onStop: () -> Unit) {
             .fillMaxWidth()
             .testTag("setup_check_cancel")
     ) {
-        Text("Cancel")
+        Text(stringResource(R.string.cancel))
     }
 }
 
@@ -162,7 +161,7 @@ private fun RunningContent(state: SetupCheckState.Running, onStop: () -> Unit) {
 private fun ReportContent(report: SetupCheckReport) {
     if (report.verdict != SetupVerdict.NO_SIGNAL) {
         Text(
-            text = "Your room: about ${report.roomDb.roundToInt()} dB, ${roomText(report.roomDb)}",
+            text = stringResource(roomText(report.roomDb), report.roomDb.roundToInt()),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -170,16 +169,12 @@ private fun ReportContent(report: SetupCheckReport) {
         )
     }
     Hint(
-        verdictText(report),
+        verdictText(currentResources(), report),
         isError = report.verdict != SetupVerdict.DETECTED,
         modifier = Modifier.testTag("setup_check_verdict")
     )
     if (report.pausedForMedia) {
-        Hint(
-            "Media was playing, which pauses detection just as it does during monitoring. " +
-                "Stop playback and test again, or play the test sound from another device.",
-            isError = true
-        )
+        Hint(stringResource(R.string.test_media), isError = true)
     }
     report.criteria.forEach { it.Bar() }
 }
@@ -188,20 +183,18 @@ private fun ReportContent(report: SetupCheckReport) {
 private fun Suggestion(suggested: DetectionConfig, current: DetectionConfig, onUse: () -> Unit) {
     val changed = Criterion.entries.filter { suggested.threshold(it) != current.threshold(it) }
     if (Criterion.entries.all { current.threshold(it) <= suggested.threshold(it) }) {
-        Hint("The settings now fit your test sounds.", modifier = Modifier.testTag("setup_check_suggestion_applied"))
+        Hint(stringResource(R.string.test_fits), modifier = Modifier.testTag("setup_check_suggestion_applied"))
         return
     }
-    Hint(
-        "Only one thing was missing. These settings would count your test sounds, but also more sounds that " +
-            "aren't snores: " + changed.joinToString { it.titleWithLimit(suggested.threshold(it)) } + "."
-    )
+    val resources = currentResources()
+    Hint(stringResource(R.string.test_suggestion, changed.joinToString { it.titleWithLimit(resources, suggested.threshold(it)) }))
     OutlinedButton(
         onClick = onUse,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("setup_check_use_suggestion")
     ) {
-        Text("Use these settings")
+        Text(stringResource(R.string.use_these_settings))
     }
 }
 
@@ -217,25 +210,25 @@ private fun Hint(text: String, modifier: Modifier = Modifier, isError: Boolean =
 }
 
 /** What a level means in a bedroom at night. */
-private fun roomText(db: Float): String = when {
-    db < 36 -> "quiet"
-    db < 46 -> "some background noise"
-    else -> "loud background noise, faint snores will be missed"
+@StringRes
+private fun roomText(db: Float): Int = when {
+    db < 36 -> R.string.test_room_quiet
+    db < 46 -> R.string.test_room_some_noise
+    else -> R.string.test_room_loud
 }
 
-private fun verdictText(report: SetupCheckReport): String = when (report.verdict) {
-    SetupVerdict.DETECTED -> "Your test sounds count as snores."
-    SetupVerdict.NOT_DETECTED ->
-        "Your test sounds don't count as snores" + (report.rejection?.let { ": ${it.text.replaceFirstChar(Char::lowercase)}." } ?: ".")
-    SetupVerdict.NO_TEST_SOUND ->
-        "Nothing stood out from the room. Try again louder or closer to the microphone."
-    SetupVerdict.NO_SIGNAL ->
-        "The microphone only delivered silence. Check the selected microphone in Settings and that microphone " +
-            "access isn't turned off in the system privacy settings."
+private fun verdictText(resources: Resources, report: SetupCheckReport): String = when (report.verdict) {
+    SetupVerdict.DETECTED -> resources.getString(R.string.test_detected)
+    SetupVerdict.NOT_DETECTED -> report.rejection?.let {
+        resources.getString(R.string.test_not_detected_because, resources.getString(it.text).afterColon())
+    } ?: resources.getString(R.string.test_not_detected)
+    SetupVerdict.NO_TEST_SOUND -> resources.getString(R.string.test_nothing_heard)
+    SetupVerdict.NO_SIGNAL -> resources.getString(R.string.test_silence)
 }
 
-private fun problemText(problem: SetupCheckProblem): String = when (problem) {
-    SetupCheckProblem.PERMISSION_MISSING -> "The test needs the microphone."
-    SetupCheckProblem.MONITORING_ACTIVE -> "The test can't run while monitoring is active."
-    SetupCheckProblem.MIC_UNAVAILABLE -> "The microphone isn't available. It may be in use by another app."
+@StringRes
+private fun problemText(problem: SetupCheckProblem): Int = when (problem) {
+    SetupCheckProblem.PERMISSION_MISSING -> R.string.test_needs_microphone
+    SetupCheckProblem.MONITORING_ACTIVE -> R.string.test_while_monitoring
+    SetupCheckProblem.MIC_UNAVAILABLE -> R.string.test_unavailable
 }

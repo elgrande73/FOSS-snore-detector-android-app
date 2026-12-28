@@ -104,8 +104,11 @@ object AppTestData {
             .putBoolean("saveNearMisses", true).putBoolean("dynamicColor", false).commit()
     }
 
-    /** Lets the dashboard show a session in progress, without a microphone. */
-    fun pretendMonitoring(isRunning: Boolean, now: Long = System.currentTimeMillis()) {
+    /**
+     * Lets the dashboard show a session in progress, without a microphone.
+     * @param isCounted whether the last sound counts as a snore, or needs more like it.
+     */
+    fun pretendMonitoring(isRunning: Boolean, now: Long = System.currentTimeMillis(), isCounted: Boolean = false) {
         fun <T> set(name: String, value: T) = ReflectionHelpers.getStaticField<MutableStateFlow<T>>(SnoreDetectionService::class.java, name).run { this.value = value }
         val sounds = (0 until 28).map { i ->
             val start = now - 118_000 + i * 4_200L
@@ -124,7 +127,7 @@ object AppTestData {
             },
             sounds = sounds.map { it.first }
         ))
-        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, null, sounds.last().second, isSnoring = true) else null)
+        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, null, sounds.last().second.also { if (isCounted) it.series = 8 }, isSnoring = true) else null)
         set("_isCurrentlySnoring", isRunning)
         set("_sessionStartTime", if (isRunning) now - 3_725_000 else 0L)
         set("_sessionEventCount", if (isRunning) 7 else 0)

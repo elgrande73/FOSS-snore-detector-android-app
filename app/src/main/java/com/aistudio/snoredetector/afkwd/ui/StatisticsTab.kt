@@ -1,8 +1,10 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +47,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -53,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ChangeKind
 import com.aistudio.snoredetector.afkwd.data.ChangeMarker
 import com.aistudio.snoredetector.afkwd.data.NightStats
@@ -69,21 +75,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class TrendPeriod(val label: String, val days: Int) {
-    WEEK("Week", 7),
-    MONTH("Month", 30),
-    THREE_MONTHS("3 months", 90),
-    YEAR("Year", 365)
+private enum class TrendPeriod(@param:StringRes val label: Int, val days: Int) {
+    WEEK(R.string.week, 7),
+    MONTH(R.string.month, 30),
+    THREE_MONTHS(R.string.three_months, 90),
+    YEAR(R.string.year, 365)
 }
 
 private const val RECENT_NIGHTS_SHOWN = 7
 
-/** Night dates are UTC-based day numbers, so they must be formatted in UTC to stay on that date. */
-private fun formatNight(epochDay: Long, pattern: String): String =
-    SimpleDateFormat(pattern, Locale.getDefault())
+/**
+ * Night dates are UTC-based day numbers, so they must be formatted in UTC to stay on that date.
+ * @param parts what to show of the date, in any order: the language decides how.
+ */
+private fun formatNight(epochDay: Long, parts: String): String =
+    SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), parts), Locale.getDefault())
         .apply { timeZone = TimeZone.getTimeZone("UTC") }
         .format(Date(NightStats.epochDayToUtcMillis(epochDay)))
 
@@ -97,7 +105,7 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
     ) { uri ->
         if (uri != null) {
             viewModel.exportNightSummaries(uri) { success ->
-                val message = if (success) "Nightly summaries saved" else "Failed to save nightly summaries"
+                val message = if (success) R.string.nights_saved else R.string.nights_not_saved
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
         }
@@ -128,7 +136,7 @@ fun StatisticsContent(
     var editedNight by rememberSaveable { mutableStateOf<Long?>(null) }
     nights.firstOrNull { it.epochDay == editedNight }?.let { night ->
         TagDialog(
-            title = formatNight(night.epochDay, "EEE d MMM"),
+            title = formatNight(night.epochDay, "EEEdMMM"),
             current = night.tags,
             known = nights.flatMap { it.tags }.toSet(),
             onSave = {
@@ -154,24 +162,24 @@ fun StatisticsContent(
             .testTag("statistics_tab"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Statistics", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
+        Text(stringResource(R.string.statistics), fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
 
         val lastNight = nights.lastOrNull()
         if (lastNight == null) {
             SettingCard("no_statistics_card") {
-                SettingText("No nights yet. Your score appears here after a night of monitoring.")
+                SettingText(stringResource(R.string.no_statistics))
             }
         } else {
             LastNightCard(lastNight, onEditTags = { editedNight = lastNight.epochDay })
 
             SettingCard("score_card") {
-                SettingTitle("Score over time")
+                SettingTitle(stringResource(R.string.score_over_time))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TrendPeriod.entries.forEach { option ->
                         FilterChip(
                             selected = period == option,
                             onClick = { period = option },
-                            label = { Text(option.label) }
+                            label = { Text(stringResource(option.label)) }
                         )
                     }
                 }
@@ -183,20 +191,20 @@ fun StatisticsContent(
                     endDay = today
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SettingText(formatNight(startDay, "d MMM"))
-                    SettingText(formatNight(today, "d MMM"))
+                    SettingText(formatNight(startDay, "dMMM"))
+                    SettingText(formatNight(today, "dMMM"))
                 }
                 ChartLegend(showMarkerKey = markers.any { it.epochDay in range })
                 SwitchRow(
-                    title = "Include short nights",
-                    text = "Nights under ${(NightStats.MIN_RELIABLE_MINUTES / 60).roundToInt()} hours say little.",
+                    title = stringResource(R.string.include_short_nights),
+                    text = stringResource(R.string.short_nights_text, (NightStats.MIN_RELIABLE_MINUTES / 60).roundToInt()),
                     checked = includeShort,
                     onCheckedChange = { includeShort = it },
                     testTag = "include_short_nights"
                 )
                 val unscored = nights.count { it.status == NightStatus.NO_MONITORED_TIME }
                 if (unscored > 0) {
-                    SettingText("$unscored earlier nights have no score, because older versions didn't record how long monitoring ran.")
+                    SettingText(pluralStringResource(R.plurals.unscored_nights, unscored, unscored))
                 }
             }
 
@@ -205,16 +213,17 @@ fun StatisticsContent(
             RecentNightsCard(nights, onEditTags = { editedNight = it.epochDay })
 
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) {
-                Text("Export all nights as a table (.csv)")
+                Text(stringResource(R.string.export_nights))
             }
         }
     }
 }
 
-private fun statusNote(status: NightStatus): String? = when (status) {
+@StringRes
+private fun statusNote(status: NightStatus): Int? = when (status) {
     NightStatus.OK -> null
-    NightStatus.TOO_SHORT -> "Too short for a reliable score"
-    NightStatus.NO_MONITORED_TIME -> "No score, because the monitored time was not recorded"
+    NightStatus.TOO_SHORT -> R.string.too_short
+    NightStatus.NO_MONITORED_TIME -> R.string.no_score
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -223,7 +232,7 @@ private fun LastNightCard(night: NightSummary, onEditTags: () -> Unit) {
     var showsCalculation by rememberSaveable { mutableStateOf(false) }
 
     SettingCard("last_night_statistics") {
-        SettingTitle(nightTitle(night))
+        SettingTitle(nightTitle(currentResources(), night))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = night.score?.toString() ?: "–",
@@ -232,43 +241,45 @@ private fun LastNightCard(night: NightSummary, onEditTags: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("last_night_score")
             )
-            SettingText("Snore score, 0 to 100. Lower is better.", Modifier.padding(bottom = 8.dp))
+            SettingText(stringResource(R.string.score_caption), Modifier.padding(bottom = 8.dp))
         }
-        statusNote(night.status)?.let { SettingTitle(it) }
+        statusNote(night.status)?.let { SettingTitle(stringResource(it)) }
 
         val breakdown = night.breakdown
         LabelValueRow(
-            "Snoring",
-            formatDuration(night.totalSnoreMinutes * 60) + (breakdown?.let { " of ${formatDuration(night.monitoredMinutes * 60)}" } ?: "")
+            stringResource(R.string.snoring),
+            formatDuration(night.totalSnoreMinutes * 60).let {
+                if (breakdown == null) it else stringResource(R.string.value_of, it, formatDuration(night.monitoredMinutes * 60))
+            }
         )
-        breakdown?.loudness?.let { LabelValueRow("Loudness", "${it.roundToInt()} dB above the room") }
-        LabelValueRow("Episodes", night.snoreEventCount.toString())
-        LabelValueRow("Tags", night.tags.sorted().joinToString(", ").ifEmpty { "None" })
+        breakdown?.loudness?.let { LabelValueRow(stringResource(R.string.loudness), stringResource(R.string.above_room, it.roundToInt())) }
+        LabelValueRow(stringResource(R.string.episodes), night.snoreEventCount.toString())
+        LabelValueRow(stringResource(R.string.tags), night.tags.sorted().joinToString(", ").ifEmpty { stringResource(R.string.none) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onEditTags, modifier = Modifier.testTag("edit_tags_button")) {
-                Text(if (night.tags.isEmpty()) "Add tags" else "Edit tags")
+                Text(stringResource(if (night.tags.isEmpty()) R.string.add_tags else R.string.edit_tags))
             }
             if (breakdown != null) {
                 TextButton(onClick = { showsCalculation = !showsCalculation }, modifier = Modifier.testTag("score_calculation_button")) {
-                    Text("How is the score calculated?")
+                    Text(stringResource(R.string.score_question))
                 }
             }
         }
         if (breakdown != null && showsCalculation) {
-            SettingText(scoreExplanation(breakdown), Modifier.testTag("score_calculation"))
+            SettingText(scoreExplanation(currentResources(), breakdown), Modifier.testTag("score_calculation"))
         }
-        SettingText("The score only sums up recorded sound. It is not a medical diagnosis and cannot detect sleep apnea.")
+        SettingText(stringResource(R.string.score_disclaimer))
     }
 }
 
 /** The formula with the numbers of this night. */
-internal fun scoreExplanation(breakdown: ScoreBreakdown): String {
+internal fun scoreExplanation(resources: Resources, breakdown: ScoreBreakdown): String {
     fun number(value: Double) = String.format(Locale.getDefault(), "%.1f", value)
-    val time = "Each percent of the night spent snoring counts ${SnoreScore.POINTS_PER_PERCENT.roundToInt()} points. " +
-        "Here: ${number(breakdown.snoringPercent)}%, so ${number(breakdown.timePoints)} points."
+    val time = resources.getString(
+        R.string.score_time, SnoreScore.POINTS_PER_PERCENT.roundToInt(), number(breakdown.snoringPercent), number(breakdown.timePoints)
+    )
     val loudness = breakdown.loudness ?: return time
-    return "$time\nFaint snoring counts half, very loud snoring one and a half times. " +
-        "Here: ${loudness.roundToInt()} dB above the room, so ${number(breakdown.loudnessFactor)} times."
+    return time + "\n" + resources.getString(R.string.score_loudness, loudness.roundToInt(), number(breakdown.loudnessFactor))
 }
 
 @Composable
@@ -287,11 +298,12 @@ private fun ScoreTrendChart(
     val textMeasurer = rememberTextMeasurer()
 
     val summary = if (nights.isEmpty()) {
-        "Snore score chart: no nights in this period."
+        stringResource(R.string.score_chart_empty)
     } else {
-        "Snore score chart: ${nights.size} nights, average " +
-            "${nights.mapNotNull { it.score }.average().roundToInt()} out of 100."
+        pluralStringResource(R.plurals.score_chart, nights.size, nights.size, nights.mapNotNull { it.score }.average().roundToInt())
     }
+    val updateMark = stringResource(R.string.marker_app)
+    val settingsMark = stringResource(R.string.marker_settings)
 
     Canvas(
         modifier = Modifier
@@ -322,7 +334,7 @@ private fun ScoreTrendChart(
             val x = xOf(marker.epochDay)
             drawLine(markerColor, Offset(x, top), Offset(x, bottom), strokeWidth = 1.dp.toPx(), pathEffect = dash)
             val isUpdate = marker.kind == ChangeKind.APP_UPDATE
-            val label = textMeasurer.measure(if (isUpdate) "A" else "S", labelStyle)
+            val label = textMeasurer.measure(if (isUpdate) updateMark else settingsMark, labelStyle)
             val labelX = if (isUpdate) x - label.size.width - 2.dp.toPx() else x + 2.dp.toPx()
             drawText(label, topLeft = Offset(labelX, 0f))
         }
@@ -366,7 +378,7 @@ private fun ChartLegend(showMarkerKey: Boolean) {
                     drawCircle(dotColor, radius = 3.dp.toPx())
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                SettingText("Each night")
+                SettingText(stringResource(R.string.each_night))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Canvas(modifier = Modifier.size(width = 18.dp, height = 12.dp)) {
@@ -374,11 +386,11 @@ private fun ChartLegend(showMarkerKey: Boolean) {
                     drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                SettingText("${NightStats.MOVING_AVERAGE_DAYS}-day average")
+                SettingText(stringResource(R.string.average_of_days, NightStats.MOVING_AVERAGE_DAYS))
             }
         }
         if (showMarkerKey) {
-            SettingText("A: app updated. S: detection settings changed.")
+            SettingText(stringResource(R.string.marker_key))
         }
     }
 }
@@ -387,20 +399,21 @@ private fun ChartLegend(showMarkerKey: Boolean) {
 private fun ComparisonCard(comparison: PeriodComparison) {
     val recent = comparison.recentAverage ?: return
     val days = NightStats.COMPARISON_DAYS
+    val resources = currentResources()
     SettingCard("comparison_card") {
-        SettingTitle("Last $days days")
-        LabelValueRow("Average score", "${recent.roundToInt()} (${count(comparison.recentNights, "night")})")
+        SettingTitle(stringResource(R.string.last_days, days))
+        LabelValueRow(stringResource(R.string.average_score), scoreOfNights(recent, comparison.recentNights))
         val previous = comparison.previousAverage
         if (previous == null) {
-            SettingText("There are no nights from the $days days before to compare with.")
+            SettingText(stringResource(R.string.no_days_before, days))
         } else {
-            LabelValueRow("The $days days before", "${previous.roundToInt()} (${count(comparison.previousNights, "night")})")
+            LabelValueRow(stringResource(R.string.days_before, days), scoreOfNights(previous, comparison.previousNights))
             val change = recent.roundToInt() - previous.roundToInt()
             SettingText(
                 when {
-                    change < 0 -> "${count(-change, "point")} better"
-                    change > 0 -> "${count(change, "point")} worse"
-                    else -> "No change"
+                    change < 0 -> resources.count(R.plurals.points_better, -change)
+                    change > 0 -> resources.count(R.plurals.points_worse, change)
+                    else -> resources.getString(R.string.no_change)
                 },
                 Modifier.testTag("score_change")
             )
@@ -408,37 +421,42 @@ private fun ComparisonCard(comparison: PeriodComparison) {
     }
 }
 
+/** For example "23 (5 nights)". */
+@Composable
+private fun scoreOfNights(average: Double, nights: Int): String =
+    stringResource(R.string.score_of_nights, average.roundToInt(), pluralStringResource(R.plurals.night_count, nights, nights))
+
 @Composable
 private fun TagComparisonCard(comparisons: List<TagComparison>) {
     if (comparisons.isEmpty()) return
     SettingCard("tag_comparison_card") {
-        SettingTitle("Average score with and without your tags")
+        SettingTitle(stringResource(R.string.tag_comparison))
         comparisons.forEach { tag ->
             Column(modifier = Modifier.testTag("tag_comparison_${tag.tag}")) {
                 Text(tag.tag, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                LabelValueRow("With", "${tag.averageWith.roundToInt()} (${count(tag.nightsWith, "night")})")
-                LabelValueRow("Without", "${tag.averageWithout.roundToInt()} (${count(tag.nightsWithout, "night")})")
+                LabelValueRow(stringResource(R.string.with_tag), scoreOfNights(tag.averageWith, tag.nightsWith))
+                LabelValueRow(stringResource(R.string.without_tag), scoreOfNights(tag.averageWithout, tag.nightsWithout))
             }
         }
-        SettingText("A few nights can differ by chance, and a difference doesn't show what caused it.")
+        SettingText(stringResource(R.string.tag_comparison_text))
     }
 }
 
 @Composable
 private fun RecentNightsCard(nights: List<NightSummary>, onEditTags: (NightSummary) -> Unit) {
     SettingCard("recent_nights_card") {
-        SettingTitle("Recent nights")
-        SettingText("Tap a night to add tags.")
+        SettingTitle(stringResource(R.string.recent_nights))
+        SettingText(stringResource(R.string.tap_for_tags))
         nights.takeLast(RECENT_NIGHTS_SHOWN).asReversed().forEach { night ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClickLabel = "Edit tags") { onEditTags(night) }
+                    .clickable(onClickLabel = stringResource(R.string.edit_tags)) { onEditTags(night) }
                     .padding(vertical = 6.dp)
             ) {
-                LabelValueRow(formatNight(night.epochDay, "EEE d MMM"), night.score?.toString() ?: "–")
+                LabelValueRow(formatNight(night.epochDay, "EEEdMMM"), night.score?.toString() ?: "–")
                 if (night.tags.isNotEmpty()) SettingText(night.tags.sorted().joinToString(", "))
-                statusNote(night.status)?.let { SettingText(it) }
+                statusNote(night.status)?.let { SettingText(stringResource(it)) }
             }
         }
     }
@@ -458,10 +476,10 @@ private fun TagDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("tag_dialog"),
-        title = { Text("Tags for $title", style = MaterialTheme.typography.titleLarge) },
+        title = { Text(stringResource(R.string.tags_for, title), style = MaterialTheme.typography.titleLarge) },
         text = {
             TagPicker(
-                offered = (NightTags.SUGGESTED + known.sorted() + selected).distinct(),
+                offered = (stringArrayResource(R.array.suggested_tags).toList() + known.sorted() + selected).distinct(),
                 selected = selected,
                 onSelectedChange = { selected = it },
                 typed = typed,
@@ -470,9 +488,9 @@ private fun TagDialog(
         },
         confirmButton = {
             // A tag typed but not added is still meant to be saved
-            TextButton(onClick = { onSave(selected + setOfNotNull(NightTags.clean(typed))) }) { Text("Save") }
+            TextButton(onClick = { onSave(selected + setOfNotNull(NightTags.clean(typed))) }) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -498,7 +516,7 @@ internal fun TagPicker(
         OutlinedTextField(
             value = typed,
             onValueChange = { onTypedChange(it.take(NightTags.MAX_LENGTH)) },
-            label = { Text("Your own tag") },
+            label = { Text(stringResource(R.string.own_tag)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {

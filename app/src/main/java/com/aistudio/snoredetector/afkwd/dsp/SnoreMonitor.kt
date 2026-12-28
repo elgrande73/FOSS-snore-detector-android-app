@@ -62,12 +62,15 @@ fun <T> List<T>.snoringMillis(startMillis: (T) -> Long, endMillis: (T) -> Long):
 /** What stopped a sound from counting as a snore. */
 enum class Rejection { TOO_QUIET, UNSTEADY, VOICE, LENGTH, BREATHING, NOT_REPEATED }
 
-/** Why [this] is not a snore with these settings, or null if it is one. */
-fun Sound.rejection(config: DetectionConfig): Rejection? = when {
-    isSnore -> null
+/** Why [this] did not count as a snore, or null if it did. */
+fun Sound.rejection(config: DetectionConfig): Rejection? = if (isSnore) null else missing(config) ?: Rejection.NOT_REPEATED
+
+/** Which criterion [this] misses with these settings, or null if it meets them all. */
+fun Sound.missing(config: DetectionConfig): Rejection? = when {
     loudness < config.minLoudness -> Rejection.TOO_QUIET
     likeness < config.minLikeness -> deductions.largest()
-    else -> Rejection.NOT_REPEATED
+    series < config.minSeries -> Rejection.NOT_REPEATED
+    else -> null
 }
 
 private fun Deductions.largest(): Rejection = listOf(

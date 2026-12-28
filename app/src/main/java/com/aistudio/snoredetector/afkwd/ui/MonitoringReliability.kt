@@ -29,11 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.service.RunningSessionStore
 import java.util.Locale
 
@@ -119,7 +121,7 @@ private fun openOrToast(context: Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No app available to open this", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, R.string.no_app_for_this, Toast.LENGTH_LONG).show()
     }
 }
 
@@ -128,8 +130,8 @@ private fun openOrToast(context: Context, intent: Intent) {
 private fun BatteryActions(trailing: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = { openBatterySettings(context) }) { Text("Battery settings") }
-        TextButton(onClick = { openVendorGuide(context) }) { Text("Tips for this phone") }
+        TextButton(onClick = { openBatterySettings(context) }) { Text(stringResource(R.string.battery_settings)) }
+        TextButton(onClick = { openVendorGuide(context) }) { Text(stringResource(R.string.vendor_tips)) }
         trailing()
     }
 }
@@ -154,11 +156,11 @@ internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 ReliabilityCardBody(
-                    title = "Monitoring was interrupted",
-                    body = "$notice Snoring during that time was not recorded. Details are in History under Problems.",
+                    title = stringResource(R.string.interrupted_title),
+                    body = stringResource(R.string.interrupted_text, notice),
                     color = MaterialTheme.colorScheme.onErrorContainer
                 ) {
-                    BatteryActions { TextButton(onClick = state::dismissNotice) { Text("Dismiss") } }
+                    BatteryActions { TextButton(onClick = state::dismissNotice) { Text(stringResource(R.string.dismiss)) } }
                 }
             }
         }
@@ -169,11 +171,11 @@ internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 ReliabilityCardBody(
-                    title = "Keep running all night",
-                    body = "Android may stop the app at night to save power. In Battery settings, show all apps, choose Snore Detector and select \"Don't optimize\".",
+                    title = stringResource(R.string.keep_running),
+                    body = stringResource(R.string.battery_hint),
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 ) {
-                    BatteryActions { TextButton(onClick = state::dismissBatteryHint) { Text("Not now") } }
+                    BatteryActions { TextButton(onClick = state::dismissBatteryHint) { Text(stringResource(R.string.not_now)) } }
                 }
             }
         }
@@ -185,13 +187,9 @@ internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {
 internal fun MonitoringReliabilityCard() {
     val state = rememberMonitoringReliabilityState()
     SettingCard("monitoring_reliability_card") {
-        SettingTitle("Keep running all night")
+        SettingTitle(stringResource(R.string.keep_running))
         SettingText(
-            if (state.isBatteryOptimizationDisabled) {
-                "Battery optimization is off for this app, as it should be. Some phones have extra limits of their own."
-            } else {
-                "Battery optimization is on, so Android may stop the app at night. In Battery settings, show all apps, choose Snore Detector and select \"Don't optimize\"."
-            }
+            stringResource(if (state.isBatteryOptimizationDisabled) R.string.battery_ok else R.string.battery_on)
         )
         BatteryActions()
     }

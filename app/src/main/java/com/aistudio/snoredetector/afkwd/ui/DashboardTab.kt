@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -44,11 +45,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
@@ -91,7 +95,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
             item(key = "dial") { DecibelDial() }
             item(key = "progress") { SessionProgressRow() }
             item(key = "stop") {
-                BigButton("STOP", "dashboard_stop_button", MaterialTheme.colorScheme.error, viewModel::stopServiceDetection)
+                BigButton(stringResource(R.string.stop_button), "dashboard_stop_button", MaterialTheme.colorScheme.error, viewModel::stopServiceDetection)
             }
             item(key = "microphone_in_use") { MicrophoneInUse() }
             item(key = "not_listening") { NotListening(viewModel) }
@@ -116,16 +120,16 @@ private fun DashboardHeader(isRunning: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text("Snore Detector", fontSize = 22.sp, color = colors.onBackground, modifier = Modifier.align(Alignment.CenterVertically))
+        Text(stringResource(R.string.app_name), fontSize = 22.sp, color = colors.onBackground, modifier = Modifier.align(Alignment.CenterVertically))
         if (isRunning) {
             val (label, background, foreground) = when {
-                isSilent -> Triple("No sound", colors.error, colors.onError)
-                isSnoring -> Triple("Snoring", colors.errorContainer, colors.onErrorContainer)
-                isPaused -> Triple("Paused for media", colors.tertiaryContainer, colors.onTertiaryContainer)
-                else -> Triple("Monitoring", colors.primaryContainer, colors.onPrimaryContainer)
+                isSilent -> Triple(R.string.status_no_sound, colors.error, colors.onError)
+                isSnoring -> Triple(R.string.status_snoring, colors.errorContainer, colors.onErrorContainer)
+                isPaused -> Triple(R.string.status_paused, colors.tertiaryContainer, colors.onTertiaryContainer)
+                else -> Triple(R.string.status_monitoring, colors.primaryContainer, colors.onPrimaryContainer)
             }
             Text(
-                text = label,
+                text = stringResource(label),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = foreground,
@@ -191,7 +195,7 @@ private fun DecibelDial() {
                         color = colors.onSurface
                     )
                     Text(
-                        text = reading?.let { "dB, room ${it.roomDb.roundToInt()} dB" } ?: "Starting",
+                        text = reading?.let { stringResource(R.string.dial_room, it.roomDb.roundToInt()) } ?: stringResource(R.string.starting),
                         fontSize = cappedSp(13f, maxScale = if (size < 200.dp) 1f else 1.3f),
                         color = colors.onSurfaceVariant
                     )
@@ -218,9 +222,9 @@ private fun SessionProgressRow() {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Figure(formatDuration(seconds.toDouble()), "monitored")
-        Figure(snores.toString(), if (snores == 1) "snore" else "snores")
-        Figure(episodes.toString(), if (episodes == 1) "episode" else "episodes")
+        Figure(formatDuration(seconds.toDouble()), stringResource(R.string.figure_monitored))
+        Figure(snores.toString(), pluralStringResource(R.plurals.figure_snores, snores))
+        Figure(episodes.toString(), pluralStringResource(R.plurals.figure_episodes, episodes))
     }
 }
 
@@ -240,7 +244,11 @@ private fun MicrophoneInUse() {
     val configured by SnoreDetectionService.configuredInputDeviceName.collectAsState()
     val isFallback by SnoreDetectionService.isFallbackActive.collectAsState()
     Text(
-        text = if (isFallback) "$configured is not available. Recording with: $active" else "Recording with: $active",
+        text = if (isFallback) {
+            stringResource(R.string.microphone_fallback, microphoneName(configured), microphoneName(active))
+        } else {
+            stringResource(R.string.recording_with, microphoneName(active))
+        },
         fontSize = 13.sp,
         fontWeight = if (isFallback) FontWeight.Bold else FontWeight.Normal,
         color = if (isFallback) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,17 +263,17 @@ private fun NotListening(viewModel: SnoreViewModel) {
     val isPaused by SnoreDetectionService.isDetectionSuspendedForMedia.collectAsState()
     if (isSilent) {
         SettingCard("microphone_silent_card") {
-            SettingTitle("The microphone delivers no sound")
-            SettingText("Another app may be using it, or the microphone is blocked in Android's quick settings. The app keeps trying.")
+            SettingTitle(stringResource(R.string.microphone_silent_title))
+            SettingText(stringResource(R.string.microphone_silent_text))
         }
     } else if (isPaused) {
         SettingCard("media_pause_card") {
-            SettingTitle("Paused while media plays")
-            SettingText("Detection goes on when the music or video ends. If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.")
+            SettingTitle(stringResource(R.string.media_pause_title))
+            SettingText(stringResource(R.string.media_pause_text))
             TextButton(
                 onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) },
                 modifier = Modifier.testTag("keep_listening_button")
-            ) { Text("Listen all the time") }
+            ) { Text(stringResource(R.string.listen_all_the_time)) }
         }
     }
 }
@@ -285,18 +293,19 @@ private fun LiveChart(config: DetectionConfig) {
     val trace by SnoreDetectionService.liveTrace.collectAsState()
     val now = trace.levels.lastOrNull()?.timeMillis ?: return
     val minute = 60_000L
+    val resources = currentResources()
     val data = ChartData(trace.sounds, now - LiveTraceRecorder.SECONDS * 1000L..now, config)
     SettingCard("live_chart") {
-        SettingTitle("Last two minutes")
+        SettingTitle(stringResource(R.string.last_two_minutes))
         LevelPanel(trace.levels, data, height = 96.dp)
         CriterionPanel(Criterion.LIKENESS, data, height = 48.dp)
         CriterionPanel(Criterion.REPETITION, data, height = 48.dp)
         TimeAxis(
             data.window,
-            format = { if (it == now) "now" else "${(now - it) / minute} min ago" },
+            format = { if (it == now) resources.getString(R.string.now) else resources.getString(R.string.minutes_ago, ((now - it) / minute).toInt()) },
             ticks = { listOf(now - minute, now) }
         )
-        SettingText("Every dot is a sound. It turns red when it reaches all three dashed lines.")
+        SettingText(stringResource(R.string.live_chart_text))
     }
 }
 
@@ -312,10 +321,12 @@ private fun StartSection(viewModel: SnoreViewModel) {
     val microphone by viewModel.selectedAudioInputName.collectAsState()
     val config by viewModel.detection.collectAsState()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BigButton("START MONITORING", "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
+        BigButton(stringResource(R.string.start_monitoring_button), "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
         Text(
-            text = "${microphone.ifBlank { "Phone microphone" }}, " +
-                (DetectionPreset.of(config)?.let { "${it.label.lowercase()} detection" } ?: "your own detection settings"),
+            text = stringResource(
+                R.string.start_summary, microphoneName(microphone),
+                stringResource(DetectionPreset.of(config)?.label ?: R.string.own_values).afterColon()
+            ),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -331,11 +342,11 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
     val night = nights.lastOrNull()
     SettingCard("last_night_card") {
         if (night == null) {
-            SettingTitle("No nights yet")
-            SettingText("Put the phone near your bed, connect it to power and start monitoring before you go to sleep. In the morning you'll see here how the night was.")
+            SettingTitle(stringResource(R.string.no_nights_title))
+            SettingText(stringResource(R.string.no_nights_text))
             return@SettingCard
         }
-        SettingTitle(nightTitle(night))
+        SettingTitle(nightTitle(currentResources(), night))
         NightFigures(night)
         StrongEpisodes(night, history)
         GapNote(night, viewModel)
@@ -350,7 +361,7 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
                     onOpenHistory()
                 },
                 modifier = Modifier.testTag("open_history_button")
-            ) { Text("All episodes") }
+            ) { Text(stringResource(R.string.all_episodes)) }
             if (longest?.usesHearingScale == true) {
                 TextButton(
                     onClick = {
@@ -358,7 +369,7 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
                         onOpenHistory()
                     },
                     modifier = Modifier.testTag("open_last_timeline_button")
-                ) { Text("Timeline") }
+                ) { Text(stringResource(R.string.timeline)) }
             }
         }
     }
@@ -373,19 +384,19 @@ private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSummary, h
     val isPlaying = playingId == loudest.id
     TextButton(onClick = { viewModel.togglePlayback(loudest) }, modifier = Modifier.testTag("play_loudest_button")) {
         Icon(if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = null)
-        Text(if (isPlaying) "Stop" else "Loudest snore")
+        Text(stringResource(if (isPlaying) R.string.stop else R.string.loudest_snore))
     }
 }
 
 /** A night in which the app could not listen looks quieter than it was. */
 @Composable
 private fun GapNote(night: NightSummary, viewModel: SnoreViewModel) {
-    val note = gapNote(night.mediaGapMinutes, night.microphoneGapMinutes) ?: return
+    val note = gapNote(currentResources(), night.mediaGapMinutes, night.microphoneGapMinutes) ?: return
     val pausesForMedia = viewModel.detection.collectAsState().value.ignoreDuringMediaPlayback
     Text(note, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("gap_note"))
     if (night.mediaGapMinutes >= MIN_GAP_MINUTES && pausesForMedia) {
-        SettingText("If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.")
-        TextButton(onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) }) { Text("Listen all the time") }
+        SettingText(stringResource(R.string.steady_sounds_hint))
+        TextButton(onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) }) { Text(stringResource(R.string.listen_all_the_time)) }
     }
 }
 
@@ -399,18 +410,18 @@ private fun NightChart(viewModel: SnoreViewModel, session: MonitoringSession) {
     val time = DateFormat.getTimeInstance(DateFormat.SHORT)
     CriterionPanel(
         Criterion.LOUDNESS, ChartData(sounds, window, config, gaps = trace?.gaps().orEmpty().map { it.first }), height = 72.dp,
-        title = "Sounds, in dB above the room"
+        title = stringResource(R.string.sounds_above_room)
     )
     TimeAxis(window, format = { time.format(Date(it)) })
     ChartLegend(hasGaps = trace?.gaps()?.isNotEmpty() == true)
 }
 
-fun nightTitle(night: NightSummary): String {
+fun nightTitle(resources: Resources, night: NightSummary): String {
     val today = NightStats.nightEpochDay(System.currentTimeMillis())
     // During the day, the last night is the one that began yesterday evening
-    if (today - night.epochDay in 0..1) return "Last night"
+    if (today - night.epochDay in 0..1) return resources.getString(R.string.last_night)
     val format = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = TimeZone.getTimeZone("UTC") }
-    return "Night of ${format.format(Date(NightStats.epochDayToUtcMillis(night.epochDay)))}"
+    return resources.getString(R.string.night_of, format.format(Date(NightStats.epochDayToUtcMillis(night.epochDay))))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -421,9 +432,9 @@ private fun NightFigures(night: NightSummary) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Figure(formatDuration(night.totalSnoreMinutes * 60), "snoring")
-        if (night.monitoredMinutes > 0) Figure(formatDuration(night.monitoredMinutes * 60), "monitored")
-        night.score?.let { Figure(it.toString(), "snore score") }
+        Figure(formatDuration(night.totalSnoreMinutes * 60), stringResource(R.string.figure_snoring))
+        if (night.monitoredMinutes > 0) Figure(formatDuration(night.monitoredMinutes * 60), stringResource(R.string.figure_monitored))
+        night.score?.let { Figure(it.toString(), stringResource(R.string.figure_score)) }
     }
 }
 
@@ -431,14 +442,15 @@ private fun NightFigures(night: NightSummary) {
 private fun StrongEpisodes(night: NightSummary, history: History?) {
     val grades = history?.sessions?.filter { it.recorded?.id in night.sessionIds }
         ?.flatMap { it.events }?.mapNotNull { history.intensities[it.id]?.grade }.orEmpty()
+    val resources = currentResources()
     SettingText(
-        if (night.snoreEventCount == 0) "No snoring was detected."
-        else (listOf(count(night.snoreEventCount, "episode")) + strongCounts(grades)).joinToString(", ")
+        if (night.snoreEventCount == 0) stringResource(R.string.no_snoring_detected)
+        else (listOf(resources.count(R.plurals.episode_count, night.snoreEventCount)) + strongCounts(resources, grades)).joinToString(", ")
     )
 }
 
 /** For example "2 very strong", for the grades that are worth a look. */
-fun strongCounts(grades: List<IntensityGrade>): List<String> =
-    listOf(IntensityGrade.VERY_STRONG, IntensityGrade.STRONG).mapNotNull { grade ->
-        grades.count { it == grade }.takeIf { it > 0 }?.let { "$it ${grade.label.lowercase()}" }
+fun strongCounts(resources: Resources, grades: List<IntensityGrade>): List<String> =
+    listOf(IntensityGrade.VERY_STRONG to R.string.very_strong_count, IntensityGrade.STRONG to R.string.strong_count).mapNotNull { (grade, text) ->
+        grades.count { it == grade }.takeIf { it > 0 }?.let { resources.getString(text, it) }
     }

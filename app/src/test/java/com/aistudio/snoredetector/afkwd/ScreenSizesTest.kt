@@ -16,10 +16,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.Hyphens
 import androidx.test.core.app.ActivityScenario
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.GUIDE
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,17 +42,19 @@ import org.robolectric.annotation.GraphicsMode
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
-abstract class ScreenSizesTest(private val name: String, private val widthDp: Int, private val fontScale: Float) {
+abstract class ScreenSizesTest(private val name: String, private val widthDp: Int, private val fontScale: Float, private val language: String = "en-rUS") {
 
     @get:Rule
     val compose = createEmptyComposeRule()
 
     private lateinit var scenario: ActivityScenario<MainActivity>
     private val problems = mutableListOf<String>()
+    private val usualLocale = Locale.getDefault()
 
     @Before
     fun openApp() {
-        RuntimeEnvironment.setQualifiers("w${widthDp}dp-h${HEIGHT_DP}dp-port-notnight-mdpi")
+        Locale.setDefault(Locale.forLanguageTag(language.replace("-r", "-")))
+        RuntimeEnvironment.setQualifiers("$language-w${widthDp}dp-h${HEIGHT_DP}dp-port-notnight-mdpi")
         RuntimeEnvironment.setFontScale(fontScale)
         AppTestData.resetDatabase()
         AppTestData.grantPermissions()
@@ -64,6 +68,7 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         scenario.close()
         AppTestData.resetDatabase()
         RuntimeEnvironment.setFontScale(1f)
+        Locale.setDefault(usualLocale)
     }
 
     @Test
@@ -77,9 +82,9 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         open(AppTab.HISTORY)
         waitFor("autoplay_button")
         check("history")
-        compose.onAllNodes(hasContentDescription("Show details"))[0].performClick()
+        compose.onAllNodes(hasContentDescription(text(R.string.show_details)))[0].performClick()
         check("history details")
-        compose.onAllNodes(hasText("Timeline"))[0].performClick()
+        compose.onAllNodes(hasText(text(R.string.timeline)))[0].performClick()
         waitFor("chart_loudness")
         check("timeline")
         compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
@@ -89,13 +94,13 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         compose.onNodeWithTag("timeline_back_button").performClick()
         compose.onNodeWithTag("export_csv_button").performClick()
         check("export dialog")
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
         compose.onNodeWithTag("filter_near_misses_tab").performClick()
         waitFor("apply_suggestion_button")
         check("near misses")
         compose.onNodeWithTag("filter_errors_tab").performClick()
         check("problems")
-        compose.onAllNodes(hasContentDescription("Show details"))[0].performClick()
+        compose.onAllNodes(hasContentDescription(text(R.string.show_details)))[0].performClick()
         check("problem details")
 
         open(AppTab.STATISTICS)
@@ -118,13 +123,13 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         }
         toggleSection("app")
         check("settings app")
-        compose.onNodeWithText("Show all shortcuts").performScrollTo().performClick()
+        compose.onNodeWithTag("show_shortcuts_button").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
         check("shortcut list")
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText(text(R.string.close)).performClick()
         compose.onNodeWithTag("change_shortcut_button").performClick()
         check("shortcut recorder")
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
 
         open(AppTab.GUIDE)
         for (index in GUIDE.indices) {
@@ -135,6 +140,8 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
 
         assertTrue(problems.joinToString("\n", prefix = "$name, font ${fontScale}x:\n"), problems.isEmpty())
     }
+
+    private fun text(id: Int): String = RuntimeEnvironment.getApplication().getString(id)
 
     private fun toggleSection(name: String) = compose.onNodeWithTag("section_$name").performClick()
 
@@ -162,13 +169,15 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
                 // Technical names such as MONITORING_INTERRUPTED can be wider than a small screen by themselves
                 val word = string.take(end).takeLastWhile { !it.isWhitespace() } + string.drop(end).takeWhile { !it.isWhitespace() }
                 if (word.length >= 20) continue
+                // Long German words can be wider than a line. Then they need a hyphen
+                if (!language.startsWith("en") && layout.layoutInput.style.hyphens == Hyphens.Auto) continue
                 if (string[end - 1].isLetterOrDigit() && string.getOrNull(end)?.isLetterOrDigit() == true) {
                     problems += "$screen: word broken after \"${string.take(end).takeLast(12)}\" in \"${text.take(60)}\" (${layout.size.width} wide)"
                 }
             }
         }
         System.getenv("SCREENSHOTS")?.let { folder ->
-            val file = "$folder/${widthDp}dp-${fontScale}x-${screen.replace(' ', '_')}.png"
+            val file = "$folder/${if (language.startsWith("en")) "" else language.take(2) + "-"}${widthDp}dp-${fontScale}x-${screen.replace(' ', '_')}.png"
             val hasDialog = compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
             (if (hasDialog) compose.onNode(isDialog()) else compose.onNode(isRoot())).captureRoboImage(file)
         }
@@ -223,5 +232,16 @@ class ScreenSizesLargestFontTest(name: String, widthDp: Int) : ScreenSizesTest(n
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun data() = screens()
+    }
+}
+
+// German words are long. The widths in between are covered by the tests above
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class ScreenSizesGermanTest(name: String, widthDp: Int, fontScale: Float) : ScreenSizesTest(name, widthDp, fontScale, "de-rDE") {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, {2}")
+        fun data() = screens().flatMap { (name, width) -> listOf(1.0f, 2.0f).map { arrayOf(name, width, it) } }
     }
 }

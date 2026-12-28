@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
-import com.aistudio.snoredetector.afkwd.data.NightTags
 import com.aistudio.snoredetector.afkwd.ui.TagPicker
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,7 +39,7 @@ class TagPickerTest {
 
     @Test
     fun tagsCanBeChosenAndFitTheScreen() {
-        val offered = SUGGESTED
+        val offered = RuntimeEnvironment.getApplication().resources.getStringArray(R.array.suggested_tags).toList()
         compose.setContent { TagPicker(offered, selected, { selected = it }, typed = "", onTypedChange = {}) }
 
         offered.forEach { tag ->
@@ -55,9 +54,5 @@ class TagPickerTest {
 
         compose.onNodeWithText(offered[0]).performClick()
         assertEquals(offered.drop(1).toSet(), selected)
-    }
-
-    private companion object {
-        val SUGGESTED = NightTags.SUGGESTED
     }
 }

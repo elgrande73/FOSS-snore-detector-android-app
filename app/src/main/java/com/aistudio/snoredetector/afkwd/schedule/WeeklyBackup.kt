@@ -11,19 +11,20 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /** What the Settings card shows about automatic backups. [folder] is null while they are off. */
 data class WeeklyBackupState(
@@ -111,7 +112,7 @@ object WeeklyBackup {
     /** Saves a backup now. Returns null on success, else what went wrong. */
     suspend fun run(context: Context, now: Long = System.currentTimeMillis()): String? {
         val state = state(context)
-        val folder = state.folder ?: return "No backup folder is chosen"
+        val folder = state.folder ?: return context.getString(R.string.no_backup_folder)
         val resolver = context.contentResolver
         var file: Uri? = null
         val error = try {
@@ -119,17 +120,17 @@ object WeeklyBackup {
             val name = "SnoreDetector_Weekly_${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))}.zip"
             file = DocumentsContract.createDocument(resolver, parent, "application/zip", name)
             if (file == null) {
-                "The backup folder is not available"
+                context.getString(R.string.backup_folder_gone)
             } else {
                 val result = BackupManager.exportBackupToUri(context, file, state.includeRecordings)
-                if (result.success) null else result.errorMessage ?: "The backup could not be written"
+                if (result.success) null else result.errorMessage ?: context.getString(R.string.backup_not_written)
             }
         } catch (e: CancellationException) {
             file?.let { delete(context, it) }
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Weekly backup failed", e)
-            "The backup folder is not available (${e.message})"
+            context.getString(R.string.backup_folder_gone)
         }
 
         if (error != null) {
@@ -171,7 +172,7 @@ class WeeklyBackupJob : JobService() {
                 ErrorLogger.log(
                     context = applicationContext,
                     errorType = "BACKUP_ERROR",
-                    message = "The weekly backup was not saved: $error",
+                    message = getString(R.string.weekly_backup_failed, error),
                     component = "WeeklyBackup"
                 )
             }

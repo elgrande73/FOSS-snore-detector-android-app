@@ -22,7 +22,7 @@ class SessionRecorderTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val failures = CopyOnWriteArrayList<String>()
+    private val failures = CopyOnWriteArrayList<Int>()
 
     private fun recorder(
         directory: File,
@@ -104,7 +104,7 @@ class SessionRecorderTest {
         recorder.awaitFinished(5000)
 
         assertTrue(SessionRecordingStore.list(directory).isEmpty())
-        assertEquals(1, failures.size)
+        assertEquals(listOf(R.string.night_recording_skipped), failures)
     }
 
     @Test
@@ -123,7 +123,7 @@ class SessionRecorderTest {
         val file = SessionRecordingStore.list(directory).single().file
         assertHeaderMatchesFile(file)
         assertTrue(file.samples().size in 1..(999 * 1024))
-        assertEquals(1, failures.size)
+        assertEquals(listOf(R.string.night_recording_stopped), failures)
 
         // Later frames from the detection loop are ignored without error
         recorder.write(ShortArray(1024))
@@ -140,7 +140,7 @@ class SessionRecorderTest {
         recorder.close()
         recorder.awaitFinished(5000)
 
-        assertEquals(1, failures.size)
+        assertEquals(listOf(R.string.night_recording_failed), failures)
     }
 
     @Test
@@ -221,6 +221,7 @@ class SessionRecorderTest {
         assertEquals(7200L, recording.durationSeconds)
         assertEquals("2 h", formatDuration(recording.durationSeconds.toDouble()))
         assertEquals("42 min", formatDuration(42 * 60.0))
+        assertEquals("Seconds only matter for short times", listOf("59 s", "4 min 10 s", "53 min", "1 h"), listOf(59.0, 250.0, 3173.0, 3590.0).map(::formatDuration))
         assertEquals("230 MB", SessionRecordingStore.formatSize(recording.sizeBytes))
         assertEquals("1.4 GB", SessionRecordingStore.formatSize(12 * SessionRecordingStore.BYTES_PER_HOUR))
         assertTrue(recording.exportFileName.matches(Regex("SnoreDetector_Session_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.wav")))

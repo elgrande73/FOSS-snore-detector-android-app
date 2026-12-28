@@ -30,14 +30,14 @@ object NightResult {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val text = text(night, isSafetyLimit)
+        val text = text(context, night, isSafetyLimit)
         val open = PendingIntent.getActivity(
             context, 3,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, SnoreDetectionService.CHANNEL_ID)
-            .setContentTitle("Your night")
+            .setContentTitle(context.getString(R.string.your_night))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.ic_notification)
@@ -49,12 +49,14 @@ object NightResult {
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification)
     }
 
-    fun text(night: NightSummary, isSafetyLimit: Boolean): String {
+    fun text(context: Context, night: NightSummary, isSafetyLimit: Boolean): String {
         val result = if (night.snoreEventCount == 0) {
-            "No snoring was detected in ${formatDuration(night.monitoredMinutes * 60)}."
+            context.getString(R.string.night_without_snoring, formatDuration(night.monitoredMinutes * 60))
         } else {
-            "${formatDuration(night.totalSnoreMinutes * 60)} of snoring in ${formatDuration(night.monitoredMinutes * 60)}. Snore score: ${night.score}."
+            context.getString(
+                R.string.night_with_snoring, formatDuration(night.totalSnoreMinutes * 60), formatDuration(night.monitoredMinutes * 60), night.score ?: 0
+            )
         }
-        return if (isSafetyLimit) "$result Monitoring ended after 12 hours, the longest a session can last." else result
+        return if (isSafetyLimit) context.getString(R.string.ended_at_limit, result) else result
     }
 }

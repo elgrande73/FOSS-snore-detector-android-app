@@ -164,6 +164,29 @@ class SnoreDetectorTest {
     }
 
     @Test
+    fun aLimitThatIsLoweredCountsTheLastSoundsAtOnce() {
+        val detector = SnoreDetector(config.copy(minSeries = 4))
+        val samples = TestSounds(20.0).snore(5.0).snore(9.0).samples()
+        val buffer = ShortArray(1024)
+        fun listen(until: Double) {
+            for (from in 0..(until * TestSounds.RATE).toInt() - 1024 step 1024) {
+                samples.copyInto(buffer, 0, from, from + 1024)
+                detector.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE)
+            }
+        }
+        listen(12.0)
+        assertTrue(detector.takeSnores().isEmpty())
+        detector.config = config.copy(minSeries = 2)
+        detector.process(ShortArray(1024), 1024, 12_100)
+        assertEquals(2, detector.takeSnores().size)
+        assertTrue(detector.lastSound!!.isSnore)
+        // Nothing is counted twice
+        detector.config = config.copy(minSeries = 1)
+        detector.process(ShortArray(1024), 1024, 12_200)
+        assertTrue(detector.takeSnores().isEmpty())
+    }
+
+    @Test
     fun aSoundCanBeWatchedWhileItGoesOn() {
         val detector = SnoreDetector(config)
         val samples = TestSounds(20.0).snore(10.0, seconds = 1.6).samples()

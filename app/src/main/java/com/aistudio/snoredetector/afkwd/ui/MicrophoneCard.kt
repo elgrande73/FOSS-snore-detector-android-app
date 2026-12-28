@@ -6,6 +6,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,12 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -54,7 +57,7 @@ fun MicrophoneCard(viewModel: SnoreViewModel) {
             viewModel.refreshAvailableInputDevices()
             viewModel.updateSelectedAudioInput(device)
         } else if (!granted) {
-            Toast.makeText(context, "A Bluetooth microphone needs the Nearby devices permission", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, R.string.bluetooth_permission, Toast.LENGTH_LONG).show()
         }
     }
     val select: (AudioInputDevice) -> Unit = { device ->
@@ -74,7 +77,7 @@ fun MicrophoneCard(viewModel: SnoreViewModel) {
     }
 
     SettingCard("audio_input_source_card") {
-        SettingText("The same detection settings fit every microphone. Music and podcasts keep playing on a headset whose microphone is in use.")
+        SettingText(stringResource(R.string.microphone_text))
         Column {
             devices.forEach { device ->
                 val isSelected = selectedId == device.id || (selectedId == -1 && device.id == -1)
@@ -90,29 +93,37 @@ fun MicrophoneCard(viewModel: SnoreViewModel) {
                     RadioButton(selected = isSelected, onClick = null)
                     Column {
                         Text(
-                            text = device.name,
+                            text = microphoneName(device.name),
                             fontSize = 14.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (device.typeDescription.isNotBlank() && device.typeDescription != device.name) {
-                            Text(device.typeDescription, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        device.kind?.let { Text(stringResource(it), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
         }
         if (selectedId != -1 && devices.none { it.id == selectedId }) {
             Text(
-                text = "\"$selectedName\" is not connected, so the phone's microphone is used.",
+                text = stringResource(R.string.microphone_not_connected, selectedName),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.error
             )
         }
-        if (isMonitoring) SettingText("In use now: $activeName")
+        if (isMonitoring) SettingText(stringResource(R.string.microphone_in_use, microphoneName(activeName)))
         if (devices.size == 1) {
-            SettingText("To use a headset, connect it first. Bluetooth headsets are connected in Android's settings.")
+            SettingText(stringResource(R.string.microphone_connect_hint))
         }
     }
 }
+
+/** How it is connected, unless the name says so. */
+@get:StringRes
+private val AudioInputDevice.kind: Int?
+    get() = when {
+        isBluetooth -> R.string.type_bluetooth
+        isUsb -> R.string.type_usb
+        isWired -> R.string.type_wired
+        else -> null
+    }

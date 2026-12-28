@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -32,13 +34,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import kotlin.math.abs
 
 /** Where a threshold stands compared with its default. */
-fun strictnessText(value: Float, default: Float): String = when {
-    abs(value - default) < 0.01f -> "Default"
-    value > default -> "Stricter than default"
-    else -> "More sensitive than default"
+@StringRes
+fun strictnessText(value: Float, default: Float): Int = when {
+    abs(value - default) < 0.01f -> R.string.default_value
+    value > default -> R.string.stricter_than_default
+    else -> R.string.more_sensitive_than_default
 }
 
 /**
@@ -81,7 +85,7 @@ fun ThresholdCard(
                 IconButton(onClick = { showsDetails = !showsDetails }, modifier = Modifier.testTag("${testTag}_info")) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = if (showsDetails) "Hide information about $title" else "More about $title",
+                        contentDescription = stringResource(if (showsDetails) R.string.hide_information else R.string.more_about, title),
                         tint = colors.primary
                     )
                 }
@@ -90,7 +94,7 @@ fun ThresholdCard(
 
             if (showsDetails) {
                 Text(
-                    text = "$details\n\nDefault: ${valueText(default)}",
+                    text = stringResource(R.string.details_with_default, details, valueText(default)),
                     fontSize = 13.sp,
                     color = colors.onSurface,
                     modifier = Modifier
@@ -99,7 +103,9 @@ fun ThresholdCard(
                 )
             }
 
-            val strictness = strictnessText(shown, default)
+            val strictness = stringResource(strictnessText(shown, default))
+            val sliderDescription = stringResource(R.string.slider_description, title)
+            val sliderState = stringResource(R.string.slider_state, valueText(shown), strictness)
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -124,8 +130,8 @@ fun ThresholdCard(
                 modifier = Modifier
                     .testTag("${testTag}_slider")
                     .semantics {
-                        contentDescription = "$title, right is stricter"
-                        stateDescription = "${valueText(shown)}, $strictness"
+                        contentDescription = sliderDescription
+                        stateDescription = sliderState
                     },
                 colors = SliderDefaults.colors(
                     thumbColor = colors.primary,
@@ -134,8 +140,8 @@ fun ThresholdCard(
                 )
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("◀ Finds more", fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("Stricter ▶", fontSize = 12.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.finds_more), fontSize = 12.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.stricter), fontSize = 12.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             }
         }
     }

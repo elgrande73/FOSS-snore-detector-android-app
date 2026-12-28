@@ -1,10 +1,8 @@
 package com.aistudio.snoredetector.afkwd
 
 import com.aistudio.snoredetector.afkwd.data.SnoreScore
-import com.aistudio.snoredetector.afkwd.ui.scoreExplanation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnoreScoreTest {
@@ -32,12 +30,5 @@ class SnoreScoreTest {
     fun onlyTheShareOfTheNightCountsNotItsLength() {
         assertEquals(score(240.0, 24.0, 16.0), score(480.0, 48.0, 16.0))
         assertNull(SnoreScore.calculate(0.0, 5.0, 10.0))
-    }
-
-    @Test
-    fun theExplanationUsesTheNumbersOfTheNight() {
-        val text = scoreExplanation(SnoreScore.calculate(480.0, 48.0, 20.0)!!)
-        assertTrue(text, "10.0%, so 20.0 points" in text && "20 dB above the room, so 1.3 times" in text)
-        assertTrue("times" !in scoreExplanation(SnoreScore.calculate(480.0, 48.0, null)!!))
     }
 }

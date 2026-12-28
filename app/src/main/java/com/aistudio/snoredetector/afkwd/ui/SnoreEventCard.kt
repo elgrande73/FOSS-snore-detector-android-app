@@ -20,11 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import java.util.Date
@@ -46,6 +49,7 @@ fun SnoreEventCard(
 ) {
     var isExpanded by rememberSaveable(event.id) { mutableStateOf(false) }
     val hasAudio = !event.audioFilePath.isNullOrEmpty()
+    val playing = stringResource(R.string.playing)
     val time = DateFormat.getTimeFormat(LocalContext.current).format(Date(event.timestamp))
 
     ExpandableCard(
@@ -54,7 +58,7 @@ fun SnoreEventCard(
         testTag = "event_${event.id}",
         modifier = Modifier
             .testTag("snore_event_card_${event.id}")
-            .semantics { if (isPlaying) stateDescription = "Playing" },
+            .semantics { if (isPlaying) stateDescription = playing },
         edge = intensity?.grade?.color(),
         isHighlighted = isPlaying || isSelected == true,
         onClick = if (isSelected != null) onSelect else null,
@@ -65,7 +69,7 @@ fun SnoreEventCard(
                 IconButton(onClick = onPlay, modifier = Modifier.testTag("play_button_${event.id}")) {
                     Icon(
                         imageVector = if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Stop" else "Play the recording of $time",
+                        contentDescription = if (isPlaying) stringResource(R.string.stop) else stringResource(R.string.play_recording_of, time),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -73,11 +77,11 @@ fun SnoreEventCard(
         },
         details = {
             SnoreEventDetails(event, intensity)
-            val delete = Triple("Delete", "delete_button_${event.id}", onDelete)
+            val delete = Triple(stringResource(R.string.delete), "delete_button_${event.id}", onDelete)
             if (hasAudio) {
                 EntryActions(
-                    Triple("Share", "share_audio_button_${event.id}", onShare),
-                    Triple("Save", "export_audio_button_${event.id}", onSave),
+                    Triple(stringResource(R.string.share), "share_audio_button_${event.id}", onShare),
+                    Triple(stringResource(R.string.save), "export_audio_button_${event.id}", onSave),
                     delete
                 )
             } else {
@@ -101,7 +105,9 @@ fun SnoreEventCard(
             }
         }
         SettingText(
-            formatDuration(event.snoringTime) + (event.snoreCount?.let { ", ${count(it, "snore")}" } ?: "")
+            listOfNotNull(
+                formatDuration(event.snoringTime), event.snoreCount?.let { pluralStringResource(R.plurals.snore_count, it, it) }
+            ).joinToString(", ")
         )
     }
 }

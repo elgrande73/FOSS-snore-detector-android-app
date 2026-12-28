@@ -74,10 +74,10 @@ object ScheduleAlarms {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_REMINDER_ID,
-                    "Scheduled Start Reminders",
+                    context.getString(R.string.channel_reminder),
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Reminder at your scheduled time, tap it to start monitoring"
+                    description = context.getString(R.string.channel_reminder_text)
                 }
             )
         }
@@ -94,8 +94,8 @@ object ScheduleAlarms {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDER_ID)
-            .setContentTitle("Snore Detector")
-            .setContentText("Tap to start snore monitoring")
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.tap_to_start))
             .setSmallIcon(R.drawable.ic_notification)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)

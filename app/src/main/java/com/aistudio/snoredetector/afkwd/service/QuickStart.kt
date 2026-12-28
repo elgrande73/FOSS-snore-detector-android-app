@@ -34,7 +34,7 @@ class MonitorTileService : TileService() {
         qsTile?.apply {
             state = if (isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             label = getString(R.string.app_name)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = if (isRunning) "Listening" else "Off"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = getString(if (isRunning) R.string.listening else R.string.off)
             updateTile()
         }
     }
@@ -78,7 +78,7 @@ object QuickStart {
     fun publishShortcut(context: Context) {
         try {
             val shortcut = ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
-                .setShortLabel("Start monitoring")
+                .setShortLabel(context.getString(R.string.start_monitoring))
                 .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
                 .setIntent(intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                 .build()

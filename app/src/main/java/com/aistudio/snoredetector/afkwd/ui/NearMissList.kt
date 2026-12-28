@@ -2,6 +2,7 @@
 
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,9 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.NearMiss
 import com.aistudio.snoredetector.afkwd.data.NearMissLabel
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -37,7 +40,6 @@ import com.aistudio.snoredetector.afkwd.dsp.TuningSuggestion
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -72,16 +74,16 @@ fun NearMissList(viewModel: SnoreViewModel, dateFormatter: SimpleDateFormat, mod
                 val missing = ThresholdTuner.MIN_MARKED_SNORES - markedSnores.size
                 Text(
                     text = if (missing > 0) {
-                        "Mark $missing more as \"Snore\" to get suggested settings."
+                        stringResource(R.string.mark_more, missing)
                     } else {
-                        "Other settings would not separate your marked sounds better than the current ones."
+                        stringResource(R.string.no_better_settings)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
-                    text = if (isEnabled) "Nothing here yet. Near misses appear after the next session." else "No near misses are saved.",
+                    text = stringResource(if (isEnabled) R.string.no_near_misses_yet else R.string.near_misses_off),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -104,8 +106,8 @@ fun NearMissList(viewModel: SnoreViewModel, dateFormatter: SimpleDateFormat, mod
 private fun NearMissIntro(isEnabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
     SettingCard("near_miss_intro") {
         SwitchRow(
-            title = "Save near misses",
-            text = "Keeps sounds that came close to counting as a snore. Mark which ones were snores, and the app suggests settings for your bedroom. The recordings can include speech. They stay on this phone.",
+            title = stringResource(R.string.save_near_misses),
+            text = stringResource(R.string.near_misses_text),
             checked = isEnabled,
             onCheckedChange = onEnabledChange,
             testTag = "save_near_misses_switch"
@@ -116,14 +118,15 @@ private fun NearMissIntro(isEnabled: Boolean, onEnabledChange: (Boolean) -> Unit
 @Composable
 private fun SuggestionCard(suggestion: TuningSuggestion, current: DetectionConfig, onApply: () -> Unit) {
     SettingCard("near_miss_suggestion_card", isHighlighted = true) {
-        SettingTitle("Suggested settings")
+        val resources = currentResources()
+        SettingTitle(stringResource(R.string.suggested_settings))
         for (criterion in Criterion.entries) {
             val old = current.threshold(criterion)
             val new = suggestion.config.threshold(criterion)
-            if (new != old) LabelValueRow(criterion.title, "${criterion.format(old)} → ${criterion.format(new)}")
+            if (new != old) LabelValueRow(stringResource(criterion.title), "${criterion.format(resources, old)} → ${criterion.format(resources, new)}")
         }
-        Text(suggestion.effect, fontSize = 13.sp)
-        Button(onClick = onApply, modifier = Modifier.testTag("apply_suggestion_button")) { Text("Use these settings") }
+        Text(suggestion.effect(resources), fontSize = 13.sp)
+        Button(onClick = onApply, modifier = Modifier.testTag("apply_suggestion_button")) { Text(stringResource(R.string.use_these_settings)) }
     }
 }
 
@@ -137,20 +140,21 @@ private fun NearMissCard(
     onDelete: () -> Unit
 ) {
     SettingCard("near_miss_${nearMiss.id}", isHighlighted = isPlaying) {
+        val resources = currentResources()
         Text(date, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(
             text = listOfNotNull(
-                String.format(Locale.getDefault(), "%.1f s", nearMiss.durationSeconds),
-                nearMiss.aboveRoomDb?.let { Criterion.LOUDNESS.format(it) },
-                nearMiss.likeness?.let { "${Criterion.LIKENESS.format(it)} like a snore" },
-                nearMiss.repeats?.let { Criterion.REPETITION.format(it.toFloat()) }
+                resources.getString(R.string.seconds_decimal, nearMiss.durationSeconds),
+                nearMiss.aboveRoomDb?.let { Criterion.LOUDNESS.format(resources, it) },
+                nearMiss.likeness?.let { resources.getString(R.string.like_a_snore, it.toInt()) },
+                nearMiss.repeats?.let { Criterion.REPETITION.format(resources, it.toFloat()) }
             ).joinToString(", "),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         nearMiss.reason?.let { name ->
             Text(
-                text = Rejection.entries.first { it.name == name }.text + ".",
+                text = stringResource(Rejection.entries.first { it.name == name }.text) + ".",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -163,39 +167,40 @@ private fun NearMissCard(
                 IconButton(onClick = onPlay, modifier = Modifier.testTag("play_near_miss_${nearMiss.id}")) {
                     Icon(
                         imageVector = if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Stop" else "Play"
+                        contentDescription = stringResource(if (isPlaying) R.string.stop else R.string.play)
                     )
                 }
             }
             FilterChip(
                 selected = nearMiss.label == NearMissLabel.SNORE.name,
                 onClick = { onLabel(NearMissLabel.SNORE) },
-                label = { Text("Snore") },
+                label = { Text(stringResource(R.string.mark_snore)) },
                 modifier = Modifier.testTag("mark_snore_${nearMiss.id}")
             )
             FilterChip(
                 selected = nearMiss.label == NearMissLabel.NOT_SNORE.name,
                 onClick = { onLabel(NearMissLabel.NOT_SNORE) },
-                label = { Text("Not a snore") }
+                label = { Text(stringResource(R.string.mark_not_snore)) }
             )
             IconButton(onClick = onDelete) {
-                Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete")
+                Icon(imageVector = Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
             }
         }
     }
 }
 
-/** For example "Finds 3 of your 4 snores and none of the other sounds." */
-private val TuningSuggestion.effect: String
-    get() {
-        val found = if (snoresFound == snores) "all $snores sounds" else "$snoresFound of the $snores sounds"
-        val wrong = when {
-            others == 0 -> ""
-            othersFound == 0 -> ", and none of the others"
-            else -> ", but also $othersFound of the $others others"
-        }
-        return "Finds $found you marked as snores$wrong."
+/** For example "Finds 3 of the 4 sounds you marked as snores, and none of the others." Whole sentences, because languages order them differently. */
+private fun TuningSuggestion.effect(resources: Resources): String = with(resources) {
+    if (snoresFound == snores) when {
+        others == 0 -> getString(R.string.finds_all, snores)
+        othersFound == 0 -> getString(R.string.finds_all_no_others, snores)
+        else -> getString(R.string.finds_all_some_others, snores, othersFound, others)
+    } else when {
+        others == 0 -> getString(R.string.finds_some, snoresFound, snores)
+        othersFound == 0 -> getString(R.string.finds_some_no_others, snoresFound, snores)
+        else -> getString(R.string.finds_some_some_others, snoresFound, snores, othersFound, others)
     }
+}
 
 private val NearMiss.values: SoundValues?
     get() = if (aboveRoomDb == null || likeness == null || repeats == null) null else SoundValues(aboveRoomDb, likeness, repeats)

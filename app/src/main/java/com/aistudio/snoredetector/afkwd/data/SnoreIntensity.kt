@@ -2,7 +2,10 @@ package com.aistudio.snoredetector.afkwd.data
 
 import kotlin.math.log10
 
-/** How disturbing a snore probably was, compared with the room and with the user's usual snoring. */
+/**
+ * How disturbing a snore probably was, compared with the room and with the user's usual snoring.
+ * @param label for exported tables, which are the same in every language.
+ */
 enum class IntensityGrade(val label: String) {
     LIGHT("Light"),
     MODERATE("Moderate"),

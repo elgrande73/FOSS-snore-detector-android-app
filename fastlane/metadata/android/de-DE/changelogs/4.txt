@@ -1,0 +1,7 @@
+* Neue Erkennung, die sich auf dein Schlafzimmer einstellt und Sprache, Bewegung und andere Geräusche viel besser aussortiert
+* Dezibel so, wie das Ohr sie hört: Ein ruhiger Raum hat etwa 30 dB
+* Zeitleiste der Nacht, an der du andere Werte ausprobieren kannst
+* Schnarchwert, Trends, Stichwörter und Stärke
+* Zeitplan, Schnellstart, Sicherung, Tastatur
+* Für große Schrift und alle Bildschirmgrößen
+* Bluetooth-Mikrofone werden zuverlässig benutzt

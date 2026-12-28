@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aistudio.snoredetector.afkwd.R
 
 /**
  * An entry of a list: what matters at first sight, and everything else after a tap.
@@ -51,6 +53,7 @@ fun ExpandableCard(
     summary: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val toggleLabel = stringResource(if (isExpanded) R.string.hide_details else R.string.show_details)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -63,7 +66,7 @@ fun ExpandableCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clickable(onClickLabel = if (isExpanded) "Hide details" else "Show details", onClick = onClick ?: onToggle)
+                    .clickable(onClickLabel = toggleLabel, onClick = onClick ?: onToggle)
                     .padding(start = start, end = 4.dp, top = 4.dp, bottom = 4.dp)
             ) {
                 Column(
@@ -77,7 +80,7 @@ fun ExpandableCard(
                 IconButton(onClick = onToggle, modifier = Modifier.testTag("${testTag}_toggle")) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (isExpanded) "Hide details" else "Show details",
+                        contentDescription = toggleLabel,
                         tint = colors.onSurfaceVariant
                     )
                 }

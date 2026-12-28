@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitorControlActivity
 
@@ -23,8 +25,8 @@ import com.aistudio.snoredetector.afkwd.service.MonitorControlActivity
 fun AutomationSettingsCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
     SettingCard("automation_control_card") {
         SwitchRow(
-            title = "Automation",
-            text = "Lets apps such as Tasker or MacroDroid start and stop monitoring with your settings. While this is on, any app on this phone can do the same.",
+            title = stringResource(R.string.automation),
+            text = stringResource(R.string.automation_text),
             checked = enabled,
             onCheckedChange = onEnabledChange,
             testTag = "automation_control_switch"
@@ -32,7 +34,7 @@ fun AutomationSettingsCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit)
 
         if (enabled) {
             Text(
-                text = "Send an intent with the target set to Activity:",
+                text = stringResource(R.string.automation_intent),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -41,19 +43,19 @@ fun AutomationSettingsCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit)
                     modifier = Modifier.testTag("automation_control_details"),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AutomationValue("Package", LocalContext.current.packageName)
-                    AutomationValue("Class", MonitorControlActivity::class.java.name)
-                    AutomationValue("Start action", MonitorControl.ACTION_START_MONITORING)
-                    AutomationValue("Stop action", MonitorControl.ACTION_STOP_MONITORING)
+                    AutomationValue(stringResource(R.string.automation_package), LocalContext.current.packageName)
+                    AutomationValue(stringResource(R.string.automation_class), MonitorControlActivity::class.java.name)
+                    AutomationValue(stringResource(R.string.automation_start), MonitorControl.ACTION_START_MONITORING)
+                    AutomationValue(stringResource(R.string.automation_stop), MonitorControl.ACTION_STOP_MONITORING)
                 }
             }
             Text(
-                text = "The automation app needs the \"Display over other apps\" permission, otherwise Android blocks the request. Starting from a sleeping phone turns the screen on for a moment.",
+                text = stringResource(R.string.automation_overlay),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        }
+    }
 }
 
 @Composable

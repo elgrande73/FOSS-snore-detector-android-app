@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -81,12 +83,13 @@ fun CriterionPanel(
     data: ChartData,
     height: Dp,
     modifier: Modifier = Modifier,
-    title: String = criterion.titleWithLimit(data.config.threshold(criterion)),
+    title: String = criterion.titleWithLimit(currentResources(), data.config.threshold(criterion)),
     onSelect: ((TracePoint) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val threshold = data.config.threshold(criterion)
     val axis = rememberAxisLabels(listOf(0f, criterion.top), threshold, height)
+    val description = stringResource(R.string.chart_of_every_sound, stringResource(criterion.title))
     val currentData by rememberUpdatedState(data)
     val select by rememberUpdatedState(onSelect)
 
@@ -97,7 +100,7 @@ fun CriterionPanel(
                 .fillMaxWidth()
                 .height(height)
                 .testTag("chart_${criterion.name.lowercase()}")
-                .semantics { contentDescription = "${criterion.title} of every sound" }
+                .semantics { contentDescription = description }
                 .then(
                     if (onSelect == null) Modifier else Modifier.pointerInput(criterion) {
                         detectTapGestures { tap ->
@@ -148,14 +151,16 @@ fun LevelPanel(levels: List<LevelPoint>, data: ChartData, height: Dp, modifier: 
     val colors = MaterialTheme.colorScheme
     val top = maxOf(70f, levels.maxOfOrNull { it.db } ?: 0f)
     val axis = rememberAxisLabels(listOf(30f, 50f, 70f))
+    val description = stringResource(R.string.chart_level_description)
+    val limit = Criterion.LOUDNESS.formatLimit(currentResources(), data.config.minLoudness)
     Column(modifier = modifier) {
-        ChartTitle("${Criterion.LOUDNESS.title} in dB: ${Criterion.LOUDNESS.formatLimit(data.config.minLoudness).replaceFirstChar { it.lowercase() }}")
+        ChartTitle(stringResource(R.string.chart_loudness_title, limit.afterColon()))
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
                 .testTag("chart_level")
-                .semantics { contentDescription = "Loudness of the last two minutes" }
+                .semantics { contentDescription = description }
         ) {
             val scale = Scale(size, axis.width.toFloat(), data.window, top, bottomValue = 20f)
             drawAxis(axis, scale, colors.outlineVariant)
@@ -206,7 +211,7 @@ fun TimeAxis(window: LongRange, format: (Long) -> String, ticks: ((most: Int) ->
 fun ChartLegend(modifier: Modifier = Modifier, hasGaps: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        for ((label, color, diameter) in listOf(Triple("Snore", colors.error, SNORE_DOT), Triple("Other sound", colors.outline, OTHER_DOT))) {
+        for ((label, color, diameter) in listOf(Triple(stringResource(R.string.legend_snore), colors.error, SNORE_DOT), Triple(stringResource(R.string.legend_other), colors.outline, OTHER_DOT))) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Canvas(Modifier.size(SNORE_DOT)) { drawCircle(color, diameter.toPx() / 2) }
                 Text(label, fontSize = 13.sp, color = colors.onSurfaceVariant)
@@ -215,7 +220,7 @@ fun ChartLegend(modifier: Modifier = Modifier, hasGaps: Boolean = false) {
         if (hasGaps) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Canvas(Modifier.size(12.dp)) { drawRect(colors.outlineVariant) }
-                Text("Not listening", fontSize = 13.sp, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.legend_not_listening), fontSize = 13.sp, color = colors.onSurfaceVariant)
             }
         }
     }

@@ -6,21 +6,17 @@ import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
-import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.BuildConfig
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -30,6 +26,12 @@ import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Outcome of a full backup or restore. [errorMessage] is ready to show to the user. */
 data class BackupResult(
@@ -40,7 +42,7 @@ data class BackupResult(
 )
 
 /** Rejection with a user-facing reason. */
-private class BackupException(message: String) : Exception(message)
+private class BackupException(@param:StringRes val text: Int) : Exception()
 
 /**
  * Full backup and restore of the snoring history, error logs, settings and, optionally, the
@@ -109,7 +111,7 @@ object BackupManager {
     ): BackupResult {
         return try {
             val output = context.contentResolver.openOutputStream(destinationUri, "wt")
-                ?: return BackupResult(false, errorMessage = "Cannot open output destination")
+                ?: return BackupResult(false, errorMessage = context.getString(R.string.backup_not_written))
             output.use {
                 mutex.withLock { writeBackup(context, AppDatabase.getDatabase(context), preferences(context), it, includeRecordings, onProgress) }
             }
@@ -117,7 +119,7 @@ object BackupManager {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Backup failed", e)
-            BackupResult(false, errorMessage = e.localizedMessage ?: "Unknown backup error")
+            BackupResult(false, errorMessage = context.getString(R.string.backup_not_written))
         }
     }
 
@@ -129,7 +131,7 @@ object BackupManager {
     ): BackupResult {
         return try {
             val input = context.contentResolver.openInputStream(sourceUri)
-                ?: return BackupResult(false, errorMessage = "Cannot open the selected file")
+                ?: return BackupResult(false, errorMessage = context.getString(R.string.backup_unreadable))
             input.use {
                 mutex.withLock { restoreBackup(context, AppDatabase.getDatabase(context), preferences(context), it, onProgress) }
             }
@@ -137,7 +139,7 @@ object BackupManager {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Restore failed", e)
-            BackupResult(false, errorMessage = "Could not read the selected file. Your data was not changed.")
+            BackupResult(false, errorMessage = context.getString(R.string.backup_unreadable))
         }
     }
 
@@ -266,7 +268,7 @@ object BackupManager {
             val settings = parseSettings(manifest)
             val recordingCount = stagingDir.list()?.size ?: 0
             if (manifest.getInt("recordingCount") != recordingCount) {
-                throw BackupException("This backup is incomplete: recordings are missing.")
+                throw BackupException(R.string.backup_misses_recordings)
             }
 
             checkDatabaseFile(stagedDb, database.openHelper.readableDatabase.version)
@@ -278,7 +280,7 @@ object BackupManager {
                 val sessions = staged.sessionDao().getAllSessionsOnce()
                 val nearMisses = staged.nearMissDao().getAllOnce()
                 if (manifest.getInt("eventCount") != events.size) {
-                    throw BackupException("This backup is incomplete: history entries are missing.")
+                    throw BackupException(R.string.backup_misses_entries)
                 }
 
                 // Paths in the file come from another install, or from anywhere if it was tampered with,
@@ -311,14 +313,15 @@ object BackupManager {
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackupException) {
-            Log.w(TAG, "Backup rejected: ${e.message}")
-            return BackupResult(false, errorMessage = "${e.message} Your data was not changed.")
+            val reason = context.getString(e.text)
+            Log.w(TAG, "Backup rejected: $reason")
+            return BackupResult(false, errorMessage = context.getString(R.string.backup_rejected, reason))
         } catch (e: Exception) {
             // Damaged ZIPs, non-SQLite files and foreign schemas all end up here.
             Log.w(TAG, "Backup could not be restored", e)
             return BackupResult(
                 false,
-                errorMessage = "This file is damaged or is not a Snore Detector backup. Your data was not changed."
+                errorMessage = context.getString(R.string.backup_rejected, context.getString(R.string.backup_damaged_or_foreign))
             )
         } finally {
             context.deleteDatabase(RESTORE_DB_NAME)
@@ -342,7 +345,7 @@ object BackupManager {
         val zipIn = ZipInputStream(input)
         while (true) {
             val name = zipIn.nextEntry?.name ?: break
-            if (!seen.add(name)) throw BackupException("This backup is damaged.")
+            if (!seen.add(name)) throw BackupException(R.string.backup_damaged)
             when {
                 name == MANIFEST_ENTRY -> manifest = readLimited(zipIn)
                 name == DATABASE_ENTRY -> {
@@ -352,7 +355,7 @@ object BackupManager {
                 name.startsWith(AUDIO_PREFIX) -> {
                     val clipName = name.removePrefix(AUDIO_PREFIX)
                     // Also what stops "audio/../../x" from escaping the staging folder.
-                    if (!SAFE_CLIP_NAME.matches(clipName)) throw BackupException("This backup is damaged.")
+                    if (!SAFE_CLIP_NAME.matches(clipName)) throw BackupException(R.string.backup_damaged)
                     clipDir.mkdirs()
                     FileOutputStream(File(clipDir, clipName)).use { zipIn.copyTo(it) }
                     onProgress?.invoke(++clips)
@@ -360,8 +363,8 @@ object BackupManager {
             }
             zipIn.closeEntry()
         }
-        if (!hasDatabase) throw BackupException("This file is damaged or is not a Snore Detector backup.")
-        return manifest ?: throw BackupException("This file is damaged or is not a Snore Detector backup.")
+        if (!hasDatabase) throw BackupException(R.string.backup_damaged_or_foreign)
+        return manifest ?: throw BackupException(R.string.backup_damaged_or_foreign)
     }
 
     private fun readLimited(input: InputStream): String {
@@ -371,7 +374,7 @@ object BackupManager {
             val read = input.read(buffer)
             if (read < 0) break
             bytes.write(buffer, 0, read)
-            if (bytes.size() > MAX_MANIFEST_BYTES) throw BackupException("This backup is damaged.")
+            if (bytes.size() > MAX_MANIFEST_BYTES) throw BackupException(R.string.backup_damaged)
         }
         return bytes.toString(Charsets.UTF_8.name())
     }
@@ -379,10 +382,10 @@ object BackupManager {
     private fun parseManifest(text: String): JSONObject {
         val manifest = JSONObject(text)
         if (manifest.optString("app") != APP_ID) {
-            throw BackupException("This file is not a Snore Detector backup.")
+            throw BackupException(R.string.backup_foreign)
         }
         if (manifest.getInt("formatVersion") > FORMAT_VERSION) {
-            throw BackupException("This backup was made by a newer version of the app. Update the app first.")
+            throw BackupException(R.string.backup_newer)
         }
         return manifest
     }
@@ -391,12 +394,12 @@ object BackupManager {
         val flags = SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
         SQLiteDatabase.openDatabase(file.path, null, flags).use { db ->
             if (db.version > currentVersion) {
-                throw BackupException("This backup was made by a newer version of the app. Update the app first.")
+                throw BackupException(R.string.backup_newer)
             }
-            if (db.version < 1) throw BackupException("This file is not a Snore Detector backup.")
+            if (db.version < 1) throw BackupException(R.string.backup_foreign)
             db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                 if (!cursor.moveToFirst() || !cursor.getString(0).equals("ok", ignoreCase = true)) {
-                    throw BackupException("This backup is damaged.")
+                    throw BackupException(R.string.backup_damaged)
                 }
             }
         }
@@ -421,7 +424,7 @@ object BackupManager {
     private fun parseSettings(manifest: JSONObject): Map<String, Any> {
         val json = manifest.getJSONObject("settings")
         val settings = mutableMapOf<String, Any>()
-        val invalid = BackupException("This backup contains invalid settings.")
+        val invalid = BackupException(R.string.backup_invalid_settings)
 
         BOOLEAN_SETTINGS.filter(json::has).forEach { key ->
             settings[key] = json.get(key) as? Boolean ?: throw invalid

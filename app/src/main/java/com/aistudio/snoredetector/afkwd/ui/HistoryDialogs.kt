@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,22 +21,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
 
-enum class ExportKind(val title: String, val text: String, val testTag: String) {
-    EVERYTHING("Everything (.zip)", "Tables of episodes and nights, and all recordings", "export_bundle_option"),
-    RECORDINGS("Recordings (.zip)", "Only the sound files", "export_audio_only_option"),
-    TABLE("Table (.csv)", "All episodes with their values, for a spreadsheet", "export_csv_file_option"),
-    SHARE_TABLE("Share the table", "Sends the table with another app", "quick_share_csv_option")
+enum class ExportKind(@param:StringRes val title: Int, @param:StringRes val text: Int, val testTag: String) {
+    EVERYTHING(R.string.export_everything, R.string.export_everything_text, "export_bundle_option"),
+    RECORDINGS(R.string.export_recordings, R.string.export_recordings_text, "export_audio_only_option"),
+    TABLE(R.string.export_table, R.string.export_table_text, "export_csv_file_option"),
+    SHARE_TABLE(R.string.share_table, R.string.share_table_text, "quick_share_csv_option")
 }
 
 @Composable
 fun ExportDialog(entries: Int, onChoose: (ExportKind) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export ${count(entries, "episode")}") },
+        title = { Text(pluralStringResource(R.plurals.export_question, entries, entries)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -50,15 +54,15 @@ fun ExportDialog(entries: Int, onChoose: (ExportKind) -> Unit, onDismiss: () -> 
                             .testTag(kind.testTag)
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
-                            Text(kind.title, fontWeight = FontWeight.Bold)
-                            SettingText(kind.text)
+                            Text(stringResource(kind.title), fontWeight = FontWeight.Bold)
+                            SettingText(stringResource(kind.text))
                         }
                     }
                 }
-                SettingText("The files go where you choose. The app itself never sends anything.")
+                SettingText(stringResource(R.string.export_privacy))
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -66,7 +70,7 @@ fun ExportDialog(entries: Int, onChoose: (ExportKind) -> Unit, onDismiss: () -> 
 fun ExportProgressDialog(text: String) {
     AlertDialog(
         onDismissRequest = { /* can't be interrupted while writing */ },
-        title = { Text("Exporting") },
+        title = { Text(stringResource(R.string.exporting)) },
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 CircularProgressIndicator()
@@ -79,20 +83,23 @@ fun ExportProgressDialog(text: String) {
 
 @Composable
 fun ExportSummaryDialog(summary: ExportSummary, onDismiss: () -> Unit) {
+    val resources = currentResources()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (summary.success) "Export finished" else "Export failed") },
+        title = { Text(stringResource(if (summary.success) R.string.export_finished else R.string.export_failed)) },
         text = {
             Text(
                 if (summary.success) {
-                    "${count(summary.exportedAudioCount, "recording")} exported." +
-                        if (summary.missingAudioCount > 0) " ${count(summary.missingAudioCount, "episode")} had none." else ""
+                    listOfNotNull(
+                        resources.count(R.plurals.exported_recordings, summary.exportedAudioCount),
+                        if (summary.missingAudioCount > 0) resources.count(R.plurals.episodes_without_recording, summary.missingAudioCount) else null
+                    ).joinToString(" ")
                 } else {
-                    summary.errorMessage ?: "The file could not be written."
+                    summary.errorMessage ?: stringResource(R.string.file_not_written)
                 }
             )
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } }
     )
 }
 
@@ -110,8 +117,8 @@ fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDi
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.testTag("confirm_delete_button")
-            ) { Text("Delete") }
+            ) { Text(stringResource(R.string.delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }

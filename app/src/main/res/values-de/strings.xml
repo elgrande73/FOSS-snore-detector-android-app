@@ -1,0 +1,701 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- General -->
+    <string name="cancel">Abbrechen</string>
+    <string name="delete">Löschen</string>
+    <string name="save">Speichern</string>
+    <string name="share">Teilen</string>
+    <string name="close">Schließen</string>
+    <string name="ok">OK</string>
+    <string name="stop">Stopp</string>
+    <string name="play">Abspielen</string>
+    <string name="off">Aus</string>
+    <string name="none">Keine</string>
+    <string name="show_details">Einzelheiten zeigen</string>
+    <string name="hide_details">Einzelheiten verbergen</string>
+    <string name="use_these_settings">Diese Werte übernehmen</string>
+    <string name="phone_microphone">Mikrofon im Telefon</string>
+    <string name="value_of">%1$s von %2$s</string>
+    <string name="decibels">%1$d dB</string>
+    <string name="percent">%1$d %%</string>
+    <string name="seconds_decimal">%1$.1f s</string>
+    <string name="now">jetzt</string>
+    <string name="minutes_ago">vor %1$d min</string>
+
+    <!-- Navigation. The labels have to be short: five of them share the width of the screen -->
+    <string name="tab_dashboard">Übersicht</string>
+    <string name="tab_history">Verlauf</string>
+    <string name="tab_statistics">Statistik</string>
+    <string name="tab_settings">Optionen</string>
+    <string name="tab_guide">Anleitung</string>
+
+    <!-- First start and messages -->
+    <string name="permission_title">Mikrofon erlauben</string>
+    <string name="permission_text">Snore Detector hört auf dein Schnarchen, während du schläfst, und braucht dafür das Mikrofon. Alles bleibt auf diesem Telefon: Die App hat keinen Internetzugang.</string>
+    <string name="continue_button">Weiter</string>
+    <string name="allow_microphone_first">Erlaube zuerst das Mikrofon</string>
+    <string name="monitoring_started">Messung gestartet</string>
+    <string name="monitoring_stopped">Messung beendet</string>
+
+    <!-- Dashboard -->
+    <string name="start_monitoring_button">MESSUNG STARTEN</string>
+    <string name="stop_button">STOPPEN</string>
+    <string name="status_no_sound">Kein Ton</string>
+    <string name="status_snoring">Schnarchen</string>
+    <string name="status_paused">Pause für Medien</string>
+    <string name="status_monitoring">Hört zu</string>
+    <string name="starting">Startet</string>
+    <string name="dial_room">dB, Raum %1$d</string>
+    <string name="figure_monitored">gemessen</string>
+    <string name="figure_snoring">Schnarchen</string>
+    <string name="figure_score">Schnarchwert</string>
+    <string name="recording_with">Nimmt auf mit: %1$s</string>
+    <string name="microphone_fallback">%1$s ist nicht verfügbar. Nimmt auf mit: %2$s</string>
+    <string name="microphone_silent_title">Das Mikrofon liefert keinen Ton</string>
+    <string name="microphone_silent_text">Vielleicht benutzt es gerade eine andere App, oder das Mikrofon ist in den Schnelleinstellungen von Android gesperrt. Die App versucht es weiter.</string>
+    <string name="media_pause_title">Pause, solange Musik oder Videos laufen</string>
+    <string name="media_pause_text">Die Erkennung geht weiter, wenn Musik oder Video enden. Schläfst du mit gleichmäßigen Geräuschen wie Regen, schalte die Pause aus: Die App gewöhnt sich daran.</string>
+    <string name="steady_sounds_hint">Schläfst du mit gleichmäßigen Geräuschen wie Regen, schalte die Pause aus: Die App gewöhnt sich daran.</string>
+    <string name="listen_all_the_time">Immer zuhören</string>
+    <string name="last_two_minutes">Die letzten zwei Minuten</string>
+    <string name="live_chart_text">Jeder Punkt ist ein Geräusch. Er wird rot, wenn er alle drei gestrichelten Linien erreicht.</string>
+    <string name="start_summary">%1$s. Erkennung: %2$s</string>
+    <string name="no_nights_title">Noch keine Nächte</string>
+    <string name="no_nights_text">Lege das Telefon neben dein Bett, schließe es ans Ladegerät an und starte die Messung, bevor du schlafen gehst. Am Morgen siehst du hier, wie die Nacht war.</string>
+    <string name="last_night">Letzte Nacht</string>
+    <string name="night_of">Nacht vom %1$s</string>
+    <string name="no_snoring_detected">Es wurde kein Schnarchen erkannt.</string>
+    <string name="very_strong_count">%1$d sehr stark</string>
+    <string name="strong_count">%1$d stark</string>
+    <string name="all_episodes">Alle Phasen</string>
+    <string name="timeline">Zeitleiste</string>
+    <string name="loudest_snore">Lautestes Schnarchen</string>
+    <string name="sounds_above_room">Geräusche: dB lauter als der Raum</string>
+    <string name="media_gap">%1$s Pause, weil Musik oder Videos liefen.</string>
+    <string name="microphone_gap">%1$s lang kam kein Ton vom Mikrofon.</string>
+
+    <!-- How a sound does on the criteria. After a colon, the first letter of limits and reasons is made lower case -->
+    <string name="loudness">Lautstärke</string>
+    <string name="likeness">Ähnlichkeit</string>
+    <string name="repetition">Wiederholung</string>
+    <string name="title_with_limit">%1$s: %2$s</string>
+    <string name="above_room">%1$d dB lauter als der Raum</string>
+    <string name="in_a_row">%1$d in Folge</string>
+    <string name="at_least_above_room">Mindestens %1$d dB lauter als der Raum</string>
+    <string name="at_least_percent">Mindestens %1$d %%</string>
+    <string name="at_least_in_a_row">Mindestens %1$d in Folge</string>
+    <string name="single_sounds_count">Einzelne Geräusche zählen</string>
+    <string name="value_needs">%1$s (nötig: %2$s)</string>
+    <string name="some_in_a_row">%1$d von %2$d in Folge</string>
+    <string name="too_quiet">Zu leise im Vergleich zum Raum</string>
+    <string name="unsteady">Ändert sich zu sehr, wie Sprache oder Bewegung</string>
+    <string name="voice">Hat einen klaren Ton, wie eine Stimme oder ein Summen</string>
+    <string name="wrong_length">Zu lang oder zu kurz für einen Atemzug</string>
+    <string name="like_breathing">Leise und nicht tief, wie Atmen</string>
+    <string name="not_repeated">Zu wenige ähnliche Geräusche in Folge</string>
+    <string name="this_sound">Dieses Geräusch</string>
+    <string name="last_sound">Letztes Geräusch</string>
+    <string name="waiting_for_sound">Wartet auf ein Geräusch, das sich vom Raum abhebt.</string>
+    <string name="listening_to_sound">Hört zu.</string>
+    <string name="counted_as_snore">Zählt als Schnarchen.</string>
+    <string name="not_a_snore_because">Kein Schnarchen: %1$s.</string>
+    <string name="could_have_been_snore">Könnte Schnarchen gewesen sein, aber innerhalb von %1$d s kam kein ähnliches Geräusch.</string>
+    <string name="met">Erreicht</string>
+    <string name="not_met">Nicht erreicht</string>
+
+    <!-- Charts -->
+    <string name="chart_of_every_sound">%1$s jedes Geräuschs</string>
+    <string name="chart_loudness_title">Lautstärke in dB: %1$s</string>
+    <string name="chart_level_description">Lautstärke der letzten zwei Minuten</string>
+    <string name="legend_snore">Schnarchen</string>
+    <string name="legend_other">Anderes Geräusch</string>
+    <string name="legend_not_listening">Nicht zugehört</string>
+
+    <!-- History -->
+    <string name="episodes">Schnarchphasen</string>
+    <string name="near_misses">Grenzfälle</string>
+    <string name="problems">Probleme</string>
+    <string name="nothing_recorded">Noch nichts aufgezeichnet. Starte die Messung in der Übersicht, bevor du schlafen gehst. Am Morgen findest du die Nacht hier.</string>
+    <string name="no_snoring_in_session">Kein Schnarchen erkannt</string>
+    <string name="of_snoring">%1$s Schnarchen</string>
+    <string name="still_running">%1$s, läuft noch</string>
+    <string name="autoplay">Alle abspielen</string>
+    <string name="stop_autoplay">Abspielen beenden</string>
+    <string name="back_to_current">Zurück zur laufenden</string>
+    <string name="export">Exportieren</string>
+    <string name="more_actions">Weitere Aktionen</string>
+    <string name="select_episodes">Phasen auswählen</string>
+    <string name="stop_selecting">Auswahl beenden</string>
+    <string name="selected_count">%1$d ausgewählt</string>
+    <string name="select_all">Alle</string>
+    <string name="delete_history">Verlauf löschen</string>
+    <string name="delete_history_question">Den ganzen Verlauf löschen?</string>
+    <string name="delete_history_text">Das löscht alle Schnarchphasen, Nächte, Grenzfälle und ihre Aufnahmen. Es lässt sich nicht rückgängig machen.</string>
+    <string name="playing">Wird abgespielt</string>
+    <string name="play_recording_of">Aufnahme von %1$s abspielen</string>
+    <string name="recording_saved">Aufnahme gespeichert</string>
+    <string name="recording_not_saved">Die Aufnahme konnte nicht gespeichert werden</string>
+    <string name="recording_gone">Die Aufnahme ist nicht mehr da</string>
+    <string name="share_recording">Aufnahme teilen</string>
+    <string name="share_text">Schnarchen vom %1$s, bis zu %2$d dB, aufgenommen mit Snore Detector.</string>
+    <string name="light">Leicht</string>
+    <string name="moderate">Mäßig</string>
+    <string name="strong">Stark</string>
+    <string name="very_strong">Sehr stark</string>
+    <string name="intensity_description">Stärke: %1$s, %2$d von %3$d</string>
+    <string name="with_pauses">Mit Pausen</string>
+    <string name="snores">Schnarchlaute</string>
+    <string name="average_level">Mittlere Lautstärke</string>
+    <string name="loudest_moment">Lautester Moment</string>
+    <string name="louder_than_room_by">Lauter als der Raum um</string>
+    <string name="grade_text">Die Stärke hängt davon ab, wie weit sich das Schnarchen vom Raum abhebt, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen dieser und der letzten Nächte ist.</string>
+
+    <!-- Timeline of a session -->
+    <string name="back_to_list">Zurück zur Liste</string>
+    <string name="no_sounds_in_session">In dieser Messung hob sich nichts vom Raum ab.</string>
+    <string name="delete_session">Diese Messung löschen</string>
+    <string name="delete_session_question">Diese Messung löschen?</string>
+    <string name="delete_session_text">Das löscht ihre Schnarchphasen, Aufnahmen und Werte. Es lässt sich nicht rückgängig machen.</string>
+    <string name="zoom_out">Verkleinern</string>
+    <string name="zoom_in">Vergrößern</string>
+    <string name="timeline_hint">Tippe auf ein Geräusch, um seine Werte zu sehen. Vergrößere mit + oder zwei Fingern und ziehe, um durch die Nacht zu gehen.</string>
+    <string name="sound_title">%1$s: %2$.1f s</string>
+    <string name="would_count">Würde als Schnarchen zählen.</string>
+    <string name="would_not_count">Würde nicht zählen.</string>
+    <string name="not_counted_because">Zählt nicht: %1$s.</string>
+    <string name="play_episode">Diese Phase abspielen</string>
+    <string name="try_title">Was würden andere Werte finden?</string>
+    <string name="try_text">Probiere sie an dieser Messung aus. Es ändert sich nichts, bis du sie übernimmst.</string>
+    <string name="try_button">Andere Werte probieren</string>
+    <string name="try_result">Mit diesen Werten: %1$s. Aufgezeichnet: %2$s.</string>
+    <string name="found_nothing">kein Schnarchen</string>
+    <string name="found_episodes">%1$s mit %2$s</string>
+    <string name="in_use">In Gebrauch</string>
+
+    <!-- Near misses -->
+    <string name="save_near_misses">Grenzfälle speichern</string>
+    <string name="near_misses_text">Behält Geräusche, die fast als Schnarchen gezählt hätten. Markiere, welche davon Schnarchen waren, und die App schlägt Werte für dein Schlafzimmer vor. Die Aufnahmen können Gespräche enthalten. Sie bleiben auf diesem Telefon.</string>
+    <string name="mark_more">Markiere noch %1$d als „Schnarchen“, um einen Vorschlag zu bekommen.</string>
+    <string name="no_better_settings">Andere Werte würden deine markierten Geräusche nicht besser trennen als die jetzigen.</string>
+    <string name="no_near_misses_yet">Noch nichts hier. Grenzfälle erscheinen nach der nächsten Messung.</string>
+    <string name="near_misses_off">Es werden keine Grenzfälle gespeichert.</string>
+    <string name="suggested_settings">Vorgeschlagene Werte</string>
+    <string name="like_a_snore">%1$d %% wie Schnarchen</string>
+    <string name="mark_snore">Schnarchen</string>
+    <string name="mark_not_snore">Kein Schnarchen</string>
+    <string name="finds_all">Findet alle %1$d Geräusche, die du als Schnarchen markiert hast.</string>
+    <string name="finds_all_no_others">Findet alle %1$d Geräusche, die du als Schnarchen markiert hast, und keines der anderen.</string>
+    <string name="finds_all_some_others">Findet alle %1$d Geräusche, die du als Schnarchen markiert hast, aber auch %2$d der %3$d anderen.</string>
+    <string name="finds_some">Findet %1$d der %2$d Geräusche, die du als Schnarchen markiert hast.</string>
+    <string name="finds_some_no_others">Findet %1$d der %2$d Geräusche, die du als Schnarchen markiert hast, und keines der anderen.</string>
+    <string name="finds_some_some_others">Findet %1$d der %2$d Geräusche, die du als Schnarchen markiert hast, aber auch %3$d der %4$d anderen.</string>
+
+    <!-- Problems -->
+    <string name="problems_intro">Was schiefging, während die App lief. Die Berichte bleiben auf diesem Telefon. Wenn du ein Problem meldest, teile die Einzelheiten. Sie sind auf Englisch, damit sie jeder versteht, der an der App arbeitet.</string>
+    <string name="delete_all">Alle löschen</string>
+    <string name="delete_problems_question">Alle Problemberichte löschen?</string>
+    <string name="delete_problems_text">Dein Verlauf bleibt erhalten.</string>
+    <string name="details_saved">Einzelheiten gespeichert</string>
+    <string name="details_not_saved">Die Einzelheiten konnten nicht gespeichert werden</string>
+    <string name="share_problem">Einzelheiten teilen</string>
+
+    <!-- Export -->
+    <string name="export_everything">Alles (.zip)</string>
+    <string name="export_everything_text">Tabellen der Schnarchphasen und Nächte und alle Aufnahmen</string>
+    <string name="export_recordings">Aufnahmen (.zip)</string>
+    <string name="export_recordings_text">Nur die Tondateien</string>
+    <string name="export_table">Tabelle (.csv)</string>
+    <string name="export_table_text">Alle Schnarchphasen mit ihren Werten, für eine Tabellenkalkulation</string>
+    <string name="share_table">Tabelle teilen</string>
+    <string name="share_table_text">Verschickt die Tabelle mit einer anderen App</string>
+    <string name="export_privacy">Die Dateien landen dort, wo du es willst. Die App selbst verschickt nie etwas.</string>
+    <string name="exporting">Export läuft</string>
+    <string name="export_finished">Export fertig</string>
+    <string name="export_failed">Export fehlgeschlagen</string>
+    <string name="table_saved">Tabelle gespeichert</string>
+    <string name="table_not_saved">Die Tabelle konnte nicht gespeichert werden</string>
+    <string name="file_not_written">Die Datei konnte nicht geschrieben werden.</string>
+    <string name="writing_files">Schreibt die Dateien …</string>
+    <string name="exporting_recording">Aufnahme %1$d von %2$d …</string>
+
+    <!-- Statistics -->
+    <string name="statistics">Statistik</string>
+    <string name="no_statistics">Noch keine Nächte. Dein Schnarchwert erscheint hier nach der ersten Nacht mit Messung.</string>
+    <string name="score_caption">Schnarchwert, 0 bis 100. Niedriger ist besser.</string>
+    <string name="snoring">Schnarchen</string>
+    <string name="tags">Stichwörter</string>
+    <string name="add_tags">Stichwort ergänzen</string>
+    <string name="edit_tags">Stichwörter ändern</string>
+    <string name="tags_for">Stichwörter für %1$s</string>
+    <string name="own_tag">Eigenes Stichwort</string>
+    <string name="score_question">Wie wird der Wert berechnet?</string>
+    <string name="score_time">Jedes Prozent der Nacht, in dem du schnarchst, zählt %1$d Punkte. Hier: %2$s %%, also %3$s Punkte.</string>
+    <string name="score_loudness">Leises Schnarchen zählt halb, sehr lautes anderthalbmal. Hier: %1$d dB lauter als der Raum, also %2$s-mal.</string>
+    <string name="score_disclaimer">Der Wert fasst nur aufgezeichnete Geräusche zusammen. Er ist keine medizinische Diagnose und kann keine Schlafapnoe erkennen.</string>
+    <string name="too_short">Zu kurz für einen verlässlichen Wert</string>
+    <string name="no_score">Kein Wert, weil die Dauer der Messung nicht aufgezeichnet wurde</string>
+    <string name="score_over_time">Schnarchwert im Verlauf</string>
+    <string name="week">Woche</string>
+    <string name="month">Monat</string>
+    <string name="three_months">3 Monate</string>
+    <string name="year">Jahr</string>
+    <string name="score_chart_empty">Diagramm der Schnarchwerte: keine Nächte in diesem Zeitraum.</string>
+    <string name="each_night">Jede Nacht</string>
+    <string name="average_of_days">%1$d-Tage-Mittel</string>
+    <string name="marker_app">A</string>
+    <string name="marker_settings">E</string>
+    <string name="marker_key">A: App aktualisiert. E: Einstellungen der Erkennung geändert.</string>
+    <string name="include_short_nights">Kurze Nächte einbeziehen</string>
+    <string name="short_nights_text">Nächte unter %1$d Stunden sagen wenig.</string>
+    <string name="last_days">Die letzten %1$d Tage</string>
+    <string name="days_before">Die %1$d Tage davor</string>
+    <string name="no_days_before">Aus den %1$d Tagen davor gibt es keine Nächte zum Vergleichen.</string>
+    <string name="average_score">Mittelwert</string>
+    <string name="no_change">Keine Veränderung</string>
+    <string name="score_of_nights">%1$d (%2$s)</string>
+    <string name="tag_comparison">Mittelwert mit und ohne deine Stichwörter</string>
+    <string name="with_tag">Mit</string>
+    <string name="without_tag">Ohne</string>
+    <string name="tag_comparison_text">Wenige Nächte können sich zufällig unterscheiden, und ein Unterschied zeigt nicht, woran er liegt.</string>
+    <string name="recent_nights">Letzte Nächte</string>
+    <string name="tap_for_tags">Tippe auf eine Nacht, um Stichwörter zu ergänzen.</string>
+    <string name="export_nights">Alle Nächte als Tabelle exportieren (.csv)</string>
+    <string name="nights_saved">Die Nächte wurden gespeichert</string>
+    <string name="nights_not_saved">Die Nächte konnten nicht gespeichert werden</string>
+
+    <!-- Settings -->
+    <string name="section_microphone">Mikrofon</string>
+    <string name="section_detection">Erkennung</string>
+    <string name="section_night">In der Nacht</string>
+    <string name="section_recordings">Aufnahmen</string>
+    <string name="section_backup">Sicherung</string>
+    <string name="section_app">Aussehen und Bedienung</string>
+    <string name="section_open">Offen</string>
+    <string name="section_closed">Geschlossen</string>
+    <string name="own_values">Eigene Werte</string>
+    <string name="night_alerts_on">Hinweise an, %1$s</string>
+    <string name="night_alerts_off">Hinweise aus, %1$s</string>
+    <string name="stops_by_hand">endet von Hand</string>
+    <string name="stops_at">endet um %1$s</string>
+    <string name="stops_after">endet nach %1$s</string>
+    <string name="recordings_both">Schnarchen und ganze Nächte</string>
+    <string name="recordings_snores">Nur Schnarchen</string>
+    <string name="recordings_nights">Nur ganze Nächte</string>
+    <string name="every_week">Jede Woche</string>
+    <string name="no_automatic_backup">Keine automatische Sicherung</string>
+    <string name="theme">Design</string>
+    <string name="theme_state">Design: %1$s</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="wallpaper_colors">Farben des Hintergrundbilds</string>
+    <string name="wallpaper_colors_text">Nutzt die Farben, die Android aus deinem Hintergrundbild ableitet.</string>
+    <string name="restore_defaults">Standardwerte wiederherstellen</string>
+    <string name="restore_defaults_question">Standardwerte wiederherstellen?</string>
+    <string name="restore_defaults_text">Alle Einstellungen gehen auf die Standardwerte zurück, auch das Mikrofon. Dein Verlauf und deine Aufnahmen bleiben.</string>
+    <string name="restore">Wiederherstellen</string>
+    <string name="version">Snore Detector %1$s. Frei und quelloffen, ohne Internetzugang.</string>
+
+    <!-- Settings: test of the setup -->
+    <string name="test_title">Probelauf</string>
+    <string name="test_intro">Hört %1$d Sekunden lang mit dem gewählten Mikrofon zu. Sei zuerst leise, dann schnarche von dort, wo du schläfst. Nichts wird gespeichert.</string>
+    <string name="test_stop_first">Beende die Messung in der Übersicht, um den Probelauf zu machen.</string>
+    <string name="test_start">Probelauf starten</string>
+    <string name="test_again">Noch einmal</string>
+    <string name="test_quiet">Bitte leise sein: Der Raum wird gemessen</string>
+    <string name="test_snore">Schnarche jetzt sechsmal, etwa alle drei Sekunden, und atme dazwischen leise aus</string>
+    <string name="test_seconds_left">Noch %1$d s</string>
+    <string name="test_seconds_left_heard">Noch %1$d s, gehörte Geräusche: %2$d</string>
+    <string name="test_room_quiet">Dein Raum: etwa %1$d dB, ruhig</string>
+    <string name="test_room_some_noise">Dein Raum: etwa %1$d dB, etwas Hintergrundgeräusch</string>
+    <string name="test_room_loud">Dein Raum: etwa %1$d dB, lautes Hintergrundgeräusch, leises Schnarchen wird überhört</string>
+    <string name="test_detected">Deine Testgeräusche zählen als Schnarchen.</string>
+    <string name="test_not_detected">Deine Testgeräusche zählen nicht als Schnarchen.</string>
+    <string name="test_not_detected_because">Deine Testgeräusche zählen nicht als Schnarchen: %1$s.</string>
+    <string name="test_nothing_heard">Nichts hob sich vom Raum ab. Versuche es noch einmal lauter oder näher am Mikrofon.</string>
+    <string name="test_silence">Vom Mikrofon kam nur Stille. Prüfe, welches Mikrofon gewählt ist und ob der Mikrofonzugriff in den Datenschutz-Einstellungen von Android an ist.</string>
+    <string name="test_media">Es lief Musik oder ein Video. Das hält die Erkennung an, genau wie bei der Messung. Beende die Wiedergabe und versuche es noch einmal, oder spiele das Testgeräusch von einem anderen Gerät ab.</string>
+    <string name="test_fits">Die Werte passen jetzt zu deinen Testgeräuschen.</string>
+    <string name="test_suggestion">Es fehlte nur eins. Diese Werte würden deine Testgeräusche zählen, aber auch mehr Geräusche, die kein Schnarchen sind: %1$s.</string>
+    <string name="test_needs_microphone">Der Probelauf braucht das Mikrofon.</string>
+    <string name="test_while_monitoring">Während einer Messung ist kein Probelauf möglich.</string>
+    <string name="test_unavailable">Das Mikrofon ist nicht verfügbar. Vielleicht benutzt es eine andere App.</string>
+
+    <!-- Settings: microphone -->
+    <string name="microphone_text">Die Werte der Erkennung passen für jedes Mikrofon. Musik und Podcasts laufen auf einem Headset weiter, dessen Mikrofon benutzt wird.</string>
+    <string name="microphone_not_connected">„%1$s“ ist nicht verbunden, daher wird das Mikrofon des Telefons benutzt.</string>
+    <string name="microphone_in_use">Gerade in Gebrauch: %1$s</string>
+    <string name="microphone_connect_hint">Um ein Headset zu benutzen, verbinde es zuerst. Bluetooth-Headsets verbindest du in den Einstellungen von Android.</string>
+    <string name="bluetooth_permission">Ein Bluetooth-Mikrofon braucht die Berechtigung „Geräte in der Nähe“</string>
+    <string name="type_bluetooth">Bluetooth</string>
+    <string name="type_wired">Mit Kabel</string>
+    <string name="type_usb">USB</string>
+
+    <!-- Settings: snore detection -->
+    <string name="criteria_intro">Ein Geräusch zählt als Schnarchen, wenn es alle drei Kriterien erfüllt.</string>
+    <string name="sensitive">Empfindlich</string>
+    <string name="sensitive_text">Findet mehr leises und unregelmäßiges Schnarchen, zählt aber auch mehr andere Geräusche.</string>
+    <string name="balanced">Ausgewogen</string>
+    <string name="balanced_text">Passt für die meisten Schlafzimmer.</string>
+    <string name="strict">Streng</string>
+    <string name="strict_text">Zählt nur deutliches und regelmäßiges Schnarchen und überhört mehr vom Rest.</string>
+    <string name="own_values_text">Eigene Werte. Wähle eine der Vorgaben, um zurückzukehren.</string>
+    <string name="loudness_purpose">Wie weit sich ein Geräusch vom Raum abheben muss.</string>
+    <string name="loudness_details">Die App verfolgt, wie laut dein Raum ist, und vergleicht jedes Geräusch damit. So passt derselbe Wert für einen stillen Raum, einen Raum mit Ventilator, ein Telefon auf dem Nachttisch oder eines weiter weg.</string>
+    <string name="likeness_purpose">Wie sehr ein einzelnes Geräusch nach Schnarchen klingen muss.</string>
+    <string name="likeness_details" formatted="false">Jedes Geräusch beginnt bei 100 % und verliert Punkte für das, was gegen Schnarchen spricht:\n• Lautstärke und Klang springen, wie bei Sprache oder Bewegung: bis 100\n• Ein klarer Ton, wie bei einer Stimme oder beim Summen: bis 60\n• Viel länger als ein Atemzug: bis 80, oder viel kürzer: bis 40\n• Leise und ohne tiefe Töne, wie beim Atmen: bis 60</string>
+    <string name="repetition_purpose">Wie viele ähnliche Geräusche in Folge kommen müssen.</string>
+    <string name="repetition_details">Schnarchen kommt mit jedem Atemzug wieder und klingt dabei ähnlich. Ein Husten, ein Knarren oder ein Wort tut das nicht. Jedes Geräusch muss innerhalb von %1$d Sekunden nach dem vorigen beginnen. Sobald es genug sind, zählen alle, auch die ersten.\n\nMit jeder Stufe mehr kommen etwa viermal weniger andere Geräusche durch, und es dauert einen Atemzug länger, bis Schnarchen bemerkt wird.</string>
+    <string name="default_value">Standard</string>
+    <string name="details_with_default">%1$s\n\nStandard: %2$s</string>
+    <string name="stricter_than_default">Strenger als Standard</string>
+    <string name="more_sensitive_than_default">Empfindlicher als Standard</string>
+    <string name="more_about">Mehr über %1$s</string>
+    <string name="hide_information">Informationen über %1$s verbergen</string>
+    <string name="slider_description">%1$s, rechts ist strenger</string>
+    <string name="slider_state">%1$s, %2$s</string>
+    <string name="finds_more">◀ Findet mehr</string>
+    <string name="stricter">Strenger ▶</string>
+
+    <!-- Settings: during the night -->
+    <string name="snore_alerts">Hinweis beim Schnarchen</string>
+    <string name="snore_alerts_text">Schickt eine Benachrichtigung, wenn du zu schnarchen beginnst. Eine Smartwatch kann sie weitergeben. Sie kommt ein paar Atemzüge später, sobald genug ähnliche Geräusche gefolgt sind.</string>
+    <string name="snore_alerts_warning">⚠ Kann den Schlaf stören. Hinweise können dich oder andere im Raum wecken. Das ist keine Behandlung gegen Schnarchen.</string>
+    <string name="alerts_need_permission">Hinweise brauchen die Berechtigung für Benachrichtigungen. Du kannst sie in den Einstellungen von Android geben.</string>
+    <string name="media_switch">Pause bei Musik und Videos</string>
+    <string name="media_switch_text">Solange dieses Telefon Musik, einen Podcast oder ein Video abspielt, zählt nichts als Schnarchen. Danach geht es von selbst weiter.</string>
+    <string name="reminder_switch">An die Messung erinnern</string>
+    <string name="reminder_text">Du bekommst zu dieser Zeit eine Benachrichtigung. Tippe darauf, und die Messung beginnt. Android erlaubt keiner App, das Mikrofon von selbst einzuschalten.</string>
+    <string name="reminder_time">Uhrzeit der Erinnerung</string>
+    <string name="every_day">Jeden Tag</string>
+    <string name="no_days">Kein Tag gewählt, daher kommt keine Erinnerung.</string>
+    <string name="next_reminder">Nächste Erinnerung: %1$s</string>
+    <string name="reminder_no_notifications">Benachrichtigungen sind für diese App aus, daher kann die Erinnerung nicht erscheinen. Erlaube sie in den Einstellungen von Android.</string>
+    <string name="reminder_inexact">Genaue Wecker sind nicht erlaubt, daher kann die Erinnerung später kommen als eingestellt.</string>
+    <string name="allow_exact_alarms">Genaue Wecker erlauben</string>
+    <string name="auto_stop_switch">Messung von selbst beenden</string>
+    <string name="auto_stop_text">Beendet auch Messungen, die du von Hand startest.</string>
+    <string name="at_set_time">Zu einer festen Uhrzeit</string>
+    <string name="after_duration">Nach einer Dauer</string>
+    <string name="stop_time">Ende um</string>
+    <string name="stop_after">Ende nach %1$s</string>
+    <string name="session_limit">Jede Messung endet spätestens nach 12 Stunden.</string>
+    <string name="quick_start">Mit einem Tipp starten</string>
+    <string name="quick_start_text">Halte das App-Symbol gedrückt oder füge die Kachel „%1$s“ zu den Schnelleinstellungen von Android hinzu.</string>
+    <string name="quick_start_text_old">Halte das App-Symbol gedrückt oder füge die Kachel „%1$s“ zu den Schnelleinstellungen von Android hinzu: Ziehe sie herunter, tippe auf den Stift und ziehe die Kachel nach oben.</string>
+    <string name="add_tile">Kachel hinzufügen</string>
+    <string name="keep_running">Die ganze Nacht laufen</string>
+    <string name="battery_ok">Die Akku-Optimierung ist für diese App aus, so wie es sein soll. Manche Telefone haben noch eigene Beschränkungen.</string>
+    <string name="battery_on">Die Akku-Optimierung ist an, daher kann Android die App nachts beenden. Zeige in den Akku-Einstellungen alle Apps, wähle Snore Detector und dann „Nicht optimieren“.</string>
+    <string name="battery_hint">Android kann die App nachts beenden, um Strom zu sparen. Zeige in den Akku-Einstellungen alle Apps, wähle Snore Detector und dann „Nicht optimieren“.</string>
+    <string name="battery_settings">Akku-Einstellungen</string>
+    <string name="vendor_tips">Tipps für dieses Telefon</string>
+    <string name="not_now">Nicht jetzt</string>
+    <string name="no_app_for_this">Keine App kann das öffnen</string>
+    <string name="interrupted_title">Die Messung wurde unterbrochen</string>
+    <string name="interrupted_text">%1$s Schnarchen in dieser Zeit wurde nicht aufgezeichnet. Einzelheiten stehen im Verlauf unter Probleme.</string>
+    <string name="dismiss">Verstanden</string>
+
+    <!-- Settings: recordings -->
+    <string name="record_snores">Schnarchen aufnehmen</string>
+    <string name="record_snores_text">Bis zu 12 Sekunden der %1$d lautesten Schnarchphasen jeder Nacht, zum Anhören im Verlauf. Die Aufnahmen bleiben auf diesem Telefon.</string>
+    <string name="keep_recordings">Aufnahmen behalten</string>
+    <string name="keep_week">1 Woche</string>
+    <string name="keep_month">1 Monat</string>
+    <string name="keep_quarter">3 Monate</string>
+    <string name="keep_always">Immer</string>
+    <string name="recordings_size">Sie belegen gerade %1$s. Einträge und ihre Werte bleiben immer.</string>
+    <string name="delete_old_text">Sie sind älter als %1$s. Ihre Einträge im Verlauf bleiben.</string>
+    <string name="record_nights">Ganze Nächte aufnehmen</string>
+    <string name="record_nights_text">Behält allen Ton einer Messung, zum Beispiel um später etwas damit auszuprobieren. Das schließt Gespräche ein. Die Dateien bleiben auf diesem Telefon, außer du speicherst sie woanders.</string>
+    <string name="record_nights_storage">Braucht etwa %1$s pro Stunde: %2$s für 8 Stunden, %3$s für das Limit von 12 Stunden. Gerade frei: %4$s. Die Aufnahme endet, wenn weniger als %5$s frei sind. Nur die letzten %6$d Aufnahmen bleiben, also speichere die, die du brauchst.</string>
+    <string name="record_nights_locked">Beende die Messung, um das zu ändern oder Aufnahmen zu verwalten.</string>
+    <string name="length_and_size">%1$s • %2$s</string>
+    <string name="delete_recording_question">Diese Aufnahme löschen?</string>
+    <string name="delete_recording_text">Das löscht die Aufnahme vom %1$s (%2$s) endgültig. Dein Verlauf bleibt erhalten.</string>
+
+    <!-- Settings: backup -->
+    <string name="backup_text">Speichert deinen Verlauf und deine Einstellungen in eine Datei, für ein neues Telefon oder eine Neuinstallation der App. Die Datei ist nicht verschlüsselt, also bewahre sie an einem privaten Ort auf.</string>
+    <string name="include_recordings">Mit Aufnahmen</string>
+    <string name="save_backup">Sicherung speichern</string>
+    <string name="restore_backup">Sicherung einspielen</string>
+    <string name="restore_stop_first">Beende die Messung, um eine Sicherung einzuspielen.</string>
+    <string name="restore_question">Sicherung einspielen?</string>
+    <string name="restore_text">Eine gültige Sicherung ersetzt deinen Verlauf, deine Aufnahmen, Problemberichte und Einstellungen. Aufnahmen, die nicht in der Sicherung sind, werden gelöscht. Die Datei wird zuerst geprüft, und nichts ändert sich, wenn sie nicht brauchbar ist. Das gewählte Mikrofon bleibt.</string>
+    <string name="choose_file">Datei wählen</string>
+    <string name="backup_progress_title">Sicherung</string>
+    <string name="weekly_backup">Jede Woche sichern</string>
+    <string name="weekly_backup_text">Speichert einmal pro Woche eine Sicherung in einen Ordner deiner Wahl und behält die neuesten %1$d. Nichts wird hochgeladen, außer eine andere App gleicht den Ordner ab.</string>
+    <string name="weekly_backup_recordings">Wöchentlich auch die Aufnahmen sichern</string>
+    <string name="weekly_backup_on">Die wöchentliche Sicherung ist an. Die erste ist gespeichert.</string>
+    <string name="no_weekly_backup_yet">Noch keine wöchentliche Sicherung gespeichert.</string>
+    <string name="last_backup">Zuletzt gespeichert: %1$s</string>
+    <string name="backup_failed_retry">Der letzte Versuch schlug fehl: %1$s. Die App versucht es jeden Tag wieder.</string>
+    <string name="change_folder">Ordner ändern</string>
+    <string name="saving_first_backup">Speichert die erste Sicherung …</string>
+    <string name="creating_backup">Erstellt die Sicherung …</string>
+    <string name="backing_up_entry">Eintrag %1$d von %2$d …</string>
+    <string name="checking_backup">Prüft die Sicherung …</string>
+    <string name="reading_recording">Liest Aufnahme %1$d …</string>
+    <string name="folder_unusable">Dieser Ordner ist nicht benutzbar</string>
+    <string name="no_backup_folder">Kein Ordner gewählt</string>
+    <string name="backup_folder_gone">Der Ordner für die Sicherung ist nicht verfügbar</string>
+    <string name="backup_not_written">Die Sicherung konnte nicht geschrieben werden</string>
+    <string name="weekly_backup_failed">Die wöchentliche Sicherung wurde nicht gespeichert: %1$s</string>
+    <string name="backup_unreadable">Die Datei konnte nicht gelesen werden. Deine Daten wurden nicht verändert.</string>
+    <string name="backup_rejected">%1$s Deine Daten wurden nicht verändert.</string>
+    <string name="backup_misses_recordings">Diese Sicherung ist unvollständig: Aufnahmen fehlen.</string>
+    <string name="backup_misses_entries">Diese Sicherung ist unvollständig: Einträge des Verlaufs fehlen.</string>
+    <string name="backup_damaged">Diese Sicherung ist beschädigt.</string>
+    <string name="backup_damaged_or_foreign">Diese Datei ist beschädigt oder keine Sicherung von Snore Detector.</string>
+    <string name="backup_foreign">Diese Datei ist keine Sicherung von Snore Detector.</string>
+    <string name="backup_newer">Diese Sicherung stammt von einer neueren Version der App. Aktualisiere zuerst die App.</string>
+    <string name="backup_invalid_settings">Diese Sicherung enthält ungültige Einstellungen.</string>
+
+    <!-- Settings: keyboard. Key names as they are printed on keyboards of the country -->
+    <string name="keyboard">Tastatur</string>
+    <string name="keyboard_text">Mit einer Tastatur kannst du die ganze App bedienen, ohne den Bildschirm zu berühren, solange sie offen ist.</string>
+    <string name="start_or_stop">Messung starten oder beenden</string>
+    <string name="change_shortcut">Tastenkürzel ändern</string>
+    <string name="show_shortcuts">Alle Tastenkürzel zeigen</string>
+    <string name="shortcut_title">Tastenkürzel für die Messung</string>
+    <string name="shortcut_prompt">Drücke das neue Tastenkürzel auf deiner Tastatur: Strg oder Alt mit einem Buchstaben oder der Leertaste, oder eine von F1 bis F12.</string>
+    <string name="shortcut_rejected">Diese Taste geht nicht. Ein einzelner Buchstabe würde die Messung aus Versehen starten, und manche Kombinationen braucht Android selbst.</string>
+    <string name="use_default">Standard</string>
+    <string name="shortcuts_title">Tastenkürzel</string>
+    <string name="everywhere">Überall</string>
+    <string name="key_ctrl">Strg</string>
+    <string name="key_alt">Alt</string>
+    <string name="key_shift">Umschalt</string>
+    <string name="key_space">Leertaste</string>
+    <string name="key_enter">Eingabe</string>
+    <string name="keys_move">Tab, Pfeile</string>
+    <string name="keys_tabs">%1$s+1 … %1$s+5</string>
+    <string name="move_between_controls">Zwischen Elementen wechseln</string>
+    <string name="press_control">Umrandetes Element drücken</string>
+    <string name="this_list">Diese Liste</string>
+    <string name="play_or_stop">Aufnahme abspielen oder stoppen</string>
+    <string name="next_recording">Nächste Aufnahme</string>
+    <string name="previous_recording">Vorige Aufnahme</string>
+    <string name="autoplay_on_off">Alle abspielen an oder aus</string>
+    <string name="shortcuts_note">Android gibt keiner App die Tastatur, solange eine andere offen ist. Um die Messung von überall zu starten, schalte unter Optionen die Automatisierung ein und lass eine App zur Tastenbelegung die Befehle zum Starten und Beenden senden.</string>
+
+    <!-- Settings: automation -->
+    <string name="automation">Automatisierung</string>
+    <string name="automation_text">Damit können Apps wie Tasker oder MacroDroid die Messung mit deinen Einstellungen starten und beenden. Solange das an ist, kann es jede App auf diesem Telefon.</string>
+    <string name="automation_intent">Sende einen Intent mit dem Ziel Activity:</string>
+    <string name="automation_package">Paket</string>
+    <string name="automation_class">Klasse</string>
+    <string name="automation_start">Aktion zum Starten</string>
+    <string name="automation_stop">Aktion zum Beenden</string>
+    <string name="automation_overlay">Die Automatisierungs-App braucht die Berechtigung „Über anderen Apps einblenden“, sonst blockiert Android die Anfrage. Beim Start aus dem Ruhezustand geht kurz der Bildschirm an.</string>
+    <string name="automation_off">Die Automatisierung ist aus. Schalte sie in Snore Detector unter Optionen ein.</string>
+    <string name="automation_no_microphone">Öffne Snore Detector und erlaube zuerst das Mikrofon.</string>
+
+    <!-- Notifications, quick settings tile and app shortcut -->
+    <string name="channel_monitoring">Messung</string>
+    <string name="channel_monitoring_text">Zeigt, dass die App zuhört, und das Ergebnis der Nacht</string>
+    <string name="channel_alerts_text">Wenn du zu schnarchen beginnst, falls du das eingeschaltet hast</string>
+    <string name="channel_reminder">Erinnerung</string>
+    <string name="channel_reminder_text">Zur gewählten Uhrzeit, um die Messung mit einem Tipp zu starten</string>
+    <string name="listening">Hört zu</string>
+    <string name="no_microphone_sound">Kein Ton vom Mikrofon</string>
+    <string name="you_are_snoring">Du schnarchst</string>
+    <string name="new_episode">Eine neue Schnarchphase hat begonnen.</string>
+    <string name="tap_to_start">Tippe, um die Messung zu starten</string>
+    <string name="start_monitoring">Messung starten</string>
+    <string name="your_night">Deine Nacht</string>
+    <string name="night_without_snoring">In %1$s wurde kein Schnarchen erkannt.</string>
+    <string name="night_with_snoring">%1$s Schnarchen in %2$s. Schnarchwert: %3$d.</string>
+    <string name="ended_at_limit">%1$s Die Messung endete nach 12 Stunden, länger kann sie nicht dauern.</string>
+
+    <!-- Interruptions and errors. Times such as 02:15 -->
+    <string name="interrupted">Messung unterbrochen von %1$s bis %2$s.</string>
+    <string name="interrupted_resumed">Messung unterbrochen von %1$s bis %2$s, dann fortgesetzt.</string>
+    <string name="microphone_interrupted">Das Mikrofon lieferte von %1$s bis %2$s keinen Ton. Danach ging es wieder.</string>
+    <string name="restart_refused">Die Messung endete um %1$s. Android ließ keinen Neustart zu.</string>
+    <string name="silent_after_restart">Die Messung endete um %1$s. Android hielt das Mikrofon nach einem Neustart stumm.</string>
+    <string name="listening_interrupted">Das Zuhören war kurz unterbrochen</string>
+    <string name="session_not_saved">Ein Teil der Messung konnte nicht gespeichert werden</string>
+    <string name="playback_failed">Eine Aufnahme ließ sich nicht abspielen</string>
+    <string name="night_recording_skipped">Die ganze Nacht wurde nicht aufgenommen, weil weniger als %1$s Speicher frei sind</string>
+    <string name="night_recording_stopped">Die Aufnahme der ganzen Nacht endete früher, weil weniger als %1$s Speicher frei sind</string>
+    <string name="night_recording_failed">Die Aufnahme der ganzen Nacht endete früher</string>
+    <string name="stopped_unexpectedly">Die Messung endete unerwartet</string>
+    <string name="start_not_allowed">Android ließ die Messung nicht starten. Öffne die App und versuche es noch einmal.</string>
+    <string name="start_failed">Die Messung konnte nicht gestartet werden.</string>
+    <string name="microphone_unsupported">Dieses Telefon unterstützt keine Aufnahme mit dem Mikrofon.</string>
+    <string name="microphone_not_allowed">Erlaube zuerst das Mikrofon für Snore Detector.</string>
+    <string name="microphone_not_opened">Das Mikrofon ließ sich nicht öffnen. Vielleicht benutzt es eine andere App.</string>
+    <string name="microphone_not_started">Das Mikrofon ließ sich nicht starten. Vielleicht benutzt es eine andere App.</string>
+
+    <!-- Numbers -->
+    <plurals name="episode_count">
+        <item quantity="one">%1$d Schnarchphase</item>
+        <item quantity="other">%1$d Schnarchphasen</item>
+    </plurals>
+    <plurals name="snore_count">
+        <item quantity="one">%1$d Schnarchlaut</item>
+        <item quantity="other">%1$d Schnarchlaute</item>
+    </plurals>
+    <plurals name="night_count">
+        <item quantity="one">%1$d Nacht</item>
+        <item quantity="other">%1$d Nächte</item>
+    </plurals>
+    <plurals name="figure_snores">
+        <item quantity="one">Schnarchlaut</item>
+        <item quantity="other">Schnarchlaute</item>
+    </plurals>
+    <plurals name="figure_episodes">
+        <item quantity="one">Phase</item>
+        <item quantity="other">Phasen</item>
+    </plurals>
+    <plurals name="could_be_snore">
+        <item quantity="one">Könnte Schnarchen sein. Es fehlt noch %1$d ähnliches Geräusch, innerhalb von %2$d s.</item>
+        <item quantity="other">Könnte Schnarchen sein. Es fehlen noch %1$d ähnliche Geräusche, das nächste innerhalb von %2$d s.</item>
+    </plurals>
+    <plurals name="export_question">
+        <item quantity="one">%1$d Schnarchphase exportieren</item>
+        <item quantity="other">%1$d Schnarchphasen exportieren</item>
+    </plurals>
+    <plurals name="exported_recordings">
+        <item quantity="one">%1$d Aufnahme exportiert.</item>
+        <item quantity="other">%1$d Aufnahmen exportiert.</item>
+    </plurals>
+    <plurals name="episodes_without_recording">
+        <item quantity="one">%1$d Schnarchphase hatte keine.</item>
+        <item quantity="other">%1$d Schnarchphasen hatten keine.</item>
+    </plurals>
+    <plurals name="delete_recordings_question">
+        <item quantity="one">%1$d Aufnahme löschen?</item>
+        <item quantity="other">%1$d Aufnahmen löschen?</item>
+    </plurals>
+    <plurals name="unscored_nights">
+        <item quantity="one">%1$d frühere Nacht hat keinen Wert, weil ältere Versionen die Dauer der Messung nicht aufzeichneten.</item>
+        <item quantity="other">%1$d frühere Nächte haben keinen Wert, weil ältere Versionen die Dauer der Messung nicht aufzeichneten.</item>
+    </plurals>
+    <plurals name="score_chart">
+        <item quantity="one">Diagramm der Schnarchwerte: %1$d Nacht, Mittelwert %2$d von 100.</item>
+        <item quantity="other">Diagramm der Schnarchwerte: %1$d Nächte, Mittelwert %2$d von 100.</item>
+    </plurals>
+    <plurals name="points_better">
+        <item quantity="one">%1$d Punkt besser</item>
+        <item quantity="other">%1$d Punkte besser</item>
+    </plurals>
+    <plurals name="points_worse">
+        <item quantity="one">%1$d Punkt schlechter</item>
+        <item quantity="other">%1$d Punkte schlechter</item>
+    </plurals>
+    <plurals name="backup_saved">
+        <item quantity="one">Sicherung mit %1$d Schnarchphase gespeichert</item>
+        <item quantity="other">Sicherung mit %1$d Schnarchphasen gespeichert</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Sicherung mit %1$d Schnarchphase eingespielt</item>
+        <item quantity="other">Sicherung mit %1$d Schnarchphasen eingespielt</item>
+    </plurals>
+
+    <!-- Offered as tags for a night -->
+    <string-array name="suggested_tags">
+        <item>Alkohol</item>
+        <item>Seitenlage</item>
+        <item>Schnarchschiene</item>
+        <item>Nasenspray</item>
+        <item>Erkältung</item>
+    </string-array>
+
+    <!-- Guide -->
+    <string name="guide_title">So benutzt du Snore Detector</string>
+    <string name="guide_intro">Die App hört nachts zu und zeigt dir, wann, wie lange und wie stark du geschnarcht hast. Alles passiert auf diesem Telefon. Sie ist kein Medizinprodukt.</string>
+    <string name="guide_first_steps">Erste Schritte</string>
+    <string name="guide_first_steps_text">
+        - Platz: Lege das Telefon neben das Kopfende deines Betts, etwa eine Armlänge entfernt. Decke es nicht ab und lege es nicht unter das Kissen.\n
+        - Strom: Schließe es ans Ladegerät an.\n
+        - Test: Der „Probelauf“ unter Optionen sagt dir, ob Schnarchen von deinem Bett aus erkannt wird.\n
+        - Abends: Tippe auf MESSUNG STARTEN. Den Bildschirm kannst du ausschalten.\n
+        - Morgens: Tippe auf STOPPEN. Die Übersicht zeigt, wie die Nacht war, und im Verlauf kannst du sie dir anhören.\n
+        Eine einzelne Nacht sagt wenig. Lass das Telefon am selben Platz und vergleiche mehrere Nächte.
+    </string>
+    <string name="guide_recognition">So wird Schnarchen erkannt</string>
+    <string name="guide_recognition_text">
+        Ein Geräusch zählt als Schnarchen, wenn es drei Kriterien erfüllt:\n
+        - Lautstärke: Es hebt sich vom Raum ab. Die App verfolgt, wie laut der Raum ist. Ein Ventilator oder ein Telefon weiter weg machen daher wenig Unterschied.\n
+        - Ähnlichkeit: Es ist gleichmäßig und etwa so lang wie ein Atemzug. Sprache, Summen, Bewegung und Atmen verlieren hier Punkte.\n
+        - Wiederholung: Drei ähnliche Geräusche kommen in Folge, jedes innerhalb von zehn Sekunden nach dem vorigen, wie bei jedem Atemzug. Mit dem dritten zählen alle drei.\n
+        Während der Messung zeigt die Übersicht für jedes Kriterium einen Balken. Sind alle drei voll, zählt das Geräusch sofort als Schnarchen. Darunter siehst du die Geräusche der letzten zwei Minuten.\n
+        Unter Optionen, Erkennung findet „Empfindlich“ mehr und „Streng“ weniger. Jedes Kriterium hat auch einen eigenen Regler. Werden andere Geräusche gezählt, erhöhe zuerst die Wiederholung: Jede Stufe lässt etwa viermal weniger durch.
+    </string>
+    <string name="guide_decibels">Dezibel</string>
+    <string name="guide_decibels_text">
+        Die App zeigt die Lautstärke so, wie das Ohr sie hört, in dB(A). Ein ruhiges Schlafzimmer hat etwa 30 dB, Flüstern 40 dB und ein Gespräch 60 dB. Zehn mehr klingen doppelt so laut.\n
+        Telefone sind unterschiedlich empfindlich. In ruhigen Momenten hört die App das leise Rauschen des Mikrofons selbst, das bei allen Telefonen ähnlich ist, und gleicht damit ihre Werte ab. Sie können trotzdem um etwa 5 dB danebenliegen, und um mehr, solange der Raum noch nicht einmal ruhig war.\n
+        Für die Erkennung spielt das keine Rolle, denn sie vergleicht Geräusche mit deinem Raum.
+    </string>
+    <string name="guide_results">Die Ergebnisse verstehen</string>
+    <string name="guide_results_text">
+        - Schnarchphasen: Schnarchen ohne eine Pause von einer Minute ist ein Eintrag im Verlauf. Er zeigt die Zeit, in der du geschnarcht hast, ohne längere Pausen. Die Aufnahme dazu stammt von der lautesten Stelle.\n
+        - Stärke: Leicht, mäßig, stark oder sehr stark. Sie hängt davon ab, wie weit sich das Schnarchen vom Raum abhebt, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Telefon woanders liegt.\n
+        - Zeitleiste: Jede Messung im Verlauf hat eine. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist, was deine Einstellungen verlangen. Schnarchen ist rot.\n
+        - Schnarchwert: Fasst jede Nacht von 0 (kein Schnarchen) bis 100 (sehr viel) zusammen. Er hängt davon ab, wie viel der Nacht du geschnarcht hast und wie laut. Die Statistik zeigt die Rechnung.\n
+        - Stichwörter: Merke dir in der Statistik zum Beispiel „Alkohol“ zu einer Nacht. Die App vergleicht Nächte mit und ohne. Ein Unterschied ist ein Hinweis, kein Beweis.
+    </string>
+    <string name="guide_tuning">Zu wenig oder zu viel gefunden?</string>
+    <string name="guide_tuning_text">
+        Wenn Schnarchen fehlt:\n
+        - Mache den „Probelauf“ unter Optionen. Er sagt, woran es liegt.\n
+        - Lege das Telefon näher ans Bett und decke es nicht ab.\n
+        - Öffne im Verlauf die Zeitleiste der Nacht und probiere dort andere Werte aus. Du siehst sofort, was sie gefunden hätten.\n
+        - Schalte im Verlauf „Grenzfälle speichern“ ein. Markiere, welche Geräusche Schnarchen waren, und die App schlägt Werte vor.\n
+        Wenn andere Geräusche gezählt werden:\n
+        - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
+        - Probiere in der Zeitleiste dieser Nacht strengere Werte aus.\n
+        Die App kann Personen nicht unterscheiden. Schnarcht jemand neben dir oder ein Hund, zählt das auch.
+    </string>
+    <string name="guide_headsets">Headsets, Schlafmasken und Atemmasken</string>
+    <string name="guide_headsets_text">
+        - Headsets: Wähle das Mikrofon unter Optionen. Die Werte der Erkennung passen auch dafür, und Musik läuft weiter.\n
+        - Bluetooth: Viele Headsets sind zum Telefonieren gemacht und entfernen alles, was keine Sprache ist, manchmal auch Schnarchen. Probiere deines mit dem „Probelauf“ aus. Das Mikrofon des Telefons hört meistens mehr.\n
+        - Atemmasken: Das gleichmäßige Geräusch eines CPAP-Geräts wird Teil des Raums. Lege das Telefon nicht in den Luftstrom der Maske.
+    </string>
+    <string name="guide_advice">Was gegen Schnarchen helfen kann</string>
+    <string name="guide_advice_text">
+        Was hilft, ist von Mensch zu Mensch verschieden. Hierfür gibt es Belege:\n
+        - Schlafposition: Viele Menschen schnarchen in Rückenlage mehr.\n
+        - Alkohol: Trinken in den Stunden vor dem Schlafengehen kann das Schnarchen verstärken.\n
+        - Gewicht: Abnehmen kann bei Übergewicht helfen.\n
+        - Nase: Eine verstopfte Nase kann zum Schnarchen beitragen. Lass es ärztlich abklären, wenn sie nicht frei wird.\n
+        - Bewegung: Regelmäßige Bewegung gehört zu den üblichen Empfehlungen bei Atemproblemen im Schlaf.\n
+        Nicht belegt gegen Schnarchen: Fasten, besondere Diäten, mehr Wasser trinken, abends nichts essen, Naturmaterialien, Luftreiniger und allgemeine Übungen für den Rachen. Sie können dir trotzdem guttun.\n
+        Ändere immer nur eine Sache, gib diesen Nächten ein Stichwort und vergleiche mehrere davon. Weniger aufgezeichnetes Schnarchen ist eine Beobachtung, kein Beweis für eine medizinische Wirkung.
+    </string>
+    <string name="guide_doctor">Wann ärztlicher Rat wichtig ist</string>
+    <string name="guide_doctor_text">
+        Wie laut du schnarchst, sagt nicht, ob es schädlich ist. Manche, die leise schnarchen, haben eine Schlafapnoe, und manche, die laut schnarchen, nicht. Lass dich ärztlich untersuchen, wenn du schnarchst und etwas davon zutrifft:\n
+        - Jemand hat Pausen in deiner Atmung bemerkt\n
+        - Du wachst mit Atemnot auf oder schnappst nach Luft\n
+        - Du bist tagsüber sehr schläfrig oder hast morgens oft Kopfschmerzen\n
+        - Du hast hohen Blutdruck\n
+        - Das Schnarchen ist stark oder geht nicht weg\n
+        Wenn du tagsüber schläfrig bist, sei beim Autofahren besonders vorsichtig.
+    </string>
+    <string name="guide_limits">Was die App nicht sagen kann</string>
+    <string name="guide_limits_text">Sie hört nur Geräusche. Sie erkennt nicht, ob du eine Schlafapnoe hast, ob deine Atmung ausgesetzt hat, wie viel Sauerstoff in deinem Blut ist, wie tief du schläfst oder wie ernst dein Schnarchen ist. Eine Nacht ohne Einträge schließt ein Problem nicht aus.</string>
+    <string name="guide_features">Weitere Funktionen</string>
+    <string name="guide_features_text">
+        - Alle abspielen: Spielt die Aufnahmen im Verlauf nacheinander ab.\n
+        - Ein Tipp: Starte über das Kurzmenü am App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android (Optionen, In der Nacht).\n
+        - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen von selbst. Android erlaubt keiner App, das Mikrofon von selbst einzuschalten, daher musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
+        - Hinweise: Eine Benachrichtigung oder deine Uhr kann dir sagen, dass du schnarchst. Das kann dich wecken, darum ist es zunächst aus.\n
+        - Speicher: Die App behält die 30 lautesten Aufnahmen jeder Nacht, so lange, wie du es unter Optionen wählst.\n
+        - Sicherung: Speichert alles in eine Datei, von Hand oder jede Woche.\n
+        - Ganze Nächte: Nimmt allen Ton einer Nacht auf, zum Beispiel um später etwas damit auszuprobieren.\n
+        - Tastatur: Strg+M startet und beendet, Strg+1 bis Strg+5 wechseln die Ansicht, und ? zeigt alle Tastenkürzel.\n
+        - Automatisierung: Apps wie Tasker können die Messung starten und beenden, wenn du es erlaubst.
+    </string>
+    <string name="guide_privacy">Datenschutz und Lizenz</string>
+    <string name="guide_privacy_text">
+        Die App hat keinen Internetzugang, kein Konto und keine Werbung. Aufnahmen und Verlauf bleiben auf diesem Telefon, außer du teilst, exportierst oder sicherst sie.\n
+        Snore Detector ist freie und quelloffene Software unter der Apache-Lizenz 2.0. Der Quellcode steht unter github.com/elgrande73/FOSS-snore-detector-android-app.
+    </string>
+</resources>

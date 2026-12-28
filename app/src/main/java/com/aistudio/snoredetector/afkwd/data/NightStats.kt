@@ -50,7 +50,6 @@ data class TagComparison(
 /** Short notes on a night, such as "Alcohol". Stored one per line, so a tag can contain commas. */
 object NightTags {
     const val MAX_LENGTH = 30
-    val SUGGESTED = listOf("Alcohol", "Side sleeping", "Mouth guard", "Nasal spray", "Cold")
 
     fun parse(stored: String?): Set<String> =
         stored?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()

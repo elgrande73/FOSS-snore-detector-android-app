@@ -2,19 +2,19 @@ package com.aistudio.snoredetector.afkwd.keyboard
 
 import android.view.KeyEvent
 
-/** A key with modifiers. Shown and stored as "Ctrl+Shift+M". */
+/** A key with modifiers. Stored as "Ctrl+Shift+M", and shown with the key names of the language. */
 data class KeyChord(
     val keyCode: Int,
     val ctrl: Boolean = false,
     val alt: Boolean = false,
     val shift: Boolean = false
 ) {
-    override fun toString(): String = buildString {
-        if (ctrl) append("Ctrl+")
-        if (alt) append("Alt+")
-        if (shift) append("Shift+")
-        append(keyName(keyCode) ?: "?")
-    }
+    override fun toString(): String = label("Ctrl", "Alt", "Shift", SPACE)
+
+    fun label(ctrl: String, alt: String, shift: String, space: String): String = listOfNotNull(
+        ctrl.takeIf { this.ctrl }, alt.takeIf { this.alt }, shift.takeIf { this.shift },
+        if (keyCode == KeyEvent.KEYCODE_SPACE) space else keyName(keyCode) ?: "?"
+    ).joinToString("+")
 
     /** The start/stop shortcut works on every screen, so a bare letter or a key used for navigation can't be one. */
     val isAllowedForMonitoring: Boolean
@@ -28,6 +28,7 @@ data class KeyChord(
             keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z || keyCode == KeyEvent.KEYCODE_SPACE
 
     companion object {
+        private const val SPACE = "Space"
         private val FUNCTION_KEYS = KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12
 
         // Select all, copy, paste, cut, undo
@@ -43,7 +44,7 @@ data class KeyChord(
         private fun keyName(keyCode: Int): String? = when (keyCode) {
             in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('A' + (keyCode - KeyEvent.KEYCODE_A)).toString()
             in FUNCTION_KEYS -> "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
-            KeyEvent.KEYCODE_SPACE -> "Space"
+            KeyEvent.KEYCODE_SPACE -> SPACE
             else -> null
         }
 

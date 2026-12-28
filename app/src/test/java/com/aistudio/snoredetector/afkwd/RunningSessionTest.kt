@@ -1,7 +1,5 @@
 package com.aistudio.snoredetector.afkwd
 
-import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
-import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
@@ -11,6 +9,8 @@ import android.content.Intent
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
 import com.aistudio.snoredetector.afkwd.service.RunningSession
 import com.aistudio.snoredetector.afkwd.service.RunningSessionStore
@@ -18,6 +18,9 @@ import com.aistudio.snoredetector.afkwd.service.SessionStart
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.service.decideSessionStart
 import com.aistudio.snoredetector.afkwd.service.interruptionEnd
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -43,9 +46,6 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.shadows.ShadowAudioRecord.AudioRecordSource
 import org.robolectric.shadows.ShadowService
-import java.util.Calendar
-import java.util.Locale
-import java.util.TimeZone
 
 /** Android refuses a restart from the background, as it does for microphone services on API 34+. */
 @Implements(Service::class)
@@ -166,7 +166,7 @@ class RunningSessionTest {
             }
             assertEquals(
                 "Monitoring interrupted 02:14–07:00.",
-                MonitoringInterruptions.gapMessage(at(2, 14), at(7, 0))
+                MonitoringInterruptions.gapMessage(ApplicationProvider.getApplicationContext(), at(2, 14), at(7, 0))
             )
         } finally {
             TimeZone.setDefault(defaultZone)

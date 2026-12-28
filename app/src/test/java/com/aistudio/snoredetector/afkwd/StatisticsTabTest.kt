@@ -59,7 +59,7 @@ class StatisticsTabTest {
     }
 
     private fun chartsNights(count: Int) = SemanticsMatcher("charts $count nights") { node ->
-        node.config[SemanticsProperties.ContentDescription].single().contains(": $count nights")
+        node.config[SemanticsProperties.ContentDescription].single().contains(": $count night")
     }
 
     @Test

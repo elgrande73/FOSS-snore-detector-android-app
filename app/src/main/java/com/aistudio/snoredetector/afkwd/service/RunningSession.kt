@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd.service
 import android.content.Context
 import android.os.PowerManager
 import androidx.core.content.edit
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -112,19 +113,17 @@ internal object MonitoringInterruptions {
     private fun clock(millis: Long): String =
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
 
-    fun gapMessage(from: Long, to: Long): String = "Monitoring interrupted ${clock(from)}–${clock(to)}."
+    fun gapMessage(context: Context, from: Long, to: Long): String = context.getString(R.string.interrupted, clock(from), clock(to))
 
-    fun resumedMessage(from: Long, to: Long): String =
-        "Monitoring interrupted ${clock(from)}–${clock(to)}, then resumed."
+    fun resumedMessage(context: Context, from: Long, to: Long): String =
+        context.getString(R.string.interrupted_resumed, clock(from), clock(to))
 
-    fun microphoneMessage(from: Long, to: Long): String =
-        "The microphone delivered no sound ${clock(from)}–${clock(to)}. Then it worked again."
+    fun microphoneMessage(context: Context, from: Long, to: Long): String =
+        context.getString(R.string.microphone_interrupted, clock(from), clock(to))
 
-    fun restartRefusedMessage(at: Long): String =
-        "Monitoring stopped at ${clock(at)}. Android did not allow it to restart."
+    fun restartRefusedMessage(context: Context, at: Long): String = context.getString(R.string.restart_refused, clock(at))
 
-    fun silentRestartMessage(at: Long): String =
-        "Monitoring stopped at ${clock(at)}. Android kept the microphone silent after a restart."
+    fun silentRestartMessage(context: Context, at: Long): String = context.getString(R.string.silent_after_restart, clock(at))
 
     /** Shows [message] on the dashboard and keeps it in History under Problems. */
     fun record(context: Context, store: RunningSessionStore, message: String, session: RunningSession?) {
@@ -154,7 +153,7 @@ internal object MonitoringInterruptions {
         val session = store.activeSession() ?: return
         if (now - session.lastActiveAt < RESTART_GRACE_MS) return
         val end = interruptionEnd(session, now, SnoreDetectionService.LIMIT_DURATION_MS)
-        record(context, store, gapMessage(session.lastActiveAt, end), session)
+        record(context, store, gapMessage(context, session.lastActiveAt, end), session)
         store.clear()
     }
 }

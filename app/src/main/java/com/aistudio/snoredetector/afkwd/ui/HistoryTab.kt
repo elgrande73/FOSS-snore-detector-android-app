@@ -40,7 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.History
@@ -77,7 +79,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
         val problem = problemToSave
         if (uri != null && problem != null) {
             viewModel.exportErrorLogToUri(problem, uri) { saved ->
-                Toast.makeText(context, if (saved) "Details saved" else "The details could not be saved", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(if (saved) R.string.details_saved else R.string.details_not_saved), Toast.LENGTH_SHORT).show()
             }
         }
         problemToSave = null
@@ -88,19 +90,19 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             FilterChip(
                 selected = view == HistoryView.EPISODES,
                 onClick = { chosen = HistoryView.EPISODES },
-                label = { Text("Episodes") },
+                label = { Text(stringResource(R.string.episodes)) },
                 modifier = Modifier.testTag("filter_episodes_tab")
             )
             FilterChip(
                 selected = view == HistoryView.NEAR_MISSES,
                 onClick = { chosen = HistoryView.NEAR_MISSES },
-                label = { Text("Near misses") },
+                label = { Text(stringResource(R.string.near_misses)) },
                 modifier = Modifier.testTag("filter_near_misses_tab")
             )
             if (problems.isNotEmpty()) FilterChip(
                 selected = view == HistoryView.PROBLEMS,
                 onClick = { chosen = HistoryView.PROBLEMS },
-                label = { Text("Problems") },
+                label = { Text(stringResource(R.string.problems)) },
                 modifier = Modifier.testTag("filter_errors_tab")
             )
         }
@@ -123,8 +125,8 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     }
     if (asksToDeleteProblems) {
         ConfirmDeleteDialog(
-            title = "Delete all problem reports?",
-            text = "Your snoring history is not affected.",
+            title = stringResource(R.string.delete_problems_question),
+            text = stringResource(R.string.delete_problems_text),
             onConfirm = viewModel::clearAllErrorLogs,
             onDismiss = { asksToDeleteProblems = false }
         )
@@ -152,7 +154,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
         val path = eventToSave?.audioFilePath
         if (uri != null && path != null) {
             viewModel.exportSingleAudio(path, uri) { saved ->
-                Toast.makeText(context, if (saved) "Recording saved" else "The recording could not be saved", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(if (saved) R.string.recording_saved else R.string.recording_not_saved), Toast.LENGTH_SHORT).show()
             }
         }
         eventToSave = null
@@ -165,7 +167,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
 
     if (sessions.isEmpty()) {
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            SettingText("Nothing recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, you find the night here.")
+            SettingText(stringResource(R.string.nothing_recorded))
         }
         return
     }
@@ -205,7 +207,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
                     onShare = {
                         val intent = viewModel.getShareSingleAudioIntent(event)
                         if (intent != null) context.startActivity(intent)
-                        else Toast.makeText(context, "The recording is no longer there", Toast.LENGTH_SHORT).show()
+                        else Toast.makeText(context, R.string.recording_gone, Toast.LENGTH_SHORT).show()
                     },
                     onSave = {
                         eventToSave = event
@@ -224,14 +226,14 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 8.dp)
                     .testTag("back_to_current_button")
-            ) { Text("Back to current") }
+            ) { Text(stringResource(R.string.back_to_current)) }
         }
     }
 
     if (asksToDelete) {
         ConfirmDeleteDialog(
-            title = "Delete the whole history?",
-            text = "This deletes all episodes, nights, near misses and their recordings. It can't be undone.",
+            title = stringResource(R.string.delete_history_question),
+            text = stringResource(R.string.delete_history_text),
             onConfirm = viewModel::clearAllHistory,
             onDismiss = { asksToDelete = false }
         )
@@ -259,19 +261,19 @@ private fun ActionBar(
         if (canPlay) FilterChip(
             selected = isAutoplaying,
             onClick = onAutoplay,
-            label = { Text(if (isAutoplaying) "Stop autoplay" else "Autoplay") },
+            label = { Text(stringResource(if (isAutoplaying) R.string.stop_autoplay else R.string.autoplay)) },
             leadingIcon = { Icon(if (isAutoplaying) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = null) },
             modifier = Modifier.align(Alignment.CenterVertically).testTag("autoplay_button")
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onExport, modifier = Modifier.testTag("export_csv_button")) { Text("Export") }
+            TextButton(onClick = onExport, modifier = Modifier.testTag("export_csv_button")) { Text(stringResource(R.string.export)) }
             Box {
                 IconButton(onClick = { isMenuOpen = true }, modifier = Modifier.testTag("history_menu_button")) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_actions))
                 }
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Select episodes") },
+                        text = { Text(stringResource(R.string.select_episodes)) },
                         onClick = {
                             isMenuOpen = false
                             onSelect()
@@ -279,7 +281,7 @@ private fun ActionBar(
                         modifier = Modifier.testTag("multi_select_toggle_button")
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete the history", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(stringResource(R.string.delete_history), color = MaterialTheme.colorScheme.error) },
                         onClick = {
                             isMenuOpen = false
                             onDeleteAll()
@@ -298,13 +300,13 @@ private fun SelectionBar(selected: Int, total: Int, onClose: () -> Unit, onToggl
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.testTag("exit_selection_button")) {
-                Icon(Icons.Default.Close, contentDescription = "Stop selecting")
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.stop_selecting))
             }
-            SettingTitle("$selected selected")
+            SettingTitle(stringResource(R.string.selected_count, selected))
         }
         Row {
-            TextButton(onClick = onToggleAll, modifier = Modifier.testTag("select_all_button")) { Text(if (selected == total) "None" else "All") }
-            TextButton(onClick = onExport, enabled = selected > 0, modifier = Modifier.testTag("export_selected_button")) { Text("Export") }
+            TextButton(onClick = onToggleAll, modifier = Modifier.testTag("select_all_button")) { Text(stringResource(if (selected == total) R.string.none else R.string.select_all)) }
+            TextButton(onClick = onExport, enabled = selected > 0, modifier = Modifier.testTag("export_selected_button")) { Text(stringResource(R.string.export)) }
         }
     }
 }
@@ -319,7 +321,7 @@ private fun ExportFlow(viewModel: SnoreViewModel, events: List<SnoreEvent>, isOp
 
     val tableLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) viewModel.exportCsv(events, uri) { saved ->
-            Toast.makeText(context, if (saved) "Table saved" else "The table could not be saved", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(if (saved) R.string.table_saved else R.string.table_not_saved), Toast.LENGTH_SHORT).show()
         }
     }
     val everythingLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -345,6 +347,6 @@ private fun ExportFlow(viewModel: SnoreViewModel, events: List<SnoreEvent>, isOp
             onDismiss = onClose
         )
     }
-    if (isExporting) ExportProgressDialog(progress ?: "Writing the files...")
+    if (isExporting) ExportProgressDialog(progress ?: stringResource(R.string.writing_files))
     summary?.let { ExportSummaryDialog(it, onDismiss = viewModel::dismissExportSummary) }
 }

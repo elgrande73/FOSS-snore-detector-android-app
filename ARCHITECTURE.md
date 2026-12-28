@@ -585,6 +585,7 @@ graph TD
 ### 8. Crosscutting Concepts
 - **Error Handling & Diagnostics:** `ErrorLogger` provides a unified diagnostic catch-all mechanism logging device specifications, OS build info, and stack traces to a dedicated SQLite table (`system_error_logs`).
 - **Theming & Design:** Material Design 3 dynamic color scheme supporting system-wide Light and Dark themes with edge-to-edge system bar insets.
+- **Texts & Languages:** Every text is a resource, in English (`res/values`) and German (`res/values-de`). Sentences are whole resources with places for numbers, because languages order their words differently. What is stored or exported stays independent of the language: the names of settings, the columns of tables and the technical part of problem reports. The build derives the list of languages for Android's settings from the folders.
 
 ### 9. Architecture Decisions Record (ADR Summary)
 1. **Decision: Pure DSP vs. Machine Learning**

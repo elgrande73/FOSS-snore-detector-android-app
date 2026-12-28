@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,19 +38,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aistudio.snoredetector.afkwd.R
 
 /** The app's screens in the order of the navigation bar and of Ctrl+1 to Ctrl+5. */
-enum class AppTab(val label: String, val icon: ImageVector, val description: String, val testTag: String) {
-    DASHBOARD("Dashboard", Icons.Default.Home, "Dashboard", "nav_dashboard_tab"),
-    HISTORY("History", Icons.AutoMirrored.Filled.List, "History Log", "nav_history_tab"),
-    STATISTICS("Stats", Icons.Default.DateRange, "Statistics", "nav_statistics_tab"),
-    SETTINGS("Settings", Icons.Default.Settings, "Configurations", "nav_settings_tab"),
-    GUIDE("Guide", Icons.Default.Info, "User Guide", "nav_guide_tab")
+enum class AppTab(@param:StringRes val label: Int, val icon: ImageVector, val testTag: String) {
+    DASHBOARD(R.string.tab_dashboard, Icons.Default.Home, "nav_dashboard_tab"),
+    HISTORY(R.string.tab_history, Icons.AutoMirrored.Filled.List, "nav_history_tab"),
+    STATISTICS(R.string.tab_statistics, Icons.Default.DateRange, "nav_statistics_tab"),
+    SETTINGS(R.string.tab_settings, Icons.Default.Settings, "nav_settings_tab"),
+    GUIDE(R.string.tab_guide, Icons.Default.Info, "nav_guide_tab")
 }
 
 /**
@@ -76,8 +79,8 @@ fun AppNavigation(selected: AppTab, onSelect: (AppTab) -> Unit, content: @Compos
                         NavigationRailItem(
                             selected = selected == tab,
                             onClick = { onSelect(tab) },
-                            label = { Text(tab.label, style = labelStyle, maxLines = 1, softWrap = false) },
-                            icon = { Icon(imageVector = tab.icon, contentDescription = tab.description) },
+                            label = { Text(stringResource(tab.label), style = labelStyle, maxLines = 1, softWrap = false) },
+                            icon = { Icon(imageVector = tab.icon, contentDescription = null) },
                             modifier = Modifier.testTag(tab.testTag)
                         )
                     }
@@ -112,8 +115,8 @@ fun AppNavigation(selected: AppTab, onSelect: (AppTab) -> Unit, content: @Compos
                             NavigationBarItem(
                                 selected = selected == tab,
                                 onClick = { onSelect(tab) },
-                                label = { Text(tab.label, style = labelStyle, maxLines = 1, softWrap = false) },
-                                icon = { Icon(imageVector = tab.icon, contentDescription = tab.description) },
+                                label = { Text(stringResource(tab.label), style = labelStyle, maxLines = 1, softWrap = false) },
+                                icon = { Icon(imageVector = tab.icon, contentDescription = null) },
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
@@ -145,9 +148,10 @@ private fun fittingLabelStyle(width: Dp): TextStyle {
     val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(style, width, density) {
+    val labels = AppTab.entries.map { stringResource(it.label) }
+    return remember(style, width, density, labels) {
         val available = with(density) { width.toPx() }
-        val longest = AppTab.entries.maxOf { measurer.measure(it.label, style, softWrap = false).size.width }
+        val longest = labels.maxOf { measurer.measure(it, style, softWrap = false).size.width }
         if (longest <= available) return@remember style
         val factor = 0.95f * available / longest
         with(density) {

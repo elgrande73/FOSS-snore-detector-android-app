@@ -422,12 +422,12 @@ class SnoreDetectionService : Service() {
                 val session = start.session
                 if (!isInForeground) {
                     reportStoppedUnexpectedly(
-                        MonitoringInterruptions.restartRefusedMessage(session.lastActiveAt),
+                        MonitoringInterruptions.restartRefusedMessage(applicationContext, session.lastActiveAt),
                         session
                     )
                     return false
                 }
-                val message = MonitoringInterruptions.resumedMessage(session.lastActiveAt, now)
+                val message = MonitoringInterruptions.resumedMessage(applicationContext, session.lastActiveAt, now)
                 MonitoringInterruptions.record(applicationContext, sessionStore, message, session)
                 sessionStore.heartbeat(now)
                 startTimeMillis = session.startedAt
@@ -448,12 +448,12 @@ class SnoreDetectionService : Service() {
 
     private fun recordGap(session: RunningSession, now: Long) {
         val end = interruptionEnd(session, now, LIMIT_DURATION_MS)
-        val message = MonitoringInterruptions.gapMessage(session.lastActiveAt, end)
+        val message = MonitoringInterruptions.gapMessage(applicationContext, session.lastActiveAt, end)
         MonitoringInterruptions.record(applicationContext, sessionStore, message, session)
     }
 
     private fun failForegroundStart() {
-        val errorStr = "Android did not allow monitoring to start. Open the app and try again."
+        val errorStr = getString(R.string.start_not_allowed)
         _serviceError.value = errorStr
         ErrorLogger.log(
             context = applicationContext,
@@ -487,7 +487,7 @@ class SnoreDetectionService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Monitoring stopped unexpectedly")
+            .setContentTitle(getString(R.string.stopped_unexpectedly))
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setSmallIcon(R.drawable.ic_notification)
@@ -576,7 +576,7 @@ class SnoreDetectionService : Service() {
 
             val minBufferSize = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
             if (minBufferSize == AudioRecord.ERROR || minBufferSize == AudioRecord.ERROR_BAD_VALUE) {
-                val errorStr = "This phone does not support recording from the microphone."
+                val errorStr = getString(R.string.microphone_unsupported)
                 if (failures == 0) _serviceError.value = errorStr
                 if (failures <= 1) ErrorLogger.log(
                     context = applicationContext,
@@ -596,6 +596,7 @@ class SnoreDetectionService : Service() {
             val finalBufferSize = (minBufferSize * 2).coerceAtLeast(4096)
 
             var record: AudioRecord? = null
+            var openError: Exception? = null
             try {
                 record = AudioRecord(
                     audioSource,
@@ -605,7 +606,7 @@ class SnoreDetectionService : Service() {
                     finalBufferSize
                 )
             } catch (e: SecurityException) {
-                val errorStr = "Allow the microphone for Snore Detector first."
+                val errorStr = getString(R.string.microphone_not_allowed)
                 _serviceError.value = errorStr
                 ErrorLogger.log(
                     context = applicationContext,
@@ -620,14 +621,7 @@ class SnoreDetectionService : Service() {
                 return@launch
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize AudioRecord with audioSource=$audioSource", e)
-                ErrorLogger.log(
-                    context = applicationContext,
-                    errorType = "AUDIO_RECORD_INIT_ERROR",
-                    message = "Primary AudioRecord initialization failed with source $audioSource: ${e.message}",
-                    throwable = e,
-                    component = "AudioRecord",
-                    additionalDiagnostics = mapOf("AudioSource" to audioSource.toString())
-                )
+                openError = e
                 // Fallback to standard MIC audio source if VOICE_RECOGNITION initialization fails
                 if (audioSource != MediaRecorder.AudioSource.MIC) {
                     try {
@@ -640,26 +634,22 @@ class SnoreDetectionService : Service() {
                         )
                     } catch (e2: Exception) {
                         Log.e(TAG, "Failed fallback AudioRecord initialization", e2)
-                        ErrorLogger.log(
-                            context = applicationContext,
-                            errorType = "AUDIO_RECORD_FALLBACK_ERROR",
-                            message = "Fallback AudioRecord initialization with MIC source failed: ${e2.message}",
-                            throwable = e2,
-                            component = "AudioRecord"
-                        )
+                        openError = e2
                     }
                 }
             }
 
             if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
-                val errorStr = "The microphone could not be opened. Another app may be using it."
+                val errorStr = getString(R.string.microphone_not_opened)
                 if (failures == 0) _serviceError.value = errorStr
                 if (failures <= 1) ErrorLogger.log(
                     context = applicationContext,
                     errorType = "AUDIO_HARDWARE_BUSY",
                     message = errorStr,
+                    throwable = openError,
                     component = "AudioRecord",
                     additionalDiagnostics = mapOf(
+                        "AudioSource" to audioSource.toString(),
                         "ConfiguredInput" to _configuredInputDeviceName.value,
                         "RecordState" to (record?.state?.toString() ?: "null")
                     )
@@ -713,7 +703,7 @@ class SnoreDetectionService : Service() {
             try {
                 record.startRecording()
             } catch (e: Exception) {
-                val errorStr = "The microphone could not be started. Another app may be using it."
+                val errorStr = getString(R.string.microphone_not_started)
                 if (failures == 0) _serviceError.value = errorStr
                 if (failures <= 1) ErrorLogger.log(
                     context = applicationContext,
@@ -792,7 +782,7 @@ class SnoreDetectionService : Service() {
                         ErrorLogger.log(
                             context = applicationContext,
                             errorType = "SESSION_RECORDING_ERROR",
-                            message = message,
+                            message = getString(message, SessionRecordingStore.formatSize(SessionRecordingStore.MIN_FREE_BYTES)),
                             throwable = cause,
                             component = "SessionRecorder"
                         )
@@ -859,7 +849,7 @@ class SnoreDetectionService : Service() {
                         if (consecutiveZeroFrames % SILENT_FRAME_LIMIT == 0) isSilent = !isBluetoothTarget || isSilencedByAndroid(record)
                         if (awaitingAudioAfterRestart && consecutiveZeroFrames >= SILENT_FRAME_LIMIT) {
                             reportStoppedUnexpectedly(
-                                MonitoringInterruptions.silentRestartMessage(currentMillis),
+                                MonitoringInterruptions.silentRestartMessage(applicationContext, currentMillis),
                                 sessionStore.activeSession()
                             )
                             _isServiceRunning.value = false
@@ -949,7 +939,7 @@ class SnoreDetectionService : Service() {
                 ErrorLogger.log(
                     context = applicationContext,
                     errorType = "CAPTURE_ERROR",
-                    message = "Listening was interrupted by an unexpected error: ${e.message}",
+                    message = getString(R.string.listening_interrupted),
                     throwable = e,
                     component = "SnoreDetectionService"
                 )
@@ -1016,7 +1006,7 @@ class SnoreDetectionService : Service() {
         val now = clock()
         sessionTracker.onGap(Gap.MICROPHONE, now - failedAt, now)
         MonitoringInterruptions.record(
-            applicationContext, sessionStore, MonitoringInterruptions.microphoneMessage(failedAt, now), sessionStore.activeSession()
+            applicationContext, sessionStore, MonitoringInterruptions.microphoneMessage(applicationContext, failedAt, now), sessionStore.activeSession()
         )
         updateNotification()
     }
@@ -1070,7 +1060,7 @@ class SnoreDetectionService : Service() {
             ErrorLogger.log(
                 context = applicationContext,
                 errorType = "SESSION_SAVE_ERROR",
-                message = "Failed to create monitoring session: ${e.message}",
+                message = getString(R.string.session_not_saved),
                 throwable = e,
                 component = "SnoreDetectionService"
             )
@@ -1099,7 +1089,7 @@ class SnoreDetectionService : Service() {
             ErrorLogger.log(
                 context = applicationContext,
                 errorType = "SESSION_SAVE_ERROR",
-                message = "Failed to save monitoring session: ${e.message}",
+                message = getString(R.string.session_not_saved),
                 throwable = e,
                 component = "SnoreDetectionService"
             )
@@ -1207,8 +1197,8 @@ class SnoreDetectionService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_EVENT_ID)
-            .setContentTitle("You are snoring")
-            .setContentText("A new episode has started.")
+            .setContentTitle(getString(R.string.you_are_snoring))
+            .setContentText(getString(R.string.new_episode))
             .setSmallIcon(R.drawable.ic_notification)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -1223,10 +1213,10 @@ class SnoreDetectionService : Service() {
 
     private fun buildNotification(): Notification {
         val text = when {
-            _isMicrophoneSilent.value -> "No sound from the microphone"
-            _isDetectionSuspendedForMedia.value -> "Paused while media plays"
-            _isCurrentlySnoring.value -> "Snoring"
-            else -> "Listening"
+            _isMicrophoneSilent.value -> R.string.no_microphone_sound
+            _isDetectionSuspendedForMedia.value -> R.string.media_pause_title
+            _isCurrentlySnoring.value -> R.string.snoring
+            else -> R.string.listening
         }
         val stopIntent = Intent(this, SnoreDetectionService::class.java).apply {
             action = ACTION_STOP_SERVICE
@@ -1241,12 +1231,12 @@ class SnoreDetectionService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Snore Detector")
-            .setContentText(text)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(text))
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setContentIntent(mainPendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.stop), stopPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
@@ -1259,20 +1249,20 @@ class SnoreDetectionService : Service() {
             // Foreground Service Channel (Low importance, persistent)
             val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
-                "Monitoring",
+                getString(R.string.channel_monitoring),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows that the app is listening, and the result of the night"
+                description = getString(R.string.channel_monitoring_text)
             }
             manager.createNotificationChannel(serviceChannel)
 
             // Real-Time Snoring Event Alerts Channel (High importance, forwardable to companion smartwatches)
             val eventChannel = NotificationChannel(
                 CHANNEL_EVENT_ID,
-                "Snore alerts",
+                getString(R.string.snore_alerts),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "When snoring starts, if you have switched this on"
+                description = getString(R.string.channel_alerts_text)
                 enableVibration(true)
             }
             manager.createNotificationChannel(eventChannel)

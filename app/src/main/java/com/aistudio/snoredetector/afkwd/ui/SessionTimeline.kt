@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.Orientation
@@ -42,7 +43,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.Trace
@@ -83,12 +86,12 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("timeline_back_button")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to the list")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_to_list))
             }
-            SettingTitle(formatSessionRange(session))
+            SettingTitle(formatSessionRange(LocalContext.current, session))
         }
         val trace = loaded?.trace
-        gapNote(recorded.mediaGapMinutes ?: 0.0, recorded.microphoneGapMinutes ?: 0.0)?.let { SettingText(it) }
+        gapNote(currentResources(), recorded.mediaGapMinutes ?: 0.0, recorded.microphoneGapMinutes ?: 0.0)?.let { SettingText(it) }
         if (trace != null && trace.points.isNotEmpty()) {
             TimelineChart(
                 trace = trace,
@@ -101,16 +104,16 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
             selected?.let { SelectedSound(it, used, tried, session.events, viewModel) }
             TryOut(trace, tried, current, onTry = { tried = it }, onUse = viewModel::updateDetection)
         } else if (loaded != null) {
-            SettingText("Nothing stood out from the room in this session.")
+            SettingText(stringResource(R.string.no_sounds_in_session))
         }
         TextButton(onClick = { asksToDelete = true }, modifier = Modifier.testTag("delete_session_button")) {
-            Text("Delete this session", color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.delete_session), color = MaterialTheme.colorScheme.error)
         }
     }
     if (asksToDelete) {
         ConfirmDeleteDialog(
-            title = "Delete this session?",
-            text = "This deletes its episodes, recordings and values. It can't be undone.",
+            title = stringResource(R.string.delete_session_question),
+            text = stringResource(R.string.delete_session_text),
             onConfirm = {
                 onBack()
                 viewModel.deleteSession(recorded.id)
@@ -143,10 +146,10 @@ private fun TimelineChart(
             ChartLegend(Modifier.align(Alignment.CenterVertically), hasGaps = gaps.isNotEmpty())
             Row {
                 IconButton(onClick = { zoom(0.5f) }, enabled = window.length < limits.length, modifier = Modifier.testTag("zoom_out_button")) {
-                    Icon(AppIcons.Minus, contentDescription = "Zoom out")
+                    Icon(AppIcons.Minus, contentDescription = stringResource(R.string.zoom_out))
                 }
                 IconButton(onClick = { zoom(2f) }, modifier = Modifier.testTag("zoom_in_button")) {
-                    Icon(Icons.Default.Add, contentDescription = "Zoom in")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.zoom_in))
                 }
             }
         }
@@ -160,7 +163,7 @@ private fun TimelineChart(
             for (criterion in Criterion.entries) CriterionPanel(criterion, data, height = 96.dp, onSelect = onSelect)
             TimeAxis(window, rememberTimeFormat(window.length))
         }
-        if (selected == null) SettingText("Tap a sound to see its values. Zoom with + or two fingers, and drag to move through the night.")
+        if (selected == null) SettingText(stringResource(R.string.timeline_hint))
     }
 }
 
@@ -202,19 +205,19 @@ private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: Detec
     val time = rememberTimeFormat(0)
     val episode = events.firstOrNull { sound.timeMillis in it.timestamp..it.timestamp + (it.durationSeconds * 1000).toLong() }
     SoundCard(
-        title = String.format(Locale.getDefault(), "%s: %.1f s", time(sound.timeMillis), sound.seconds),
+        title = stringResource(R.string.sound_title, time(sound.timeMillis), sound.seconds),
         sound = sound,
         config = tried ?: used,
         verdict = when {
-            tried != null -> if (sound.meets(tried)) "Would count as a snore." else "Would not count."
-            sound.rejection == null -> "Counted as a snore."
-            else -> "Not counted: ${sound.rejection.text.replaceFirstChar { it.lowercase() }}."
+            tried != null -> stringResource(if (sound.meets(tried)) R.string.would_count else R.string.would_not_count)
+            sound.rejection == null -> stringResource(R.string.counted_as_snore)
+            else -> stringResource(R.string.not_counted_because, stringResource(sound.rejection.text).afterColon())
         },
         testTag = "selected_sound_card"
     ) {
         if (episode?.audioFilePath != null) {
             TextButton(onClick = { viewModel.togglePlayback(episode) }, modifier = Modifier.testTag("play_episode_button")) {
-                Text(if (playingId == episode.id) "Stop" else "Play this episode")
+                Text(stringResource(if (playingId == episode.id) R.string.stop else R.string.play_episode))
             }
         }
     }
@@ -230,11 +233,12 @@ private fun TryOut(
     onTry: (DetectionConfig?) -> Unit,
     onUse: (DetectionConfig) -> Unit
 ) {
+    val resources = currentResources()
     SettingCard("try_settings_card") {
-        SettingTitle("What would other settings find?")
+        SettingTitle(stringResource(R.string.try_title))
         if (tried == null) {
-            SettingText("Try them out on this session. Nothing changes until you decide to use them.")
-            Button(onClick = { onTry(current) }, modifier = Modifier.testTag("try_settings_button")) { Text("Try other settings") }
+            SettingText(stringResource(R.string.try_text))
+            Button(onClick = { onTry(current) }, modifier = Modifier.testTag("try_settings_button")) { Text(stringResource(R.string.try_button)) }
             return@SettingCard
         }
         for (criterion in Criterion.entries) {
@@ -243,17 +247,20 @@ private fun TryOut(
         val recorded = remember(trace) { trace.episodes { it.isSnore } }
         val found = remember(trace, tried) { trace.episodes { it.meets(tried) } }
         SettingText(
-            "With these settings: ${summary(found)}. Recorded: ${summary(recorded)}.",
+            stringResource(R.string.try_result, summary(resources, found), summary(resources, recorded)),
             modifier = Modifier.testTag("try_settings_result")
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { onUse(tried) }, enabled = tried != current, modifier = Modifier.testTag("use_tried_settings_button")) {
-                Text(if (tried == current) "In use" else "Use these settings")
+                Text(stringResource(if (tried == current) R.string.in_use else R.string.use_these_settings))
             }
-            TextButton(onClick = { onTry(null) }) { Text("Close") }
+            TextButton(onClick = { onTry(null) }) { Text(stringResource(R.string.close)) }
         }
     }
 }
 
-private fun summary(episodes: List<List<TracePoint>>): String =
-    if (episodes.isEmpty()) "no snoring" else "${count(episodes.size, "episode")} with ${count(episodes.sumOf { it.size }, "snore")}"
+private fun summary(resources: Resources, episodes: List<List<TracePoint>>): String =
+    if (episodes.isEmpty()) resources.getString(R.string.found_nothing)
+    else resources.getString(
+        R.string.found_episodes, resources.count(R.plurals.episode_count, episodes.size), resources.count(R.plurals.snore_count, episodes.sumOf { it.size })
+    )
