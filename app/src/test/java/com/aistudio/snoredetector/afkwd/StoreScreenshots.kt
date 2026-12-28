@@ -130,7 +130,7 @@ class StoreScreenshots(private val language: String) {
         val clip = File(context.filesDir, "snore_clips").apply { mkdirs() }.resolve("clip.wav")
         WavWriter.saveWavFile(clip, 16000, listOf(ShortArray(1600)))
         val lastEvening = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 22); set(Calendar.MINUTE, 52); set(Calendar.SECOND, 0)
+            set(Calendar.HOUR_OF_DAY, 22); set(Calendar.MINUTE, 52); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             while (timeInMillis + 8 * HOUR > System.currentTimeMillis()) add(Calendar.DATE, -1)
         }.timeInMillis
         val random = Random(7)
