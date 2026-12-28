@@ -77,7 +77,8 @@ object AppTestData {
                     SnoreEvent(
                         timestamp = at, durationSeconds = 124.4 - 40 * (i % 4), maxDb = 43f + 4 * (i * 3 % 5), peakDb = 49f + 4 * (i * 3 % 5),
                         aboveRoomDb = 11f + 4 * (i * 3 % 5), likeness = 72f + 3 * i, snoreCount = 30 - 9 * (i % 4),
-                        audioFilePath = clip?.absolutePath, sessionId = session
+                        audioFilePath = clip?.absolutePath, sessionId = session,
+                        recordingStart = clip?.let { at - 1_000 }, recordingSeconds = clip?.let { 126.4 - 40 * (i % 4) }
                     )
                 )
             }

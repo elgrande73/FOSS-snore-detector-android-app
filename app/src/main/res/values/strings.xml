@@ -16,6 +16,7 @@
     <string name="ok">OK</string>
     <string name="stop">Stop</string>
     <string name="play">Play</string>
+    <string name="pause">Pause</string>
     <string name="off">Off</string>
     <string name="none">None</string>
     <string name="show_details">Show details</string>
@@ -26,7 +27,6 @@
     <string name="value_of">%1$s of %2$s</string>
     <string name="decibels">%1$d dB</string>
     <string name="percent">%1$d%%</string>
-    <string name="seconds_decimal">%1$.1f s</string>
     <string name="now">now</string>
     <string name="minutes_ago">%1$d min ago</string>
 
@@ -120,6 +120,7 @@
     <string name="legend_snore">Snore</string>
     <string name="legend_other">Other sound</string>
     <string name="legend_not_listening">Not listening</string>
+    <string name="legend_recorded">Recorded</string>
 
     <!-- History -->
     <string name="episodes">Episodes</string>
@@ -167,14 +168,18 @@
     <string name="delete_session_text">This deletes its episodes, recordings and values. It can\'t be undone.</string>
     <string name="zoom_out">Zoom out</string>
     <string name="zoom_in">Zoom in</string>
-    <string name="timeline_hint">Tap a sound to see its values. Zoom with + or two fingers, and drag to move through the night.</string>
+    <string name="timeline_hint">Tap a sound to see its values, or drag the line to where you want to listen. Zoom with + or two fingers.</string>
     <!-- Time and length of a sound -->
     <string name="sound_title">%1$s: %2$.1f s</string>
     <string name="would_count">Would count as a snore.</string>
     <string name="would_not_count">Would not count.</string>
     <string name="not_counted_because">Not counted: %1$s.</string>
-    <string name="play_episode">Play this episode</string>
-    <string name="play_sound">Play this sound</string>
+    <string name="play_position">Position of playback</string>
+    <string name="previous_episode">Previous episode</string>
+    <string name="next_episode">Next episode</string>
+    <string name="not_recorded_at">%1$s, not recorded</string>
+    <!-- Where a recording is being played: "0:07 of 5:02" -->
+    <string name="position_of">%1$s of %2$s</string>
     <string name="try_title">What would other settings find?</string>
     <string name="try_text">Try them out on this session. Nothing changes until you decide to use them.</string>
     <string name="try_button">Try other settings</string>
@@ -395,7 +400,7 @@
 
     <!-- Settings: recordings -->
     <string name="record_snores">Record snores</string>
-    <string name="record_snores_text">Up to 12 seconds of the %1$d loudest episodes of each night, to listen to in History. The recordings stay on this phone.</string>
+    <string name="record_snores_text">Keeps every episode from the first to the last snore, with everything in between, also speech. An hour of it takes about %1$s. The recordings stay on this phone.</string>
     <string name="keep_recordings">Keep recordings for</string>
     <string name="keep_week">1 week</string>
     <string name="keep_month">1 month</string>
@@ -404,16 +409,15 @@
     <string name="recordings_size">They take %1$s now. Entries and their values always stay.</string>
     <string name="delete_old_text">They are older than %1$s. Their entries in History stay.</string>
     <string name="record_nights">Record whole nights</string>
-    <string name="record_nights_text">Keeps all sound of a night. In its timeline you can then play every sound, also those that did not count. That includes speech. The files stay on this phone unless you save them elsewhere.</string>
-    <string name="record_nights_storage">Uses about %1$s per hour: %2$s for 8 hours, %3$s for the 12-hour limit. Free now: %4$s. Recording stops when less than %5$s is free. Only the last %6$d recordings are kept, so save the ones you need.</string>
-    <string name="record_nights_locked">Stop monitoring to change this setting or manage recordings.</string>
+    <string name="record_nights_text">Keeps all sound of a night, so that you can listen to it from any moment, also to what did not count as a snore. That includes speech. The files stay on this phone unless you save them elsewhere.</string>
+    <string name="record_nights_storage">A night of 8 hours takes about %1$s. Free now: %2$s. Recording stops when less than %3$s is free. Only the last %4$d recordings are kept, so save the ones you need for longer.</string>
     <string name="length_and_size">%1$s • %2$s</string>
     <string name="delete_recording_question">Delete this recording?</string>
     <string name="delete_recording_text">This deletes the recording of %1$s (%2$s) for good. Your history is not affected.</string>
 
     <!-- Settings: backup -->
     <string name="backup_text">Saves your history and settings to a file, for a new phone or after reinstalling the app. The file is not encrypted, so keep it somewhere private.</string>
-    <string name="include_recordings">Include recordings</string>
+    <string name="include_recordings">Include recordings (now %1$s)</string>
     <string name="save_backup">Save a backup</string>
     <string name="restore_backup">Restore a backup</string>
     <string name="restore_stop_first">Stop monitoring to restore a backup.</string>
@@ -423,7 +427,7 @@
     <string name="backup_progress_title">Backup</string>
     <string name="weekly_backup">Backup every week</string>
     <string name="weekly_backup_text">Saves a backup once a week to a folder you pick and keeps the newest %1$d. Nothing is uploaded, unless another app syncs that folder.</string>
-    <string name="weekly_backup_recordings">Include recordings in weekly backups</string>
+    <string name="weekly_backup_recordings">Include recordings in weekly backups (now %1$s each)</string>
     <string name="weekly_backup_on">Weekly backup is on. The first one is saved.</string>
     <string name="no_weekly_backup_yet">No weekly backup saved yet.</string>
     <string name="last_backup">Last saved: %1$s</string>
@@ -471,10 +475,12 @@
     <string name="move_between_controls">Move between controls</string>
     <string name="press_control">Press the outlined control</string>
     <string name="this_list">This list</string>
-    <string name="play_or_stop">Play or stop the recording</string>
-    <string name="next_recording">Next recording</string>
-    <string name="previous_recording">Previous recording</string>
-    <string name="autoplay_on_off">Autoplay on or off</string>
+    <string name="play_or_pause">Play or pause</string>
+    <string name="keys_left_right">Left, right</string>
+    <string name="move_play_line">Move the play line by 5 seconds</string>
+    <string name="next_recording">Next episode</string>
+    <string name="previous_recording">Previous episode</string>
+    <string name="autoplay_on_off">Autoplay on or off in History</string>
     <string name="shortcuts_note">Android gives no app the keyboard while another one is open. To start monitoring from anywhere, turn on Automation in Settings and let a key-mapping app send its start and stop commands.</string>
 
     <!-- Settings: automation -->
@@ -516,6 +522,7 @@
     <string name="listening_interrupted">Listening was interrupted for a moment</string>
     <string name="session_not_saved">A part of the session could not be saved</string>
     <string name="playback_failed">A recording could not be played</string>
+    <string name="recordings_need_storage">Snoring was not recorded, because less than %1$s of storage is free</string>
     <string name="night_recording_skipped">The whole night was not recorded, because less than %1$s of storage is free</string>
     <string name="night_recording_stopped">Recording the whole night ended early, because less than %1$s of storage is free</string>
     <string name="night_recording_failed">Recording the whole night ended early</string>
@@ -631,7 +638,8 @@
     </string>
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
-        - Episodes: Snores without a pause of half a minute are one entry in History. It shows the time spent snoring, without longer pauses. Its recording is taken around the loudest snore.\n
+        - Episodes: Snores without a pause of half a minute are one entry in History. It shows the time spent snoring, without longer pauses. Its recording goes from the first snore to the last, with everything in between.\n
+        - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there. The bar below is thick wherever something was recorded.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n
         - Timeline: Every session in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red.\n
         - Snore score: Sums up each night from 0 (none) to 100 (heavy). It depends on how much of the night you snored and how loud. Stats shows the calculation.\n
@@ -643,7 +651,7 @@
         - Run \"Test your setup\" in Settings. It says what is in the way.\n
         - Move the phone closer and uncover it.\n
         - Open the timeline of the night in History and try other settings there. You see at once what they would have found.\n
-        - Switch on \"Record whole nights\" in Settings. Then you can play every sound in the timeline, also those that did not count.\n
+        - Switch on \"Record whole nights\" in Settings. Then you can listen to every sound in the timeline, also to those that did not count.\n
         If other sounds are counted:\n
         - Listen to them in History to find out what they are.\n
         - Try stricter settings in the timeline of that night.\n
@@ -684,9 +692,9 @@
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n
-        - Storage: The app keeps the 30 loudest recordings of each night, for as long as you choose in Settings.\n
+        - Storage: Recordings of snoring stay for as long as you choose in Settings.\n
         - Backup: Saves everything to a file, by hand or every week.\n
-        - Whole nights: Records all sound of a night, so that you can play every sound in its timeline.\n
+        - Whole nights: Records all sound of a night, so that you can listen to it from any moment. The last seven are kept.\n
         - Keyboard: Ctrl+M starts and stops, Ctrl+1 to Ctrl+5 change the screen, and ? shows all shortcuts.\n
         - Automation: Apps such as Tasker can start and stop monitoring if you allow it.
     </string>

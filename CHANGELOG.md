@@ -4,7 +4,7 @@
 
 ### New
 
-- Keyboard support: every control can be reached with Tab or the arrow keys and shows a clear outline. `Ctrl+M` starts and stops monitoring (you can choose another shortcut in Settings), `Ctrl+1` to `Ctrl+5` switch screens, and in History `Space` plays or stops, `N` and `P` move to the next or previous recording and `A` turns autoplay on. `?` lists all shortcuts.
+- Keyboard support: every control can be reached with Tab or the arrow keys and shows a clear outline. `Ctrl+M` starts and stops monitoring (you can choose another shortcut in Settings), `Ctrl+1` to `Ctrl+5` switch screens, `Space` plays or pauses, `N` and `P` move to the next or previous episode, and in History `A` turns autoplay on. `?` lists all shortcuts.
 - Autoplay in History: plays one recording after another, highlights the current one and scrolls along. If you scroll away, "Back to current" takes you back. Playback stops for calls, other players and unplugged headphones.
 - Layouts for large fonts (up to 200%) and for small, large, foldable and landscape screens.
 - The snore notification setting now warns that alerts can disturb your sleep.
@@ -18,14 +18,15 @@
 - Nights without snoring are listed in History too, and single sessions can be deleted.
 - "Test your setup" in Settings: a 40-second test of the microphone and detection settings. If a single criterion is in the way, it offers settings that fit.
 - Intensity grades in History: every snoring episode is light, moderate, strong or very strong, shown in color and text. The grade compares it with the background noise and with your other snoring of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
-- Whole-night recording (off by default): saves the complete audio of a session. In its timeline you can then play every sound, also those that did not count (#9).
+- Play line: a line in the charts shows which moment of the night you hear. Drag it, or tap a sound, to listen from there. It is on the dashboard, in the timeline and in the list, where every recording can be paused and has a handle. A bar below the charts shows what was recorded.
+- Whole-night recording (off by default): saves the complete audio of a session, about 120 MB for 8 hours. You can then listen to the night from any moment, also to sounds that did not count (#9).
 - Monitoring sessions are now saved, with start, end, monitored time and summary values. Nights recorded before this update are grouped by date but have no score, because their monitored time was never recorded (#14).
 - New Stats tab with a nightly snore score from 0 to 100 (lower is better). Each percent of the night spent snoring counts 2 points, faint snoring half and very loud snoring one and a half times. With a chart over a week, month, 3 months or a year, a 7-day average, markers for app updates and setting changes, and a comparison of the last 30 days with the 30 days before (#14).
 - Nightly summaries can be exported as CSV and are included in the full ZIP export as `nightly_summaries.csv` (#14).
 - Schedule (#13): a reminder notification on selected days that starts monitoring with one tap, and an automatic stop at a set time or after a duration. Android doesn't allow apps to turn on the microphone from the background, so monitoring can't start without that tap.
-- When monitoring stops by itself, a silent notification tells how the night was. The dashboard shows it too, with the loudest snore to listen to.
+- When monitoring stops by itself, a silent notification tells how the night was. The dashboard shows it too, and you can listen to it right there.
 - Start with one tap: a tile for Android's quick settings and a shortcut on the app icon.
-- Recordings no longer fill the phone: the 30 loudest of each night are kept, for a week, a month, three months or always. If you already have older recordings, nothing is deleted until you choose.
+- Recordings no longer fill the phone: they are compressed to an eighth of their size and kept for a week, a month, three months or always. If you already have older recordings, nothing is deleted until you choose.
 - The app tells when it could not listen during the night, because media was playing or the microphone gave no sound.
 - The app speaks German. On Android 13 and later you can choose its language in Android's settings. More languages only need a translated text file, see the README.
 - Themed icon for Android 13 and later.
@@ -34,7 +35,7 @@
 ### Changes
 
 - Decibels now follow human hearing, like those of a sound level meter (dB(A)). Deep rumble that nobody hears no longer counts, so a quiet bedroom reads about 30 dB instead of 50 to 60. Phones differ in how sensitive their microphones are, so the app corrects its readings with the faint hiss that every microphone has itself. The values can still be off by about 5 dB. Entries from older versions keep their old values.
-- Snores that follow each other without a pause of half a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. Its recording is taken around the loudest snore.
+- Snores that follow each other without a pause of half a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. Its recording has all of it, from the first snore to the last, also when talking or something else interrupts them.
 - Music on wired or USB headphones no longer pauses detection, because the microphone can't hear it.
 - Snoring is noticed with the third snore in a row, about ten seconds after it began. The first ones then count too. With a lower repetition it takes less, and at 1 every single sound counts.
 - Your old detection settings are not carried over, because the filters they belong to no longer exist.

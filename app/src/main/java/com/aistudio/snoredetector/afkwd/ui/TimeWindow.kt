@@ -14,6 +14,17 @@ fun LongRange.zoomed(factor: Float, at: Long, limits: LongRange, shortest: Long 
     return (at - before..at - before + newLength).within(limits)
 }
 
+/** Where the moments of [window] are on something that is [width] pixels wide, of which the first [inset] are taken. */
+class TimeScale(private val window: LongRange, private val inset: Float, private val width: Float) {
+    private val room = (width - inset).coerceAtLeast(1f)
+
+    fun x(millis: Long): Float = inset + (millis - window.first).toFloat() / window.length.coerceAtLeast(1) * room
+    fun millis(x: Float): Long = window.first + millisIn(x - inset).coerceIn(0, window.length)
+
+    /** How much time [pixels] stand for. */
+    fun millisIn(pixels: Float): Long = (pixels / room * window.length).toLong()
+}
+
 /** Moves the window by [millis] without leaving [limits]. */
 fun LongRange.moved(millis: Long, limits: LongRange): LongRange = (first + millis..last + millis).within(limits)
 

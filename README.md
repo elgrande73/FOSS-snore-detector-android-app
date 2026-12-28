@@ -42,8 +42,11 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Setup Test**
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.
 
-* **Audio Clip Capturing**
-  Saves up to 12 seconds of the 30 loudest episodes of each night, to listen to in the app. You choose how long recordings are kept.
+* **Recordings of Snoring**
+  Saves every episode from its first to its last snore, whatever interrupts them, to listen to in the app (about 15 MB per hour of snoring). You choose how long recordings are kept.
+
+* **Play Line**
+  A line in the charts shows which moment of the night you hear. Drag it, or tap a sound, to listen from there: on the dashboard, in the timeline and in the list.
 
 * **Start With One Tap**
   A tile in Android's quick settings and a shortcut on the app icon start monitoring without opening the app. If it stops by itself in the morning, a silent notification tells how the night was.
@@ -61,10 +64,10 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Full-Session Recording (Optional)**
-  Off by default. Save the complete audio of a session (about 115 MB per hour), to play any sound of its timeline and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
+  Off by default. Save the complete audio of a session (about 120 MB for 8 hours), to listen to the night from any moment and tune the detector. Only the last 7 recordings are kept on the device; save the ones you need for longer as `.aac`.
 
 * **Data Export & Sovereignty**
-  Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.
+  Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.
 
 * **Modern Material 3 UI**
   Built with Jetpack Compose following the Sleek Interface theme, edge-to-edge layout, and dark/light adaptive design.
@@ -77,8 +80,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 | :--- | :--- |
 | `Ctrl+M` | Start or stop monitoring. Can be changed in **Settings → Appearance, keyboard and automation** |
 | `Ctrl+1` … `Ctrl+5` | Dashboard, History, Stats, Settings, Guide |
-| `Space` | History: play or stop |
-| `N` / `P` | History: next or previous recording |
+| `Space` | Play or pause: the last night, a timeline or the list in History |
+| `N` / `P` | Next or previous episode |
+| `←` / `→` | On the handle of the play line: 5 seconds back or forward |
 | `A` | History: autoplay on or off |
 | `Tab`, arrows, `Enter` | Move to a control and press it |
 | `?` | List the shortcuts |

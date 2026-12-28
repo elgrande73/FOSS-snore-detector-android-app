@@ -19,13 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,10 +54,12 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
-import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -355,9 +354,9 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         GapNote(night, viewModel)
         // A night can have several sessions, but the longest one is the one people slept in
         val longest = history?.sessions?.mapNotNull { it.recorded }?.filter { it.id in night.sessionIds }?.maxByOrNull { it.monitoredMinutes }
-        if (longest != null) NightChart(viewModel, longest)
+        val session = history?.sessions?.firstOrNull { it.recorded?.id == longest?.id }
+        if (session != null) NightChart(viewModel, session)
         FlowRow {
-            LoudestSnoreButton(viewModel, night, history)
             TextButton(
                 onClick = {
                     viewModel.openSession(null)
@@ -378,19 +377,6 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
     }
 }
 
-/** Plays the recording that says most about the night. */
-@Composable
-private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSummary, history: History?) {
-    val playingId by viewModel.playingEventId.collectAsState()
-    val loudest = history?.sessions?.filter { it.recorded?.id in night.sessionIds }?.flatMap { it.events }
-        ?.filter { it.audioFilePath != null }?.maxByOrNull { it.loudestDb } ?: return
-    val isPlaying = playingId == loudest.id
-    TextButton(onClick = { viewModel.togglePlayback(loudest) }, modifier = Modifier.testTag("play_loudest_button")) {
-        Icon(if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = null)
-        Text(stringResource(if (isPlaying) R.string.stop else R.string.loudest_snore))
-    }
-}
-
 /** A night in which the app could not listen looks quieter than it was. */
 @Composable
 private fun GapNote(night: NightSummary, viewModel: SnoreViewModel) {
@@ -403,20 +389,39 @@ private fun GapNote(night: NightSummary, viewModel: SnoreViewModel) {
     }
 }
 
-/** When it was loud during the night. The timeline in History shows the rest. */
+/** When it was loud during the night, and what can be heard of it. The timeline in History shows the rest. */
 @Composable
-private fun NightChart(viewModel: SnoreViewModel, session: MonitoringSession) {
-    val trace by produceState<Trace?>(null, session.id, session.endTime) { value = viewModel.loadTrace(session.id) }
-    val sounds = trace?.points?.takeIf { it.isNotEmpty() } ?: return
-    val config = remember(session) { parseDetectionSnapshot(session.detectionSettings) } ?: return
-    val window = session.startTime..maxOf(session.endTime, sounds.last().endMillis)
+private fun NightChart(viewModel: SnoreViewModel, session: SnoreSession) {
+    val recorded = session.recorded ?: return
+    val trace by produceState<Trace?>(null, recorded.id, recorded.endTime) { value = viewModel.loadTrace(recorded.id) }
+    val sound by produceState<NightSound?>(null, session) { value = viewModel.loadSound(session) }
+    val points = trace?.points?.takeIf { it.isNotEmpty() } ?: return
+    val config = remember(recorded) { parseDetectionSnapshot(recorded.detectionSettings) } ?: return
+    val window = remember(recorded, points) { recorded.startTime..maxOf(recorded.endTime, points.last().endMillis) }
+    val gaps = remember(trace) { trace?.gaps().orEmpty().map { it.first } }
     val time = DateFormat.getTimeInstance(DateFormat.SHORT)
+    val exactTime = DateFormat.getTimeInstance(DateFormat.MEDIUM)
+    val line = rememberPlayLine(viewModel, sound, window, showsValues = false)
     CriterionPanel(
-        Criterion.LOUDNESS, ChartData(sounds, window, config, gaps = trace?.gaps().orEmpty().map { it.first }), height = 72.dp,
-        title = stringResource(R.string.sounds_above_room)
+        Criterion.LOUDNESS, ChartData(points, window, config, gaps = gaps), height = 72.dp,
+        modifier = if (sound == null) Modifier else Modifier.movesPlayLine(line, window),
+        title = stringResource(R.string.sounds_above_room),
+        line = line.takeIf { sound != null }
     )
-    TimeAxis(window, format = { time.format(Date(it)) })
-    ChartLegend(hasGaps = trace?.gaps()?.isNotEmpty() == true)
+    NightPlayer(viewModel, line, window, formatTime = { exactTime.format(Date(it)) }, axis = { TimeAxis(window, format = { time.format(Date(it)) }) }) {
+        sound?.let { LoudestSnoreButton(viewModel, it, points) }
+    }
+    ChartLegend(hasGaps = gaps.isNotEmpty(), hasRecordings = sound != null)
+}
+
+/** Leads to the moment that says most about the night. */
+@Composable
+private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSound, points: List<TracePoint>) {
+    val loudest = remember(night, points) { points.filter { it.isSnore && night.covers(it.timeMillis) }.maxByOrNull { it.loudness } } ?: return
+    TextButton(
+        onClick = { viewModel.playNight(night, night.snap(loudest.timeMillis - 2_000, 2_000)) },
+        modifier = Modifier.testTag("play_loudest_button")
+    ) { Text(stringResource(R.string.loudest_snore)) }
 }
 
 fun nightTitle(resources: Resources, night: NightSummary): String {

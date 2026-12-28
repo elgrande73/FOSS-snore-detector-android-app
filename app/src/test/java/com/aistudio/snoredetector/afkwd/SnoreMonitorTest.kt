@@ -19,8 +19,8 @@ class SnoreMonitorTest {
         val updateTimes = ArrayList<Double>()
         val episodes get() = updates.filter { it.isFinished }.map { it.episode }
 
-        /** The last recording that was handed over, as it would lie on the disk. */
-        val audio get() = updates.mapNotNull { it.audio }.last()
+        /** The recording of the first episode, as it would lie on the disk. */
+        val audio get() = updates.filter { it.number == 1 }.mapNotNull { it.audio?.samples?.toList() }.flatten()
         val sounds = ArrayList<Sound>()
         val snoringSeconds = ArrayList<Double>()
 
@@ -70,7 +70,8 @@ class SnoreMonitorTest {
         assertTrue("Every 15 s while it goes on: ${night.updateTimes}", night.updateTimes.zipWithNext { a, b -> b - a }.dropLast(1).all { it in 14.0..17.0 })
         assertEquals(night.updates.map { it.episode.snores.size }.sorted(), night.updates.map { it.episode.snores.size })
         assertTrue(night.updates.last().isFinished)
-        assertTrue("A recording is only handed over when it has changed", night.updates.count { it.audio != null } < night.updates.size)
+        val pieces = night.updates.map { (it.audio?.samples?.size ?: 0) / 16_000 }
+        assertTrue("Its recording grows piece by piece: $pieces", pieces.max() < 25 && pieces.count { it > 0 } >= 5)
     }
 
     @Test
@@ -85,25 +86,6 @@ class SnoreMonitorTest {
         val night = night().play(TestSounds(90.0).snoring(10.0, 50.0).samples())
         assertTrue("From ${night.snoringSeconds.first()}", night.snoringSeconds.first() in 15.0..35.0)
         assertTrue("Until ${night.snoringSeconds.last()}", night.snoringSeconds.last() in 55.0..63.0)
-    }
-
-    @Test
-    fun theClipHoldsTheLoudestSnore() {
-        // Four minutes of snoring with one loud snore in the third
-        val night = night().play(TestSounds(300.0).snoring(10.0, 250.0).snore(160.5, level = 58.0).samples()).finish()
-        assertEquals(12.0, night.audio.size / 16000.0, 0.01)
-        assertEquals(160.5, night.episodes.single().loudest.startMillis / 1000.0, 1.0)
-        val peak = night.audio.indices.maxBy { abs(night.audio[it].toInt()) } / 16000.0
-        assertTrue("Loudest at $peak s of the clip", peak in 2.0..6.0)
-    }
-
-    @Test
-    fun theClipOfAShortEpisodeHasNoSilenceAtItsEnd() {
-        val night = Night(SnoreMonitor(DetectionConfig(minSeries = 2))).play(TestSounds(130.0).snore(20.0).snore(24.0).samples())
-        val episode = night.episodes.single()
-        assertEquals(2, episode.snores.size)
-        // From 0.7 s before the first snore, or 3 s before the loudest one, to 0.7 s after the last one
-        assertTrue("${night.audio.size / 16000.0} s", night.audio.size / 16000.0 in 4.0..7.5)
     }
 
     @Test
@@ -141,9 +123,13 @@ class SnoreMonitorTest {
             block.fill(n.toShort())
             history.add(block, 1600, (n + 1) * 100L)
         }
-        assertArrayEquals(ShortArray(3200) { if (it < 1600) 20 else 21 }, history.cut(2_000, 2_200))
-        assertEquals("Older sound is gone", 32_000, history.cut(0, 3_500).size)
-        assertEquals("The future is empty", 1600, history.cut(3_400, 9_000).size)
-        assertTrue(history.reachesBackTo(1_500) && !history.reachesBackTo(1_400))
+        fun cut(from: Long, to: Long) = history.cut(history.position(from), history.position(to))
+        assertArrayEquals(ShortArray(3200) { if (it < 1600) 20 else 21 }, cut(2_000, 2_200).samples)
+        assertEquals("Goes on where the last piece ended", 35_200L, cut(2_000, 2_200).end)
+        val all = cut(0, 3_500)
+        assertEquals("Older sound is gone", 32_000, all.samples.size)
+        assertEquals(1_500L, all.startMillis)
+        assertEquals("The future is empty", 1600, cut(3_400, 9_000).samples.size)
+        assertEquals("Nothing twice", 0, cut(3_500, 3_400).samples.size)
     }
 }

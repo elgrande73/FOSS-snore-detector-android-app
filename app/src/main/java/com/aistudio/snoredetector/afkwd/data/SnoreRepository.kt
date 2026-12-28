@@ -19,10 +19,10 @@ class SnoreRepository(
     val allErrorLogs: Flow<List<ErrorLog>> = errorLogDao?.getAllLogs() ?: emptyFlow()
     val allSessions: Flow<List<MonitoringSession>> = sessionDao?.getAllSessions() ?: emptyFlow()
 
-    /** Adds [event], or replaces the entry with the same ID. */
-    suspend fun saveEvent(event: SnoreEvent): Long = snoreDao.insertEvent(event)
+    suspend fun addEvent(event: SnoreEvent): Int = snoreDao.insertEvent(event).toInt()
 
-    suspend fun hasEvent(id: Int): Boolean = snoreDao.hasEvent(id)
+    /** @return false if the entry was deleted meanwhile, and stays so. */
+    suspend fun updateEvent(event: SnoreEvent): Boolean = snoreDao.updateEvent(event) > 0
 
     /** Pass the event's [sessionId] so the session's summary and score stop counting it. */
     suspend fun deleteEventById(id: Int, sessionId: Long? = null) {

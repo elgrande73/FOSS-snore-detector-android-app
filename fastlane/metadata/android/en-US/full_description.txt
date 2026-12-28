@@ -4,7 +4,8 @@ Snore Detector listens while you sleep and tells you when, how long and how stro
 A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come back as they do with every breath. Speech, humming, movement and television are filtered out. The app shows how every sound did on these three criteria, and you can adjust each one. It adapts to your room and works with the phone's microphone, headsets and Bluetooth.
 
 <b>The night at a glance</b>
-* Snore score, time spent snoring and the loudest snore to listen to
+* Snore score, time spent snoring and the loudest snore
+* Listen in wherever you want: a line in the chart shows the moment you hear, and you can move it
 * Timeline with every sound of the night. Try other settings on it and see at once what they would have found
 * Snoring episodes graded from light to very strong
 * Trends over weeks and months, and tags such as "Alcohol" to compare nights
@@ -13,7 +14,7 @@ A sound counts as a snore when it stands out from the room, is like a snore, and
 * Starts with one tap, reminds you in the evening and stops by itself in the morning
 * Goes on after interruptions, and tells you if a part of the night is missing
 * Pauses while media plays, if you like
-* Recordings are kept as long as you choose
+* Records every snoring episode from the first to the last snore, or the whole night if you like. Recordings are kept as long as you choose
 
 <b>Your data stays yours</b>
 * Export as table and sound files, backup by hand or every week

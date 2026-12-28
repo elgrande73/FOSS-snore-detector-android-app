@@ -1,0 +1,163 @@
+package com.aistudio.snoredetector.afkwd.audio
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.PowerManager
+import androidx.core.content.ContextCompat
+import com.aistudio.snoredetector.afkwd.data.SoundPart
+
+/**
+ * Plays what was recorded of a night, one part after the other, and knows which moment of the night
+ * can be heard. Holds the audio focus while playing, so a call or another player stops it, and stops
+ * when headphones are unplugged instead of switching to the speaker. For the main thread.
+ */
+class SoundPlayer(
+    private val context: Context,
+    /** Something other than the user stopped playback. */
+    private val onInterrupted: () -> Unit
+) {
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var mediaPlayer: MediaPlayer? = null
+    private var part: SoundPart? = null
+
+    /** Until the player has arrived there, its own position is an old one. */
+    private var seekingTo: Int? = null
+    private var holdsFocus = false
+
+    /** The moment of the night that can be heard right now. */
+    val positionMillis: Long?
+        get() {
+            val part = part ?: return null
+            val played = seekingTo ?: mediaPlayer?.currentPosition ?: return null
+            return (part.startMillis + played).coerceAtMost(part.endMillis)
+        }
+
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+    // Ducking is left to the system
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) onInterrupted()
+    }
+
+    private val focusRequest: AudioFocusRequest? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener(focusListener)
+            .build()
+    } else null
+
+    private val unplugReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) onInterrupted()
+        }
+    }
+
+    /**
+     * Plays [parts], which are in the order of time, from the moment [fromMillis] or the first one
+     * after it that was recorded.
+     *
+     * @param onPart called with every part when it begins
+     * @return false if there is nothing left to play, or another app such as a phone call does not release the audio
+     * @throws Exception if the first file can't be played
+     */
+    fun play(parts: List<SoundPart>, fromMillis: Long, onPart: (SoundPart) -> Unit = {}, onFinished: () -> Unit): Boolean {
+        release()
+        val first = parts.indexOfFirst { it.endMillis > fromMillis }
+        if (first < 0) {
+            stop()
+            return false
+        }
+        if (!holdsFocus) {
+            if (requestFocus() != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+            holdsFocus = true
+            ContextCompat.registerReceiver(
+                context, unplugReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
+        try {
+            open(parts, first, fromMillis, onPart, onFinished)
+        } catch (e: Exception) {
+            stop()
+            throw e
+        }
+        return true
+    }
+
+    private fun open(parts: List<SoundPart>, index: Int, fromMillis: Long, onPart: (SoundPart) -> Unit, onFinished: () -> Unit) {
+        release()
+        val next = parts[index]
+        val player = MediaPlayer()
+        mediaPlayer = player
+        part = next
+        player.setAudioAttributes(attributes)
+        player.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK) // goes on with the screen off
+        player.setDataSource(next.file.path)
+        player.prepare()
+        player.setOnCompletionListener { goOn(parts, index + 1, next.endMillis, onPart, onFinished) }
+        val offset = (fromMillis - next.startMillis).toInt()
+        if (offset > 0) {
+            seekingTo = offset
+            player.setOnSeekCompleteListener { if (mediaPlayer === it) seekingTo = null }
+            player.seekTo(offset)
+        }
+        player.start()
+        onPart(next)
+    }
+
+    /** With the next part that can be played. A damaged one must not end the night. */
+    private fun goOn(parts: List<SoundPart>, from: Int, playedUntil: Long, onPart: (SoundPart) -> Unit, onFinished: () -> Unit) {
+        for (index in from until parts.size) {
+            if (parts[index].endMillis <= playedUntil) continue
+            try {
+                open(parts, index, playedUntil, onPart, onFinished)
+                return
+            } catch (_: Exception) {
+                release()
+            }
+        }
+        onFinished()
+    }
+
+    fun stop() {
+        release()
+        if (holdsFocus) {
+            holdsFocus = false
+            abandonFocus()
+            context.unregisterReceiver(unplugReceiver)
+        }
+    }
+
+    private fun requestFocus(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
+            audioManager.requestAudioFocus(focusRequest)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        }
+
+    private fun abandonFocus() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
+            audioManager.abandonAudioFocusRequest(focusRequest)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(focusListener)
+        }
+    }
+
+    private fun release() {
+        mediaPlayer?.release()
+        mediaPlayer = null
+        part = null
+        seekingTo = null
+    }
+}

@@ -79,10 +79,10 @@ class PlaybackAndShortcutsTest {
     }
 
     @Test
-    fun plainKeysOnlyWorkInHistoryExceptHelp() {
+    fun plainKeysOnlyWorkWhereSomethingCanBePlayedExceptHelp() {
         val space = KeyChord(KeyEvent.KEYCODE_SPACE)
-        assertEquals(ShortcutAction.PLAY_OR_STOP, Shortcuts.afterFocus(space, ' ', isHistoryOpen = true))
-        assertNull(Shortcuts.afterFocus(space, ' ', isHistoryOpen = false))
+        assertEquals(ShortcutAction.PLAY_OR_PAUSE, Shortcuts.afterFocus(space, ' ', canPlay = true))
+        assertNull(Shortcuts.afterFocus(space, ' ', canPlay = false))
         assertEquals(ShortcutAction.NEXT, Shortcuts.afterFocus(KeyChord(KeyEvent.KEYCODE_N), 'n', true))
         assertEquals(ShortcutAction.PREVIOUS, Shortcuts.afterFocus(KeyChord(KeyEvent.KEYCODE_P), 'p', true))
         assertEquals(ShortcutAction.AUTOPLAY, Shortcuts.afterFocus(KeyChord(KeyEvent.KEYCODE_A), 'a', true))

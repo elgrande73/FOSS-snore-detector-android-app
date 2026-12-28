@@ -85,14 +85,13 @@ class SnoreDetectionService : Service() {
     // Service parameters
     @Volatile private var isSaveClipsEnabled: Boolean = true
     private var isNotifyOnSnoreEnabled: Boolean = false
-    private var isFullSessionRecordingEnabled: Boolean = false
+    @Volatile private var isFullSessionRecordingEnabled: Boolean = false
     private var selectedAudioInputId: Int = -1
     private var selectedAudioInputName: String = ""
     @Volatile private var currentConfig = DetectionConfig()
     private var startTimeMillis: Long = 0L
     private var watchdogJob: Job? = null
     @Volatile private var sessionRecorder: SessionRecorder? = null
-    @Volatile private var recorderPausedAtMillis: Long = 0L
     @Volatile private var stopPlan: StopPlan? = null
 
     // The stored session spans capture restarts, so it belongs to the service, not the read loop
@@ -591,8 +590,8 @@ class SnoreDetectionService : Service() {
                 return@launch
             }
 
-            // Ensure buffer size is larger than processing window
-            val finalBufferSize = (minBufferSize * 2).coerceAtLeast(4096)
+            // Room for two seconds, so that nothing is lost while the phone is busy with something else
+            val finalBufferSize = (minBufferSize * 2).coerceAtLeast(2 * 2 * sampleRate)
 
             var record: AudioRecord? = null
             var openError: Exception? = null
@@ -771,23 +770,7 @@ class SnoreDetectionService : Service() {
 
             // One file per microphone. A pass that only made room for media or lost its microphone continues
             // the same file: otherwise every podcast would push an older night out of the kept recordings.
-            val continuedRecorder = sessionRecorder.takeIf { isContinuing }
-            continuedRecorder?.skip(System.currentTimeMillis() - recorderPausedAtMillis)
-            val recorder = continuedRecorder ?: if (isFullSessionRecordingEnabled) {
-                SessionRecorder(
-                    directory = SessionRecordingStore.directory(applicationContext),
-                    sampleRate = sampleRate,
-                    onFailure = { message, cause ->
-                        ErrorLogger.log(
-                            context = applicationContext,
-                            errorType = "SESSION_RECORDING_ERROR",
-                            message = getString(message, SessionRecordingStore.formatSize(SessionRecordingStore.MIN_FREE_BYTES)),
-                            throwable = cause,
-                            component = "SessionRecorder"
-                        )
-                    }
-                ).also { it.start() }
-            } else null
+            var recorder = sessionRecorder.takeIf { isContinuing } ?: if (isFullSessionRecordingEnabled) startSessionRecorder() else null
             sessionRecorder = recorder
 
             try {
@@ -858,7 +841,13 @@ class SnoreDetectionService : Service() {
                         }
                     }
 
-                    if (recorder != null) recorder.write(audioBuffer.copyOf(readResult))
+                    // Can be switched on and off while monitoring
+                    if (isFullSessionRecordingEnabled != (recorder != null)) {
+                        recorder?.close()
+                        recorder = if (isFullSessionRecordingEnabled) startSessionRecorder() else null
+                        sessionRecorder = recorder
+                    }
+                    recorder?.write(audioBuffer.copyOf(readResult), currentMillis)
 
                     // While media plays, the level is still followed but no sound counts
                     val isMediaActive = currentConfig.ignoreDuringMediaPlayback && _isMediaPlaying.value
@@ -890,7 +879,7 @@ class SnoreDetectionService : Service() {
 
                     for (update in monitor.takeEpisodes()) {
                         writer.save(update)
-                        _sessionEventCount.value += (if (update.isNew) 1 else 0) - update.absorbed
+                        _sessionEventCount.value += (if (update.isNew) 1 else 0) - update.absorbed.size
                         if (update.isNew && isNotifyOnSnoreEnabled) sendSnoreEventNotification()
                     }
                     if (currentMillis - lastSessionCheckpointMillis >= SESSION_CHECKPOINT_MS) {
@@ -946,7 +935,7 @@ class SnoreDetectionService : Service() {
                 )
             } finally {
                 // First: the suspending database insert below throws once this job is cancelled
-                if (yieldedToMedia || hasMicrophoneFailed) recorderPausedAtMillis = System.currentTimeMillis() else recorder?.close()
+                if (!yieldedToMedia && !hasMicrophoneFailed) recorder?.close()
 
                 // A stop cancels this job, and a plain suspend call here would drop the last episode
                 withContext(NonCancellable) {
@@ -982,6 +971,19 @@ class SnoreDetectionService : Service() {
                 failOrRetry(failuresInARow + 1)
             }
         }
+
+    private fun startSessionRecorder() = SessionRecorder(
+        directory = SessionRecordingStore.directory(applicationContext),
+        onFailure = { message, cause ->
+            ErrorLogger.log(
+                context = applicationContext,
+                errorType = "SESSION_RECORDING_ERROR",
+                message = getString(message, SessionRecordingStore.formatSize(SessionRecordingStore.MIN_FREE_BYTES)),
+                throwable = cause,
+                component = "SessionRecorder"
+            )
+        }
+    ).also { it.start() }
 
     /** Ends a session whose microphone could never be opened, and keeps trying in one that was running. */
     private fun CoroutineScope.failOrRetry(failures: Int) {
@@ -1103,7 +1105,7 @@ class SnoreDetectionService : Service() {
             saveSessionProgress()
             _activeSessionId.compareAndSet(id, null)
             if (tellsResult) NightResult.notify(applicationContext, repository.getAllSessions(), isSafetyLimit = stopPlan?.isSafetyLimit == true)
-            ClipStorage(applicationContext, AppDatabase.getDatabase(applicationContext).snoreDao()).cleanUp(finishedSession = id)
+            ClipStorage(applicationContext, AppDatabase.getDatabase(applicationContext).snoreDao()).cleanUp()
         }
     }
 

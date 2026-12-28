@@ -63,7 +63,7 @@ data class KeyChord(
 enum class ShortcutAction {
     TOGGLE_MONITORING, SHOW_HELP,
     TAB_1, TAB_2, TAB_3, TAB_4, TAB_5,
-    PLAY_OR_STOP, NEXT, PREVIOUS, AUTOPLAY
+    PLAY_OR_PAUSE, NEXT, PREVIOUS, AUTOPLAY
 }
 
 /** Decides which action a key press stands for. Pure, so that every combination can be tested. */
@@ -87,13 +87,13 @@ object Shortcuts {
      * Plain keys, used only when the focused control did not want them, so that letters typed into a
      * text field stay there.
      */
-    fun afterFocus(chord: KeyChord, typedCharacter: Char?, isHistoryOpen: Boolean): ShortcutAction? = when {
+    fun afterFocus(chord: KeyChord, typedCharacter: Char?, canPlay: Boolean): ShortcutAction? = when {
         chord.ctrl || chord.alt -> null
         // By character: the key that produces "?" differs between keyboard layouts
         typedCharacter == '?' -> ShortcutAction.SHOW_HELP
-        !isHistoryOpen || chord.shift -> null
+        !canPlay || chord.shift -> null
         else -> when (chord.keyCode) {
-            KeyEvent.KEYCODE_SPACE -> ShortcutAction.PLAY_OR_STOP
+            KeyEvent.KEYCODE_SPACE -> ShortcutAction.PLAY_OR_PAUSE
             KeyEvent.KEYCODE_N -> ShortcutAction.NEXT
             KeyEvent.KEYCODE_P -> ShortcutAction.PREVIOUS
             KeyEvent.KEYCODE_A -> ShortcutAction.AUTOPLAY

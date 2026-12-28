@@ -23,6 +23,27 @@ object AppIcons {
         }
     }
 
+    val Pause: ImageVector by lazy {
+        icon("Pause") {
+            moveTo(6f, 5f); horizontalLineTo(10f); verticalLineTo(19f); horizontalLineTo(6f); close()
+            moveTo(14f, 5f); horizontalLineTo(18f); verticalLineTo(19f); horizontalLineTo(14f); close()
+        }
+    }
+
+    val Next: ImageVector by lazy {
+        icon("Next") {
+            moveTo(6f, 18f); lineTo(14.5f, 12f); lineTo(6f, 6f); close()
+            moveTo(16f, 6f); horizontalLineTo(18f); verticalLineTo(18f); horizontalLineTo(16f); close()
+        }
+    }
+
+    val Previous: ImageVector by lazy {
+        icon("Previous") {
+            moveTo(18f, 18f); lineTo(9.5f, 12f); lineTo(18f, 6f); close()
+            moveTo(6f, 6f); horizontalLineTo(8f); verticalLineTo(18f); horizontalLineTo(6f); close()
+        }
+    }
+
     val Minus: ImageVector by lazy {
         icon("Minus") {
             moveTo(5f, 11f); horizontalLineTo(19f); verticalLineTo(13f); horizontalLineTo(5f); close()

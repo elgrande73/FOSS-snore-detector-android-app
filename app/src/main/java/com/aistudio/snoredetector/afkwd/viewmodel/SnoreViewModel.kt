@@ -20,8 +20,8 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.AudioRecordSetupCheckSource
-import com.aistudio.snoredetector.afkwd.audio.ClipPlayer
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
+import com.aistudio.snoredetector.afkwd.audio.SoundPlayer
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.BackupManager
@@ -33,6 +33,7 @@ import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.PlaybackOrder
@@ -40,8 +41,10 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
+import com.aistudio.snoredetector.afkwd.data.SnoreSession
+import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.data.Trace
-import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.data.sound
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
@@ -55,6 +58,8 @@ import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -85,17 +90,26 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     val nights: StateFlow<List<NightSummary>>
 
     // Media Player state
-    private val clipPlayer = ClipPlayer(context) { stopAudio() }
+    private val player = SoundPlayer(context) { stopAudio() }
+    private var positionJob: Job? = null
     private var lastPlayedEventId: Int? = null
 
-    /** Whether the playback keys have a list to work on. Set by the History screen. */
+    /** What the playback keys work on: the list in History, or the night whose chart is on the screen. */
     var isEpisodeListOpen = false
+    var shownNight: NightSound? = null
+    val hasPlaybackKeys get() = isEpisodeListOpen || shownNight != null
     private val _playingEventId = MutableStateFlow<Int?>(null)
     val playingEventId = _playingEventId.asStateFlow()
 
-    private val _playingSoundMillis = MutableStateFlow<Long?>(null)
-    /** Start of the sound that is being played from the recording of a whole night. */
-    val playingSoundMillis = _playingSoundMillis.asStateFlow()
+    private val _playPosition = MutableStateFlow<Long?>(null)
+    /** The moment of the night at which the play line stands. It stays there when playback stops. */
+    val playPosition = _playPosition.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying = _isPlaying.asStateFlow()
+
+    /** What is being played at the moment, so that it can go on from somewhere else. */
+    private var playedParts: List<SoundPart> = emptyList()
 
     private val _isAutoplaying = MutableStateFlow(false)
     val isAutoplaying = _isAutoplaying.asStateFlow()
@@ -348,10 +362,10 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
     }
 
-    /** Takes effect from the next session; the card blocks changes while monitoring. */
     fun updateRecordFullSession(value: Boolean) {
         _recordFullSession.value = value
         prefs.edit().putBoolean("recordFullSession", value).apply()
+        if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
     }
 
     fun updateIgnoreDuringMediaPlayback(value: Boolean) = updateDetection(_detection.value.copy(ignoreDuringMediaPlayback = value))
@@ -396,28 +410,34 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- PLAYBACK CONTROLS ---
 
-    /** Plays or stops [event]. During autoplay, choosing another recording continues from there. */
+    /** Plays or pauses [event]. During autoplay, choosing another recording continues from there. */
     fun togglePlayback(event: SnoreEvent) {
-        if (_playingEventId.value == event.id) stopAudio() else playEvent(event)
+        if (_playingEventId.value == event.id) stopAudio() else playEvent(event, resumes = true)
     }
 
-    /** Space key: stops what is playing, or plays the last chosen recording again. */
-    fun playOrStop() {
+    /** Space key: pauses what is playing, or goes on with the night on the screen or the last chosen recording. */
+    fun playOrPause() {
         val events = hLogs.value
+        val night = shownNight
         when {
-            _playingEventId.value != null -> stopAudio()
+            _isPlaying.value -> stopAudio()
+            night != null -> playNight(night, night.line(_playPosition.value))
             else -> (events.firstOrNull { it.id == lastPlayedEventId && PlaybackOrder.hasAudio(it) }
-                ?: PlaybackOrder.neighbour(events, null))?.let(::playEvent)
+                ?: PlaybackOrder.neighbour(events, null))?.let { playEvent(it, resumes = true) }
         }
     }
 
-    /** Plays the recording [step] places further down the History list. */
+    /** Plays the recording [step] places further down the History list, or the next or previous episode of the night on the screen. */
     fun playNeighbour(step: Int) {
-        PlaybackOrder.neighbour(hLogs.value, lastPlayedEventId, step)?.let(::playEvent)
+        shownNight?.let { playNeighbour(it, step) } ?: PlaybackOrder.neighbour(hLogs.value, lastPlayedEventId, step)?.let(::playEvent)
+    }
+
+    fun playNeighbour(night: NightSound, step: Int) {
+        night.neighbour(night.line(_playPosition.value), step)?.let { playNight(night, it) }
     }
 
     /**
-     * Turns autoplay on or off. It goes on from the recording that is playing, else it starts with
+     * Turns autoplay of the list on or off. It goes on from the recording that is playing, else it starts with
      * the first one that has audio at or below [startAt], or below the last played one.
      */
     fun toggleAutoplay(startAt: SnoreEvent? = null) {
@@ -436,14 +456,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         playEvent(first)
     }
 
-    private fun playEvent(event: SnoreEvent) {
-        val path = event.audioFilePath
-        if (path.isNullOrEmpty()) return
-        _playingSoundMillis.value = null
+    /** @param resumes whether to go on where the play line stands, if that is somewhere in [event]. */
+    private fun playEvent(event: SnoreEvent, resumes: Boolean = false) {
+        val sound = event.sound() ?: return
         lastPlayedEventId = event.id
-        if (playClip(path, "event #${event.id}") { onEventFinished(event.id) }) {
-            _playingEventId.value = event.id
-        }
+        val from = _playPosition.value?.takeIf { resumes && it >= sound.startMillis && it < sound.endMillis - ALMOST_OVER_MILLIS }
+        play(listOf(sound), from ?: sound.startMillis) { onEventFinished(event.id) }
     }
 
     private fun onEventFinished(id: Int) {
@@ -452,25 +470,53 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         if (next == null || hLogs.value.none { it.id == id }) stopAudio() else playEvent(next)
     }
 
-    /** Whether [sound] can be heard, which it can if the whole night was recorded. */
-    suspend fun isRecorded(sound: TracePoint): Boolean = withContext(Dispatchers.IO) { recordingOf(sound) != null }
-
-    private fun recordingOf(sound: TracePoint) = SessionRecordingStore.covering(SessionRecordingStore.directory(context), sound.timeMillis)
-
-    /** Plays [sound] with a second around it, or stops it. */
-    fun toggleSound(sound: TracePoint) {
-        val wasPlaying = _playingSoundMillis.value == sound.timeMillis
-        stopAudio()
-        val recording = if (wasPlaying) null else recordingOf(sound)
-        if (recording == null) return
-        val from = (sound.timeMillis - recording.startTimeMillis - SOUND_MARGIN_MILLIS).coerceAtLeast(0)
-        val length = sound.endMillis - sound.timeMillis + 2 * SOUND_MARGIN_MILLIS
-        if (playClip(recording.file.path, "whole night", from.toInt(), length) { stopAudio() }) _playingSoundMillis.value = sound.timeMillis
+    /** Everything that can be heard of a session, or null if nothing was recorded. */
+    suspend fun loadSound(session: SnoreSession): NightSound? = withContext(Dispatchers.IO) {
+        val nights = session.recorded?.let { SessionRecordingStore.of(SessionRecordingStore.directory(context), it) }.orEmpty()
+        NightSound.of(nights.flatMap { it.parts }, session.events)
     }
 
-    private fun playClip(path: String, description: String, fromMillis: Int = 0, lengthMillis: Long? = null, onFinished: () -> Unit): Boolean {
+    /** Plays a night from [line] on. What was not recorded is skipped. */
+    fun playNight(night: NightSound, line: Long) {
+        _isAutoplaying.value = false
+        play(night.parts, night.playFrom(line)) { stopAudio() }
+    }
+
+    /** While a finger holds the play line. [movePlayLine] follows when it lets go. */
+    fun dragPlayLine(to: Long) {
+        positionJob?.cancel()
+        _playPosition.value = to
+    }
+
+    /** Moves the play line, in [night] or in what is being played. Playback goes on from there if there is something to hear. */
+    fun movePlayLine(to: Long, night: NightSound? = null) {
+        when {
+            !_isPlaying.value -> _playPosition.value = to
+            night == null -> play(playedParts, minOf(to, playedParts.last().endMillis - 1), onPlayedToTheEnd)
+            night.covers(to) -> playNight(night, to)
+            else -> {
+                stopAudio()
+                _playPosition.value = to
+            }
+        }
+    }
+
+    private var onPlayedToTheEnd: () -> Unit = {}
+
+    private fun play(parts: List<SoundPart>, fromMillis: Long, onFinished: () -> Unit) {
+        playedParts = parts
+        onPlayedToTheEnd = onFinished
         try {
-            if (clipPlayer.play(path, fromMillis, lengthMillis, onFinished)) return true
+            val isStarted = player.play(parts, fromMillis, onPart = { _playingEventId.value = it.eventId }) {
+                // What the player says last can be a little earlier, and ▶ would only play that rest
+                _playPosition.value = parts.last().endMillis
+                onFinished()
+            }
+            if (isStarted) {
+                _isPlaying.value = true
+                followPosition()
+                return
+            }
         } catch (e: Exception) {
             Log.e("SnoreVM", "Playback failed", e)
             ErrorLogger.log(
@@ -479,17 +525,27 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 message = context.getString(R.string.playback_failed),
                 throwable = e,
                 component = "MediaPlayer",
-                additionalDiagnostics = mapOf("Recording" to description, "FilePath" to path)
+                additionalDiagnostics = mapOf("Files" to parts.joinToString { it.file.name }.take(500))
             )
         }
         stopAudio()
-        return false
     }
 
-    private fun stopAudio() {
-        clipPlayer.stop()
+    private fun followPosition() {
+        positionJob?.cancel()
+        positionJob = viewModelScope.launch {
+            while (true) {
+                player.positionMillis?.let { _playPosition.value = it }
+                delay(POSITION_STEP_MILLIS)
+            }
+        }
+    }
+
+    fun stopAudio() {
+        positionJob?.cancel()
+        player.stop()
+        _isPlaying.value = false
         _playingEventId.value = null
-        _playingSoundMillis.value = null
         _isAutoplaying.value = false
     }
 
@@ -572,7 +628,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSession(id: Long) {
         stopAudio()
-        viewModelScope.launch(Dispatchers.IO) { repository.deleteSession(id) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val directory = SessionRecordingStore.directory(context)
+            repository.getSession(id)?.let { session -> SessionRecordingStore.of(directory, session).forEach { SessionRecordingStore.delete(directory, it) } }
+            repository.deleteSession(id)
+            refreshSessionRecordings()
+        }
     }
 
     fun clearAllHistory() {
@@ -627,7 +688,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         // While monitoring, the file may be the one being written
         if (SnoreDetectionService.isServiceRunning.value) return
         viewModelScope.launch(Dispatchers.IO) {
-            recording.file.delete()
+            SessionRecordingStore.delete(SessionRecordingStore.directory(context), recording)
             refreshSessionRecordings()
         }
     }
@@ -718,40 +779,32 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         return AudioExportManager.createShareAudioIntent(context, event)
     }
 
-    /**
-     * Export a single audio recording directly to a user-chosen Document Uri.
-     */
-    fun exportSingleAudio(sourcePath: String, targetUri: Uri, onComplete: (Boolean) -> Unit) {
+    /** Saves the recording of an episode to a file that the user has chosen. */
+    fun exportSingleAudio(sourcePath: String, targetUri: Uri, onComplete: (Boolean) -> Unit) =
+        exportAudio(sourcePath, onComplete) { AudioExportManager.exportSingleAudioToUri(context, sourcePath, targetUri) }
+
+    /** Saves the recording of a whole night. */
+    fun exportNight(recording: SessionRecording, targetUri: Uri, onComplete: (Boolean) -> Unit) =
+        exportAudio(recording.exportFileName, onComplete) { AudioExportManager.exportNightToUri(context, recording, targetUri) }
+
+    private fun exportAudio(source: String, onComplete: (Boolean) -> Unit, export: () -> Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
             _exportProgressText.value = context.getString(R.string.writing_files)
-            val result = try {
-                AudioExportManager.exportSingleAudioToUri(context, sourcePath, targetUri)
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Single audio export failed", e)
+            val isSaved = export()
+            if (!isSaved) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_AUDIO_ERROR",
                     message = context.getString(R.string.recording_not_saved),
-                    throwable = e,
                     component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("SourcePath" to sourcePath)
-                )
-                false
-            }
-            if (!result) {
-                ErrorLogger.log(
-                    context = context,
-                    errorType = "EXPORT_AUDIO_IO_FAILURE",
-                    message = context.getString(R.string.recording_not_saved),
-                    component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("SourcePath" to sourcePath)
+                    additionalDiagnostics = mapOf("Source" to source)
                 )
             }
             withContext(Dispatchers.Main) {
                 _exportInProgress.value = false
                 _exportProgressText.value = null
-                onComplete(result)
+                onComplete(isSaved)
             }
         }
     }
@@ -963,6 +1016,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
-        const val SOUND_MARGIN_MILLIS = 1_000L
+        const val POSITION_STEP_MILLIS = 50L
+
+        /** Closer to the end than this, playing starts over. */
+        const val ALMOST_OVER_MILLIS = 300L
     }
 }

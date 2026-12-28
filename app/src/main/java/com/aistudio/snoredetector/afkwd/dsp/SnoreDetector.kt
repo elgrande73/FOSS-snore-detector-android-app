@@ -50,10 +50,6 @@ class SnoreDetector(
         while (recent.isNotEmpty() && isSettled(recent.first(), endMillis)) settle(recent.removeFirst())
     }
 
-    /** Whether no other sound can follow [sound] directly, and nothing can change its series any more. */
-    private fun isSettled(sound: Sound, now: Long) = now - sound.startMillis > NEXT_OVER_MILLIS &&
-        (sound.series >= LONGEST_SERIES || now - sound.seriesEndMillis > NEXT_OVER_MILLIS)
-
     /** Snores that were confirmed since the last call, oldest first. */
     fun takeSnores(): List<Sound> = take(confirmed).sortedBy { it.startMillis }
 
@@ -117,6 +113,10 @@ class SnoreDetector(
 
         /** After this time every sound that could follow another one has ended. */
         private const val NEXT_OVER_MILLIS = NEXT_SECONDS * 1000L + 11_000L
+
+        /** Whether no other sound can follow [sound] directly, and nothing can change its series any more. */
+        fun isSettled(sound: Sound, now: Long) = now - sound.startMillis > NEXT_OVER_MILLIS &&
+            (sound.series >= LONGEST_SERIES || now - sound.seriesEndMillis > NEXT_OVER_MILLIS)
 
         /**
          * Whether [next] goes on with the series of [sound]: it is alike in tone and length, and comes

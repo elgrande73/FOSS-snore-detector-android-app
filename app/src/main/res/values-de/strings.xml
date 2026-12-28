@@ -10,6 +10,7 @@
     <string name="ok">OK</string>
     <string name="stop">Stopp</string>
     <string name="play">Abspielen</string>
+    <string name="pause">Anhalten</string>
     <string name="off">Aus</string>
     <string name="none">Keine</string>
     <string name="show_details">Einzelheiten zeigen</string>
@@ -19,7 +20,6 @@
     <string name="value_of">%1$s von %2$s</string>
     <string name="decibels">%1$d dB</string>
     <string name="percent">%1$d %%</string>
-    <string name="seconds_decimal">%1$.1f s</string>
     <string name="now">jetzt</string>
     <string name="minutes_ago">vor %1$d min</string>
 
@@ -109,6 +109,7 @@
     <string name="legend_snore">Schnarchen</string>
     <string name="legend_other">Anderes Geräusch</string>
     <string name="legend_not_listening">Nicht zugehört</string>
+    <string name="legend_recorded">Aufgenommen</string>
 
     <!-- History -->
     <string name="episodes">Schnarchphasen</string>
@@ -156,13 +157,16 @@
     <string name="delete_session_text">Das löscht ihre Schnarchphasen, Aufnahmen und Werte. Es lässt sich nicht rückgängig machen.</string>
     <string name="zoom_out">Verkleinern</string>
     <string name="zoom_in">Vergrößern</string>
-    <string name="timeline_hint">Tippe auf ein Geräusch, um seine Werte zu sehen. Vergrößere mit + oder zwei Fingern und ziehe, um durch die Nacht zu gehen.</string>
+    <string name="timeline_hint">Tippe auf ein Geräusch, um seine Werte zu sehen, oder ziehe die Linie dorthin, wo du hineinhören willst. Vergrößere mit + oder zwei Fingern.</string>
     <string name="sound_title">%1$s: %2$.1f s</string>
     <string name="would_count">Würde als Schnarchen zählen.</string>
     <string name="would_not_count">Würde nicht zählen.</string>
     <string name="not_counted_because">Zählt nicht: %1$s.</string>
-    <string name="play_episode">Diese Phase abspielen</string>
-    <string name="play_sound">Dieses Geräusch abspielen</string>
+    <string name="play_position">Stelle, die abgespielt wird</string>
+    <string name="previous_episode">Vorige Schnarchphase</string>
+    <string name="next_episode">Nächste Schnarchphase</string>
+    <string name="not_recorded_at">%1$s, nicht aufgenommen</string>
+    <string name="position_of">%1$s von %2$s</string>
     <string name="try_title">Was würden andere Werte finden?</string>
     <string name="try_text">Probiere sie an dieser Messung aus. Es ändert sich nichts, bis du sie übernimmst.</string>
     <string name="try_button">Andere Werte probieren</string>
@@ -379,7 +383,7 @@
 
     <!-- Settings: recordings -->
     <string name="record_snores">Schnarchen aufnehmen</string>
-    <string name="record_snores_text">Bis zu 12 Sekunden der %1$d lautesten Schnarchphasen jeder Nacht, zum Anhören im Verlauf. Die Aufnahmen bleiben auf diesem Telefon.</string>
+    <string name="record_snores_text">Behält jede Schnarchphase vom ersten bis zum letzten Schnarchlaut, mit allem dazwischen, auch Gesprochenem. Eine Stunde davon braucht etwa %1$s. Die Aufnahmen bleiben auf diesem Telefon.</string>
     <string name="keep_recordings">Aufnahmen behalten</string>
     <string name="keep_week">1 Woche</string>
     <string name="keep_month">1 Monat</string>
@@ -388,16 +392,15 @@
     <string name="recordings_size">Sie belegen gerade %1$s. Einträge und ihre Werte bleiben immer.</string>
     <string name="delete_old_text">Sie sind älter als %1$s. Ihre Einträge im Verlauf bleiben.</string>
     <string name="record_nights">Ganze Nächte aufnehmen</string>
-    <string name="record_nights_text">Behält allen Ton einer Nacht. In ihrer Zeitleiste kannst du dann jedes Geräusch abspielen, auch solche, die nicht gezählt haben. Das schließt Gespräche ein. Die Dateien bleiben auf diesem Telefon, außer du speicherst sie woanders.</string>
-    <string name="record_nights_storage">Braucht etwa %1$s pro Stunde: %2$s für 8 Stunden, %3$s für das Limit von 12 Stunden. Gerade frei: %4$s. Die Aufnahme endet, wenn weniger als %5$s frei sind. Nur die letzten %6$d Aufnahmen bleiben, also speichere die, die du brauchst.</string>
-    <string name="record_nights_locked">Beende die Messung, um das zu ändern oder Aufnahmen zu verwalten.</string>
+    <string name="record_nights_text">Behält allen Ton einer Nacht. Du kannst dann ab jedem Moment hineinhören, auch in das, was nicht als Schnarchen zählt. Das schließt Gespräche ein. Die Dateien bleiben auf diesem Telefon, außer du speicherst sie woanders.</string>
+    <string name="record_nights_storage">Eine Nacht von 8 Stunden braucht etwa %1$s. Gerade frei: %2$s. Die Aufnahme endet, wenn weniger als %3$s frei sind. Nur die letzten %4$d Aufnahmen bleiben, also speichere die, die du länger brauchst.</string>
     <string name="length_and_size">%1$s • %2$s</string>
     <string name="delete_recording_question">Diese Aufnahme löschen?</string>
     <string name="delete_recording_text">Das löscht die Aufnahme vom %1$s (%2$s) endgültig. Dein Verlauf bleibt erhalten.</string>
 
     <!-- Settings: backup -->
     <string name="backup_text">Speichert deinen Verlauf und deine Einstellungen in eine Datei, für ein neues Telefon oder eine Neuinstallation der App. Die Datei ist nicht verschlüsselt, also bewahre sie an einem privaten Ort auf.</string>
-    <string name="include_recordings">Mit Aufnahmen</string>
+    <string name="include_recordings">Mit Aufnahmen (gerade %1$s)</string>
     <string name="save_backup">Sicherung speichern</string>
     <string name="restore_backup">Sicherung einspielen</string>
     <string name="restore_stop_first">Beende die Messung, um eine Sicherung einzuspielen.</string>
@@ -407,7 +410,7 @@
     <string name="backup_progress_title">Sicherung</string>
     <string name="weekly_backup">Jede Woche sichern</string>
     <string name="weekly_backup_text">Speichert einmal pro Woche eine Sicherung in einen Ordner deiner Wahl und behält die neuesten %1$d. Nichts wird hochgeladen, außer eine andere App gleicht den Ordner ab.</string>
-    <string name="weekly_backup_recordings">Wöchentlich auch die Aufnahmen sichern</string>
+    <string name="weekly_backup_recordings">Wöchentlich auch die Aufnahmen sichern (gerade je %1$s)</string>
     <string name="weekly_backup_on">Die wöchentliche Sicherung ist an. Die erste ist gespeichert.</string>
     <string name="no_weekly_backup_yet">Noch keine wöchentliche Sicherung gespeichert.</string>
     <string name="last_backup">Zuletzt gespeichert: %1$s</string>
@@ -455,10 +458,12 @@
     <string name="move_between_controls">Zwischen Elementen wechseln</string>
     <string name="press_control">Umrandetes Element drücken</string>
     <string name="this_list">Diese Liste</string>
-    <string name="play_or_stop">Aufnahme abspielen oder stoppen</string>
-    <string name="next_recording">Nächste Aufnahme</string>
-    <string name="previous_recording">Vorige Aufnahme</string>
-    <string name="autoplay_on_off">Alle abspielen an oder aus</string>
+    <string name="play_or_pause">Abspielen oder anhalten</string>
+    <string name="keys_left_right">Links, rechts</string>
+    <string name="move_play_line">Abspiellinie um 5 Sekunden verschieben</string>
+    <string name="next_recording">Nächste Schnarchphase</string>
+    <string name="previous_recording">Vorige Schnarchphase</string>
+    <string name="autoplay_on_off">Alle abspielen an oder aus, im Verlauf</string>
     <string name="shortcuts_note">Android gibt keiner App die Tastatur, solange eine andere offen ist. Um die Messung von überall zu starten, schalte unter Optionen die Automatisierung ein und lass eine App zur Tastenbelegung die Befehle zum Starten und Beenden senden.</string>
 
     <!-- Settings: automation -->
@@ -500,6 +505,7 @@
     <string name="listening_interrupted">Das Zuhören war kurz unterbrochen</string>
     <string name="session_not_saved">Ein Teil der Messung konnte nicht gespeichert werden</string>
     <string name="playback_failed">Eine Aufnahme ließ sich nicht abspielen</string>
+    <string name="recordings_need_storage">Schnarchen wurde nicht aufgenommen, weil weniger als %1$s Speicher frei sind</string>
     <string name="night_recording_skipped">Die ganze Nacht wurde nicht aufgenommen, weil weniger als %1$s Speicher frei sind</string>
     <string name="night_recording_stopped">Die Aufnahme der ganzen Nacht endete früher, weil weniger als %1$s Speicher frei sind</string>
     <string name="night_recording_failed">Die Aufnahme der ganzen Nacht endete früher</string>
@@ -615,7 +621,8 @@
     </string>
     <string name="guide_results">Die Ergebnisse verstehen</string>
     <string name="guide_results_text">
-        - Schnarchphasen: Schnarchen ohne eine Pause von einer halben Minute ist ein Eintrag im Verlauf. Er zeigt die Zeit, in der du geschnarcht hast, ohne längere Pausen. Die Aufnahme dazu stammt von der lautesten Stelle.\n
+        - Schnarchphasen: Schnarchen ohne eine Pause von einer halben Minute ist ein Eintrag im Verlauf. Er zeigt die Zeit, in der du geschnarcht hast, ohne längere Pausen. Die Aufnahme dazu geht vom ersten bis zum letzten Schnarchlaut, mit allem dazwischen.\n
+        - Abspiellinie: Die Linie in den Diagrammen ist der Moment, den du hörst. Ziehe sie oder tippe irgendwohin, um dort hineinzuhören. Der Balken darunter ist dick, wo etwas aufgenommen wurde.\n
         - Stärke: Leicht, mäßig, stark oder sehr stark. Sie hängt davon ab, wie weit sich das Schnarchen vom Raum abhebt, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Telefon woanders liegt.\n
         - Zeitleiste: Jede Messung im Verlauf hat eine. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist, was deine Einstellungen verlangen. Schnarchen ist rot.\n
         - Schnarchwert: Fasst jede Nacht von 0 (kein Schnarchen) bis 100 (sehr viel) zusammen. Er hängt davon ab, wie viel der Nacht du geschnarcht hast und wie laut. Die Statistik zeigt die Rechnung.\n
@@ -627,7 +634,7 @@
         - Mache den „Probelauf“ unter Optionen. Er sagt, woran es liegt.\n
         - Lege das Telefon näher ans Bett und decke es nicht ab.\n
         - Öffne im Verlauf die Zeitleiste der Nacht und probiere dort andere Werte aus. Du siehst sofort, was sie gefunden hätten.\n
-        - Schalte unter Optionen „Ganze Nächte aufnehmen“ ein. Dann kannst du in der Zeitleiste jedes Geräusch abspielen, auch solche, die nicht gezählt haben.\n
+        - Schalte unter Optionen „Ganze Nächte aufnehmen“ ein. Dann kannst du dir in der Zeitleiste jedes Geräusch anhören, auch solche, die nicht gezählt haben.\n
         Wenn andere Geräusche gezählt werden:\n
         - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
         - Probiere in der Zeitleiste dieser Nacht strengere Werte aus.\n
@@ -668,9 +675,9 @@
         - Ein Tipp: Starte über das Kurzmenü am App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android (Optionen, In der Nacht).\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen von selbst. Android erlaubt keiner App, das Mikrofon von selbst einzuschalten, daher musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
         - Hinweise: Eine Benachrichtigung oder deine Uhr kann dir sagen, dass du schnarchst. Das kann dich wecken, darum ist es zunächst aus.\n
-        - Speicher: Die App behält die 30 lautesten Aufnahmen jeder Nacht, so lange, wie du es unter Optionen wählst.\n
+        - Speicher: Aufnahmen vom Schnarchen bleiben so lange, wie du es unter Optionen wählst.\n
         - Sicherung: Speichert alles in eine Datei, von Hand oder jede Woche.\n
-        - Ganze Nächte: Nimmt allen Ton einer Nacht auf, damit du in der Zeitleiste jedes Geräusch abspielen kannst.\n
+        - Ganze Nächte: Nimmt allen Ton einer Nacht auf, damit du ab jedem Moment hineinhören kannst. Die letzten sieben bleiben.\n
         - Tastatur: Strg+M startet und beendet, Strg+1 bis Strg+5 wechseln die Ansicht, und ? zeigt alle Tastenkürzel.\n
         - Automatisierung: Apps wie Tasker können die Messung starten und beenden, wenn du es erlaubst.
     </string>

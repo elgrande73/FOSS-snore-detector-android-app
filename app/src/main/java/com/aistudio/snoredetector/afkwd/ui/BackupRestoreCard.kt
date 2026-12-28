@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.BackupResult
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -54,6 +55,8 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
     val progressText by viewModel.backupProgressText.collectAsState()
+    val recordingBytes by viewModel.recordingBytes.collectAsState()
+    LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
 
     var includeRecordings by rememberSaveable { mutableStateOf(true) }
     var showRestoreConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +94,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.include_recordings),
+                text = stringResource(R.string.include_recordings, SessionRecordingStore.formatSize(recordingBytes)),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
@@ -196,6 +199,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
 private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     val context = LocalContext.current.applicationContext
     val state by viewModel.weeklyBackup.collectAsState()
+    val recordingBytes by viewModel.recordingBytes.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshWeeklyBackup() } // a backup may have run since
 
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
@@ -219,7 +223,7 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     )
     if (state.folder != null) {
         LabelledSwitch(
-            text = stringResource(R.string.weekly_backup_recordings),
+            text = stringResource(R.string.weekly_backup_recordings, SessionRecordingStore.formatSize(recordingBytes)),
             checked = state.includeRecordings,
             onCheckedChange = viewModel::updateWeeklyBackupRecordings,
             testTag = "weekly_backup_recordings_switch"

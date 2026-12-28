@@ -51,6 +51,11 @@ class TestSounds(seconds: Double, private val room: Double = 30.0, seed: Int = 1
         add(from, seconds, level + 3) { t, x -> sin(PI * x).pow(0.3) * (1..5).sumOf { n -> sin(2 * PI * 160 * n * t) / n } / 1.2 }
     }
 
+    /** Short noise that starts suddenly, such as a blanket that moves or, louder, a cough. */
+    fun rustle(at: Double, seconds: Double, level: Double = 50.0) = apply {
+        add(at, seconds, level) { _, x -> gaussian() * (1 - x).pow(1.5) }
+    }
+
     /** A steady noise, such as a fan. */
     fun fan(from: Double, level: Double) = apply {
         for (i in (from * RATE).toInt() until sound.size) sound[i] += gaussian() * amplitude(level)

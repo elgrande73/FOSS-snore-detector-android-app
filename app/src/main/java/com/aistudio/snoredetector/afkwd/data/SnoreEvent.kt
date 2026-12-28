@@ -23,14 +23,16 @@ data class SnoreEvent(
     val meanZcr: Float = 0f,                   // Up to 1.1.1: zero-crossing rate
     val meanBandEnergy: Float = 0f,            // Up to 1.1.1: energy between 100 and 1000 Hz
     val meanLowFreqRatio: Float = 0f,          // Up to 1.1.1: share below 500 Hz
-    val audioFilePath: String? = null,         // Relative or absolute path to the WAV clip
+    val audioFilePath: String? = null,         // Recording of the episode
     val sessionId: Long? = null,               // MonitoringSession this event belongs to
     // From 2.0 on
     val peakDb: Float? = null,                 // Loudest moment in dB
     val aboveRoomDb: Float? = null,            // How far the snores rose above the room, on average
     val likeness: Float? = null,               // How much they sounded like snoring, 0..100
     val snoreCount: Int? = null,               // Number of snores
-    val snoringSeconds: Double? = null         // durationSeconds without pauses of ten seconds or more
+    val snoringSeconds: Double? = null,        // durationSeconds without pauses of ten seconds or more
+    val recordingStart: Long? = null,          // The recording begins a little before the first snore, ...
+    val recordingSeconds: Double? = null       // ... and ends a little after the last one
 ) {
     /** Time spent snoring. */
     val snoringTime: Double get() = snoringSeconds ?: durationSeconds

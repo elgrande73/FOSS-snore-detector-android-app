@@ -73,6 +73,7 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
 
     @Test
     fun everyTextFitsOnEveryScreen() {
+        waitFor("play_track")
         check("dashboard")
         AppTestData.pretendMonitoring(true)
         waitFor("live_chart")

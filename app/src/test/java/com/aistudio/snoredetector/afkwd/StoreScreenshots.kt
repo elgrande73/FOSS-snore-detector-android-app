@@ -78,7 +78,7 @@ class StoreScreenshots(private val language: String) {
         AppTestData.grantPermissions()
         seed()
 
-        inApp("1_last_night") { waitFor("open_last_timeline_button") }
+        inApp("1_last_night") { waitFor("play_track") }
         inApp("2_monitoring", isDark = true) {
             AppTestData.pretendMonitoring(true, isCounted = true)
             waitFor("live_chart")
@@ -155,7 +155,7 @@ class StoreScreenshots(private val language: String) {
                 events += SnoreEvent(
                     timestamp = from, durationSeconds = (until - from) / 1000.0, snoringSeconds = (until - from) / 1000.0, maxDb = 30f + loudness, peakDb = 36f + loudness,
                     aboveRoomDb = loudness, likeness = snores.map { it.likeness }.average().toFloat(), snoreCount = snores.size,
-                    audioFilePath = clip.path
+                    audioFilePath = clip.path, recordingStart = from - 1_000, recordingSeconds = (until - from) / 1000.0 + 2
                 )
             }
             var time = start + MINUTE

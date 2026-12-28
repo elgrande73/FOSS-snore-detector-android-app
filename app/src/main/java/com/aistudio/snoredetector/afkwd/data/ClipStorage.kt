@@ -15,9 +15,9 @@ enum class KeepRecordings(val days: Int?) {
 }
 
 /**
- * Keeps the recordings of snoring episodes from filling the phone: only the loudest of each night,
- * and only for the time the user has chosen. One recording takes 0.4 MB and a loud sleeper has up to
- * a hundred episodes a night, so without this it could be a gigabyte a month.
+ * Keeps the recordings of snoring episodes from filling the phone: they stay for the time that the user
+ * has chosen. An hour takes 15 MB. Two real nights with a lot of snoring took 43 and 90 MB, so a month
+ * of such nights is one to three gigabytes.
  */
 class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
     private val prefs: SharedPreferences = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -45,10 +45,6 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
         limit(keep ?: return, now)?.let { delete(snoreDao.getRecordedBefore(it)) }
     }
 
-    /** Leaves only the loudest recordings of a session that is over. */
-    suspend fun thinOut(sessionId: Long) =
-        delete(snoreDao.getRecorded(sessionId).sortedByDescending { it.loudestDb }.drop(KEPT_PER_NIGHT))
-
     /**
      * Deletes recordings that no entry refers to, for example those of the near misses of early betas
      * or of an interrupted restore. Compares names, because the folder of an app can move. Leaves out
@@ -60,9 +56,8 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
     }
 
     /** Everything that is due. A full or broken disk must not stop the app because of it. */
-    suspend fun cleanUp(finishedSession: Long? = null) = try {
+    suspend fun cleanUp() = try {
         chooseDefault()
-        if (finishedSession != null) thinOut(finishedSession)
         deleteOld()
         deleteOrphans()
     } catch (e: CancellationException) {
@@ -85,7 +80,6 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
 
     companion object {
         const val KEY = "keepRecordings"
-        const val KEPT_PER_NIGHT = 30
         private const val MILLIS_PER_DAY = 86_400_000L
     }
 }

@@ -69,8 +69,7 @@ fun SoundCard(
     sound: TracePoint,
     config: DetectionConfig,
     verdict: String,
-    testTag: String,
-    actions: @Composable () -> Unit = {}
+    testTag: String
 ) {
     SettingCard(testTag) {
         SettingTitle(title)
@@ -78,7 +77,6 @@ fun SoundCard(
         CriterionResult(Criterion.LIKENESS, sound.likeness, config.minLikeness).Row()
         CriterionResult(Criterion.REPETITION, sound.series.toFloat(), config.minSeries.toFloat()).Row()
         Text(verdict, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        actions()
     }
 }
 

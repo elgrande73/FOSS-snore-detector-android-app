@@ -49,7 +49,7 @@ private class BackupException(@param:StringRes val text: Int) : Exception()
  * recordings, as a single ZIP file. Unlike [AudioExportManager], whose output is meant for reading
  * elsewhere, a file written here can be restored by this app.
  *
- * ZIP layout: `database.db`, `audio/<clip>.wav`, then `backup.json` (settings and metadata).
+ * ZIP layout: `database.db`, `audio/<clip>.aac` (or `.wav`), then `backup.json` (settings and metadata).
  * The manifest comes last so that a file cut short while saving has none and is refused.
  *
  * Restore validates everything and migrates a copy of the database first. Existing data is only
@@ -75,7 +75,7 @@ object BackupManager {
     private const val CLIPS_DIR = "snore_clips"
     private const val SNAPSHOT_DB_NAME = "backup_snapshot.db"
     private const val RESTORE_DB_NAME = "backup_restore.db"
-    private val SAFE_CLIP_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*\\.wav")
+    private val SAFE_CLIP_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(wav|aac)")
 
     // Every setting that belongs in a backup must be listed here, because restoring only accepts
     // these keys with these types: a wrong type in SharedPreferences would crash the app at start.

@@ -16,6 +16,11 @@ fun formatDuration(seconds: Double): String {
     }
 }
 
+/** A position in a recording as players show it: "0:07", "12:45", "1:02:03". */
+fun formatClock(seconds: Long): String =
+    (if (seconds >= 3600) "${seconds / 3600}:" + (seconds / 60 % 60).toString().padStart(2, '0') else "${seconds / 60}") +
+        ":" + (seconds % 60).toString().padStart(2, '0')
+
 /** Shorter gaps, for example a phone call, don't change the picture of a night. */
 const val MIN_GAP_MINUTES = 5.0
 

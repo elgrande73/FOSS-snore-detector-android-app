@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
     private fun playWithSpace(event: KeyEvent): Boolean {
         if (event.keyCode in FOCUS_KEYS) hasChosenFocus = true
         if (event.keyCode != KeyEvent.KEYCODE_SPACE || hasChosenFocus) return false
-        val action = Shortcuts.afterFocus(KeyChord.of(event), null, viewModel.isEpisodeListOpen) ?: return false
+        val action = Shortcuts.afterFocus(KeyChord.of(event), null, viewModel.hasPlaybackKeys) ?: return false
         // That first press never gets here, because Android uses it up. Only its release does.
         val isRelease = event.action == KeyEvent.ACTION_UP
         if (if (isRelease) !isSpaceDown else event.repeatCount == 0) perform(action)
@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
     /** Only gets the keys that the focused control did not use. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val action = Shortcuts.afterFocus(
-            KeyChord.of(event), event.unicodeChar.toChar(), viewModel.isEpisodeListOpen
+            KeyChord.of(event), event.unicodeChar.toChar(), viewModel.hasPlaybackKeys
         ) ?: return super.onKeyDown(keyCode, event)
         if (event.repeatCount == 0) perform(action)
         return true
@@ -208,10 +208,10 @@ class MainActivity : ComponentActivity() {
             ShortcutAction.SHOW_HELP -> isShortcutListOpen = true
             ShortcutAction.TAB_1, ShortcutAction.TAB_2, ShortcutAction.TAB_3, ShortcutAction.TAB_4, ShortcutAction.TAB_5 ->
                 selectedTab = AppTab.entries[action.ordinal - ShortcutAction.TAB_1.ordinal]
-            ShortcutAction.PLAY_OR_STOP -> viewModel.playOrStop()
+            ShortcutAction.PLAY_OR_PAUSE -> viewModel.playOrPause()
             ShortcutAction.NEXT -> viewModel.playNeighbour(1)
             ShortcutAction.PREVIOUS -> viewModel.playNeighbour(-1)
-            ShortcutAction.AUTOPLAY -> viewModel.toggleAutoplay()
+            ShortcutAction.AUTOPLAY -> if (viewModel.isEpisodeListOpen) viewModel.toggleAutoplay()
         }
     }
 

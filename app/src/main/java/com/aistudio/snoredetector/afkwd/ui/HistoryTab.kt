@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -134,6 +135,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
     val sessions = history.sessions
     val intensities = history.intensities
     val playingId by viewModel.playingEventId.collectAsState()
+    val playPosition = viewModel.playPosition.collectAsState()
     val isAutoplaying by viewModel.isAutoplaying.collectAsState()
     val isSelecting by viewModel.isMultiSelectMode.collectAsState()
     val selectedIds by viewModel.selectedEventIds.collectAsState()
@@ -146,7 +148,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
     var asksToDelete by remember { mutableStateOf(false) }
     var asksForExport by remember { mutableStateOf(false) }
     var eventToSave by remember { mutableStateOf<SnoreEvent?>(null) }
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
+    val saveLauncher = rememberLauncherForActivityResult(CreateRecording()) { uri ->
         val path = eventToSave?.audioFilePath
         if (uri != null && path != null) {
             viewModel.exportSingleAudio(path, uri) { saved ->
@@ -201,6 +203,9 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
                     intensity = intensities[event.id],
                     isPlaying = playingId == event.id,
                     onPlay = { viewModel.togglePlayback(event) },
+                    playPosition = playPosition,
+                    onDrag = viewModel::dragPlayLine,
+                    onMove = viewModel::movePlayLine,
                     onShare = {
                         val intent = viewModel.getShareSingleAudioIntent(event)
                         if (intent != null) context.startActivity(intent)
@@ -208,7 +213,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
                     },
                     onSave = {
                         eventToSave = event
-                        saveLauncher.launch(AudioExportManager.formatAudioFileName(event.timestamp, event.id))
+                        saveLauncher.launch(AudioExportManager.formatAudioFileName(event))
                     },
                     onDelete = { viewModel.deleteEvent(event) },
                     isSelected = if (isSelecting) event.id in selectedIds else null,

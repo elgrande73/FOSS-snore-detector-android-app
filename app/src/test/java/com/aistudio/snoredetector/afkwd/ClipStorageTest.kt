@@ -97,13 +97,4 @@ class ClipStorageTest {
         assertTrue("May still get its entry", fresh.exists())
         assertFalse(leftOver.exists())
     }
-
-    @Test
-    fun aNightKeepsItsLoudestRecordings(): Unit = runBlocking {
-        val clips = (0 until 40).map { add(daysAgo = 0, session = 2, loudest = 40f + it) }
-        val other = add(daysAgo = 0, session = 3, loudest = 10f)
-        storage.thinOut(2)
-        assertEquals((clips.takeLast(ClipStorage.KEPT_PER_NIGHT) + other).map { it.path }.toSet(), recordings().toSet())
-        assertEquals(31, folder.listFiles()!!.size)
-    }
 }

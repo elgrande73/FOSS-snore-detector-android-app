@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
-import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.ui.SessionRecordingCardContent
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertEquals
@@ -29,9 +29,8 @@ class SessionRecordingCardTest {
     val composeTestRule = createComposeRule()
 
     private val recording = SessionRecording(
-        file = File("session_1771372800000.wav"),
-        startTimeMillis = 1771372800000L,
-        sizeBytes = 8 * SessionRecordingStore.BYTES_PER_HOUR
+        1771372800000L,
+        listOf(SoundPart(File.createTempFile("part", ".aac").apply { writeBytes(ByteArray(3_000_000)) }, 1771372800000L, 1771372800000L + 8 * 3_600_000L))
     )
 
     private var toggled: Boolean? = null
@@ -64,8 +63,7 @@ class SessionRecordingCardTest {
         setCard()
 
         composeTestRule.onNodeWithTag("record_full_session_switch").assertIsOff()
-        composeTestRule.onNodeWithTag("session_storage_summary").assertTextContains("115 MB per hour", substring = true)
-        composeTestRule.onNodeWithTag("session_storage_summary").assertTextContains("921 MB for 8 hours", substring = true)
+        composeTestRule.onNodeWithTag("session_storage_summary").assertTextContains("8 hours takes about 120 MB", substring = true)
         composeTestRule.onNodeWithTag("session_storage_summary").assertTextContains("Free now: 12.3 GB", substring = true)
 
         composeTestRule.onNodeWithTag("record_full_session_switch").performClick()
@@ -76,7 +74,7 @@ class SessionRecordingCardTest {
     fun listsRecordingWithDurationAndSizeAndSaves() {
         setCard()
 
-        composeTestRule.onNodeWithText("8 h • 921 MB").assertExists()
+        composeTestRule.onNodeWithText("8 h • 3 MB").assertExists()
         composeTestRule.onNodeWithTag("save_session_recording_1771372800000").performClick()
         assertEquals(recording, saved)
     }
@@ -93,10 +91,11 @@ class SessionRecordingCardTest {
     }
 
     @Test
-    fun switchAndActionsAreLockedWhileMonitoring() {
+    fun recordingsAreLockedWhileMonitoringButTheSwitchIsNot() {
         setCard(enabled = true, isMonitoring = true)
 
-        composeTestRule.onNodeWithTag("record_full_session_switch").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("record_full_session_switch").performClick()
+        assertEquals("Takes effect at once", false, toggled)
         composeTestRule.onNodeWithTag("save_session_recording_1771372800000").assertIsNotEnabled()
         composeTestRule.onNodeWithTag("delete_session_recording_1771372800000").assertIsNotEnabled()
     }

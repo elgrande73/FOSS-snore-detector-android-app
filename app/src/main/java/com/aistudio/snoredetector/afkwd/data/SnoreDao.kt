@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -21,17 +22,15 @@ interface SnoreDao {
     @Query("DELETE FROM snore_events WHERE id = :id")
     suspend fun deleteEventById(id: Int)
 
-    @Query("SELECT EXISTS(SELECT 1 FROM snore_events WHERE id = :id)")
-    suspend fun hasEvent(id: Int): Boolean
+    /** @return 0 if the entry was deleted meanwhile */
+    @Update
+    suspend fun updateEvent(event: SnoreEvent): Int
 
     @Query("SELECT audioFilePath FROM snore_events WHERE audioFilePath IS NOT NULL")
     suspend fun getRecordingPaths(): List<String>
 
     @Query("SELECT * FROM snore_events WHERE audioFilePath IS NOT NULL AND timestamp < :timestamp")
     suspend fun getRecordedBefore(timestamp: Long): List<SnoreEvent>
-
-    @Query("SELECT * FROM snore_events WHERE audioFilePath IS NOT NULL AND sessionId = :sessionId")
-    suspend fun getRecorded(sessionId: Long): List<SnoreEvent>
 
     @Query("UPDATE snore_events SET audioFilePath = NULL WHERE id IN (:ids)")
     suspend fun removeRecordings(ids: List<Int>)

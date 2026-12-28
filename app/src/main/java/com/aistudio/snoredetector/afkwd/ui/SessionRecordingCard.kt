@@ -3,7 +3,6 @@ package com.aistudio.snoredetector.afkwd.ui
 import android.content.res.Resources
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -50,19 +50,19 @@ fun SessionRecordingCard(viewModel: SnoreViewModel) {
     val exportProgress by viewModel.exportProgressText.collectAsState()
 
     val context = LocalContext.current
-    var pendingExportPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExport by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("audio/wav")
+        contract = CreateRecording()
     ) { uri ->
-        val path = pendingExportPath
-        if (uri != null && path != null) {
-            viewModel.exportSingleAudio(path, uri) { success ->
+        val recording = recordings.firstOrNull { it.startTimeMillis == pendingExport }
+        if (uri != null && recording != null) {
+            viewModel.exportNight(recording, uri) { success ->
                 val message = if (success) R.string.recording_saved else R.string.recording_not_saved
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
         }
-        pendingExportPath = null
+        pendingExport = null
     }
 
     LaunchedEffect(isMonitoring) {
@@ -77,7 +77,7 @@ fun SessionRecordingCard(viewModel: SnoreViewModel) {
         exportProgress = exportProgress,
         onEnabledChange = viewModel::updateRecordFullSession,
         onSave = { recording ->
-            pendingExportPath = recording.file.absolutePath
+            pendingExport = recording.startTimeMillis
             exportLauncher.launch(recording.exportFileName)
         },
         onDelete = viewModel::deleteSessionRecording
@@ -103,8 +103,7 @@ fun SessionRecordingCardContent(
             text = stringResource(R.string.record_nights_text),
             checked = enabled,
             onCheckedChange = onEnabledChange,
-            testTag = "record_full_session_switch",
-            enabled = !isMonitoring
+            testTag = "record_full_session_switch"
         )
         Text(
             text = storageSummary(currentResources(), freeBytes),
@@ -112,14 +111,6 @@ fun SessionRecordingCardContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("session_storage_summary")
         )
-        if (isMonitoring) {
-            Text(
-                text = stringResource(R.string.record_nights_locked),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
 
         recordings.forEach { recording ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -219,13 +210,10 @@ private fun SessionRecordingRow(
     }
 }
 
-internal fun storageSummary(resources: Resources, freeBytes: Long): String {
-    fun size(hours: Int) = SessionRecordingStore.formatSize(hours * SessionRecordingStore.BYTES_PER_HOUR)
-    return resources.getString(
-        R.string.record_nights_storage, size(1), size(8), size(12), SessionRecordingStore.formatSize(freeBytes),
-        SessionRecordingStore.formatSize(SessionRecordingStore.MIN_FREE_BYTES), SessionRecordingStore.MAX_KEPT_RECORDINGS
-    )
-}
+internal fun storageSummary(resources: Resources, freeBytes: Long): String = resources.getString(
+    R.string.record_nights_storage, SessionRecordingStore.formatSize(8 * SessionRecordingStore.BYTES_PER_HOUR), SessionRecordingStore.formatSize(freeBytes),
+    SessionRecordingStore.formatSize(SessionRecordingStore.MIN_FREE_BYTES), SessionRecordingStore.MAX_KEPT_RECORDINGS
+)
 
 private fun formatStartTime(recording: SessionRecording): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(recording.startTimeMillis))

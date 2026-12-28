@@ -4,7 +4,8 @@ Snore Detector hört zu, während du schläfst, und zeigt dir, wann, wie lange u
 Ein Geräusch zählt als Schnarchen, wenn es sich vom Raum abhebt, nach Schnarchen klingt und ähnliche Geräusche folgen, wie bei jedem Atemzug. Sprache, Summen, Bewegung und Fernseher werden aussortiert. Die App zeigt für jedes Geräusch, wie es bei diesen drei Kriterien abschneidet, und du kannst jedes davon anpassen. Sie stellt sich auf deinen Raum ein und funktioniert mit dem Mikrofon des Telefons, mit Headsets und mit Bluetooth.
 
 <b>Die Nacht auf einen Blick</b>
-* Schnarchwert, Dauer des Schnarchens und das lauteste Schnarchen zum Anhören
+* Schnarchwert, Dauer des Schnarchens und das lauteste Schnarchen
+* Höre hinein, wo du willst: Eine Linie im Diagramm zeigt, was du gerade hörst, und lässt sich verschieben
 * Zeitleiste mit jedem Geräusch der Nacht. Probiere andere Werte daran aus und sieh sofort, was sie gefunden hätten
 * Schnarchphasen in Stufen von leicht bis sehr stark
 * Verlauf über Wochen und Monate, und Stichwörter wie „Alkohol“ zum Vergleichen der Nächte
@@ -13,7 +14,7 @@ Ein Geräusch zählt als Schnarchen, wenn es sich vom Raum abhebt, nach Schnarch
 * Startet mit einem Tipp, erinnert dich am Abend und endet am Morgen von selbst
 * Macht nach Unterbrechungen weiter und sagt dir, wenn ein Teil der Nacht fehlt
 * Pausiert auf Wunsch, solange Musik oder Videos laufen
-* Aufnahmen bleiben so lange, wie du willst
+* Nimmt jede Schnarchphase vom ersten bis zum letzten Schnarchlaut auf, auf Wunsch auch die ganze Nacht. Aufnahmen bleiben so lange, wie du willst
 
 <b>Deine Daten gehören dir</b>
 * Export als Tabelle und Tondateien, Sicherung von Hand oder jede Woche

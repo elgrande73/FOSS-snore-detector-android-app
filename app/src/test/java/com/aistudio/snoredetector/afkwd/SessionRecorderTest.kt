@@ -1,8 +1,11 @@
 package com.aistudio.snoredetector.afkwd
 
 import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
+import com.aistudio.snoredetector.afkwd.audio.SoundFile
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.ui.formatDuration
 import org.junit.Assert.assertEquals
@@ -11,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,76 +27,135 @@ class SessionRecorderTest {
     val tempFolder = TemporaryFolder()
 
     private val failures = CopyOnWriteArrayList<Int>()
+    private val start = 1_790_000_000_000L
 
     private fun recorder(
         directory: File,
         queueCapacity: Int = 2048,
+        partMillis: Long = Long.MAX_VALUE,
         freeBytes: () -> Long = { Long.MAX_VALUE }
     ) = SessionRecorder(
         directory = directory,
-        sampleRate = 16000,
         queueCapacity = queueCapacity,
+        partMillis = partMillis,
         freeBytes = freeBytes,
+        createFile = ::PcmFile,
         onFailure = { message, _ -> failures.add(message) }
     )
 
-    private fun File.littleEndianInt(offset: Int): Int =
-        ByteBuffer.wrap(readBytes(), offset, 4).order(ByteOrder.LITTLE_ENDIAN).int
+    /** Frames of 64 ms, the first of which begins at [start]. */
+    private fun SessionRecorder.writeFrame(number: Int, value: Int = number, later: Long = 0) =
+        write(ShortArray(1024) { (value + it % 7).toShort() }, start + (number + 1) * 64L + later)
 
-    private fun File.samples(): ShortArray {
-        val bytes = readBytes()
-        val out = ShortArray((bytes.size - WavWriter.HEADER_SIZE) / 2)
-        ByteBuffer.wrap(bytes, WavWriter.HEADER_SIZE, out.size * 2)
-            .order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(out)
-        return out
+    private fun SessionRecorder.finish() {
+        close()
+        awaitFinished(5000)
     }
 
-    private fun assertHeaderMatchesFile(file: File) {
-        val audioBytes = (file.length() - WavWriter.HEADER_SIZE).toInt()
-        assertEquals("RIFF", String(file.readBytes(), 0, 4, Charsets.US_ASCII))
-        assertEquals(audioBytes + 36, file.littleEndianInt(4))
-        assertEquals(16000, file.littleEndianInt(24))
-        assertEquals(audioBytes, file.littleEndianInt(40))
-    }
+    private fun record(directory: File) = SessionRecordingStore.list(directory).single()
 
     @Test
-    fun recordsEveryFrameInOrderWithAValidHeader() {
+    fun recordsEveryFrameInOrder() {
         val directory = tempFolder.newFolder()
         val recorder = recorder(directory)
         recorder.start()
+        repeat(1000) { recorder.writeFrame(it) }
+        recorder.finish()
 
-        val written = (0 until 1000).flatMap { frame ->
-            val samples = ShortArray(1024) { i -> (frame * 7 + i - 2000).toShort() }
-            recorder.write(samples)
-            samples.toList()
-        }
-        recorder.close()
-        recorder.awaitFinished(5000)
-
-        val file = SessionRecordingStore.list(directory).single().file
-        assertHeaderMatchesFile(file)
-        assertEquals(written, file.samples().toList())
+        val recording = record(directory)
+        val part = recording.parts.single()
+        assertEquals((0 until 1000).flatMap { frame -> List(1024) { (frame + it % 7).toShort() } }, part.file.samples().toList())
+        assertEquals(start, recording.startTimeMillis)
+        assertEquals("The time comes from the name, nobody has to read the file", start..start + 64_000, part.startMillis..part.endMillis)
+        assertEquals("$start-64000.wav", part.file.name)
         assertTrue(failures.isEmpty())
     }
 
     @Test
-    fun writeNeverBlocksAndDroppedFramesBecomeSilenceSoTimestampsStayAligned() {
+    fun aNightIsSplitSoThatEveryMomentIsReachedQuickly() {
+        val directory = tempFolder.newFolder()
+        val recorder = recorder(directory, partMillis = 6_400)
+        recorder.start()
+        repeat(250) { recorder.writeFrame(it) }
+        recorder.finish()
+
+        val parts = record(directory).parts
+        assertEquals(listOf(0L, 6_400L, 12_800L), parts.map { it.startMillis - start })
+        assertEquals(listOf(6_400L, 12_800L, 16_000L), parts.map { it.endMillis - start })
+        assertEquals("Nothing is lost between them", (0 until 250).flatMap { frame -> List(1024) { (frame + it % 7).toShort() } }, parts.flatMap { it.file.samples().toList() })
+    }
+
+    @Test
+    fun theLastPartOfARunningSessionCanBeHeard() {
+        val directory = tempFolder.newFolder()
+        val recorder = recorder(directory, partMillis = 6_400)
+        recorder.start()
+        repeat(150) { recorder.writeFrame(it) }
+        waitUntil { SessionRecordingStore.list(directory).singleOrNull()?.durationSeconds == 9L }
+        assertEquals(listOf("$start-6400.wav", "${start + 6400}.wav"), record(directory).parts.map { it.file.name })
+        recorder.finish()
+    }
+
+    @Test
+    fun writeNeverBlocksAndTimesStayRightAfterDroppedFrames() {
         val directory = tempFolder.newFolder()
         val recorder = recorder(directory, queueCapacity = 2)
 
-        // Nothing is consuming yet: stands in for storage that has stalled
+        // Nothing is consuming yet: stands in for storage that has stalled for more than half a minute
         val startNanos = System.nanoTime()
-        repeat(5) { recorder.write(ShortArray(4) { 7 }) }
+        repeat(500) { recorder.writeFrame(it) }
         assertTrue(System.nanoTime() - startNanos < 1_000_000_000L)
-
         recorder.start()
-        recorder.close()
-        recorder.awaitFinished(5000)
+        waitUntil { SessionRecordingStore.list(directory).isNotEmpty() && record(directory).durationSeconds == 0L && record(directory).parts.single().file.length() > 4000 }
+        recorder.writeFrame(500)
+        recorder.finish()
 
-        val samples = SessionRecordingStore.list(directory).single().file.samples().toList()
-        assertEquals("all 5 frames must be accounted for", 20, samples.size)
-        assertEquals(12, samples.count { it == 0.toShort() })
-        assertEquals(8, samples.count { it == 7.toShort() })
+        assertEquals(listOf(0L, 500 * 64L), record(directory).parts.map { it.startMillis - start })
+        assertEquals(500, record(directory).parts.last().file.samples().first().toInt())
+    }
+
+    @Test
+    fun soundThatWaitedForTheAppGetsItsRightTime() {
+        val directory = tempFolder.newFolder()
+        val recorder = recorder(directory)
+        recorder.start()
+        // Half a second passes between switching the microphone on and the first look at it. After that, all comes at once
+        repeat(100) { recorder.writeFrame(it, later = (550L - it * 60).coerceAtLeast(0)) }
+        recorder.finish()
+        assertEquals(start..start + 6_400, record(directory).parts.single().let { it.startMillis..it.endMillis })
+    }
+
+    @Test
+    fun aMicrophoneThatWasGoneLeavesAHoleAtTheRightTime() {
+        val directory = tempFolder.newFolder()
+        val recorder = recorder(directory)
+        recorder.start()
+        repeat(100) { recorder.writeFrame(it, later = (it % 5) * 90L) } // the clock is never exact
+        repeat(100) { recorder.writeFrame(100 + it, later = 60_000) }
+        recorder.finish()
+
+        val (before, after) = record(directory).parts
+        assertEquals(start..start + 6_400, before.startMillis..before.endMillis)
+        assertEquals(start + 66_400..start + 72_800, after.startMillis..after.endMillis)
+    }
+
+    @Test
+    fun aNightIsSavedAsOneFileInWhichTimesStillFit() {
+        val directory = tempFolder.newFolder()
+        val recorder = recorder(directory, partMillis = 640)
+        recorder.start()
+        repeat(20) { recorder.writeFrame(it, value = 5) }
+        repeat(10) { recorder.writeFrame(20 + it, value = 9, later = 10_000) }
+        recorder.finish()
+
+        val saved = tempFolder.newFile()
+        saved.outputStream().use { SoundFile.join(record(directory).parts, it) }
+        assertHeaderMatchesFile(saved)
+        val samples = saved.samples()
+        assertEquals(((30 * 64 + 10_000) * 16), samples.size)
+        assertEquals("The first part", 5, samples[0].toInt())
+        assertEquals("Silence in the hole", 0, samples[(20 * 64 + 5_000) * 16].toInt())
+        assertEquals("The part after it", 9, samples[(20 * 64 + 10_000) * 16].toInt())
     }
 
     @Test
@@ -100,7 +163,7 @@ class SessionRecorderTest {
         val directory = tempFolder.newFolder()
         val recorder = recorder(directory, freeBytes = { 0L })
         recorder.start()
-        recorder.write(ShortArray(1024))
+        recorder.writeFrame(0)
         recorder.awaitFinished(5000)
 
         assertTrue(SessionRecordingStore.list(directory).isEmpty())
@@ -108,7 +171,7 @@ class SessionRecorderTest {
     }
 
     @Test
-    fun stopsAndFinalisesTheFileWhenStorageRunsLowMidSession() {
+    fun stopsAndFinishesTheFileWhenStorageRunsLowMidSession() {
         val directory = tempFolder.newFolder()
         val freeChecks = AtomicInteger(0)
         // Enough space for the check at start, none at the first check during recording
@@ -116,17 +179,17 @@ class SessionRecorderTest {
             if (freeChecks.incrementAndGet() == 1) Long.MAX_VALUE else 0L
         })
 
-        repeat(1000) { recorder.write(ShortArray(1024) { 1 }) }
+        repeat(1000) { recorder.writeFrame(it) }
         recorder.start()
         recorder.awaitFinished(5000)
 
-        val file = SessionRecordingStore.list(directory).single().file
-        assertHeaderMatchesFile(file)
-        assertTrue(file.samples().size in 1..(999 * 1024))
+        val part = record(directory).parts.single()
+        assertTrue(part.file.samples().size in 1..(999 * 1024))
+        assertEquals("The name tells its length", part.file.samples().size / 16L, part.endMillis - part.startMillis)
         assertEquals(listOf(R.string.night_recording_stopped), failures)
 
         // Later frames from the detection loop are ignored without error
-        recorder.write(ShortArray(1024))
+        recorder.writeFrame(1001)
         assertEquals(1, failures.size)
     }
 
@@ -136,9 +199,8 @@ class SessionRecorderTest {
         val notADirectory = tempFolder.newFile()
         val recorder = recorder(notADirectory)
         recorder.start()
-        recorder.write(ShortArray(1024))
-        recorder.close()
-        recorder.awaitFinished(5000)
+        recorder.writeFrame(0)
+        recorder.finish()
 
         assertEquals(listOf(R.string.night_recording_failed), failures)
     }
@@ -148,30 +210,81 @@ class SessionRecorderTest {
         val directory = tempFolder.newFolder()
         val recorder = recorder(directory)
         recorder.start()
-        recorder.close()
-        recorder.awaitFinished(5000)
+        recorder.finish()
 
-        assertTrue(SessionRecordingStore.list(directory).isEmpty())
+        assertTrue(directory.list()!!.isEmpty())
     }
+
+    /** A recording with one part of [seconds]. */
+    private fun recording(directory: File, start: Long, seconds: Int = 1): SessionRecording {
+        val folder = SessionRecordingStore.newRecording(directory, start)
+        val part = PcmFile(folder, "$start").apply { write(ShortArray(seconds * 16_000)) }
+        SessionRecordingStore.finishPart(part.file, start, seconds * 1000L)
+        return SessionRecordingStore.list(directory).first { it.startTimeMillis == start }
+    }
+
+    /** One of version 1.1 or a beta: a single WAV file. */
+    private fun oldRecording(directory: File, start: Long, seconds: Int = 1) =
+        WavWriter.saveWavFile(File(directory, "session_$start.wav"), 16_000, listOf(ShortArray(seconds * 16_000)))
 
     @Test
     fun startingARecordingDeletesTheOldestBeyondTheLimit() {
         val directory = tempFolder.newFolder()
-        val old = (1L..4L).map { start ->
-            SessionRecordingStore.newFile(directory, start).apply { writeBytes(ByteArray(100)) }
-        }
+        oldRecording(directory, 1)
+        for (night in 2L..9L) recording(directory, night)
+        SessionRecordingStore.newRecording(directory, 10).mkdirs() // the app was ended before anything arrived
 
         val recorder = recorder(directory)
         recorder.start()
-        recorder.write(ShortArray(1024))
-        recorder.close()
-        recorder.awaitFinished(5000)
+        recorder.writeFrame(0)
+        recorder.finish()
 
-        assertEquals(SessionRecordingStore.MAX_KEPT_RECORDINGS, SessionRecordingStore.list(directory).size)
-        assertFalse(old[0].exists())
-        assertFalse(old[1].exists())
-        assertTrue(old[2].exists())
-        assertTrue(old[3].exists())
+        assertEquals(listOf(start) + (9L downTo 4L), SessionRecordingStore.list(directory).map { it.startTimeMillis })
+        assertEquals(SessionRecordingStore.MAX_KEPT_RECORDINGS, directory.list()!!.size)
+    }
+
+    @Test
+    fun listIgnoresUnrelatedFilesAndSortsNewestFirst() {
+        val directory = tempFolder.newFolder()
+        recording(directory, 100)
+        oldRecording(directory, 300, seconds = 5)
+        recording(directory, 200, seconds = 3)
+        File(directory, "session_abc.wav").writeBytes(ByteArray(10))
+        File(directory, "notes.txt").writeBytes(ByteArray(10))
+        File(directory, "session_200/notes.txt").writeBytes(ByteArray(10))
+
+        assertEquals(listOf(300L to 5L, 200L to 3L, 100L to 1L), SessionRecordingStore.list(directory).map { it.startTimeMillis to it.durationSeconds })
+
+        SessionRecordingStore.delete(directory, SessionRecordingStore.list(directory)[1])
+        assertEquals(listOf(300L, 100L), SessionRecordingStore.list(directory).map { it.startTimeMillis })
+        SessionRecordingStore.deleteAll(directory)
+        assertTrue(SessionRecordingStore.list(directory).isEmpty())
+        assertTrue("unrelated files stay", File(directory, "notes.txt").exists())
+    }
+
+    @Test
+    fun recordingsAreFoundByTheirSession() {
+        val directory = tempFolder.newFolder()
+        for (time in listOf(1_000L, 98_000L, 150_000L, 300_000L)) recording(directory, time)
+        val session = MonitoringSession(startTime = 100_000, endTime = 200_000, monitoredMinutes = 1.7)
+        assertEquals("Also a second one of the same night", listOf(150_000L, 98_000L), SessionRecordingStore.of(directory, session).map { it.startTimeMillis })
+    }
+
+    @Test
+    fun listOfMissingDirectoryIsEmpty() {
+        assertTrue(SessionRecordingStore.list(File(tempFolder.root, "missing")).isEmpty())
+    }
+
+    @Test
+    fun durationsSizesAndNamesAreReadable() {
+        val recording = SessionRecording(0L, listOf(SoundPart(File("0.aac"), 0L, 3_600_000L), SoundPart(File("3600000.aac"), 3_600_000L, 7_200_000L)))
+        assertEquals(7200L, recording.durationSeconds)
+        assertEquals("2 h", formatDuration(recording.durationSeconds.toDouble()))
+        assertEquals("42 min", formatDuration(42 * 60.0))
+        assertEquals("Seconds only matter for short times", listOf("59 s", "4 min 10 s", "53 min", "1 h"), listOf(59.0, 250.0, 3173.0, 3590.0).map(::formatDuration))
+        assertEquals("120 MB", SessionRecordingStore.formatSize(8 * SessionRecordingStore.BYTES_PER_HOUR))
+        assertEquals("1.4 GB", SessionRecordingStore.formatSize(1_382_400_000))
+        assertTrue(recording.exportFileName.matches(Regex("SnoreDetector_Session_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.aac")))
     }
 
     @Test
@@ -189,61 +302,20 @@ class SessionRecorderTest {
         assertHeaderMatchesFile(file)
     }
 
-    @Test
-    fun listIgnoresUnrelatedFilesAndSortsNewestFirst() {
-        val directory = tempFolder.newFolder()
-        SessionRecordingStore.newFile(directory, 100L).writeBytes(ByteArray(10))
-        SessionRecordingStore.newFile(directory, 300L).writeBytes(ByteArray(10))
-        SessionRecordingStore.newFile(directory, 200L).writeBytes(ByteArray(10))
-        File(directory, "session_abc.wav").writeBytes(ByteArray(10))
-        File(directory, "notes.txt").writeBytes(ByteArray(10))
-
-        assertEquals(listOf(300L, 200L, 100L), SessionRecordingStore.list(directory).map { it.startTimeMillis })
-
-        SessionRecordingStore.deleteAll(directory)
-        assertTrue(SessionRecordingStore.list(directory).isEmpty())
-        assertTrue("unrelated files stay", File(directory, "notes.txt").exists())
+    private fun assertHeaderMatchesFile(file: File) {
+        fun littleEndianInt(offset: Int) = ByteBuffer.wrap(file.readBytes(), offset, 4).order(ByteOrder.LITTLE_ENDIAN).int
+        val audioBytes = (file.length() - WavWriter.HEADER_SIZE).toInt()
+        assertEquals("RIFF", String(file.readBytes(), 0, 4, Charsets.US_ASCII))
+        assertEquals(audioBytes + 36, littleEndianInt(4))
+        assertEquals(16000, littleEndianInt(24))
+        assertEquals(audioBytes, littleEndianInt(40))
     }
 
-    @Test
-    fun listOfMissingDirectoryIsEmpty() {
-        assertTrue(SessionRecordingStore.list(File(tempFolder.root, "missing")).isEmpty())
-    }
-
-    @Test
-    fun durationAndSizeAreDerivedFromTheFile() {
-        val recording = SessionRecording(
-            file = File("session_0.wav"),
-            startTimeMillis = 0L,
-            sizeBytes = WavWriter.HEADER_SIZE + 2 * SessionRecordingStore.BYTES_PER_HOUR
-        )
-
-        assertEquals(7200L, recording.durationSeconds)
-        assertEquals("2 h", formatDuration(recording.durationSeconds.toDouble()))
-        assertEquals("42 min", formatDuration(42 * 60.0))
-        assertEquals("Seconds only matter for short times", listOf("59 s", "4 min 10 s", "53 min", "1 h"), listOf(59.0, 250.0, 3173.0, 3590.0).map(::formatDuration))
-        assertEquals("230 MB", SessionRecordingStore.formatSize(recording.sizeBytes))
-        assertEquals("1.4 GB", SessionRecordingStore.formatSize(12 * SessionRecordingStore.BYTES_PER_HOUR))
-        assertTrue(recording.exportFileName.matches(Regex("SnoreDetector_Session_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.wav")))
-    }
-
-    @Test
-    fun skippedTimeBecomesSilenceInTheSameFile() {
-        val directory = tempFolder.newFolder()
-        val recorder = recorder(directory)
-        recorder.start()
-
-        recorder.write(ShortArray(1024) { 5 })
-        Thread.sleep(300) // written before the pause begins
-        recorder.skip(1000)
-        recorder.write(ShortArray(1024) { 7 })
-        recorder.close()
-        recorder.awaitFinished(5000)
-
-        val samples = SessionRecordingStore.list(directory).single().file.samples()
-        assertEquals(1024 + 16000 + 1024, samples.size)
-        assertEquals(5, samples[1023].toInt())
-        assertEquals(0, samples[1024 + 8000].toInt())
-        assertEquals(7, samples.last().toInt())
+    private fun waitUntil(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!condition()) {
+            assertTrue("Did not happen", System.nanoTime() < deadline)
+            Thread.sleep(5)
+        }
     }
 }

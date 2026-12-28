@@ -72,9 +72,9 @@ class SessionPersistenceTest {
     @Test
     fun sessionSummaryIsWorkedOutFromItsOwnEvents(): Unit = runBlocking {
         val id = newSession()
-        repository.saveEvent(event(id, 1, 30.0, 60f))
-        repository.saveEvent(event(id, 2, 90.0, 70f))
-        repository.saveEvent(event(null, 3, 999.0, 99f)) // Another session's event must not count
+        repository.addEvent(event(id, 1, 30.0, 60f))
+        repository.addEvent(event(id, 2, 90.0, 70f))
+        repository.addEvent(event(null, 3, 999.0, 99f)) // Another session's event must not count
 
         repository.updateSession(id, progress(240.0))
 
@@ -104,8 +104,8 @@ class SessionPersistenceTest {
     @Test
     fun deletingAnEventRemovesItFromTheSummary(): Unit = runBlocking {
         val id = newSession()
-        val keep = repository.saveEvent(event(id, 1, 30.0, 60f))
-        val falseAlarm = repository.saveEvent(event(id, 2, 300.0, 80f))
+        val keep = repository.addEvent(event(id, 1, 30.0, 60f))
+        val falseAlarm = repository.addEvent(event(id, 2, 300.0, 80f))
         repository.updateSession(id, progress(240.0))
 
         repository.deleteEventById(falseAlarm.toInt(), id)
@@ -121,11 +121,11 @@ class SessionPersistenceTest {
     @Test
     fun deletingTheLastEventKeepsAMeasuredSessionButDropsABackfilledOne(): Unit = runBlocking {
         val measured = newSession()
-        val measuredEvent = repository.saveEvent(event(measured, 1, 30.0, 60f))
+        val measuredEvent = repository.addEvent(event(measured, 1, 30.0, 60f))
         val backfilled = repository.startSession(
             MonitoringSession(startTime = start - 86_400_000L, endTime = start, monitoredMinutes = 0.0, isBackfilled = true)
         )!!
-        val backfilledEvent = repository.saveEvent(event(backfilled, -1000, 30.0, 60f))
+        val backfilledEvent = repository.addEvent(event(backfilled, -1000, 30.0, 60f))
 
         repository.deleteEventById(measuredEvent.toInt(), measured)
         repository.deleteEventById(backfilledEvent.toInt(), backfilled)
@@ -136,7 +136,7 @@ class SessionPersistenceTest {
     @Test
     fun clearingHistoryRemovesSessions(): Unit = runBlocking {
         val id = newSession()
-        repository.saveEvent(event(id, 1, 30.0, 60f))
+        repository.addEvent(event(id, 1, 30.0, 60f))
 
         repository.clearHistory()
 
@@ -148,7 +148,7 @@ class SessionPersistenceTest {
     fun clearingHistoryDuringMonitoringKeepsTheRunningSession(): Unit = runBlocking {
         val finished = newSession()
         val running = newSession()
-        repository.saveEvent(event(running, 1, 30.0, 60f))
+        repository.addEvent(event(running, 1, 30.0, 60f))
         repository.updateSession(running, progress(60.0))
 
         repository.clearHistory(activeSessionId = running)

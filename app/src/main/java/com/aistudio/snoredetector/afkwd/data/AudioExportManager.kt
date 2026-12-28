@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import java.io.File
 import java.io.FileInputStream
 import java.io.OutputStream
@@ -29,6 +31,12 @@ data class ExportSummary(
     val errorMessage: String? = null
 )
 
+/** Asks where to save a recording. The ending of the suggested name tells its type. */
+class CreateRecording : ActivityResultContracts.CreateDocument("audio/aac") {
+    override fun createIntent(context: Context, input: String): Intent =
+        super.createIntent(context, input).setType(if (input.endsWith(".wav")) "audio/x-wav" else "audio/aac")
+}
+
 /**
  * Clean FOSS Audio and CSV Export Manager.
  * Operates 100% offline using standard Android platform APIs and Java standard library.
@@ -38,19 +46,14 @@ object AudioExportManager {
     private const val TAG = "AudioExportManager"
 
     /**
-     * Generates a deterministic, filesystem-safe filename for an audio event.
-     * Example: SnoreDetector_2026-08-18_23-41-12.wav
+     * A name that tells when the recording was made and works on every system, for example
+     * SnoreDetector_2026-08-18_23-41-12.aac.
+     * @param number tells recordings of the same second apart.
      */
-    fun formatAudioFileName(timestamp: Long, eventId: Int? = null, suffixIndex: Int = 0): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
-        val formattedDate = sdf.format(Date(timestamp))
-        return if (suffixIndex > 0) {
-            "SnoreDetector_${formattedDate}_${suffixIndex}.wav"
-        } else if (eventId != null) {
-            "SnoreDetector_${formattedDate}.wav"
-        } else {
-            "SnoreDetector_${formattedDate}.wav"
-        }
+    fun formatAudioFileName(event: SnoreEvent, number: Int = 0): String {
+        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(event.timestamp))
+        val suffix = if (number > 0) "_$number" else ""
+        return "SnoreDetector_$date$suffix.${event.audioFilePath?.substringAfterLast('.', "") ?: "wav"}"
     }
 
     /**
@@ -75,10 +78,10 @@ object AudioExportManager {
             for (e in session.events) {
                 val formattedDate = sdf.format(Date(e.timestamp))
                 val clipName = if (e.audioFilePath != null && File(e.audioFilePath).exists()) {
-                    val base = formatAudioFileName(e.timestamp, e.id)
+                    val base = formatAudioFileName(e)
                     val count = usedFileNames.getOrDefault(base, 0)
                     usedFileNames[base] = count + 1
-                    if (count == 0) base else formatAudioFileName(e.timestamp, e.id, count)
+                    if (count == 0) base else formatAudioFileName(e, count)
                 } else {
                     "None"
                 }
@@ -149,7 +152,7 @@ object AudioExportManager {
             val contentUri = FileProvider.getUriForFile(context, authority, sourceFile)
 
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "audio/wav"
+                type = "audio/*"
                 putExtra(Intent.EXTRA_STREAM, contentUri)
                 putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
                 val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(event.timestamp))
@@ -203,6 +206,10 @@ object AudioExportManager {
         if (!source.exists() || source.length() == 0L) return false
         return write(context, destinationUri) { output -> FileInputStream(source).use { it.copyTo(output) } }
     }
+
+    /** Saves the recording of a whole night as one file. */
+    fun exportNightToUri(context: Context, recording: SessionRecording, destinationUri: Uri): Boolean =
+        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(recording.parts, it); it.flush() } }
 
     fun exportCsvToUri(
         context: Context,
@@ -263,10 +270,10 @@ object AudioExportManager {
                         if (path != null) {
                             val audioFile = File(path)
                             if (audioFile.exists() && audioFile.length() > 0L) {
-                                val base = formatAudioFileName(event.timestamp, event.id)
+                                val base = formatAudioFileName(event)
                                 val count = usedFileNames.getOrDefault(base, 0)
                                 usedFileNames[base] = count + 1
-                                val fileName = if (count == 0) base else formatAudioFileName(event.timestamp, event.id, count)
+                                val fileName = if (count == 0) base else formatAudioFileName(event, count)
 
                                 val entryPath = if (includeCsv) "audio/$fileName" else fileName
                                 val zipEntry = ZipEntry(entryPath)

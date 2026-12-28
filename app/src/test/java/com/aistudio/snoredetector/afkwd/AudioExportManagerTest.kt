@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Parcel
 import androidx.core.content.IntentCompat
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -23,9 +24,17 @@ class AudioExportManagerTest {
     @Test
     fun testAudioFileNameGeneration() {
         val timestamp = 1771372800000L // Specific epoch millis
-        val fileName = AudioExportManager.formatAudioFileName(timestamp, eventId = 42)
-        assertTrue(fileName.startsWith("SnoreDetector_"))
-        assertTrue(fileName.endsWith(".wav"))
+        val event = SnoreEvent(id = 42, timestamp = timestamp, durationSeconds = 2.0, maxDb = 50f, audioFilePath = "/clips/snore_1.aac")
+        assertTrue(AudioExportManager.formatAudioFileName(event).matches(Regex("SnoreDetector_2026-02-1\\d_\\d\\d-\\d\\d-\\d\\d\\.aac")))
+        assertTrue("Several of the same second", AudioExportManager.formatAudioFileName(event, 2).endsWith("_2.aac"))
+        assertTrue("Older recordings", AudioExportManager.formatAudioFileName(event.copy(audioFilePath = "/clips/snore_1.wav")).endsWith(".wav"))
+    }
+
+    @Test
+    fun theFilePickerIsToldTheTypeOfTheRecording() {
+        val context = RuntimeEnvironment.getApplication()
+        assertEquals("audio/aac", CreateRecording().createIntent(context, "SnoreDetector_1.aac").type)
+        assertEquals("audio/x-wav", CreateRecording().createIntent(context, "SnoreDetector_1.wav").type)
     }
 
     @Test

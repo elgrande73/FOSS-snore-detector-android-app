@@ -12,8 +12,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
+import com.aistudio.snoredetector.afkwd.data.sound
 import java.util.Date
 
 /** A snoring episode: when, how intense and how long. The numbers and the rest open with a tap. */
@@ -40,6 +44,10 @@ fun SnoreEventCard(
     intensity: SnoreIntensity?,
     isPlaying: Boolean,
     onPlay: () -> Unit,
+    /** Where the play line stands, and what moves it. */
+    playPosition: State<Long?> = remember { mutableStateOf(null) },
+    onDrag: (Long) -> Unit = {},
+    onMove: (Long) -> Unit = {},
     onShare: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -68,8 +76,8 @@ fun SnoreEventCard(
             } else if (hasAudio) {
                 IconButton(onClick = onPlay, modifier = Modifier.testTag("play_button_${event.id}")) {
                     Icon(
-                        imageVector = if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) stringResource(R.string.stop) else stringResource(R.string.play_recording_of, time),
+                        imageVector = if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.play_recording_of, time),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -109,5 +117,15 @@ fun SnoreEventCard(
                 formatDuration(event.snoringTime), event.snoreCount?.let { pluralStringResource(R.plurals.snore_count, it, it) }
             ).joinToString(", ")
         )
+        remember(event) { event.sound() }?.let { EventPlayer(it.startMillis..it.endMillis, playPosition, isPlaying, onDrag, onMove) }
     }
+}
+
+/** Appears while the play line is in this recording, whether it is playing or paused. */
+@Composable
+private fun EventPlayer(range: LongRange, position: State<Long?>, isPlaying: Boolean, onDrag: (Long) -> Unit, onMove: (Long) -> Unit) {
+    val second by remember(range) { derivedStateOf { position.value?.takeIf { it in range }?.let { (it - range.first) / 1000 } } }
+    val time = stringResource(R.string.position_of, formatClock(second ?: return), formatClock(range.length / 1000))
+    PlayTrack({ position.value }, range, listOf(range), time, isPlaying, onDrag, onRelease = { at, _ -> onMove(at.coerceIn(range)) })
+    SettingText(time, Modifier.testTag("play_time"))
 }

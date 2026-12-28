@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
@@ -148,7 +147,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 SettingCard("save_audio_card") {
                     SwitchRow(
                         title = stringResource(R.string.record_snores),
-                        text = stringResource(R.string.record_snores_text, ClipStorage.KEPT_PER_NIGHT),
+                        text = stringResource(R.string.record_snores_text, SessionRecordingStore.formatSize(SessionRecordingStore.BYTES_PER_HOUR)),
                         checked = savesClips,
                         onCheckedChange = viewModel::updateSaveAudioClips,
                         testTag = "save_audio_clips_switch"

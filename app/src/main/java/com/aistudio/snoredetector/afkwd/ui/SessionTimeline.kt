@@ -3,14 +3,11 @@ package com.aistudio.snoredetector.afkwd.ui
 import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,23 +27,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TracePoint
@@ -59,6 +58,7 @@ import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private class Loaded(val trace: Trace?)
 
@@ -74,7 +74,7 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
     val loaded by produceState<Loaded?>(null, recorded.id, recorded.endTime) { value = Loaded(viewModel.loadTrace(recorded.id)) }
     val used = remember(recorded) { parseDetectionSnapshot(recorded.detectionSettings) } ?: current
     var tried by remember { mutableStateOf<DetectionConfig?>(null) }
-    var selected by remember { mutableStateOf<TracePoint?>(null) }
+    val sound by produceState<NightSound?>(null, session) { value = viewModel.loadSound(session) }
     var asksToDelete by remember { mutableStateOf(false) }
     BackHandler(onBack = onBack)
 
@@ -94,15 +94,19 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
         val trace = loaded?.trace
         gapNote(currentResources(), recorded.mediaGapMinutes ?: 0.0, recorded.microphoneGapMinutes ?: 0.0)?.let { SettingText(it) }
         if (trace != null && trace.points.isNotEmpty()) {
+            val limits = remember(session, trace) { minOf(session.startMillis, trace.startMillis)..maxOf(session.endMillis, trace.points.last().endMillis) }
+            val line = rememberPlayLine(viewModel, sound, limits, showsValues = true)
+            val selected by remember(line, trace) { derivedStateOf { line.soundIn(trace.points) } }
             TimelineChart(
+                viewModel = viewModel,
+                line = line,
                 trace = trace,
-                limits = minOf(session.startMillis, trace.startMillis)..maxOf(session.endMillis, trace.points.last().endMillis),
+                limits = limits,
                 config = tried ?: used,
                 selected = selected,
-                isSnore = tried?.let { config -> { sound -> sound.meets(config) } } ?: TracePoint::isSnore,
-                onSelect = { selected = it }
+                isSnore = tried?.let { config -> { sound -> sound.meets(config) } } ?: TracePoint::isSnore
             )
-            selected?.let { SelectedSound(it, used, tried, session.events, viewModel) }
+            selected?.let { SelectedSound(it, used, tried) }
             TryOut(trace, tried, current, onTry = { tried = it }, onUse = viewModel::updateDetection)
         } else if (loaded != null) {
             SettingText(stringResource(R.string.no_sounds_in_session))
@@ -129,24 +133,35 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TimelineChart(
+    viewModel: SnoreViewModel,
+    line: PlayLine,
     trace: Trace,
     limits: LongRange,
     config: DetectionConfig,
     selected: TracePoint?,
-    isSnore: (TracePoint) -> Boolean,
-    onSelect: (TracePoint) -> Unit
+    isSnore: (TracePoint) -> Boolean
 ) {
     var window by remember(trace.startMillis) { mutableStateOf(limits) }
     val gaps = remember(trace) { trace.gaps().map { it.first } }
     val data = ChartData(trace.points, window, config, selected, gaps, isSnore)
-    // Around the selected sound if it is in view, so that + leads to its details
-    fun zoom(factor: Float) {
-        window = window.zoomed(factor, selected?.timeMillis?.takeIf { it in window } ?: ((window.first + window.last) / 2), limits)
+    // The chart goes along with the line while it plays. Whoever moves it somewhere else is left alone
+    var follows by remember(trace.startMillis) { mutableStateOf(true) }
+    fun show(newWindow: LongRange) {
+        window = newWindow
+        follows = line.millis?.let { it in newWindow } == true
     }
+    LaunchedEffect(line) {
+        launch { snapshotFlow { line.isPlaying }.collect { if (it) follows = true } }
+        snapshotFlow { line.millis.takeIf { line.isPlaying && follows } }.collect { at ->
+            if (at != null && at !in window) window = window.moved(at - window.first - window.length / 10, limits)
+        }
+    }
+    // Around the line if it is in view, so that + leads to its details
+    fun zoom(factor: Float) = show(window.zoomed(factor, line.millis?.takeIf { it in window } ?: ((window.first + window.last) / 2), limits))
 
     SettingCard("timeline_card") {
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            ChartLegend(Modifier.align(Alignment.CenterVertically), hasGaps = gaps.isNotEmpty())
+            ChartLegend(Modifier.align(Alignment.CenterVertically), hasGaps = gaps.isNotEmpty(), hasRecordings = line.sound != null)
             Row {
                 IconButton(onClick = { zoom(0.5f) }, enabled = window.length < limits.length, modifier = Modifier.testTag("zoom_out_button")) {
                     Icon(AppIcons.Minus, contentDescription = stringResource(R.string.zoom_out))
@@ -157,38 +172,33 @@ private fun TimelineChart(
             }
         }
         Column(
-            modifier = Modifier.timeGestures(
-                onPan = { window = window.moved((-it * window.length).toLong(), limits) },
-                onZoom = { factor, at -> window = window.zoomed(factor, window.first + (at * window.length).toLong(), limits) }
-            ),
+            modifier = Modifier
+                .movesPlayLine(line, window, onPan = { by: Float -> show(window.moved((-by * window.length).toLong(), limits)) }.takeIf { window.length < limits.length })
+                .zooms { factor, at, by -> show(window.zoomed(factor, window.first + (at * window.length).toLong(), limits).moved((-by * window.length).toLong(), limits)) },
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            for (criterion in Criterion.entries) CriterionPanel(criterion, data, height = 96.dp, onSelect = onSelect)
-            TimeAxis(window, rememberTimeFormat(window.length))
+            for (criterion in Criterion.entries) CriterionPanel(criterion, data, height = 96.dp, line = line)
         }
+        NightPlayer(viewModel, line, window, rememberTimeFormat(0), axis = { TimeAxis(window, rememberTimeFormat(window.length)) })
         if (selected == null) SettingText(stringResource(R.string.timeline_hint))
     }
 }
 
-/** Dragging sideways moves through time, and two fingers zoom. Dragging up and down still scrolls the page. */
+/** Two fingers zoom and move the chart. With one, dragging up and down still scrolls the page. */
 @Composable
-private fun Modifier.timeGestures(onPan: (fraction: Float) -> Unit, onZoom: (factor: Float, at: Float) -> Unit): Modifier {
-    var width by remember { mutableIntStateOf(1) }
-    return this
-        .onSizeChanged { width = it.width }
-        .draggable(rememberDraggableState { onPan(it / width) }, Orientation.Horizontal)
-        .pointerInput(Unit) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                do {
-                    val event = awaitPointerEvent()
-                    if (event.changes.count { it.pressed } < 2) continue
-                    onZoom(event.calculateZoom(), event.calculateCentroid(useCurrent = false).x / size.width)
-                    onPan(event.calculatePan().x / size.width)
-                    event.changes.forEach { it.consume() }
-                } while (event.changes.any { it.pressed })
-            }
+private fun Modifier.zooms(onZoom: (factor: Float, at: Float, by: Float) -> Unit): Modifier {
+    val zoom by rememberUpdatedState(onZoom)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                val event = awaitPointerEvent()
+                if (event.changes.count { it.pressed } < 2) continue
+                zoom(event.calculateZoom(), event.calculateCentroid(useCurrent = false).x / size.width, event.calculatePan().x / size.width)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
         }
+    }
 }
 
 @Composable
@@ -203,12 +213,8 @@ private fun rememberTimeFormat(windowMillis: Long): (Long) -> String {
 }
 
 @Composable
-private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: DetectionConfig?, events: List<SnoreEvent>, viewModel: SnoreViewModel) {
-    val playingId by viewModel.playingEventId.collectAsState()
-    val playingSound by viewModel.playingSoundMillis.collectAsState()
-    val isRecorded by produceState(false, sound) { value = viewModel.isRecorded(sound) }
+private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: DetectionConfig?) {
     val time = rememberTimeFormat(0)
-    val episode = events.firstOrNull { sound.timeMillis in it.timestamp..it.timestamp + (it.durationSeconds * 1000).toLong() }
     SoundCard(
         title = stringResource(R.string.sound_title, time(sound.timeMillis), sound.seconds),
         sound = sound,
@@ -219,17 +225,7 @@ private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: Detec
             else -> stringResource(R.string.not_counted_because, stringResource(sound.rejection.text).afterColon())
         },
         testTag = "selected_sound_card"
-    ) {
-        if (isRecorded) {
-            TextButton(onClick = { viewModel.toggleSound(sound) }, modifier = Modifier.testTag("play_sound_button")) {
-                Text(stringResource(if (playingSound == sound.timeMillis) R.string.stop else R.string.play_sound))
-            }
-        } else if (episode?.audioFilePath != null) {
-            TextButton(onClick = { viewModel.togglePlayback(episode) }, modifier = Modifier.testTag("play_episode_button")) {
-                Text(stringResource(if (playingId == episode.id) R.string.stop else R.string.play_episode))
-            }
-        }
-    }
+    )
 }
 
 /** What other settings would have found in this session. */

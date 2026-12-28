@@ -150,10 +150,11 @@ fun ShortcutListDialog(monitoring: KeyChord, onDismiss: () -> Unit) {
             stringResource(R.string.key_enter) to stringResource(R.string.press_control),
             "?" to stringResource(R.string.this_list)
         ),
-        stringResource(R.string.tab_history) to listOf(
-            stringResource(R.string.key_space) to stringResource(R.string.play_or_stop),
+        stringResource(R.string.section_recordings) to listOf(
+            stringResource(R.string.key_space) to stringResource(R.string.play_or_pause),
             "N" to stringResource(R.string.next_recording),
             "P" to stringResource(R.string.previous_recording),
+            stringResource(R.string.keys_left_right) to stringResource(R.string.move_play_line),
             "A" to stringResource(R.string.autoplay_on_off)
         )
     )

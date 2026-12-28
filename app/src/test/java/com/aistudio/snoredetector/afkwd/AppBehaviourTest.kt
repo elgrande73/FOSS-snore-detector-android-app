@@ -144,35 +144,6 @@ class AppBehaviourTest {
     }
 
     @Test
-    fun aSoundOfTheTimelinePlaysFromTheRecordingOfTheNight() {
-        launch()
-        openHistory()
-        val session = runBlocking { AppDatabase.getDatabase(app).sessionDao().getSession(3)!! }
-        fun select() {
-            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
-            compose.waitForIdle()
-        }
-        compose.onNodeWithTag("open_timeline_3").performClick()
-        select()
-        compose.onNodeWithTag("play_sound_button").assertDoesNotExist()
-        compose.onNodeWithTag("timeline_back_button").performClick()
-
-        // Only as long as the night, not as large
-        val file = SessionRecordingStore.newFile(SessionRecordingStore.directory(app).apply { mkdirs() }, session.startTime)
-        java.io.RandomAccessFile(file, "rw").use { it.setLength(8 * SessionRecordingStore.BYTES_PER_HOUR) }
-        compose.onNodeWithTag("open_timeline_3").performClick()
-        select()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("play_sound_button")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("play_sound_button").performScrollTo().performClick()
-        compose.onNodeWithText("Stop").assertExists()
-        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS)
-        compose.waitForIdle()
-        compose.onNodeWithText("Play this sound").assertExists()
-        file.delete()
-    }
-
-    @Test
     fun aRefusedMicrophoneCanBeAllowedInTheSettings() {
         launch(permissions = false)
         compose.onNodeWithTag("request_permission_button").assertExists()
@@ -203,7 +174,7 @@ class AppBehaviourTest {
 
     private fun clipPlayer(): Any {
         lateinit var player: Any
-        scenario.onActivity { player = ReflectionHelpers.getField(it.viewModels<SnoreViewModel>().value, "clipPlayer") }
+        scenario.onActivity { player = ReflectionHelpers.getField(it.viewModels<SnoreViewModel>().value, "player") }
         return player
     }
 
