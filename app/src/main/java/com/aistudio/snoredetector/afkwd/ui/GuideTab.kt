@@ -91,9 +91,9 @@ val GUIDE = listOf(
         A sound counts as a snore when it meets three criteria:
         - Loudness: It stands out from the room. The app follows how loud the room is, so a fan or a distant phone makes little difference.
         - Snore likeness: It is steady and about as long as a breath. Speech, humming, movement and breathing lose points here.
-        - Repetition: Similar sounds come back within 30 seconds, as they do with every breath.
-        This is why snores appear up to 40 seconds late. While monitoring, the Dashboard shows how the sounds of the last two minutes did on each criterion.
-        Under Settings, Snore detection, "Sensitive" finds more and "Strict" less. Each criterion also has its own slider.
+        - Repetition: Three similar sounds come in a row, each within ten seconds of the one before, as they do with every breath. With the third one, all three count.
+        While monitoring, the Dashboard shows a bar for each criterion. When all three are full, the sound counts as a snore at once. Below, you see the sounds of the last two minutes.
+        Under Settings, Snore detection, "Sensitive" finds more and "Strict" less. Each criterion also has its own slider. If other sounds are counted, raise Repetition first: each step lets about four times fewer through.
         """
     ),
     GuideSection(

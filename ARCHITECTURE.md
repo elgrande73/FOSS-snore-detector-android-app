@@ -138,7 +138,7 @@ graph TB
 | **`SetupCheckController`** | Coroutines | Runs the 40-second setup test from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
 | **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
 | **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes, picks near misses and cuts their recordings out of the last 80 seconds. | `process()`, `takeEpisodes()`, `takeNearMisses()` |
-| **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
+| **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria, and the one that is going on as well. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
@@ -168,8 +168,8 @@ graph TB
 A sound counts as a snore when it meets three criteria:
 
 1. **Loudness**: its loudest moment stands out from the room by at least 7 dB.
-2. **Snore likeness**: it is at least 60% like a snore.
-3. **Repetition**: at least 4 similar sounds follow or precede it within 30 seconds, as breaths do.
+2. **Snore likeness**: it is at least 55% like a snore.
+3. **Repetition**: it is one of at least 3 similar sounds in a row, as breathing makes them.
 
 The numbers are the defaults ("Balanced"). Each criterion has one slider in Settings. The three values of a sound do not depend on the settings, so the app can always show how close a sound came and what other settings would do. There is no machine learning; every step below can be checked by hand.
 
@@ -181,7 +181,7 @@ flowchart LR
     Room --> Split
     Split --> Loud{"1. Loud enough?"}
     Loud --> Like{"2. Like a snore?"}
-    Like --> Repeat{"3. Does it come back?"}
+    Like --> Repeat{"3. Enough in a row?"}
     Repeat --> Snore["Snore"]
     Snore --> Episode["Episode: snores without<br/>a pause of a minute"]
 ```
@@ -228,11 +228,25 @@ Every sound starts at 100% and loses points for what speaks against a snore (`Sn
 
 ### Repetition
 
-Two sounds are similar when they start 1.6 to 30 seconds apart, their tone differs by at most 5%, their average level by at most 12 dB and their length by at most a factor of 2.5. The others only have to be similar, not snore-like themselves. A snore is therefore confirmed up to about 40 seconds after it happened.
+A sound goes on with the series of another one when it starts 1.6 to 10 seconds after it, their tone differs by at most 6% and their length by at most a factor of 1.7. Loudness may differ, or the loudest snore of the night would not count. Other sounds in between don't matter. The third value of a sound is the length of its series, and it grows while the series goes on.
+
+Nothing waits for a fixed time: as soon as a series is long enough, all of its sounds count, the first ones too. From then on, every snore counts a quarter of a second after it ended. The dashboard shows the state of the series and how soon the next sound has to start.
+
+What the setting does, with the other defaults, in the half of the recordings that was kept apart:
+
+| In a row | Snoring clips found | False entries per hour of talking | per hour of movement | Snoring noticed after |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 89% | 104 | 121 | at once |
+| 2 | 68% | 26 | 24 | 6 s |
+| **3** | **61%** | **6** | **3** | **10 s** |
+| 4 | 57% | 2 | 0 | 15 s |
+| 5 | 55% | 0 | 0 | 20 s |
+
+The betas before counted similar sounds up to 30 seconds before and after. That found the same number of snores, but one in ten was only noticed after 25 seconds, and hardly anybody could tell from the outside what the app was waiting for.
 
 ### How it was tuned and tested
 
-The numbers were set with recordings from public collections: 737 of snoring and about 5,000 of other sounds (speech, television, humming, movement, coughs, breathing, pets, traffic, appliances), plus five hours of real nights. All were also played through simulated rooms, distances, phone microphones and Bluetooth. Half of the recordings were only used to check the result. The recordings are not part of this repository, because their licenses differ. In the half kept apart, mixed into 60-second scenes on ten simulated phones, the default settings found 72% of the snoring clips. There was one false entry in 20 minutes of constant talking, in 30 minutes of movement and in 45 minutes of humming, and practically none for breathing and coughing. On headsets, USB and Bluetooth microphones it was 69%, with a similar number of false entries. Clips are harder than nights, because each has only a few seconds of often faint snoring.
+The numbers were set with recordings from public collections: 737 of snoring and about 5,000 of other sounds (speech, television, humming, movement, coughs, breathing, pets, traffic, appliances), plus five hours of real nights. All were also played through simulated rooms, distances, phone microphones and Bluetooth. Half of the recordings were only used to check the result. The recordings are not part of this repository, because their licenses differ. In the half kept apart, mixed into 60-second scenes on ten simulated phones, the default settings found 80% of the snoring clips. There was one false entry in 11 minutes of constant talking, in 19 minutes of humming and in 30 minutes of movement, and practically none for breathing and coughing. On headsets, USB and Bluetooth microphones it was 81%, with a similar number of false entries. Clips are harder than nights, because each has only a few seconds of often faint snoring.
 
 To test a change with your own recordings, run `RECORDINGS=<folder with 16 kHz mono WAV files> ./gradlew testDebugUnitTest --tests '*RecordingsCheck'`, which lists every sound with its values.
 

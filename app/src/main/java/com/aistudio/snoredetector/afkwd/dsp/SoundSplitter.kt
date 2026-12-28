@@ -22,6 +22,7 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
     private val share = FloatArray(Bands.COUNT)
 
     private var step = 0L
+    private var stepMillis = 0L
     private var isInSound = false
     private var start = 0L
     private var lastLoud = 0L
@@ -37,6 +38,12 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
 
     /** How far the last step was above the background, in dB. */
     val aboveRoom: Float get() = if (step == 0L) 0f else above[index(step - 1)]
+
+    /** What has been heard of the sound that is going on. Null if there is none, or too little of it. */
+    fun soundSoFar(): Sound? {
+        val length = lastLoud + 1 - start
+        return if (isInSound && length >= MIN_STEPS) measure(start, length.toInt(), step - 1, stepMillis) else null
+    }
 
     /**
      * Takes in the next [count] samples.
@@ -72,6 +79,7 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
         pitch[now] = if (above[now] >= END_DB) spectrum.pitchClarity(share) else 0f
 
         follow(above[now], endMillis)
+        stepMillis = endMillis
         step++
     }
 
@@ -94,11 +102,12 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
             isInSound = false
             quietest = db
             previousEnd = lastLoud + 1
-            if (previousEnd - start >= MIN_STEPS) onSound(measure(start, (previousEnd - start).toInt(), endMillis))
+            if (previousEnd - start >= MIN_STEPS) onSound(measure(start, (previousEnd - start).toInt(), step, endMillis))
         }
     }
 
-    private fun measure(first: Long, length: Int, endMillis: Long): Sound {
+    /** @param now a step that ended at [endMillis]. */
+    private fun measure(first: Long, length: Int, now: Long, endMillis: Long): Sound {
         val power = FloatArray(length) { Bands.loudness(excess, index(first + it) * Bands.COUNT) + TINY }
         val levels = FloatArray(length) { decibels(power[it]) }
         // Only the loud part describes the sound: its fading in and out is mostly room
@@ -133,9 +142,8 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
             Bands.toneDifference(excess, index(first + a) * Bands.COUNT, excess, index(first + b) * Bands.COUNT)
         }
         val averageLevel = decibels(power.average().toFloat())
-        
         val loudness = (0 until length).maxOf { above[index(first + it)] }
-        val startMillis = endMillis - (step - first) * MILLIS_PER_STEP - MILLIS_PER_STEP
+        val startMillis = endMillis - (now - first + 1) * MILLIS_PER_STEP
         return Sound(
             startMillis = startMillis,
             seconds = length * MILLIS_PER_STEP / 1000f,

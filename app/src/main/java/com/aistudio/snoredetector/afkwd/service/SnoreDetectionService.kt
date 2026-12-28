@@ -206,6 +206,9 @@ class SnoreDetectionService : Service() {
         private val _sessionEventCount = MutableStateFlow(0)
         val sessionEventCount = _sessionEventCount.asStateFlow()
 
+        private val _sessionSnoreCount = MutableStateFlow(0)
+        val sessionSnoreCount = _sessionSnoreCount.asStateFlow()
+
         private val _activeSessionId = MutableStateFlow<Long?>(null)
         val activeSessionId = _activeSessionId.asStateFlow()
 
@@ -276,6 +279,7 @@ class SnoreDetectionService : Service() {
         startTimeMillis = System.currentTimeMillis()
         _sessionStartTime.value = startTimeMillis
         _sessionEventCount.value = 0
+        _sessionSnoreCount.value = 0
 
         // Initialize and start monitoring system media playback
         mediaPlaybackDetector = MediaPlaybackDetector(applicationContext) { isPlaying ->
@@ -871,7 +875,7 @@ class SnoreDetectionService : Service() {
                     _isDetectionSuspendedForMedia.value = isMediaActive
 
                     monitor.config = currentConfig
-                    monitor.process(audioBuffer, readResult, currentMillis, isPaused = isMediaActive)
+                    _sessionSnoreCount.value += monitor.process(audioBuffer, readResult, currentMillis, isPaused = isMediaActive).size
                     val reading = monitor.reading
                     _liveReading.value = reading
 
@@ -1041,6 +1045,7 @@ class SnoreDetectionService : Service() {
                     (if (gap == Gap.MEDIA) row.mediaGapMinutes else row.microphoneGapMinutes) ?: 0.0
                 }
                 _sessionEventCount.value += row.snoreEventCount
+                _sessionSnoreCount.value += repository.countSnores(rowId)
                 sessionId = rowId
                 _activeSessionId.value = rowId
                 return
@@ -1402,6 +1407,7 @@ class SnoreDetectionService : Service() {
         _liveReading.value = null
         _sessionStartTime.value = 0L
         _sessionEventCount.value = 0
+        _sessionSnoreCount.value = 0
         _isMediaPlaying.value = false
         _isDetectionSuspendedForMedia.value = false
         _isMicrophoneSilent.value = false

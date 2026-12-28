@@ -114,7 +114,7 @@ object AppTestData {
                 start, 1.2f, if (isSnore) 18f + i % 5 else 9f, -58f, -52f,
                 SoundMeasures(if (isSnore) 1.8f else 7f, 9f, 0.4f, 0.8f), FloatArray(19) { 1f }
             )
-            TracePoint.of(sound, DetectionConfig()).copy(repeats = i.coerceAtMost(8), rejection = if (isSnore && i >= 4) null else Rejection.UNSTEADY) to sound
+            TracePoint.of(sound, DetectionConfig()).copy(series = (i % 9 + 1).coerceAtMost(8), rejection = if (isSnore && i % 9 != 4) null else Rejection.UNSTEADY) to sound
         }
         set("_liveTrace", if (!isRunning) LiveTrace() else LiveTrace(
             levels = (0 until 480).map { i ->
@@ -124,10 +124,11 @@ object AppTestData {
             },
             sounds = sounds.map { it.first }
         ))
-        set("_liveReading", if (isRunning) LiveReading(52f, 31f, 21f, sounds.last().second, isSnoring = true) else null)
+        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, null, sounds.last().second, isSnoring = true) else null)
         set("_isCurrentlySnoring", isRunning)
         set("_sessionStartTime", if (isRunning) now - 3_725_000 else 0L)
         set("_sessionEventCount", if (isRunning) 7 else 0)
+        set("_sessionSnoreCount", if (isRunning) 143 else 0)
         set("_isServiceRunning", isRunning)
     }
 

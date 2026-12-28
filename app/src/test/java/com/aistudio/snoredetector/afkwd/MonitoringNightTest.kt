@@ -152,6 +152,18 @@ class MonitoringNightTest {
     }
 
     @Test
+    fun withARepetitionOfTwoTheSecondSnoreIsCountedAndStoredAtOnce(): Unit = runBlocking {
+        // The recording ends half a second after the second snore, so nothing could have waited for more
+        record(TestSounds(25.9).snore(20.0).snore(24.0).samples(), config = DetectionConfig(minSeries = 2), beforeStop = {
+            assertEquals(2, SnoreDetectionService.sessionSnoreCount.value)
+            assertEquals(1, SnoreDetectionService.sessionEventCount.value)
+            assertTrue(SnoreDetectionService.isCurrentlySnoring.value)
+            waitFor { runBlocking { AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().size } == 1 }
+        })
+        assertEquals(2, AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single().snoreCount)
+    }
+
+    @Test
     fun aNightGoesOnAfterTheMicrophoneFailed(): Unit = runBlocking {
         val samples = TestSounds(500.0).snoring(10.0, 60.0).snoring(300.0, 380.0).samples()
         record(samples, failAt = 70, outage = 200)

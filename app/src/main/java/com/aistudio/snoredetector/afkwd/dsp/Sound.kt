@@ -5,9 +5,9 @@ data class DetectionConfig(
     /** How far the loudest moment has to rise above the room's background, in dB. */
     val minLoudness: Float = 7f,
     /** How much the sound has to sound like a snore, in percent. See [SnoreLikeness]. */
-    val minLikeness: Float = 60f,
-    /** How many similar sounds there have to be up to [SnoreDetector.REPEAT_SECONDS] seconds before or after it. */
-    val minRepeats: Int = 4,
+    val minLikeness: Float = 55f,
+    /** How many similar sounds have to come in a row, this one included. At 1, single sounds count. See [SnoreDetector]. */
+    val minSeries: Int = 3,
     /** Suspends detection while this phone plays media. */
     val ignoreDuringMediaPlayback: Boolean = true
 )
@@ -45,16 +45,21 @@ class Sound(
     /** How much it sounds like a snore, 0 to 100 percent. */
     val likeness: Float = (100f - deductions.total).coerceIn(0f, 100f)
 
-    /** Similar sounds nearby. Grows until [SnoreDetector] has heard enough of what follows. */
-    var repeats: Int = 0
+    /** Length of the series of similar sounds it belongs to, itself included. Grows while the series goes on. */
+    var series: Int = 1
         internal set
+
+    /** Its place in that series, the sound before it, and the start of the last one. Kept by [SnoreDetector]. */
+    internal var position: Int = 1
+    internal var previous: Sound? = null
+    internal var seriesEndMillis: Long = startMillis
 
     var isSnore: Boolean = false
         internal set
 
     /** Whether it meets all three criteria as far as they are known by now. */
     fun meets(config: DetectionConfig) =
-        loudness >= config.minLoudness && likeness >= config.minLikeness && repeats >= config.minRepeats
+        loudness >= config.minLoudness && likeness >= config.minLikeness && series >= config.minSeries
 }
 
 /** The measured properties behind [Sound.likeness]. */

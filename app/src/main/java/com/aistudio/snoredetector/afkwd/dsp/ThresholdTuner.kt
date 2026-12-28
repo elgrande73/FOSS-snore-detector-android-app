@@ -1,9 +1,9 @@
 package com.aistudio.snoredetector.afkwd.dsp
 
 /** The values of the three criteria for one sound. */
-data class SoundValues(val loudness: Float, val likeness: Float, val repeats: Int) {
+data class SoundValues(val loudness: Float, val likeness: Float, val series: Int) {
     fun meets(config: DetectionConfig) =
-        loudness >= config.minLoudness && likeness >= config.minLikeness && repeats >= config.minRepeats
+        loudness >= config.minLoudness && likeness >= config.minLikeness && series >= config.minSeries
 }
 
 /** Settings that fit the user's reviewed sounds better, and how much better. */
@@ -28,8 +28,9 @@ object ThresholdTuner {
 
         // From strict to loose, so that on a tie the settings closer to the current ones win
         val likeness = listOf(current.minLikeness) + (55 downTo 25 step 5).map { it.toFloat() }.filter { it < current.minLikeness }
-        val repeats = (current.minRepeats downTo 1).toList().ifEmpty { listOf(current.minRepeats) }
-        val candidates = repeats.flatMap { r -> likeness.map { current.copy(minLikeness = it, minRepeats = r) } }
+        // A single sound says too little, so two in a row are the least
+        val series = (current.minSeries downTo minOf(2, current.minSeries)).toList()
+        val candidates = series.flatMap { s -> likeness.map { current.copy(minLikeness = it, minSeries = s) } }
 
         val best = candidates.maxBy { score(it, snores, others) }
         if (score(best, snores, others) <= score(current, snores, others)) return null
@@ -40,6 +41,6 @@ object ThresholdTuner {
     private fun score(config: DetectionConfig, snores: List<SoundValues>, others: List<SoundValues>): Double {
         val found = snores.count { it.meets(config) }.toDouble() / snores.size
         val rejected = if (others.isEmpty()) 1.0 else others.count { !it.meets(config) }.toDouble() / others.size
-        return found + rejected + config.minLikeness * 1e-4 + config.minRepeats * 1e-3
+        return found + rejected + config.minLikeness * 1e-4 + config.minSeries * 1e-3
     }
 }

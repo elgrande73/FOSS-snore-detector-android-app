@@ -76,12 +76,12 @@ object QuickStart {
 
     /** Shows up when the app icon is held. */
     fun publishShortcut(context: Context) {
-        val shortcut = ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
-            .setShortLabel("Start monitoring")
-            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-            .setIntent(intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            .build()
         try {
+            val shortcut = ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
+                .setShortLabel("Start monitoring")
+                .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                .setIntent(intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                .build()
             ShortcutManagerCompat.setDynamicShortcuts(context, listOf(shortcut))
         } catch (e: RuntimeException) {
             Log.w("QuickStart", "The shortcut could not be published", e)

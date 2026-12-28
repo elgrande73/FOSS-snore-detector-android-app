@@ -70,12 +70,12 @@ class SetupCheckAccumulatorTest {
 
     @Test
     fun aSingleMissingCriterionComesWithASuggestion() {
-        val strict = DetectionConfig(minRepeats = 8)
+        val strict = DetectionConfig(minSeries = 9)
         val report = check(snoring, strict)
         assertEquals(SetupVerdict.NOT_DETECTED, report.verdict)
         assertEquals(Rejection.NOT_REPEATED, report.rejection)
         val suggestion = report.suggestion!!
-        assertEquals(strict.copy(minRepeats = suggestion.minRepeats), suggestion)
+        assertEquals(strict.copy(minSeries = suggestion.minSeries), suggestion)
         assertEquals(SetupVerdict.DETECTED, check(snoring, suggestion).verdict)
 
         val loud = DetectionConfig(minLoudness = 24f)

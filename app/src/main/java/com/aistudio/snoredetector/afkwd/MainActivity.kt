@@ -29,8 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -59,6 +57,7 @@ import com.aistudio.snoredetector.afkwd.keyboard.ShortcutAction
 import com.aistudio.snoredetector.afkwd.keyboard.Shortcuts
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.ui.AppIcons
 import com.aistudio.snoredetector.afkwd.ui.AppNavigation
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.DashboardTab
@@ -270,14 +269,14 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = Icons.Default.Warning,
-            contentDescription = "Mic access alert",
-            tint = MaterialTheme.colorScheme.error,
+            imageVector = AppIcons.Microphone,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(72.dp)
         )
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = "Microphone Permission Required",
+            text = "Allow the microphone",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -285,7 +284,7 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "To detect snoring sounds and compute live acoustic decibel rates, this app must access the device's microphone local streams.\n\nAll analytical processing is conducted 100% offline, locally, and privately. Zero tracking is stored.",
+            text = "Snore Detector listens for snoring while you sleep, so it needs the microphone. Everything stays on this phone: the app has no internet access.",
             fontSize = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -301,7 +300,7 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
                 .heightIn(min = 50.dp)
                 .testTag("request_permission_button")
         ) {
-            Text("Grant Microphone Access", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
 }

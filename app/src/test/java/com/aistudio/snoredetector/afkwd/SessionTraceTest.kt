@@ -41,6 +41,12 @@ class SessionTraceTest {
     }
 
     @Test
+    fun tracesOfEarlierBetasAreConverted() {
+        val old = TraceCodec.encode(trace).also { it[0] = 1 }
+        assertEquals(trace.points.map { it.series + 1 }, TraceCodec.decode(old)!!.points.map { it.series })
+    }
+
+    @Test
     fun damagedOrNewerDataIsRefused() {
         val data = TraceCodec.encode(trace)
         assertNull(TraceCodec.decode(ByteArray(0)))

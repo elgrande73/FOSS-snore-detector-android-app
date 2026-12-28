@@ -37,7 +37,8 @@ data class TracePoint(
     val seconds: Float,
     val loudness: Float,
     val likeness: Float,
-    val repeats: Int,
+    /** Length of its series of similar sounds. */
+    val series: Int,
     /** Null for a snore. */
     val rejection: Rejection?
 ) {
@@ -45,11 +46,11 @@ data class TracePoint(
     val isSnore get() = rejection == null
 
     fun meets(config: DetectionConfig) =
-        loudness >= config.minLoudness && likeness >= config.minLikeness && repeats >= config.minRepeats
+        loudness >= config.minLoudness && likeness >= config.minLikeness && series >= config.minSeries
 
     companion object {
         fun of(sound: Sound, config: DetectionConfig) = TracePoint(
-            sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.repeats, sound.rejection(config)
+            sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.series, sound.rejection(config)
         )
     }
 }
@@ -95,11 +96,14 @@ class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: Lis
 
 /**
  * Packs a [Trace] into eight bytes per sound: time (0.1 s, three bytes), length (0.1 s),
- * loudness (0.25 dB), likeness (percent), repeats and what stopped it from being a snore.
+ * loudness (0.25 dB), likeness (percent), length of its series and what stopped it from being a snore.
  * Values are rounded down, so that a sound never reaches a threshold here that it had missed.
  */
 object TraceCodec {
-    private const val VERSION: Byte = 1
+    private const val VERSION: Byte = 2
+
+    /** Betas 5 to 8 counted the other similar sounds within half a minute, without the sound itself. */
+    private const val OLDER_VERSION: Byte = 1
     private const val HEADER = 1 + 8 + 4 + 4
     private const val BYTES_PER_POINT = 8
     private const val MAX_TENTHS = 0xFFFFFF
@@ -111,7 +115,7 @@ object TraceCodec {
             val tenths = ((point.timeMillis - trace.startMillis) / 100).coerceIn(0, MAX_TENTHS.toLong()).toInt()
             buffer.put((tenths shr 16).toByte()).put((tenths shr 8).toByte()).put(tenths.toByte())
             buffer.put(byte(point.seconds * 10)).put(byte(point.loudness * 4)).put(byte(point.likeness))
-            buffer.put(byte(point.repeats.toFloat())).put(((point.rejection?.ordinal ?: -1) + 1).toByte())
+            buffer.put(byte(point.series.toFloat())).put(((point.rejection?.ordinal ?: -1) + 1).toByte())
         }
         for (level in trace.roomDb) buffer.put(byte(level))
         return buffer.array()
@@ -120,7 +124,9 @@ object TraceCodec {
     /** @return null if the data was written by a newer version or is damaged. */
     fun decode(data: ByteArray): Trace? {
         val buffer = ByteBuffer.wrap(data)
-        if (data.size < HEADER || buffer.get() != VERSION) return null
+        if (data.size < HEADER) return null
+        val version = buffer.get()
+        if (version != VERSION && version != OLDER_VERSION) return null
         val start = buffer.long
         val points = buffer.int
         val minutes = buffer.int
@@ -135,7 +141,7 @@ object TraceCodec {
                     seconds = next() / 10f,
                     loudness = next() / 4f,
                     likeness = next().toFloat(),
-                    repeats = next(),
+                    series = next() + if (version == OLDER_VERSION) 1 else 0,
                     rejection = Rejection.entries.getOrNull(next() - 1)
                 )
             },

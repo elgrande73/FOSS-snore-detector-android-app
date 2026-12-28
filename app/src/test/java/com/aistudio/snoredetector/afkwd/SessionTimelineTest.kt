@@ -57,8 +57,8 @@ class SessionTimelineTest {
         assertTrue((10L * hour..10L * hour + 20_000).ticks(5, utc).size in 2..5)
     }
 
-    private fun snore(time: Long, loudness: Float = 15f, likeness: Float = 80f, repeats: Int = 6, isSnore: Boolean = true) =
-        TracePoint(time, 1f, loudness, likeness, repeats, if (isSnore) null else Rejection.UNSTEADY)
+    private fun snore(time: Long, loudness: Float = 15f, likeness: Float = 80f, series: Int = 6, isSnore: Boolean = true) =
+        TracePoint(time, 1f, loudness, likeness, series, if (isSnore) null else Rejection.UNSTEADY)
 
     @Test
     fun otherSettingsCanBeTriedOnARecordedSession() {
@@ -68,12 +68,12 @@ class SessionTimelineTest {
                 snore(12_000, likeness = 50f, isSnore = false),
                 snore(68_999), // less than a minute after the end of the third
                 snore(130_000), // a minute after the end of the last one: a new episode
-                snore(134_000, repeats = 2, isSnore = false)
+                snore(134_000, series = 2, isSnore = false)
             ), emptyList()
         )
         assertEquals(listOf(4, 1), trace.episodes { it.isSnore }.map { it.size })
         assertEquals(listOf(4, 1), trace.episodes { it.meets(DetectionConfig()) }.map { it.size })
-        assertEquals(listOf(5, 2), trace.episodes { it.meets(DetectionConfig(minLikeness = 45f, minRepeats = 2)) }.map { it.size })
+        assertEquals(listOf(5, 2), trace.episodes { it.meets(DetectionConfig(minLikeness = 45f, minSeries = 2)) }.map { it.size })
         assertEquals(emptyList<Any>(), trace.episodes { it.meets(DetectionConfig(minLoudness = 20f)) })
     }
 
@@ -88,6 +88,7 @@ class SessionTimelineTest {
     fun theSettingsOfASessionCanBeReadBack() {
         val config = DetectionConfig(9f, 45f, 2, ignoreDuringMediaPlayback = false)
         assertEquals(config, parseDetectionSnapshot(config.toSnapshot()))
+        assertEquals("Betas 5 to 8 did not count the sound itself", 5, parseDetectionSnapshot("minLoudness=7.0;minLikeness=60.0;minRepeats=4;ignoreMedia=true")!!.minSeries)
         assertNull(parseDetectionSnapshot(null))
         assertNull(parseDetectionSnapshot("useRms=true;rmsDbThreshold=55.0"))
     }
@@ -117,7 +118,7 @@ class SessionTimelineTest {
         var last: Sound? = null
         for (time in 0L until 300_000L step 64) {
             if (time % 4_000 < 64) last = sound(time - 1_000)
-            recorder.add(LiveReading(if (time % 256 == 0L) 50f else 30f, 28f, 0f, last, isSnoring = false), time)
+            recorder.add(LiveReading(time, if (time % 256 == 0L) 50f else 30f, 28f, 0f, null, last, isSnoring = false), time)
         }
         val trace = recorder.snapshot(DetectionConfig())
         assertTrue(trace.levels.size in 460..485)

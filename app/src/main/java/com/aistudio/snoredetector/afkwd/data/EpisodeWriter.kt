@@ -79,7 +79,7 @@ class EpisodeWriter(
                         audioFilePath = saveClip("near_miss_${sound.startMillis}.wav", nearMiss.audio),
                         aboveRoomDb = sound.loudness,
                         likeness = sound.likeness,
-                        repeats = sound.repeats,
+                        repeats = sound.series,
                         reason = sound.rejection(config)?.name
                     )
                 )

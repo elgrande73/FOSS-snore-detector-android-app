@@ -143,7 +143,7 @@ private fun NearMissCard(
                 String.format(Locale.getDefault(), "%.1f s", nearMiss.durationSeconds),
                 nearMiss.aboveRoomDb?.let { Criterion.LOUDNESS.format(it) },
                 nearMiss.likeness?.let { "${Criterion.LIKENESS.format(it)} like a snore" },
-                nearMiss.repeats?.let { Criterion.REPEATS.format(it.toFloat()) }
+                nearMiss.repeats?.let { Criterion.REPETITION.format(it.toFloat()) }
             ).joinToString(", "),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant

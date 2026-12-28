@@ -192,7 +192,7 @@ class SessionPersistenceTest {
     fun settingsSnapshotChangesOnlyWithTheSettings() {
         assertEquals(DetectionConfig().toSnapshot(), DetectionConfig().toSnapshot())
         assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(minLoudness = 9f).toSnapshot())
-        assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(minRepeats = 0).toSnapshot())
+        assertNotEquals(DetectionConfig().toSnapshot(), DetectionConfig(minSeries = 1).toSnapshot())
     }
 
     @Test

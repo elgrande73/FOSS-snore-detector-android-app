@@ -7,12 +7,13 @@ import kotlin.math.ln
  * Decides which sounds are snores. A sound counts when it
  * 1. is loud enough compared with the room ([DetectionConfig.minLoudness]),
  * 2. sounds like a snore ([DetectionConfig.minLikeness], see [SnoreLikeness]) and
- * 3. comes back like breathing does ([DetectionConfig.minRepeats]): enough similar sounds, up to
- *    [REPEAT_SECONDS] seconds before or after it.
+ * 3. belongs to a series, as breathing makes it ([DetectionConfig.minSeries]): similar sounds in a
+ *    row, each of which starts within [NEXT_SECONDS] seconds of the one before.
  *
- * The three values of a sound don't depend on the settings, so it is easy to see afterwards what
- * other settings would have done. Because of the third one, a snore is only confirmed once others
- * have followed. Knows nothing about Android, so recordings can be run through it in a test.
+ * As soon as a series is long enough, all of its sounds count, the first ones too. Nothing waits
+ * for a fixed time. The three values of a sound don't depend on the settings, so it is easy to see
+ * afterwards what other settings would have done. Knows nothing about Android, so recordings can be
+ * run through it in a test.
  */
 class SnoreDetector(
     @Volatile var config: DetectionConfig = DetectionConfig(),
@@ -33,6 +34,9 @@ class SnoreDetector(
     var lastSound: Sound? = null
         private set
 
+    /** The sound that is going on, judged by what was heard of it so far. */
+    fun soundSoFar(): Sound? = if (isPaused) null else splitter.soundSoFar()?.also(::findSeries)
+
     /**
      * Takes in the next [count] samples; [endMillis] is when the last of them was recorded.
      * @param isPaused only follow the level and ignore every sound.
@@ -40,12 +44,14 @@ class SnoreDetector(
     fun process(samples: ShortArray, count: Int, endMillis: Long, isPaused: Boolean = false) {
         this.isPaused = isPaused
         splitter.process(samples, count, endMillis)
-        while (recent.isNotEmpty() && endMillis - recent.first().startMillis > SETTLED_MILLIS) {
-            settled += recent.removeFirst()
-        }
+        while (recent.isNotEmpty() && isSettled(recent.first(), endMillis)) settle(recent.removeFirst())
     }
 
-    /** Snores that were confirmed since the last call, oldest first. They can be up to 40 seconds old. */
+    /** Whether no other sound can follow [sound] directly, and nothing can change its series any more. */
+    private fun isSettled(sound: Sound, now: Long) = now - sound.startMillis > NEXT_OVER_MILLIS &&
+        (sound.series >= LONGEST_SERIES || now - sound.seriesEndMillis > NEXT_OVER_MILLIS)
+
+    /** Snores that were confirmed since the last call, oldest first. */
     fun takeSnores(): List<Sound> = take(confirmed).sortedBy { it.startMillis }
 
     /** Sounds that nothing can change any more, snores and others, oldest first. */
@@ -53,44 +59,67 @@ class SnoreDetector(
 
     /** Ends the detection: whatever is not confirmed by now never will be. */
     fun finish() {
-        settled += recent
+        recent.forEach(::settle)
         recent.clear()
+    }
+
+    private fun settle(sound: Sound) {
+        sound.previous = null // or a whole night of sounds would hold on to each other
+        settled += sound
+    }
+
+    private fun findSeries(sound: Sound) {
+        val previous = recent.filter { isNext(it, sound) }.maxByOrNull { it.position }
+        sound.previous = previous
+        sound.position = (previous?.position ?: 0) + 1
+        sound.series = sound.position
+        sound.seriesEndMillis = sound.startMillis
     }
 
     private fun onSound(sound: Sound) {
         if (isPaused) return
-        for (other in recent) if (isRepetition(sound, other)) {
-            sound.repeats++
-            other.repeats++
-        }
+        findSeries(sound)
         recent.addLast(sound)
         lastSound = sound
+        // The series got longer for all that belong to it
         val config = config
-        for (candidate in recent) if (!candidate.isSnore && candidate.meets(config)) {
-            candidate.isSnore = true
-            confirmed += candidate
+        var member: Sound? = sound
+        for (step in 0 until LONGEST_SERIES) {
+            val current = member ?: break
+            current.series = maxOf(current.series, sound.position)
+            current.seriesEndMillis = sound.startMillis
+            if (!current.isSnore && current.meets(config)) {
+                current.isSnore = true
+                confirmed += current
+            }
+            member = current.previous
         }
     }
 
     private fun <T> take(list: ArrayList<T>): List<T> = if (list.isEmpty()) emptyList() else list.toList().also { list.clear() }
 
     companion object {
-        const val REPEAT_SECONDS = 30
+        /** How soon the next sound of a series has to start. Two slow breaths, or one that made no sound in between. */
+        const val NEXT_SECONDS = 10
+
+        /** The length of a series is followed up to here. No setting asks for more. */
+        const val LONGEST_SERIES = 10
 
         /** Two sounds closer together than this are not two breaths. */
         private const val MIN_DISTANCE_MILLIS = 1600L
-        private const val MAX_TONE_DIFFERENCE = 5f
-        private const val MAX_LENGTH_RATIO = 2.5f
-        private const val MAX_LEVEL_DIFFERENCE = 12f
+        private const val MAX_TONE_DIFFERENCE = 6f
+        private const val MAX_LENGTH_RATIO = 1.7f
 
-        /** After this time every sound that could be a repetition has ended. */
-        private const val SETTLED_MILLIS = REPEAT_SECONDS * 1000L + 11_000L
+        /** After this time every sound that could follow another one has ended. */
+        private const val NEXT_OVER_MILLIS = NEXT_SECONDS * 1000L + 11_000L
 
-        /** Whether two sounds are alike and at a distance that fits breathing. */
-        fun isRepetition(a: Sound, b: Sound): Boolean =
-            abs(a.startMillis - b.startMillis) in MIN_DISTANCE_MILLIS..REPEAT_SECONDS * 1000L &&
-                abs(a.averageLevel - b.averageLevel) <= MAX_LEVEL_DIFFERENCE &&
-                abs(ln(a.seconds / b.seconds)) <= ln(MAX_LENGTH_RATIO) &&
-                Bands.toneDifference(a.tone, 0, b.tone, 0) <= MAX_TONE_DIFFERENCE
+        /**
+         * Whether [next] goes on with the series of [sound]: it is alike in tone and length, and comes
+         * when a breath would. Loudness may differ, or the loudest snore of the night would not count.
+         */
+        fun isNext(sound: Sound, next: Sound): Boolean =
+            next.startMillis - sound.startMillis in MIN_DISTANCE_MILLIS..NEXT_SECONDS * 1000L &&
+                abs(ln(next.seconds / sound.seconds)) <= ln(MAX_LENGTH_RATIO) &&
+                Bands.toneDifference(next.tone, 0, sound.tone, 0) <= MAX_TONE_DIFFERENCE
     }
 }

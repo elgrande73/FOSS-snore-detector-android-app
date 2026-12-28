@@ -57,6 +57,8 @@ class SnoreRepository(
 
     suspend fun startSession(session: MonitoringSession): Long? = sessionDao?.insertSession(session)
 
+    suspend fun countSnores(sessionId: Long): Int = sessionDao?.getEventsForSession(sessionId).orEmpty().sumOf { it.snoreCount ?: 0 }
+
     suspend fun getSession(id: Long): MonitoringSession? = sessionDao?.getSession(id)
 
     /** Stores the running totals; also used for the final update when the session ends. */

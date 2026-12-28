@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -142,7 +143,7 @@ private fun DashboardHeader(isRunning: Boolean) {
 private fun BigButton(text: String, testTag: String, color: Color, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = color),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColorFor(color)),
         shape = RoundedCornerShape(28.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -158,7 +159,7 @@ private fun DecibelDial() {
     val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
     val colors = MaterialTheme.colorScheme
     // Smaller in landscape and on cover screens, so that the button below it stays in reach
-    val size = LocalConfiguration.current.let { minOf(it.screenWidthDp * 0.65f, it.screenHeightDp * 0.4f) }.coerceIn(160f, 240f).dp
+    val size = LocalConfiguration.current.let { minOf(it.screenWidthDp * 0.55f, it.screenHeightDp * 0.35f) }.coerceIn(150f, 220f).dp
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Card(
@@ -204,6 +205,7 @@ private fun DecibelDial() {
 @Composable
 private fun SessionProgressRow() {
     val start by SnoreDetectionService.sessionStartTime.collectAsState()
+    val snores by SnoreDetectionService.sessionSnoreCount.collectAsState()
     val episodes by SnoreDetectionService.sessionEventCount.collectAsState()
     val seconds by produceState(0L, start) {
         while (start > 0L) {
@@ -217,7 +219,8 @@ private fun SessionProgressRow() {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Figure(formatDuration(seconds.toDouble()), "monitored")
-        Figure(episodes.toString(), if (episodes == 1) "snoring episode" else "snoring episodes")
+        Figure(snores.toString(), if (snores == 1) "snore" else "snores")
+        Figure(episodes.toString(), if (episodes == 1) "episode" else "episodes")
     }
 }
 
@@ -271,7 +274,7 @@ private fun NotListening(viewModel: SnoreViewModel) {
 private fun LiveSession(viewModel: SnoreViewModel) {
     val config by viewModel.detection.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        LastSound(config)
+        LiveDetection(config)
         LiveChart(config)
     }
 }
@@ -287,20 +290,21 @@ private fun LiveChart(config: DetectionConfig) {
         SettingTitle("Last two minutes")
         LevelPanel(trace.levels, data, height = 96.dp)
         CriterionPanel(Criterion.LIKENESS, data, height = 48.dp)
-        CriterionPanel(Criterion.REPEATS, data, height = 48.dp)
+        CriterionPanel(Criterion.REPETITION, data, height = 48.dp)
         TimeAxis(
             data.window,
             format = { if (it == now) "now" else "${(now - it) / minute} min ago" },
             ticks = { listOf(now - minute, now) }
         )
-        SettingText("A sound counts as a snore when it reaches all three dashed lines. Then it turns red.")
+        SettingText("Every dot is a sound. It turns red when it reaches all three dashed lines.")
     }
 }
 
+/** Isolated from the rest of the screen, because it changes several times per second. */
 @Composable
-private fun LastSound(config: DetectionConfig) {
+private fun LiveDetection(config: DetectionConfig) {
     val reading by SnoreDetectionService.liveReading.collectAsState()
-    LastSoundCard(reading?.lastSound, config)
+    DetectionCard(reading, config)
 }
 
 @Composable

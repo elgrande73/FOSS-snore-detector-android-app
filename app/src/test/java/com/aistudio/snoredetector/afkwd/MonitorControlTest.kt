@@ -105,7 +105,7 @@ class MonitorControlTest {
     @Test
     fun startButtonSendsEverySettingChangedInTheApp() {
         val viewModel = SnoreViewModel(app)
-        viewModel.updateDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minRepeats = 1))
+        viewModel.updateDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1))
         viewModel.updateSaveAudioClips(false)
         viewModel.updateNotifyOnSnore(true)
         viewModel.updateIgnoreDuringMediaPlayback(false)
@@ -115,7 +115,7 @@ class MonitorControlTest {
 
         val started = shadowOf(app).nextStartedService
         assertEquals(
-            DetectionConfig(minLoudness = 11f, minLikeness = 45f, minRepeats = 1, ignoreDuringMediaPlayback = false),
+            DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1, ignoreDuringMediaPlayback = false),
             DetectionSettings.readFrom(started)
         )
         assertFalse(started.getBooleanExtra("saveAudioClips", true))

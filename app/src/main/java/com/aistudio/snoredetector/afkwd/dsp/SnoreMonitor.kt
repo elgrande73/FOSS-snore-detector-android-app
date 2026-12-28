@@ -79,10 +79,14 @@ class NearMissSound(val sound: Sound, val averageDb: Float, val audio: ShortArra
 
 /** The state of the room at this moment, for the dashboard. */
 data class LiveReading(
+    val timeMillis: Long,
     val db: Float,
     val roomDb: Float,
     /** How far the sound is above the room at this moment, in dB. */
     val aboveRoom: Float,
+    /** The sound that is going on, judged by what was heard of it so far. */
+    val currentSound: Sound?,
+    /** The last sound that ended. */
     val lastSound: Sound?,
     val isSnoring: Boolean
 )
@@ -111,6 +115,8 @@ class SnoreMonitor(
     /** Recordings around the loudest snore of each open episode. */
     private val clips = HashMap<Sound, Clip>()
     private var checkedMillis = 0L
+    private var preview: Sound? = null
+    private var previewMillis = 0L
     private val nearMisses = ArrayList<NearMissSound>()
     private var bestNearMiss: NearMissSound? = null
     private var now = 0L
@@ -124,15 +130,24 @@ class SnoreMonitor(
 
     val reading: LiveReading
         get() = LiveReading(
-            LevelScale.toDecibels(detector.level, hiss.correction), LevelScale.toDecibels(detector.roomLevel, hiss.correction),
-            detector.aboveRoom, detector.lastSound,
+            now, LevelScale.toDecibels(detector.level, hiss.correction), LevelScale.toDecibels(detector.roomLevel, hiss.correction),
+            detector.aboveRoom, currentSound(), detector.lastSound,
             isSnoring = open.isNotEmpty() && now - open.last().endMillis < BREATH_PAUSE_SECONDS * 1000L
         )
+
+    /** Four times a second is often enough to watch, and measuring takes a moment. */
+    private fun currentSound(): Sound? {
+        if (now - previewMillis >= PREVIEW_MILLIS || now < previewMillis) {
+            previewMillis = now
+            preview = detector.soundSoFar()
+        }
+        return preview.takeIf { it?.startMillis != detector.lastSound?.startMillis }
+    }
 
     /**
      * Takes in the next [count] samples; [endMillis] is when the last of them was recorded.
      * @param isPaused only follow the level and ignore every sound, for example while media plays.
-     * @return snores that were confirmed just now. They can be up to 40 seconds old.
+     * @return snores that were confirmed just now, with the earlier ones of their series.
      */
     fun process(samples: ShortArray, count: Int, endMillis: Long, isPaused: Boolean = false): List<Sound> {
         now = endMillis
@@ -161,7 +176,7 @@ class SnoreMonitor(
         // Most calls come between two snores, when there is nothing to tell
         if (open.isEmpty() || (!all && now - checkedMillis < CHECK_MILLIS)) return emptyList()
         checkedMillis = now
-        return episodes().mapNotNull { snores -> update(snores, isFinished = all || now - snores.last().endMillis >= FINAL_MILLIS) }
+        return episodes().mapNotNull { snores -> update(snores, isFinished = all || now - snores.last().endMillis >= finalMillis) }
     }
 
     private fun update(snores: List<Sound>, isFinished: Boolean): EpisodeUpdate? {
@@ -223,13 +238,16 @@ class SnoreMonitor(
                 bestNearMiss = NearMissSound(sound, LevelScale.toDecibels(sound.averageLevel, hiss.correction), audio ?: ShortArray(0))
             }
         }
-        bestNearMiss?.let { if (now - it.sound.endMillis > FINAL_MILLIS) closeNearMiss() }
+        bestNearMiss?.let { if (now - it.sound.endMillis > finalMillis) closeNearMiss() }
     }
 
     private fun closeNearMiss() {
         bestNearMiss?.let { nearMisses += it }
         bestNearMiss = null
     }
+
+    /** From here on no snore can be confirmed that would still belong to an episode. */
+    private val finalMillis get() = (EPISODE_PAUSE_SECONDS + SnoreDetector.NEXT_SECONDS * config.minSeries) * 1000L + 11_000L
 
     /** What was last said about an episode. */
     private class Report(val snores: Int, val clip: Clip?, val atMillis: Long)
@@ -241,14 +259,13 @@ class SnoreMonitor(
         const val EPISODE_PAUSE_SECONDS = 60
 
         /** Longer pauses don't count as time spent snoring. */
-        const val BREATH_PAUSE_SECONDS = 10
+        const val BREATH_PAUSE_SECONDS = SnoreDetector.NEXT_SECONDS
         const val CLIP_SECONDS = 12
 
         private const val CHECK_MILLIS = 1_000L
         private const val UPDATE_MILLIS = 15_000L
 
-        /** From here on no snore can be confirmed that would still belong to the episode. */
-        private const val FINAL_MILLIS = (EPISODE_PAUSE_SECONDS + SnoreDetector.REPEAT_SECONDS) * 1000L + 5_000L
+        private const val PREVIEW_MILLIS = 250L
         private const val CLIP_LEAD_MILLIS = 3_000L
         private const val CLIP_MARGIN_MILLIS = 700L
 

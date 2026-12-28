@@ -1,5 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
+import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.LevelScale
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
@@ -41,6 +43,16 @@ class SnoreDetectorTest {
         assertTrue("Length ${snore.seconds}", snore.seconds in 0.9f..1.7f)
         assertTrue("Loudness ${snore.loudness}", snore.loudness in 14f..26f)
         assertTrue("Level ${snore.averageLevel}", LevelScale.toDecibels(snore.averageLevel, 0f) in 44f..56f)
+    }
+
+    @Test
+    fun aLongSeriesIsNeverInterrupted() {
+        val result = detect(TestSounds(300.0).snoring(10.0, 295.0).samples())
+        val expected = result.sounds.size
+        assertTrue("$expected sounds", expected in 62..70)
+        assertEquals(expected, result.snores.size)
+        assertTrue("The last one knows how long it has been going on", result.sounds.last().series in expected - 3..expected)
+        assertEquals(result.sounds.map { it.startMillis }.sorted(), result.sounds.map { it.startMillis })
     }
 
     @Test
@@ -91,8 +103,83 @@ class SnoreDetectorTest {
         val once = TestSounds(60.0).snore(20.0).samples()
         val sound = detect(once).sounds.single()
         assertEquals(Rejection.NOT_REPEATED, sound.rejection(config))
-        assertEquals(0, sound.repeats)
-        assertTrue(detect(once, config.copy(minRepeats = 0)).sounds.single().isSnore)
+        assertEquals(1, sound.series)
+        assertTrue(detect(once, config.copy(minSeries = 1)).sounds.single().isSnore)
+    }
+
+    /** Runs [samples] and notes when each snore was confirmed, in seconds. */
+    private fun confirmations(samples: ShortArray, config: DetectionConfig = this.config): List<Pair<Double, Int>> {
+        val detector = SnoreDetector(config)
+        val buffer = ShortArray(1024)
+        val times = ArrayList<Pair<Double, Int>>()
+        for (from in 0..samples.size - 1024 step 1024) {
+            samples.copyInto(buffer, 0, from, from + 1024)
+            detector.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE)
+            detector.takeSnores().size.let { if (it > 0) times += from / 16000.0 to it }
+        }
+        return times
+    }
+
+    @Test
+    fun nothingWaitsOnceTheSeriesIsLongEnough() {
+        val samples = TestSounds(60.0).snore(20.0).snore(24.0).snore(28.0).snore(32.0).samples()
+        for ((inARow, lastStart) in listOf(1 to 20.0, 2 to 24.0, 3 to 28.0, 4 to 32.0)) {
+            val (time, count) = confirmations(samples, config.copy(minSeries = inARow)).first()
+            // 1.3 s of snoring, and a quarter of a second until it is certain that it is over
+            assertEquals("$inARow in a row", lastStart + 1.55, time, 0.25)
+            assertEquals("All of them count at once", inARow, count)
+        }
+        assertEquals("From then on every snore counts at once", listOf(3, 1), confirmations(samples).map { it.second })
+    }
+
+    @Test
+    fun aSeriesEndsWhenNothingSimilarComesInTime() {
+        assertEquals(3, detect(TestSounds(60.0).snore(10.0).snore(19.5).snore(29.0).samples()).snores.size)
+        val late = detect(TestSounds(60.0).snore(10.0).snore(20.5).snore(31.0).samples())
+        assertTrue(late.snores.isEmpty())
+        assertEquals(listOf(1, 1, 1), late.sounds.map { it.series })
+        // A single creak in between changes nothing
+        assertEquals(3, detect(TestSounds(60.0).snore(10.0).hum(13.0, 0.4).snore(16.0).snore(22.0).samples()).snores.size)
+    }
+
+    @Test
+    fun everySoundThatFillsAllThreeBarsIsASnoreAndNoOther() {
+        val samples = TestSounds(180.0).snoring(5.0, 40.0).speech(45.0, 80.0).snore(85.0).snoring(100.0, 130.0, level = 40.0).snoring(135.0, 178.0, period = 7.0).samples()
+        var checked = 0
+        for (loudness in listOf(6f, 9f, 14f)) for (likeness in listOf(20f, 55f, 85f)) for (series in 1..6) {
+            val config = DetectionConfig(loudness, likeness, series)
+            for (sound in detect(samples, config).sounds) {
+                val bars = listOf(
+                    CriterionResult(Criterion.LOUDNESS, sound.loudness, loudness), CriterionResult(Criterion.LIKENESS, sound.likeness, likeness),
+                    CriterionResult(Criterion.REPETITION, sound.series.toFloat(), series.toFloat())
+                )
+                assertEquals("$config: $bars", bars.all { it.isMet }, sound.isSnore)
+                assertEquals("A full bar means that it is met", bars.map { it.isMet }, bars.map { it.fulfillment == 1f })
+                // What the user reads agrees with that: the shown number is only as high as the limit if that was reached
+                assertEquals(bars.map { it.isMet }, bars.map { it.measured.toInt() >= it.threshold.toInt() })
+                checked++
+            }
+        }
+        assertTrue("$checked sounds", checked > 1000)
+    }
+
+    @Test
+    fun aSoundCanBeWatchedWhileItGoesOn() {
+        val detector = SnoreDetector(config)
+        val samples = TestSounds(20.0).snore(10.0, seconds = 1.6).samples()
+        val buffer = ShortArray(1024)
+        val seen = ArrayList<Sound>()
+        for (from in 0..samples.size - 1024 step 1024) {
+            samples.copyInto(buffer, 0, from, from + 1024)
+            detector.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE)
+            detector.soundSoFar()?.let(seen::add)
+        }
+        val whole = detector.lastSound!!
+        assertTrue("${seen.size}", seen.size in 18..32)
+        assertTrue("It only grows", seen.zipWithNext { a, b -> b.seconds >= a.seconds && b.loudness >= a.loudness }.all { it })
+        assertTrue("Always the same start", seen.all { it.startMillis in whole.startMillis - 40..whole.startMillis + 40 })
+        assertEquals("In the end it is what was measured", whole.likeness, seen.last().likeness, 8f)
+        assertEquals(null, detector.soundSoFar())
     }
 
     @Test
@@ -100,7 +187,7 @@ class SnoreDetectorTest {
         val samples = TestSounds(60.0).snoring(10.0, 58.0).samples()
         assertEquals(Rejection.TOO_QUIET, detect(samples, config.copy(minLoudness = 40f)).sounds[3].rejection(config.copy(minLoudness = 40f)))
         assertTrue(detect(samples, config.copy(minLikeness = 101f)).snores.isEmpty())
-        assertTrue(detect(samples, config.copy(minRepeats = 20)).snores.isEmpty())
+        assertTrue(detect(samples, config.copy(minSeries = 20)).snores.isEmpty())
     }
 
     @Test

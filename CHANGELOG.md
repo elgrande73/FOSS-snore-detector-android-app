@@ -12,8 +12,8 @@
 - Weekly automatic backup to a folder you choose. The last 4 are kept (#18).
 - Tags for nights, such as "Alcohol" or "Side sleeping", with a comparison of the average score with and without each tag (#14).
 - Automation: apps such as Tasker or MacroDroid can start and stop monitoring (off by default).
-- New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds follow like breaths do. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Presets from "Sensitive" to "Strict" and one slider per criterion replace the old settings. The same values fit every microphone (#9).
-- The dashboard shows the last sound and how it did on each criterion. While monitoring is off, it sums up the last night.
+- New snore detection. Instead of five fixed limits it uses three criteria that adapt to the bedroom: how far a sound stands out from the room, how much it is like a snore, and whether similar sounds come in a row like breaths do. Speech, humming, movement, television and coughs are filtered out far better, and more snoring is found. Presets from "Sensitive" to "Strict" and one slider per criterion replace the old settings. The same values fit every microphone (#9).
+- The dashboard shows a bar for each criterion that fills up while a sound goes on. When all three are full, the sound counts as a snore at that moment, and the counter goes up. For the repetition it shows how many are missing and how soon the next one has to come. While monitoring is off, the dashboard sums up the last night.
 - Timeline for every session in History: each sound is a dot with its value for each of the three criteria, over the whole night or zoomed in. You can try other settings on a night that is already over and see at once what they would have found.
 - While monitoring, the dashboard shows the sounds of the last two minutes on the same three criteria, so you can see which one is keeping a sound out.
 - Nights without snoring are listed in History too, and single sessions can be deleted.
@@ -36,7 +36,7 @@
 - Decibels now follow human hearing, like those of a sound level meter (dB(A)). Deep rumble that nobody hears no longer counts, so a quiet bedroom reads about 30 dB instead of 50 to 60. Phones differ in how sensitive their microphones are, so the app corrects its readings with the faint hiss that every microphone has itself. The values can still be off by about 5 dB. Entries from older versions keep their old values.
 - Snores that follow each other without a pause of a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. Its recording is taken around the loudest snore.
 - Music on wired or USB headphones no longer pauses detection, because the microphone can't hear it.
-- A snore is confirmed up to 40 seconds after it happens, because similar ones have to follow. Snore alerts come that much later.
+- Snoring is noticed with the third snore in a row, about ten seconds after it began. The first ones then count too. With a lower repetition it takes less, and at 1 every single sound counts.
 - Your old detection settings are not carried over, because the filters they belong to no longer exist.
 - The CSV export has new columns for the new values and no longer contains the old ones.
 - Android's automatic cloud backup now only includes settings, never your history or recordings (#18).

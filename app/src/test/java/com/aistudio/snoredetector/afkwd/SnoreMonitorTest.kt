@@ -67,8 +67,9 @@ class SnoreMonitorTest {
     @Test
     fun anEpisodeIsReportedAtOnceAndKeptUpToDate() {
         val night = night().play(TestSounds(200.0).snoring(10.0, 90.0).samples())
-        // Four snores have to follow the first one, every four seconds
-        assertEquals(27.0, night.updateTimes.first(), 4.0)
+        // With the third snore, eight seconds after the first one
+        assertEquals(20.0, night.updateTimes.first(), 1.0)
+        assertEquals("The first ones count too", 3, night.updates.first().episode.snores.size)
         assertTrue(night.updates.first().isNew && !night.updates.first().isFinished)
         assertEquals("Only one is new", 1, night.updates.count { it.isNew })
         assertTrue("Every 15 s while it goes on: ${night.updateTimes}", night.updateTimes.zipWithNext { a, b -> b - a }.dropLast(1).all { it in 14.0..17.0 })
@@ -103,7 +104,7 @@ class SnoreMonitorTest {
 
     @Test
     fun theClipOfAShortEpisodeHasNoSilenceAtItsEnd() {
-        val night = Night(SnoreMonitor(DetectionConfig(minRepeats = 1))).play(TestSounds(130.0).snore(20.0).snore(24.0).samples())
+        val night = Night(SnoreMonitor(DetectionConfig(minSeries = 2))).play(TestSounds(130.0).snore(20.0).snore(24.0).samples())
         val episode = night.episodes.single()
         assertEquals(2, episode.snores.size)
         // From 0.7 s before the first snore, or 3 s before the loudest one, to 0.7 s after the last one

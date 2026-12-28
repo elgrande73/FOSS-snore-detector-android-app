@@ -1,10 +1,13 @@
 package com.aistudio.snoredetector.afkwd.dsp
 
 /** The three criteria, in the order in which Settings lists them. */
-enum class Criterion { LOUDNESS, LIKENESS, REPEATS }
+enum class Criterion { LOUDNESS, LIKENESS, REPETITION }
 
 data class CriterionResult(val criterion: Criterion, val measured: Float, val threshold: Float) {
     val isMet get() = measured >= threshold
+
+    /** How far the measured value got on its way to the threshold, 0 to 1. */
+    val fulfillment: Float get() = if (threshold <= 0f) 1f else (measured / threshold).coerceIn(0f, 1f)
 }
 
 enum class SetupVerdict {
@@ -78,7 +81,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
         val criteria = listOf(
             CriterionResult(Criterion.LOUDNESS, median(tested.map { it.loudness }), config.minLoudness),
             CriterionResult(Criterion.LIKENESS, median(tested.map { it.likeness }), config.minLikeness),
-            CriterionResult(Criterion.REPEATS, tested.maxOf { it.repeats }.toFloat(), config.minRepeats.toFloat())
+            CriterionResult(Criterion.REPETITION, tested.maxOf { it.series }.toFloat(), config.minSeries.toFloat())
         )
         return SetupCheckReport(
             roomDb = roomDb,
@@ -97,9 +100,9 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
             // Sounds below the lowest threshold are never looked at
             Criterion.LOUDNESS -> config.copy(minLoudness = maxOf(SoundSplitter.START_DB, failed.measured - 1f))
             Criterion.LIKENESS -> config.copy(minLikeness = (failed.measured * MARGIN / 5).toInt() * 5f)
-            Criterion.REPEATS -> config.copy(minRepeats = failed.measured.toInt())
+            Criterion.REPETITION -> config.copy(minSeries = failed.measured.toInt())
         }
-        val isSensible = eased.minLikeness >= MIN_SUGGESTED_LIKENESS && eased.minRepeats >= MIN_SUGGESTED_REPEATS
+        val isSensible = eased.minLikeness >= MIN_SUGGESTED_LIKENESS && eased.minSeries >= MIN_SUGGESTED_SERIES
         return eased.takeIf { isSensible && tested.any { it.meets(eased) } }
     }
 
@@ -113,6 +116,6 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
 
         // Below these, most other sounds would count too
         const val MIN_SUGGESTED_LIKENESS = 35f
-        const val MIN_SUGGESTED_REPEATS = 2
+        const val MIN_SUGGESTED_SERIES = 2
     }
 }

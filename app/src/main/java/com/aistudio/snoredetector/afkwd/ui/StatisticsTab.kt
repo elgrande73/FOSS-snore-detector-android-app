@@ -301,7 +301,7 @@ private fun ScoreTrendChart(
             .semantics { contentDescription = summary }
     ) {
         val dotRadius = 3.dp.toPx()
-        val left = 28.dp.toPx()
+        val left = textMeasurer.measure("100", labelStyle).size.width + 6.dp.toPx()
         val top = 16.dp.toPx()
         val right = size.width - dotRadius
         val bottom = size.height - dotRadius

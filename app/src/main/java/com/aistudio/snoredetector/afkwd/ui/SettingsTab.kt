@@ -243,7 +243,7 @@ private fun AlertsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
     SettingCard("notify_on_snore_card") {
         SwitchRow(
             title = "Snore alerts",
-            text = "Sends a notification when snoring starts, which a smartwatch can pass on. It comes about 20 seconds late, because similar snores have to follow first.",
+            text = "Sends a notification when snoring starts, which a smartwatch can pass on. It comes a few breaths later, when enough similar snores have followed.",
             checked = isOn,
             onCheckedChange = { enable ->
                 onChange(enable)

@@ -102,7 +102,7 @@ class BackupManagerTest {
         prefs.edit()
             .putFloat("minLoudness", 9.5f)
             .putFloat("minLikeness", 45f)
-            .putInt("minRepeats", 2)
+            .putInt("minSeries", 2)
             .putBoolean("ignoreDuringMediaPlayback", false)
             .putString("themeMode", "DARK")
             .putInt("selectedAudioInputId", 42)
@@ -211,7 +211,7 @@ class BackupManagerTest {
 
         assertEquals(9.5f, prefs.getFloat("minLoudness", 0f), 0f)
         assertEquals(45f, prefs.getFloat("minLikeness", 0f), 0f)
-        assertEquals(2, prefs.getInt("minRepeats", 0))
+        assertEquals(2, prefs.getInt("minSeries", 0))
         assertFalse(prefs.getBoolean("ignoreDuringMediaPlayback", true))
         assertEquals("DARK", prefs.getString("themeMode", null))
 

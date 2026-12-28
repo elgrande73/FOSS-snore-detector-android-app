@@ -6,10 +6,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,22 +21,26 @@ import androidx.compose.ui.test.performSemanticsAction
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
-import com.aistudio.snoredetector.afkwd.ui.LastSoundCard
+import com.aistudio.snoredetector.afkwd.ui.DetectionCard
 import com.aistudio.snoredetector.afkwd.ui.SnoreEventCard
 import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
 import com.aistudio.snoredetector.afkwd.ui.detectionCriteria
+import com.aistudio.snoredetector.afkwd.ui.format
+import com.aistudio.snoredetector.afkwd.ui.formatLimit
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
@@ -92,17 +99,38 @@ class ThresholdAndDetailsUiTest {
         compose.onNodeWithTag("preset_description").assertTextContains("Your own values", substring = true)
     }
 
+    private fun sound(change: Float = 1f, start: Long = 100_000) =
+        Sound(start, 1.2f, 18.9f, -60f, -55f, SoundMeasures(change, 4f, 0.4f, 0.8f), FloatArray(19) { 1f })
+
+    private fun reading(last: Sound?, current: Sound? = null, now: Long = 102_000) = LiveReading(now, 40f, 30f, 10f, current, last, isSnoring = false)
+
     @Test
-    fun theLastSoundSaysWhyItDoesNotCount() {
-        fun sound(change: Float) = Sound(0, 1.2f, 18f, -60f, -55f, SoundMeasures(change, 4f, 0.4f, 0.8f), FloatArray(19) { 1f })
-        var sound by mutableStateOf<Sound?>(null)
-        compose.setContent { MyApplicationTheme { LastSoundCard(sound, DetectionConfig()) } }
-        compose.onNodeWithText("Nothing has stood out", substring = true).assertExists()
-        sound = sound(9f)
-        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("Loudness: 18 dB above the room")
+    fun theBarsFillUpToTheLimitAndSayWhatIsMissing() {
+        var reading by mutableStateOf<LiveReading?>(null)
+        compose.setContent { MyApplicationTheme { DetectionCard(reading, DetectionConfig()) } }
+        compose.onNodeWithTag("detection_verdict").assertTextContains("Waiting for a sound", substring = true)
+
+        reading = reading(last = null, current = sound())
+        compose.onNodeWithTag("detection_verdict").assertTextEquals("Listening.")
+        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("18 dB above the room (needs 7)").assert(hasStateDescription("Met"))
+        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("1 of 3 in a row").assert(hasStateDescription("Not met"))
+
+        reading = reading(last = sound())
+        compose.onNodeWithTag("detection_verdict").assertTextEquals("Could be a snore. It counts with 2 more like it, the next within 8 s.")
+        reading = reading(last = sound(), now = 111_000)
+        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("0 of 3 in a row")
+        compose.onNodeWithTag("detection_verdict").assertTextEquals("Could have been a snore, but no similar sound came within 10 s.")
+
+        reading = reading(last = sound(change = 9f))
         compose.onNodeWithText("Not a snore: changes too much", substring = true).assertExists()
-        sound = sound(1f)
-        compose.onNodeWithText("Could be a snore", substring = true).assertExists()
+    }
+
+    @Test
+    fun aValueJustBelowItsLimitNeverLooksAsIfItWasReached() {
+        assertEquals("6 dB above the room", Criterion.LOUDNESS.format(6.96f))
+        assertEquals("54%", Criterion.LIKENESS.format(54.9f))
+        assertEquals("Single sounds count", Criterion.REPETITION.formatLimit(1f))
+        assertEquals("At least 3 in a row", Criterion.REPETITION.formatLimit(3f))
     }
 
     @Test

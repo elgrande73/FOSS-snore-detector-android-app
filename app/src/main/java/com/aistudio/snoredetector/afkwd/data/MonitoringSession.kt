@@ -87,7 +87,7 @@ fun MonitoringSession.withSummary(summary: EventSummary) = copy(
 fun DetectionConfig.toSnapshot(): String = listOf(
     "minLoudness=$minLoudness",
     "minLikeness=$minLikeness",
-    "minRepeats=$minRepeats",
+    "minSeries=$minSeries",
     "ignoreMedia=$ignoreDuringMediaPlayback"
 ).joinToString(";")
 
@@ -97,7 +97,8 @@ fun parseDetectionSnapshot(text: String?): DetectionConfig? {
     return DetectionConfig(
         minLoudness = values["minLoudness"]?.toFloatOrNull() ?: return null,
         minLikeness = values["minLikeness"]?.toFloatOrNull() ?: return null,
-        minRepeats = values["minRepeats"]?.toIntOrNull() ?: return null,
+        // Betas 5 to 8 didn't count the sound itself
+        minSeries = values["minSeries"]?.toIntOrNull() ?: values["minRepeats"]?.toIntOrNull()?.plus(1) ?: return null,
         ignoreDuringMediaPlayback = values["ignoreMedia"].toBoolean()
     )
 }

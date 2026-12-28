@@ -28,12 +28,12 @@ class RecordingsCheck {
             ByteBuffer.wrap(bytes, WAV_HEADER, samples.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
             seconds += samples.size / 16000.0
             File(file.path.removeSuffix("wav") + "csv").writeText(
-                "start,seconds,loudness,averageLevel,levelChange,toneChange,pitch,deep,likeness,repeats,snore\n" +
+                "start,seconds,loudness,averageLevel,levelChange,toneChange,pitch,deep,likeness,series,snore\n" +
                     detect(samples).joinToString("\n") { s ->
                         String.format(
                             Locale.US, "%.3f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.2f,%d,%d",
                             s.startMillis / 1000.0, s.seconds, s.loudness, s.averageLevel, s.measures.levelChange,
-                            s.measures.toneChange, s.measures.pitchClarity, s.measures.deepShare, s.likeness, s.repeats,
+                            s.measures.toneChange, s.measures.pitchClarity, s.measures.deepShare, s.likeness, s.series,
                             if (s.isSnore) 1 else 0
                         )
                     }

@@ -30,7 +30,7 @@ data class NearMiss(
     val label: String? = null,                 // NearMissLabel name, null until reviewed
     val aboveRoomDb: Float? = null,            // The three criteria: loudness, ...
     val likeness: Float? = null,               // ... likeness 0..100 ...
-    val repeats: Int? = null,                  // ... and similar sounds nearby
+    val repeats: Int? = null,                  // ... and the length of its series of similar sounds
     val reason: String? = null                 // Rejection name: what stopped it from counting
 )
 

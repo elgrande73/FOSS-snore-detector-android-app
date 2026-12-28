@@ -45,6 +45,7 @@ import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import kotlin.math.abs
 
 /** Everything the panels of one chart have in common. */
@@ -62,7 +63,7 @@ class ChartData(
 private fun TracePoint.value(criterion: Criterion): Float = when (criterion) {
     Criterion.LOUDNESS -> loudness
     Criterion.LIKENESS -> likeness
-    Criterion.REPEATS -> repeats.toFloat()
+    Criterion.REPETITION -> series.toFloat()
 }
 
 /** Highest value shown. Anything above lies on the upper edge. */
@@ -70,7 +71,7 @@ private val Criterion.top: Float
     get() = when (this) {
         Criterion.LOUDNESS -> 40f
         Criterion.LIKENESS -> 100f
-        Criterion.REPEATS -> 20f
+        Criterion.REPETITION -> SnoreDetector.LONGEST_SERIES.toFloat()
     }
 
 /** Every sound as a dot at its value, and a dashed line at what the settings ask for. */
@@ -80,7 +81,7 @@ fun CriterionPanel(
     data: ChartData,
     height: Dp,
     modifier: Modifier = Modifier,
-    title: String = "${criterion.title}: at least ${criterion.format(data.config.threshold(criterion))}",
+    title: String = criterion.titleWithLimit(data.config.threshold(criterion)),
     onSelect: ((TracePoint) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
@@ -148,7 +149,7 @@ fun LevelPanel(levels: List<LevelPoint>, data: ChartData, height: Dp, modifier: 
     val top = maxOf(70f, levels.maxOfOrNull { it.db } ?: 0f)
     val axis = rememberAxisLabels(listOf(30f, 50f, 70f))
     Column(modifier = modifier) {
-        ChartTitle("${Criterion.LOUDNESS.title} in dB: at least ${Criterion.LOUDNESS.format(data.config.minLoudness)}")
+        ChartTitle("${Criterion.LOUDNESS.title} in dB: ${Criterion.LOUDNESS.formatLimit(data.config.minLoudness).replaceFirstChar { it.lowercase() }}")
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()

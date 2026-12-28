@@ -7,7 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -62,10 +63,10 @@ class SetupCheckCardTest {
         criteria = listOf(
             CriterionResult(Criterion.LOUDNESS, 18.4f, 7f),
             CriterionResult(Criterion.LIKENESS, 84f, 60f),
-            CriterionResult(Criterion.REPEATS, 2f, 4f)
+            CriterionResult(Criterion.REPETITION, 2f, 3f)
         ),
         rejection = Rejection.NOT_REPEATED,
-        suggestion = DetectionConfig(minRepeats = 2)
+        suggestion = DetectionConfig(minSeries = 2)
     )
 
     private var config by mutableStateOf(DetectionConfig())
@@ -133,22 +134,19 @@ class SetupCheckCardTest {
 
         composeTestRule.onNodeWithTag("setup_check_room").assertTextContains("Your room: about 31 dB, quiet")
         composeTestRule.onNodeWithTag("criterion_result_loudness")
-            .assertTextContains("Loudness: 18 dB above the room")
-            .assertTextContains("Needs at least 7 dB above the room")
-            .assertContentDescriptionContains("Met")
-        composeTestRule.onNodeWithTag("criterion_result_repeats")
-            .assertTextContains("Repetition: 2 similar sounds")
-            .assertContentDescriptionContains("Not met")
-        composeTestRule.onNodeWithTag("setup_check_verdict").assertTextContains("don't count as snores: nothing similar", substring = true)
+            .assertTextContains("18 dB above the room (needs 7)").assert(hasStateDescription("Met"))
+        composeTestRule.onNodeWithTag("criterion_result_repetition")
+            .assertTextContains("2 of 3 in a row").assert(hasStateDescription("Not met"))
+        composeTestRule.onNodeWithTag("setup_check_verdict").assertTextContains("don't count as snores: too few similar sounds in a row", substring = true)
         composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Test again")
     }
 
     @Test
     fun aSuggestionIsAppliedWithOneTap() {
         setCard(SetupCheckState.Finished(report))
-        composeTestRule.onNodeWithText("Repetition, at least 2 similar sounds", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Repetition: at least 2 in a row", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("setup_check_use_suggestion").performClick()
-        assertEquals(DetectionConfig(minRepeats = 2), config)
+        assertEquals(DetectionConfig(minSeries = 2), config)
         composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertIsDisplayed()
         composeTestRule.onNodeWithTag("setup_check_use_suggestion").assertDoesNotExist()
     }

@@ -170,7 +170,7 @@ fun ShortcutListDialog(monitoring: KeyChord, onDismiss: () -> Unit) {
                     }
                 }
                 Text(
-                    text = "Android gives no app the keyboard while another one is open. To start monitoring from anywhere, turn on Automation Control in Settings and let a key-mapping app send its start and stop commands.",
+                    text = "Android gives no app the keyboard while another one is open. To start monitoring from anywhere, turn on Automation in Settings and let a key-mapping app send its start and stop commands.",
                     fontSize = 12.sp
                 )
             }

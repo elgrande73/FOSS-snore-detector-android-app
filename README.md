@@ -13,7 +13,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
 ## 🌟 Key Features
 
 * **Snore Detection You Can Follow**
-  A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds follow as they do with breathing. No black box: the dashboard shows how the last sound did on each of the three criteria. See [how it works](ARCHITECTURE.md#3-snore-detection).
+  A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come in a row as they do with breathing. No black box: the dashboard has a bar for each of the three criteria, and when all are full, the snore counts at that moment. See [how it works](ARCHITECTURE.md#3-snore-detection).
   
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
   Optional notification when snoring starts, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.

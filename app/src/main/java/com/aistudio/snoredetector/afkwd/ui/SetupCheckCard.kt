@@ -181,7 +181,7 @@ private fun ReportContent(report: SetupCheckReport) {
             isError = true
         )
     }
-    report.criteria.forEach { it.Row() }
+    report.criteria.forEach { it.Bar() }
 }
 
 @Composable
@@ -193,7 +193,7 @@ private fun Suggestion(suggested: DetectionConfig, current: DetectionConfig, onU
     }
     Hint(
         "Only one thing was missing. These settings would count your test sounds, but also more sounds that " +
-            "aren't snores: " + changed.joinToString { "${it.title}, at least ${it.format(suggested.threshold(it))}" } + "."
+            "aren't snores: " + changed.joinToString { it.titleWithLimit(suggested.threshold(it)) } + "."
     )
     OutlinedButton(
         onClick = onUse,

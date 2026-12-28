@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 
@@ -51,9 +52,9 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
     }
     item(key = "criterion_repeats") {
         CriterionCard(
-            criterion = Criterion.REPEATS,
-            purpose = "How often a similar sound has to come back within 30 seconds.",
-            details = "Snores follow the breath, so they come back every few seconds and sound alike. A cough, a creak or a word doesn't. The app counts similar sounds up to 30 seconds before and after, which is why a snore is confirmed a little later than it happens. At 0, single sounds count too.",
+            criterion = Criterion.REPETITION,
+            purpose = "How many similar sounds have to come in a row.",
+            details = "Snores come back with every breath and sound alike. A cough, a creak or a word doesn't. Each sound has to start within ${SnoreDetector.NEXT_SECONDS} seconds of the one before. As soon as there are enough, all of them count, the first ones too.\n\nWith each step more, about four times fewer other sounds get through, and it takes one breath longer until snoring is noticed.",
             config = config,
             onChange = onChange
         )
@@ -106,7 +107,7 @@ private fun CriterionCard(
         onValueChange = { onChange(config.withThreshold(criterion, it)) },
         valueRange = criterion.range,
         steps = criterion.steps,
-        valueText = { "At least ${criterion.format(it)}" },
+        valueText = criterion::formatLimit,
         testTag = "criterion_${criterion.name.lowercase()}"
     )
 }
@@ -115,9 +116,9 @@ private fun CriterionCard(
 @Composable
 fun CriterionSlider(criterion: Criterion, config: DetectionConfig, onChange: (DetectionConfig) -> Unit, testTag: String) {
     val value = config.threshold(criterion)
-    val text = "at least ${criterion.format(value)}"
+    val text = criterion.formatLimit(value)
     Column {
-        Text("${criterion.title}: $text", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Text(criterion.titleWithLimit(value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         Slider(
             value = value,
             onValueChange = { onChange(config.withThreshold(criterion, it)) },

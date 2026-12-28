@@ -12,6 +12,7 @@ import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.ui.withThreshold
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,7 +25,7 @@ import org.robolectric.annotation.Config
 class DetectionSettingsTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val prefs = app.getSharedPreferences(MonitorControl.PREFS_NAME, Context.MODE_PRIVATE)
-    private val custom = DetectionConfig(minLoudness = 12f, minLikeness = 45f, minRepeats = 2, ignoreDuringMediaPlayback = false)
+    private val custom = DetectionConfig(minLoudness = 12f, minLikeness = 45f, minSeries = 2, ignoreDuringMediaPlayback = false)
 
     @Test
     fun valuesSurviveStorageAndTheWayToTheService() {
@@ -38,16 +39,17 @@ class DetectionSettingsTest {
 
     @Test
     fun valuesOutsideTheSlidersAreLimited() {
-        DetectionSettings.save(prefs, DetectionConfig(minLoudness = 0f, minLikeness = 400f, minRepeats = 99))
-        assertEquals(DetectionConfig(minLoudness = 6f, minLikeness = 90f, minRepeats = 8), DetectionSettings.load(prefs))
+        DetectionSettings.save(prefs, DetectionConfig(minLoudness = 0f, minLikeness = 400f, minSeries = 99))
+        assertEquals(DetectionConfig(minLoudness = 6f, minLikeness = 90f, minSeries = 6), DetectionSettings.load(prefs))
     }
 
     @Test
     fun theOldFiltersAreRemovedAndDoNotChangeTheNewOnes() {
         prefs.edit().putFloat("rmsDbThreshold", 80f).putBoolean("useZcr", false).putFloat("bluetooth_lowFreqRatioThreshold", 0.1f)
-            .putBoolean("saveAudioClips", false).commit()
+            .putInt("minRepeats", 4).putBoolean("saveAudioClips", false).commit()
         val viewModel = SnoreViewModel(app)
         assertEquals(DetectionConfig(), viewModel.detection.value)
+        assertFalse(prefs.contains("minRepeats"))
         assertEquals(setOf("saveAudioClips"), prefs.all.keys.filter { it in setOf("saveAudioClips", "rmsDbThreshold", "useZcr") || it.startsWith("bluetooth_") }.toSet())
     }
 
@@ -59,7 +61,7 @@ class DetectionSettingsTest {
             val applied = preset.applyTo(custom)
             assertEquals(preset, DetectionPreset.of(applied))
             assertEquals(false, applied.ignoreDuringMediaPlayback)
-            assertTrue(applied.minLoudness in DetectionSettings.LOUDNESS_RANGE && applied.minLikeness in DetectionSettings.LIKENESS_RANGE && applied.minRepeats in DetectionSettings.REPEATS_RANGE)
+            assertTrue(applied.minLoudness in DetectionSettings.LOUDNESS_RANGE && applied.minLikeness in DetectionSettings.LIKENESS_RANGE && applied.minSeries in DetectionSettings.SERIES_RANGE)
         }
     }
 
@@ -68,7 +70,7 @@ class DetectionSettingsTest {
         val config = DetectionConfig()
         assertEquals(9f, config.withThreshold(Criterion.LOUDNESS, 8.7f).minLoudness, 0f)
         assertEquals(45f, config.withThreshold(Criterion.LIKENESS, 46.2f).minLikeness, 0f)
-        assertEquals(3, config.withThreshold(Criterion.REPEATS, 3.4f).minRepeats)
+        assertEquals(3, config.withThreshold(Criterion.REPETITION, 3.4f).minSeries)
     }
 
     @Test

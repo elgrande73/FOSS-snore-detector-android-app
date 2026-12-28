@@ -202,7 +202,7 @@ private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: Detec
     val time = rememberTimeFormat(0)
     val episode = events.firstOrNull { sound.timeMillis in it.timestamp..it.timestamp + (it.durationSeconds * 1000).toLong() }
     SoundCard(
-        title = time(sound.timeMillis),
+        title = String.format(Locale.getDefault(), "%s: %.1f s", time(sound.timeMillis), sound.seconds),
         sound = sound,
         config = tried ?: used,
         verdict = when {

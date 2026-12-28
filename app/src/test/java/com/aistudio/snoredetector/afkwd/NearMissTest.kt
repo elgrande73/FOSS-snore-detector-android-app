@@ -28,8 +28,9 @@ class NearMissTest {
 
     @Test
     fun easesTheRepetitionIfThatIsWhatIsMissing() {
-        val suggestion = ThresholdTuner.suggest(config, List(3) { SoundValues(12f, 80f, 2) }, listOf(SoundValues(12f, 80f, 0)))
-        assertEquals(config.copy(minRepeats = 2), suggestion!!.config)
+        val suggestion = ThresholdTuner.suggest(config, List(3) { SoundValues(12f, 80f, 2) }, listOf(SoundValues(12f, 80f, 1)))
+        assertNull("Single sounds say too little", ThresholdTuner.suggest(config, List(3) { SoundValues(12f, 80f, 1) }, emptyList()))
+        assertEquals(config.copy(minSeries = 2), suggestion!!.config)
     }
 
     @Test

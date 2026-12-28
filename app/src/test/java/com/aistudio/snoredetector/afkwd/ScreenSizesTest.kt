@@ -106,7 +106,7 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
         open(AppTab.SETTINGS)
         check("settings")
         toggleSection("detection")
-        listOf("loudness", "likeness", "repeats").forEach {
+        listOf("loudness", "likeness", "repetition").forEach {
             compose.onNodeWithTag("criterion_${it}_info").performClick()
         }
         check("detection settings")
