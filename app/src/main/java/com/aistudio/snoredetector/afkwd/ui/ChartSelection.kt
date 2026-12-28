@@ -24,9 +24,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +77,8 @@ fun SelectionBox(
     val canPlay by remember(selection) { derivedStateOf { selection.canPlay } }
     val colors = MaterialTheme.colorScheme
     val isNarrow = isNarrowForText()
+    val density = LocalDensity.current
+    var height by remember(density) { mutableStateOf(TWO_LINES) }
     val arrowButtons: @Composable () -> Unit = {
         if (arrows != null) Row {
             Arrow(selection, -1, Icons.AutoMirrored.Filled.KeyboardArrowLeft, arrows.first, "previous_${arrowsTo}_button")
@@ -81,8 +87,9 @@ fun SelectionBox(
     }
     Surface(Modifier.fillMaxWidth().testTag("selected_$kind"), shape = RoundedCornerShape(16.dp), color = colors.surface) {
         Column(Modifier.padding(4.dp)) {
-            // As high for one line of text as for two, and the buttons at the top: they must not move from one to the next
-            Row(Modifier.heightIn(min = 64.dp).padding(top = 4.dp)) {
+            // The buttons must not move from one to the next. So they are at the top, and the text has as much room as it
+            // ever needed: at the end of a page, everything moves down when something gets lower
+            Row(Modifier.heightIn(min = height).onSizeChanged { height = maxOf(height, with(density) { it.height.toDp() }) }.padding(top = 4.dp)) {
                 FilledIconButton(onClick = selection::playOrPause, enabled = isPlaying || canPlay, modifier = Modifier.testTag("play_night_button")) {
                     Icon(if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow, contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play))
                 }
@@ -108,6 +115,9 @@ fun SelectionBox(
         }
     }
 }
+
+/** Of text, with what is around it. */
+private val TWO_LINES = 64.dp
 
 @Composable
 private fun Arrow(selection: ChartSelection, step: Int, icon: ImageVector, @StringRes label: Int, testTag: String) {

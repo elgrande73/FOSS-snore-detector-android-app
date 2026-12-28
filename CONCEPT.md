@@ -32,6 +32,7 @@ The app pauses while media plays, if the user wants that, and during calls: phon
 1. A pause switches the microphone off. So nothing is measured, counted or recorded, in every recording mode, and the time is not monitored.
 2. Monitoring goes on by itself 5 seconds after the media or the call has ended. Music has short breaks between two songs.
 3. Every pause is kept, however short. Only a moment of less than 5 seconds without sound, for example while the microphone is opened again, belongs to what is around it.
+4. What was heard right before or after a pause is a sound like any other, although the times of a pause are whole seconds and can cover its beginning.
 
 Calls always pause, because Android gives the microphone to them, and other apps only get silence.
 

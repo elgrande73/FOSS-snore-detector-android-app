@@ -139,10 +139,11 @@ class NightAnalysisTest {
         compose.waitForIdle()
         assertEquals("Not monitored, 1 h 35 min (paused for media)", text("sound_text"))
         // The arrows lead to the sounds before and after it
+        val after = trace.points.indexOfFirst { it.startMillis > (gap.startMillis + gap.endMillis) / 2 }
         press("next_sound_button")
-        assertTrue(model.playPosition.value!! + 250 >= gap.endMillis)
+        assertEquals(trace.points[after].startMillis - 250, model.playPosition.value!!)
         press("previous_sound_button")
-        assertTrue(model.playPosition.value!! < gap.startMillis)
+        assertEquals(trace.points[after - 1].startMillis - 250, model.playPosition.value!!)
     }
 
     private fun textsIn(tag: String): String {
@@ -168,6 +169,45 @@ class NightAnalysisTest {
         press("previous_sound_button")
         assertEquals(trace.points[snore + 39].startMillis - 250, model.playPosition.value!!)
         assertFalse("Selecting is not playing", model.isPlaying.value)
+    }
+
+    /** The times of sections are whole seconds, but a sound begins at any time, for example just before a pause or right after it. */
+    @Test
+    fun theArrowsLeadPastAPauseInBothDirections() {
+        val pause = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
+        val before = trace.points.indexOfLast { it.startMillis < pause.startMillis + 1_000 }
+        assertTrue("Both begin within the pause as it is shown", trace.points.subList(before, before + 2).all { it.startMillis in pause.startMillis until pause.endMillis })
+        scenario.onActivity { model.movePlayLine(trace.points[before - 2].startMillis - 250, night.sound) }
+        compose.waitForIdle()
+        /** The number of the sound at the line, and whether it is shown as one. */
+        fun after(button: String): Pair<Int, Boolean> {
+            press(button)
+            return trace.points.indexOfFirst { it.startMillis == model.playPosition.value!! + 250 } to text("sound_text").startsWith("Not counted: ")
+        }
+        assertEquals((before - 1..before + 4).map { it to true }, List(6) { after("next_sound_button") })
+        assertEquals((before + 3 downTo before - 2).map { it to true }, List(6) { after("previous_sound_button") })
+    }
+
+    /** At the end of the page, everything would move down as soon as a text is shorter, and the next tap would move a slider. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun theArrowsStayUnderTheFingerAtTheEndOfThePage() {
+        // Before an episode, in it and after it: some sounds were recorded, others were not, which makes the texts longer
+        val episode = trace.points.indexOfFirst { it.isSnore }
+        scenario.onActivity { model.movePlayLine(trace.points[episode - 4].startMillis - 250, night.sound) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("delete_night_button").performScrollTo()
+        fun arrow() = compose.onNodeWithTag("next_sound_button").fetchSemanticsNode().positionInRoot.y
+        press("next_sound_button")
+        press("previous_sound_button")
+        val lines = HashSet<Int>()
+        val places = List(45) {
+            press("next_sound_button")
+            lines += text("sound_title").length / 20
+            arrow()
+        }
+        assertTrue("Short and long texts", lines.size > 1)
+        assertEquals(places.toString(), 1, places.distinct().size)
     }
 
     @Test

@@ -92,7 +92,7 @@ object AppTestData {
                 )
             }
             // The rest follows from the times, as in the app
-            val gaps = if (night == NIGHTS - 1) listOf(SessionGap(start + 5 * hour, start + 5 * hour + 95 * MINUTE, Gap.MEDIA)) else emptyList()
+            val gaps = if (night == NIGHTS - 1) listOf(pause(start)) else emptyList()
             db.sessionDao().refreshSession(session, SessionProgress(start + 8 * hour, gaps, 31f, DetectionConfig().toSnapshot()))
         }
         db.errorLogDao().insertLog(
@@ -208,6 +208,9 @@ object AppTestData {
         set("_pausedFor", reason)
     }
 
+    /** In the last night. Like a real one, it neither begins nor ends with a full second. */
+    private fun pause(start: Long) = SessionGap(start + 300 * MINUTE + 400, start + 395 * MINUTE - 380, Gap.MEDIA)
+
     /** Eight hours with snoring around the events, and other sounds in between. */
     private fun night(start: Long, seed: Int): Trace {
         val random = Random(seed)
@@ -228,8 +231,12 @@ object AppTestData {
                 time += 2_000 + random.nextLong(24_000)
             }
         }
-        // Nobody listens during a pause
-        val pause = if (seed == NIGHTS - 1) 300 until 395 else IntRange.EMPTY
-        return Trace(start, points.filter { (it.startMillis - start) / MINUTE !in pause }, List(480) { if (it in pause) Trace.gapValue(Gap.MEDIA) else 30f + it % 3 })
+        if (seed != NIGHTS - 1) return Trace(start, points, List(480) { 30f + it % 3 })
+        // Nobody listens during a pause. What plays is heard for a moment before it, and something else as soon as it is over
+        val pause = pause(start)
+        points.removeAll { it.endMillis > pause.startMillis - 2_000 && it.startMillis < pause.endMillis + 2_000 }
+        points += TracePoint(pause.startMillis - 200, 0.2f, 14f, 20f, 1, Rejection.UNSTEADY)
+        points += TracePoint(pause.endMillis - 20, 1.2f, 9f, 40f, 1, Rejection.UNSTEADY)
+        return Trace(start, points.sortedBy { it.startMillis }, List(480) { if (it in 300 until 395) Trace.gapValue(Gap.MEDIA) else 30f + it % 3 })
     }
 }

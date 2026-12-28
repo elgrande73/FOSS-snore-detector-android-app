@@ -71,7 +71,8 @@ class NightSound private constructor(
 
     val isWholeNight: Boolean get() = nightParts.isNotEmpty()
 
-    fun covers(millis: Long): Boolean = ranges.any { millis in it }
+    /** Whether something can be heard from [millis] on. The line stands a bit before a sound, also before the first one of a recording. */
+    fun covers(millis: Long): Boolean = ranges.any { millis in it.first - JUST_BEFORE_MILLIS..it.last }
 
     /** From [line] on, or from the beginning if there is nothing left to hear. */
     fun playFrom(line: Long): Long = if (line < parts.last().endMillis - ALMOST_OVER_MILLIS) line else start
@@ -85,6 +86,7 @@ class NightSound private constructor(
 
     companion object {
         private const val ALMOST_OVER_MILLIS = 300L
+        private const val JUST_BEFORE_MILLIS = 400L
         private const val SAME_RANGE_MILLIS = 1_000L
 
         /**

@@ -214,10 +214,17 @@ private class SoundSelection(
     /** The first sound that begins after [millis]. */
     private fun after(millis: Long): Int = sounds.binarySearchBy(millis + 1) { it.startMillis }.let { if (it < 0) -it - 1 else it }
 
-    /** Set if the app did not listen where the line is. Then there is no sound to select. */
+    /** The last sound that had begun at [millis]. */
+    private fun begunAt(millis: Long): TracePoint? = sounds.getOrNull(after(millis + 50) - 1)
+
+    /**
+     * Set if the app did not listen where the line is. Then there is no sound to select. The times of a section
+     * are whole seconds, so a sound next to it can begin just inside of it. That was heard, and comes first.
+     */
     val gap: NightEntry.NotMonitored?
         get() {
             val at = (line.place?.takeIf { hasLine } ?: return null) + LEAD_MILLIS
+            if (begunAt(at)?.let { at <= it.endMillis } == true) return null
             return shown.entries.firstOrNull { it is NightEntry.NotMonitored && at >= it.startMillis && at < it.endMillis } as? NightEntry.NotMonitored
         }
 
@@ -226,10 +233,9 @@ private class SoundSelection(
         get() {
             val at = (line.place ?: return null) + LEAD_MILLIS
             if (!hasLine || gap != null) return null
-            val next = after(at + 50)
-            val last = sounds.getOrNull(next - 1)
+            val last = begunAt(at)
             if (line.isPlaying || last != null && at <= last.endMillis) return last
-            return listOfNotNull(last, sounds.getOrNull(next)).minByOrNull { abs(it.startMillis - at) }?.takeIf { abs(it.startMillis - at) <= REACH_MILLIS }
+            return listOfNotNull(last, sounds.getOrNull(after(at + 50))).minByOrNull { abs(it.startMillis - at) }?.takeIf { abs(it.startMillis - at) <= REACH_MILLIS }
         }
 
     fun select(sound: TracePoint) {
@@ -241,8 +247,9 @@ private class SoundSelection(
     /** Selects the sound that was tapped, or puts the line where the finger was. */
     fun tap(at: Long, nearest: TracePoint?, reachMillis: Long) = if (nearest != null) select(nearest) else line.release(at, reachMillis)
 
+    /** Counted from where the selected sound begins, not from the line before it. Otherwise the next one could be the same again. */
     private fun neighbour(step: Int): TracePoint? {
-        val from = sound?.startMillis ?: line.place ?: window.visible.window.first
+        val from = sound?.startMillis ?: line.place?.plus(LEAD_MILLIS) ?: window.visible.window.first
         return if (step > 0) sounds.getOrNull(after(from)) else sounds.getOrNull(after(from - 1) - 1)
     }
 

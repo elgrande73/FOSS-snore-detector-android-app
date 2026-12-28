@@ -34,6 +34,7 @@ class NightSoundTest {
         assertEquals(listOf(10_000L..30_000L, 50_000L..60_000L), night.ranges)
         assertEquals(listOf(1, 2), night.parts.map { it.eventId })
         assertTrue(night.covers(30_000) && !night.covers(40_000))
+        assertTrue("The line stands a bit before the first sound", night.covers(49_700) && !night.covers(49_000))
         assertNull("Nothing was recorded", NightSound.of(emptyList(), listOf(episode(3, 80_000, 90_000, file = null))))
     }
 
