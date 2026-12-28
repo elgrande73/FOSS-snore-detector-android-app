@@ -69,7 +69,8 @@ class EpisodesTest {
     private fun randomNight(random: Random, sounds: Int): List<Heard> {
         var time = 0L
         return List(sounds) {
-            time += random.nextLong(1_500, if (random.nextInt(6) == 0) 45_000 else 9_000)
+            // In tenths of a second, as the rule counts them
+            time += random.nextLong(15, if (random.nextInt(6) == 0) 450 else 90) * 100
             Heard(time, random.nextInt(20, 100).toFloat(), if (random.nextInt(4) == 0) random.nextInt(2, 8) else 1, random.nextInt(6, 25).toFloat())
         }
     }

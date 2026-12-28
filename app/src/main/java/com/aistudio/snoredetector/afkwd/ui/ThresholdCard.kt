@@ -62,7 +62,9 @@ fun ThresholdCard(
     valueRange: ClosedFloatingPointRange<Float>,
     valueText: (Float) -> String,
     testTag: String,
-    steps: Int = 0
+    steps: Int = 0,
+    /** What a value means for this user, if that is known. */
+    meaning: @Composable (Float) -> String? = { null }
 ) {
     var showsDetails by rememberSaveable { mutableStateOf(false) }
     var shown by remember(value) { mutableFloatStateOf(value) }
@@ -117,6 +119,7 @@ fun ThresholdCard(
                 )
                 Text(strictness, fontSize = 12.sp, color = colors.onSurfaceVariant)
             }
+            meaning(shown)?.let { Text(it, fontSize = 13.sp, color = colors.onSurfaceVariant, modifier = Modifier.testTag("${testTag}_meaning")) }
             SettingSlider(
                 value = shown.coerceIn(valueRange),
                 onValueChange = { shown = it },

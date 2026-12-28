@@ -18,6 +18,13 @@ interface HeardSound {
     fun isLikeSnore(config: DetectionConfig) = loudness >= config.minLoudness && likeness >= config.minLikeness
 }
 
+/**
+ * Times in tenths of a second, because that is how a night is stored. So the same sounds are the same episodes
+ * while they are heard and whenever somebody looks at that night again.
+ */
+private val HeardSound.begin: Long get() = startMillis / 100
+private val HeardSound.end: Long get() = begin + (endMillis - startMillis) / 100
+
 /** Two slow breaths, or one that made no sound in between. Without a snore for longer, there is a break. */
 const val BREATH_SECONDS = 10
 
@@ -45,21 +52,21 @@ fun <T : HeardSound> List<T>.findEpisodes(config: DetectionConfig): List<List<T>
 fun <T : HeardSound> List<T>.findEpisodes(maxBreak: Int, isLikeSnore: (T) -> Boolean, isRepeated: (T) -> Boolean): List<List<T>> {
     val sounds = filter(isLikeSnore)
     val episodes = ArrayList<MutableList<T>>()
-    var end = 0 // behind the last snore of the last episode
+    var next = 0 // behind the last snore of the last episode
     var first = 0
     while (first < sounds.size) {
         // Sounds that belong together, because each of them starts soon after the one before
         var last = first
-        while (last + 1 < sounds.size && sounds[last + 1].startMillis - sounds[last].startMillis <= BREATH_SECONDS * 1000L) last++
+        while (last + 1 < sounds.size && sounds[last + 1].begin - sounds[last].begin <= BREATH_SECONDS * 10) last++
 
         val repeated = (first..last).firstOrNull { isRepeated(sounds[it]) }
         if (repeated != null) {
             // Then all of them are snores, also those before and after
-            val start = (first..repeated).first { sounds[repeated].startMillis - sounds[it].startMillis <= LOOK_BACK_SECONDS * 1000L }
+            val start = (first..repeated).first { sounds[repeated].begin - sounds[it].begin <= LOOK_BACK_SECONDS * 10 }
             val before = episodes.lastOrNull()
-            if (before != null && sounds[start].startMillis - before.last().endMillis < maxBreak * 1000L) before += sounds.subList(end, last + 1)
+            if (before != null && sounds[start].begin - before.last().end < maxBreak * 10) before += sounds.subList(next, last + 1)
             else episodes += sounds.subList(start, last + 1).toMutableList()
-            end = last + 1
+            next = last + 1
         }
         first = last + 1
     }

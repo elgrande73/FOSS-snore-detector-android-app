@@ -10,6 +10,7 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.HeardSound
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.rejection
 import java.nio.ByteBuffer
 
@@ -89,7 +90,8 @@ class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: Lis
 /**
  * Packs a [Trace] into eight bytes per sound: time (0.1 s, three bytes), length (0.1 s),
  * loudness (0.25 dB), likeness (percent), length of its series and what stopped it from being a snore.
- * Values are rounded down, so that a sound never reaches a threshold here that it had missed.
+ * Values are rounded down, so that a sound never reaches a threshold here that it had missed. The start of the
+ * trace is rounded in the same way, and with it the sounds have the tenths that [findEpisodes] works with.
  */
 object TraceCodec {
     private const val VERSION: Byte = 2
@@ -102,9 +104,10 @@ object TraceCodec {
 
     fun encode(trace: Trace): ByteArray {
         val buffer = ByteBuffer.allocate(HEADER + trace.points.size * BYTES_PER_POINT + trace.roomDb.size)
-        buffer.put(VERSION).putLong(trace.startMillis).putInt(trace.points.size).putInt(trace.roomDb.size)
+        val start = trace.startMillis / 100 * 100
+        buffer.put(VERSION).putLong(start).putInt(trace.points.size).putInt(trace.roomDb.size)
         for (point in trace.points) {
-            val tenths = ((point.startMillis - trace.startMillis) / 100).coerceIn(0, MAX_TENTHS.toLong()).toInt()
+            val tenths = ((point.startMillis - start) / 100).coerceIn(0, MAX_TENTHS.toLong()).toInt()
             buffer.put((tenths shr 16).toByte()).put((tenths shr 8).toByte()).put(tenths.toByte())
             buffer.put(byte(point.seconds * 10)).put(byte(point.loudness * 4)).put(byte(point.likeness))
             buffer.put(byte(point.series.toFloat())).put(((point.rejection?.ordinal ?: -1) + 1).toByte())

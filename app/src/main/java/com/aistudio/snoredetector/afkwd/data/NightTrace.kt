@@ -26,7 +26,8 @@ class NightTrace private constructor(
     /** When the app did not listen. */
     val gaps: List<LongRange>,
     /** The settings that were in use, and when. Unknown for sessions of version 1. */
-    val settings: List<Pair<LongRange, DetectionConfig>>
+    val settings: List<Pair<LongRange, DetectionConfig>>,
+    val room: RoomCurve
 ) {
     /** Every sound, oldest first. */
     val points: List<TracePoint> = stretches.flatten().sortedBy { it.startMillis }
@@ -34,6 +35,12 @@ class NightTrace private constructor(
 
     fun settingsAt(millis: Long): DetectionConfig? =
         (settings.lastOrNull { millis >= it.first.first } ?: settings.firstOrNull())?.second
+
+    /** How loud [sound] was, in dB. */
+    fun level(sound: TracePoint): Float = room.at(sound.startMillis) + sound.loudness
+
+    /** The loudest moment of the night, in dB. */
+    val loudest: Float by lazy { points.maxOfOrNull(::level) ?: 0f }
 
     /** @param millis for example the start of a sound */
     fun episodeAt(millis: Long): HeardEpisode? = episodes.firstOrNull { millis in it.range.first - STORED_STEP..it.range.last }
@@ -52,7 +59,7 @@ class NightTrace private constructor(
         val snores = found.flatten().asSet()
         return NightTrace(
             stretches.map { sounds -> sounds.map { if (it in snores) it.copy(rejection = null) else if (it.isSnore) it.copy(rejection = Rejection.NOT_REPEATED) else it } },
-            found.map { HeardEpisode(it.first().startMillis..it.last().endMillis, it) }, limits, gaps, listOf(limits to config)
+            found.map { HeardEpisode(it.first().startMillis..it.last().endMillis, it) }, limits, gaps, listOf(limits to config), room
         )
     }
 
@@ -82,7 +89,8 @@ class NightTrace private constructor(
                     .map { range -> HeardEpisode(range, snores.subList(first(range.first), maxOf(first(range.first), first(range.last)))) },
                 limits = ranges.first().first..ranges.maxOf { it.last },
                 gaps = (gaps.flatten().map { it.startMillis..it.endMillis } + between).sortedBy { it.first },
-                settings = settings.zip(ranges).mapNotNull { (config, range) -> config?.let { range to it } }
+                settings = settings.zip(ranges).mapNotNull { (config, range) -> config?.let { range to it } },
+                room = RoomCurve(heard.filterNotNull())
             )
         }
 

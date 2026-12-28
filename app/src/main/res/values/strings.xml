@@ -85,6 +85,15 @@
     <string name="no_snoring_detected">No snoring was detected.</string>
     <string name="no_snoring_analysis">The analysis shows why, and you can try other settings there.</string>
     <string name="no_snoring_record">To hear the sounds too, choose “Whole nights” in Settings under “Recordings”.</string>
+    <!-- How loud the bedroom was most of the night, for example "Room: 33 dB, quiet" -->
+    <string name="night_room">Room: %1$d dB, %2$s</string>
+    <string name="room_quiet">quiet</string>
+    <string name="room_some_noise">some noise</string>
+    <string name="room_loud">loud</string>
+    <!-- Two times of day and a level -->
+    <string name="room_loud_from">From %1$s to %2$s the room was loud, up to %3$d dB. Faint snores can be missing there.</string>
+    <!-- A length of time and a level -->
+    <string name="room_loud_for">The room was loud for %1$s, up to %2$d dB. Faint snores can be missing there.</string>
     <!-- How much of a night was snoring, for example "12% of the time" -->
     <string name="share_of_time">%1$s of the time</string>
     <!-- The longest episode of a night -->
@@ -101,6 +110,8 @@
     <string name="title_with_limit">%1$s: %2$s</string>
     <string name="above_room">%1$d dB above the room</string>
     <string name="in_a_row">%1$d in a row</string>
+    <!-- How loud a sound was. The last two numbers add up to the first one -->
+    <string name="level_and_room">%1$d dB, %2$d dB above the room (%3$d dB)</string>
     <string name="at_least_above_room">At least %1$d dB above the room</string>
     <string name="at_least_percent">At least %1$d%%</string>
     <string name="at_least_in_a_row">At least %1$d in a row</string>
@@ -134,7 +145,6 @@
 
     <!-- Charts -->
     <string name="chart_of_every_sound">%1$s of every sound</string>
-    <string name="chart_loudness_title">Loudness in dB: %1$s</string>
     <string name="chart_level_description">Loudness of the last two minutes</string>
     <string name="legend_not_listening">Not monitored</string>
 
@@ -370,8 +380,8 @@
     <string name="test_seconds_left">%1$d s left</string>
     <string name="test_seconds_left_heard">%1$d s left, sounds heard: %2$d</string>
     <string name="test_room_quiet">Your room: about %1$d dB, quiet</string>
-    <string name="test_room_some_noise">Your room: about %1$d dB, some background noise</string>
-    <string name="test_room_loud">Your room: about %1$d dB, loud background noise, faint snores will be missed</string>
+    <string name="test_room_some_noise">Your room: about %1$d dB, some noise</string>
+    <string name="test_room_loud">Your room: about %1$d dB, loud. Faint snores will be missed</string>
     <string name="test_detected">Your test sounds count as snores.</string>
     <string name="test_not_detected">Your test sounds don\'t count as snores.</string>
     <string name="test_not_detected_because">Your test sounds don\'t count as snores: %1$s.</string>
@@ -406,6 +416,8 @@
     <string name="own_values_text">Your own values. Choose a preset to go back.</string>
     <string name="loudness_purpose">How far a sound has to stand out from the room.</string>
     <string name="loudness_details">The app follows how loud your room is and compares every sound with it. So the same value fits a silent room, a room with a fan, a phone on the bedside table or one farther away.</string>
+    <!-- Below "At least 7 dB above the room" -->
+    <string name="loudness_last_night">In your latest night, that was from %1$d dB on.</string>
     <string name="likeness_purpose">How much a single sound has to be like a snore.</string>
     <string name="likeness_details" formatted="false">Every sound starts at 100% and loses points for what speaks against a snore:\n• Loudness and tone jump around, as in speech or movement: up to 100\n• A clear pitch, as in a voice or a hum: up to 60\n• Much longer than a breath: up to 80, or much shorter: up to 40\n• Quiet and without deep sound, as in breathing: up to 60</string>
     <string name="repetition_purpose">How many similar sounds have to come in a row.</string>
@@ -724,10 +736,19 @@
     <string name="picture_over">After 30 seconds without a snore, the episode is over. It lasts from its first snore to its last one. In Settings you can choose another time.</string>
     <string name="guide_decibels">Decibels</string>
     <string name="guide_decibels_text">
-        The app shows loudness as the ear hears it, dB(A). A quiet bedroom has about 30 dB, whispering 40 dB and a conversation 60 dB. Ten more sound twice as loud.\n
-        Phones are not equally sensitive. In quiet moments the app hears the faint hiss of the microphone itself, which is similar in all phones, and corrects its readings with it. They can still be off by about 5 dB, and by more until the room has been quiet once.\n
-        Snore detection doesn\'t depend on this, because it compares sounds with your room.
+        The app shows loudness as the ear hears it, dB(A).\n
+        - The room: What is always there, that is the quietest moments of the last 25 seconds. A fan, rain or a CPAP device become part of it. Snoring doesn\'t, because it is quiet between two breaths.\n
+        - What counts: A sound has to be louder than the room by a certain number of dB. In the charts, the room is the grey ground, and the dashed line above it goes with it.\n
+        - A loud room: If the room is louder than about 46 dB, faint snores don\'t stand out any more. The app tells you when that was the case, because then a night looks quieter than it was.\n
+        Phones are not equally sensitive. In quiet moments the app hears the faint hiss of the microphone itself, which is similar in all phones, and corrects its readings with it. They can still be off by about 5 dB, and by more until the room has been quiet once.\n
+        Snore detection doesn\'t depend on this, because it only compares sounds with your room.
     </string>
+    <string name="picture_decibels">What the numbers mean</string>
+    <string name="picture_30">a quiet bedroom at night</string>
+    <string name="picture_40">whispering, light snoring</string>
+    <string name="picture_50">quiet talking, clear snoring</string>
+    <string name="picture_60">a conversation, loud snoring</string>
+    <string name="picture_twice">Ten more sound twice as loud. That is how long the bars are.</string>
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
         - Night chart: Shows a night from start to end, the last one on the dashboard and every one in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n

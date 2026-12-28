@@ -77,6 +77,9 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     val alerts by viewModel.notifyOnSnore.collectAsState()
     val schedule by viewModel.scheduleSettings.collectAsState()
     val weeklyBackup by viewModel.weeklyBackup.collectAsState()
+    val history by viewModel.history.collectAsState()
+    // The same number as on the dashboard
+    val roomDb = history?.nights?.firstOrNull()?.let { loadTrace(viewModel, it.sessions) }?.room?.usual
     val themeMode by viewModel.themeMode.collectAsState()
 
     // What each section says about itself while it is closed
@@ -118,7 +121,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             item(key = "microphone") { MicrophoneCard(viewModel) }
         }
         section(SettingsSection.DETECTION, detectionState) {
-            detectionCriteria(detection, viewModel::updateDetection)
+            detectionCriteria(detection, roomDb, viewModel::updateDetection)
         }
         section(SettingsSection.NIGHT, nightState) {
             item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }

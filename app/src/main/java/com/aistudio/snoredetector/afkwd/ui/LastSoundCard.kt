@@ -34,9 +34,10 @@ import com.aistudio.snoredetector.afkwd.dsp.missing
 /**
  * The last sound the microphone picked up and how it did, so that nobody has to guess what a setting does.
  * @param isSeriesOver whether it is too late for another sound to go on with its series.
+ * @param roomDb how loud the room was at that time
  */
 @Composable
-fun LastSoundCard(sound: Sound?, isSeriesOver: Boolean, config: DetectionConfig) {
+fun LastSoundCard(sound: Sound?, isSeriesOver: Boolean, config: DetectionConfig, roomDb: Float) {
     val title = stringResource(R.string.last_sound)
     if (sound == null) {
         SettingCard("last_sound_card") {
@@ -48,7 +49,7 @@ fun LastSoundCard(sound: Sound?, isSeriesOver: Boolean, config: DetectionConfig)
     val heard = TracePoint.of(sound, config)
     SettingCard("last_sound_card") {
         SettingTitle(stringResource(R.string.sound_title, title, sound.seconds))
-        CriterionResult(Criterion.LOUDNESS, heard.loudness, config.minLoudness).Row()
+        CriterionResult(Criterion.LOUDNESS, heard.loudness, config.minLoudness).Row(text = levelText(currentResources(), roomDb, heard.loudness))
         CriterionResult(Criterion.LIKENESS, heard.likeness, config.minLikeness).Row()
         CriterionResult(Criterion.REPETITION, heard.series.toFloat(), config.minSeries.toFloat()).Row()
         Text(
@@ -69,7 +70,7 @@ private fun verdict(resources: Resources, isSnore: Boolean, missing: Rejection?,
 
 /** A criterion with the measured and the required value. */
 @Composable
-fun CriterionResult.Row(modifier: Modifier = Modifier) {
+fun CriterionResult.Row(modifier: Modifier = Modifier, text: String = criterion.format(currentResources(), measured)) {
     val resources = currentResources()
     val limit = criterion.formatLimit(resources, threshold)
     Row(
@@ -82,7 +83,7 @@ fun CriterionResult.Row(modifier: Modifier = Modifier) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.title_with_limit, stringResource(criterion.title), criterion.format(resources, measured)),
+                text = stringResource(R.string.title_with_limit, stringResource(criterion.title), text),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface

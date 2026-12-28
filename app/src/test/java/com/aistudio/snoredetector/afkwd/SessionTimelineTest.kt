@@ -14,6 +14,7 @@ import com.aistudio.snoredetector.afkwd.data.allSessions
 import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
@@ -23,6 +24,7 @@ import com.aistudio.snoredetector.afkwd.ui.moved
 import com.aistudio.snoredetector.afkwd.ui.ticks
 import com.aistudio.snoredetector.afkwd.ui.zoomed
 import java.util.TimeZone
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -103,6 +105,27 @@ class SessionTimelineTest {
         assertEquals(3, episode.snores.size)
         assertEquals(listOf(episode, episode, episode), trace.points.map { night.episodeAt(it.startMillis) })
         assertEquals(listOf(null, null), listOf(52_000L, 62_000L).map(night::episodeAt))
+    }
+
+    /** Otherwise trying the settings of a night again would find other snores than were counted. */
+    @Test
+    fun aStoredNightHasTheSameEpisodesAsWhileItWasHeard() {
+        val random = Random(5)
+        for (night in 1..200) {
+            // Mostly about ten seconds from one to the next, where a tenth can decide
+            var time = 1_790_000_000_000L + random.nextLong(1_000)
+            val start = time - random.nextLong(5_000)
+            val heard = List(120) {
+                time += if (random.nextInt(4) == 0) 9_900 + random.nextLong(300) else if (random.nextInt(12) == 0) 31_000 + random.nextLong(2_000) else 3_000 + random.nextLong(3_000)
+                TracePoint(time, 0.3f + 2.7f * random.nextFloat(), 5f + 10 * random.nextFloat(), 45f + 40 * random.nextFloat(), 1 + random.nextInt(5), null)
+            }
+            val stored = TraceCodec.decode(TraceCodec.encode(Trace(start, heard, emptyList())))!!.points
+            for (limit in listOf(10, 20, 30, 60)) {
+                fun List<TracePoint>.found() = findEpisodes(DetectionConfig(maxBreak = limit)).map { episode -> episode.map(::indexOf) }
+                assertEquals("Night $night, $limit s", heard.found(), stored.found())
+            }
+            assertEquals("Storing it again changes nothing", stored, TraceCodec.decode(TraceCodec.encode(Trace(start / 100 * 100, stored, emptyList())))!!.points)
+        }
     }
 
     @Test

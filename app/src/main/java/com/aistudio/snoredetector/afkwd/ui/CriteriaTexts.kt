@@ -32,9 +32,9 @@ fun Criterion.format(resources: Resources, value: Float): String = resources.get
     value.toInt()
 )
 
-/** [value] for where the title of the criterion is next to it: "12 dB". */
-fun Criterion.formatShort(resources: Resources, value: Float): String = when (this) {
-    Criterion.LOUDNESS -> resources.getString(R.string.decibels, value.toInt())
+/** [value] for where the title of the criterion is next to it: "+12 dB". */
+fun Criterion.formatMeasured(resources: Resources, value: Float): String = when (this) {
+    Criterion.LOUDNESS -> "+" + resources.getString(R.string.decibels, value.toInt())
     Criterion.LIKENESS -> resources.getString(R.string.percent, value.toInt())
     Criterion.REPETITION -> value.toInt().toString()
 }
@@ -88,3 +88,9 @@ val Rejection.text: Int
         Rejection.NOT_REPEATED -> R.string.not_repeated
         Rejection.DELETED -> R.string.episode_deleted
     }
+
+/** How loud something was, for example "45 dB, 12 dB above the room (33 dB)". The numbers add up as they are shown. */
+fun levelText(resources: Resources, roomDb: Float, aboveRoom: Float): String {
+    val room = roomDb.roundToInt()
+    return resources.getString(R.string.level_and_room, room + aboveRoom.toInt(), aboveRoom.toInt(), room).withWholeNumbers()
+}

@@ -114,7 +114,12 @@ class NightAnalysisTest {
         compose.waitForIdle()
         val sound = trace.points.minBy { abs(it.startMillis - 250 - model.playPosition.value!!) }
         assertEquals("The line is right before the sound", sound.startMillis - 250.0, model.playPosition.value!!.toDouble(), 1.0)
-        assertEquals("${sound.loudness.toInt()} dB", textsIn("measured_loudness"))
+        assertEquals("+${sound.loudness.toInt()} dB", textsIn("measured_loudness"))
+        // In the chart it is at its level, and the numbers add up
+        val (level, above, room) = Regex("(\\d+) dB, (\\d+) dB above the room \\((\\d+) dB\\)").find(textsIn("selected_sound").replace('\u00a0', ' '))!!.destructured
+        assertEquals(sound.loudness.toInt(), above.toInt())
+        assertTrue(room, room.toInt() in 30..32)
+        assertEquals(level.toInt(), above.toInt() + room.toInt())
         assertEquals(listOf(sound.loudness >= 7f, sound.likeness >= 55f, sound.series >= 3), ticks())
         assertTrue(text("sound_text"), text("sound_text").startsWith(if (sound.isSnore) "Counted as a snore" else "Not counted: "))
         screenshot("tapped")

@@ -24,8 +24,12 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 
-/** The whole detection setup: a preset for most people, and one slider for each criterion. */
-fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
+/**
+ * The whole detection setup: a preset for most people, and one slider for each criterion.
+ *
+ * @param roomDb how loud the room was in the last night, if that is known
+ */
+fun LazyListScope.detectionCriteria(config: DetectionConfig, roomDb: Int?, onChange: (DetectionConfig) -> Unit) {
     item(key = "detection_presets") { PresetPicker(config, onChange) }
     item(key = "criterion_loudness") {
         CriterionCard(
@@ -33,7 +37,8 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
             purpose = stringResource(R.string.loudness_purpose),
             details = stringResource(R.string.loudness_details),
             config = config,
-            onChange = onChange
+            onChange = onChange,
+            meaning = { value -> roomDb?.let { stringResource(R.string.loudness_last_night, it + value.toInt()) } }
         )
     }
     item(key = "criterion_likeness") {
@@ -121,7 +126,8 @@ private fun CriterionCard(
     purpose: String,
     details: String,
     config: DetectionConfig,
-    onChange: (DetectionConfig) -> Unit
+    onChange: (DetectionConfig) -> Unit,
+    meaning: @Composable (Float) -> String? = { null }
 ) {
     val resources = currentResources()
     ThresholdCard(
@@ -134,7 +140,8 @@ private fun CriterionCard(
         valueRange = criterion.range,
         steps = criterion.steps,
         valueText = { criterion.formatLimit(resources, it) },
-        testTag = "criterion_${criterion.name.lowercase()}"
+        testTag = "criterion_${criterion.name.lowercase()}",
+        meaning = meaning
     )
 }
 

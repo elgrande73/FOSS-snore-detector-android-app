@@ -24,11 +24,11 @@ private const val LONG_GAP_SECONDS = 300.0
  */
 fun entryText(resources: Resources, entry: NightEntry, grade: IntensityGrade? = null, length: String = formatDuration(entry.seconds)): String =
     if (entry is NightEntry.NotMonitored) notMonitoredText(resources, entry.reason, length)
-    else listOfNotNull(resources.getString(NightColor.of(entry).label), grade?.let { resources.getString(it.title).afterColon() }, length).joinToString(", ").withWholeDurations()
+    else listOfNotNull(resources.getString(NightColor.of(entry).label), grade?.let { resources.getString(it.title).afterColon() }, length).joinToString(", ").withWholeNumbers()
 
 /** @param reason null if monitoring was switched off for a while */
 private fun notMonitoredText(resources: Resources, reason: Gap?, length: String): String = resources.getString(
-    R.string.section_because, "${resources.getString(NightColor.NOT_MONITORED.label)}, $length".withWholeDurations(),
+    R.string.section_because, "${resources.getString(NightColor.NOT_MONITORED.label)}, $length".withWholeNumbers(),
     resources.getString(
         when (reason) {
             Gap.MEDIA -> R.string.because_media

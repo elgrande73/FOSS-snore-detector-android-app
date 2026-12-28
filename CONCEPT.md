@@ -29,7 +29,16 @@ Whenever the app stops listening, the episode ends. No episode goes on after a p
 
 Whenever the app starts to listen, the first second only shows how the room sounds, and no sound begins in it. Many microphones start with silence, a click or by fading in. That is not a sound of the night and never counts as a snore.
 
-This is one function in the code (`findEpisodes`), for the night that is going on as well as for trying other settings on a night that is over.
+This is one function in the code (`findEpisodes`), for the night that is going on as well as for trying other settings on a night that is over. It works with tenths of a second, as sounds are stored, so both find the same.
+
+## How loud it was
+
+The room is what is always there: the quietest moments of the last 25 seconds. A fan becomes part of it. Snoring doesn't, because it is quiet between two breaths.
+
+1. A sound counts by how much louder than the room it is, not by its dB. So the same limit fits every room and every phone, although a phone can be off by about 5 dB.
+2. Every chart of the loudness shows dB. The room is its ground, and the limit is above it and goes with it.
+3. Whatever says how loud a sound was says both: "45 dB, 12 dB above the room (33 dB)". The numbers add up as they are shown.
+4. In a loud room, faint snores are missed. So every night says how loud the room was, and when it was too loud: from 46 dB on, for ten minutes or more.
 
 ## A pause
 

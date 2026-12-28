@@ -25,6 +25,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -133,6 +136,7 @@ class HistoryScreenTest {
     fun theDashboardAndHistorySayTheSame() {
         AppTestData.seed()
         launch()
+        waitFor("night_room")
         val dashboard = texts("last_night_card")
         val night = nights.first()
         val shown = NightDurations.of(night)
@@ -141,11 +145,13 @@ class HistoryScreenTest {
         for (text in listOf(shown.snoring, shown.monitored, "2% of the time, up to 2 min 4 s at a stretch, 4 strong episodes", "|${night.summary!!.score}|")) assertTrue("$text in $dashboard", dashboard.contains(text))
 
         openHistory()
+        compose.waitUntil(10_000) { "Room: " in texts(night(0)) }
         val history = texts(night(0))
         for (text in listOf("${shown.monitored} monitored", "${shown.snoring} of snoring (2%), ${shown.quiet} without", "Up to 2 min 4 s at a stretch, 4 strong episodes, snore score ${night.summary!!.score}")) {
             assertTrue("$text in $history", history.contains(text))
         }
         assertTrue("The reason why it is not eight hours", history.contains("Not monitored, 1 h 35 min (paused for media)"))
+        for (text in listOf(dashboard, history)) assertTrue(text, "Room: 31 dB, quiet" in text && "can be missing" !in text)
         assertEquals(NightStats.summarize(runBlocking { AppDatabase.getDatabase(app).sessionDao().getAllSessionsOnce() }), nights.asReversed().map { it.summary })
         screenshot("all")
     }
@@ -182,6 +188,36 @@ class HistoryScreenTest {
             running.value = null
             isSaveDue.set(false)
         }
+    }
+
+    /** Otherwise it would look like a quiet night. */
+    @Test
+    fun aLoudNightSaysThatSnoringCanBeMissing() {
+        AppTestData.seed()
+        runBlocking {
+            val traces = AppDatabase.getDatabase(app).traceDao()
+            for (id in 2L..3L) TraceCodec.decode(traces.get(id)!!.data)!!.let { trace ->
+                traces.save(SessionTrace(id, TraceCodec.encode(Trace(trace.startMillis, trace.points, trace.roomDb.mapIndexed { minute, db -> if (minute in 60 until 120) 52f + minute % 5 else db }))))
+            }
+        }
+        launch()
+        val warning = Regex("From \\d+:\\d+ [AP]M to \\d+:\\d+ [AP]M the room was loud, up to 56 dB. Faint snores can be missing there.")
+        fun plain(text: String) = text.replace('\u202f', ' ').replace('\u00a0', ' ')
+        compose.waitUntil(10_000) { warning.containsMatchIn(plain(texts("last_night_card"))) }
+        openHistory()
+        compose.waitUntil(10_000) { warning.containsMatchIn(plain(texts(night(0)))) }
+        // A night that is closed only says what is unusual
+        scrollTo(night(1))
+        compose.waitUntil(10_000) { warning.containsMatchIn(plain(texts(night(1)))) }
+        assertFalse("Room: " in texts(night(1)))
+        assertFalse(plain(texts(night(1))), "31 dB" in texts(night(1)))
+        // The settings take the same number: seven more than on the dashboard
+        compose.onNodeWithTag(AppTab.SETTINGS.testTag).performClick()
+        for (tag in listOf("section_detection", "criterion_loudness")) {
+            compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag(tag))
+            if (tag == "section_detection") compose.onNodeWithTag(tag).performClick()
+        }
+        compose.waitUntil(10_000) { "In your latest night, that was from 38 dB on." in texts("criterion_loudness") }
     }
 
     @Test

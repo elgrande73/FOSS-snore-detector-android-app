@@ -99,6 +99,7 @@ fun NightHeader(
                     Text(historyTitle(context, night), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
                     LongGaps(night)
+                    if (trace != null) RoomText(trace.room, isShort = !isOpen)
                 }
                 if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
                 IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {
@@ -139,7 +140,7 @@ fun nightLines(context: Context, resources: Resources, night: HistoryNight, inte
             else -> resources.getString(R.string.snoring_and_without, durations.snoring, snoringShare(resources, night), durations.quiet)
         },
         if (events.isEmpty()) null else episodesAndScore(resources, night, intensities)
-    ).map { it.withWholeDurations() }
+    ).map { it.withWholeNumbers() }
 }
 
 /** For example "Up to 8 min at a stretch, 2 strong episodes, snore score 13". */
@@ -153,7 +154,7 @@ private fun episodesAndScore(resources: Resources, night: HistoryNight, intensit
  */
 fun snoringInWords(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): String = (
     listOfNotNull(if (night.isComplete) resources.getString(R.string.share_of_time, snoringShare(resources, night)) else null) + episodesInWords(resources, night, intensities)
-    ).joinToString(", ").replaceFirstChar { it.titlecase(Locale.getDefault()) }.withWholeDurations()
+    ).joinToString(", ").replaceFirstChar { it.titlecase(Locale.getDefault()) }.withWholeNumbers()
 
 private fun episodesInWords(resources: Resources, night: HistoryNight, intensities: Map<Int, SnoreIntensity>): List<String> {
     val longest = night.entries.maxOf { if (it is NightEntry.Snoring) it.seconds else 0.0 }

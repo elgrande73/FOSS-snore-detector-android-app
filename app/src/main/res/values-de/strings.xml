@@ -73,6 +73,12 @@
     <string name="no_snoring_detected">Es wurde kein Schnarchen erkannt.</string>
     <string name="no_snoring_analysis">Die Analyse zeigt dir, warum. Dort kannst du auch andere Einstellungen testen.</string>
     <string name="no_snoring_record">Wenn du die Geräusche auch anhören möchtest, wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“.</string>
+    <string name="night_room">Umgebung: %1$d dB, %2$s</string>
+    <string name="room_quiet">ruhig</string>
+    <string name="room_some_noise">nicht ganz ruhig</string>
+    <string name="room_loud">laut</string>
+    <string name="room_loud_from">Von %1$s bis %2$s war die Umgebung laut, bis zu %3$d dB. Leises Schnarchen kann dort fehlen.</string>
+    <string name="room_loud_for">Die Umgebung war insgesamt %1$s lang laut, bis zu %2$d dB. Leises Schnarchen kann dort fehlen.</string>
     <string name="share_of_time">%1$s der Zeit</string>
     <string name="longest_stretch">bis zu %1$s am Stück</string>
     <string name="very_strong_and">%1$d sehr starke und %2$s</string>
@@ -85,6 +91,7 @@
     <string name="title_with_limit">%1$s: %2$s</string>
     <string name="above_room">%1$d dB über der Umgebung</string>
     <string name="in_a_row">%1$d-mal in Folge</string>
+    <string name="level_and_room">%1$d dB, %2$d dB über der Umgebung (%3$d dB)</string>
     <string name="at_least_above_room">Ab %1$d dB über der Umgebung</string>
     <string name="at_least_percent">Ab %1$d %%</string>
     <string name="at_least_in_a_row">Ab %1$d-mal in Folge</string>
@@ -115,7 +122,6 @@
 
     <!-- Charts -->
     <string name="chart_of_every_sound">%1$s aller Geräusche</string>
-    <string name="chart_loudness_title">Lautstärke in dB: %1$s</string>
     <string name="chart_level_description">Lautstärke der letzten zwei Minuten</string>
     <string name="legend_not_listening">Nicht gemessen</string>
 
@@ -326,8 +332,8 @@
     <string name="test_seconds_left">Noch %1$d s</string>
     <string name="test_seconds_left_heard">Noch %1$d s, Geräusche: %2$d</string>
     <string name="test_room_quiet">Umgebung: etwa %1$d dB, ruhig</string>
-    <string name="test_room_some_noise">Umgebung: etwa %1$d dB, leichte Hintergrundgeräusche</string>
-    <string name="test_room_loud">Umgebung: etwa %1$d dB. Bei so lauten Hintergrundgeräuschen wird leises Schnarchen überhört</string>
+    <string name="test_room_some_noise">Umgebung: etwa %1$d dB, nicht ganz ruhig</string>
+    <string name="test_room_loud">Umgebung: etwa %1$d dB, laut. Leises Schnarchen wird überhört</string>
     <string name="test_detected">Deine Testgeräusche zählen als Schnarchen.</string>
     <string name="test_not_detected">Deine Testgeräusche zählen nicht als Schnarchen.</string>
     <string name="test_not_detected_because">Deine Testgeräusche zählen nicht als Schnarchen: %1$s.</string>
@@ -362,6 +368,7 @@
     <string name="own_values_text">Eigene Werte. Wähle eine der Voreinstellungen, um sie zu ersetzen.</string>
     <string name="loudness_purpose">Wie viel lauter als die Umgebung ein Geräusch sein muss.</string>
     <string name="loudness_details">Die App misst laufend, wie laut es in deinem Zimmer ist, und vergleicht jedes Geräusch damit. Deshalb passt derselbe Wert für ein stilles Zimmer, für eines mit Ventilator und für ein Smartphone, das weiter weg liegt.</string>
+    <string name="loudness_last_night">In deiner letzten Nacht war das ab %1$d dB.</string>
     <string name="likeness_purpose">Wie sehr ein einzelnes Geräusch nach Schnarchen klingen muss.</string>
     <string name="likeness_details" formatted="false">Jedes Geräusch beginnt bei 100 % und verliert Punkte für alles, was gegen Schnarchen spricht:\n• Lautstärke und Klang wechseln schnell, wie bei Sprache oder Bewegungen: bis zu 100\n• Klare Tonhöhe, wie bei einer Stimme oder beim Summen: bis zu 60\n• Viel länger als ein Atemzug: bis zu 80, viel kürzer: bis zu 40\n• Leise und ohne tiefe Töne, wie beim Atmen: bis zu 60</string>
     <string name="repetition_purpose">Wie viele ähnliche Geräusche aufeinander folgen müssen.</string>
@@ -678,10 +685,19 @@
     <string name="picture_over">Nach 30 Sekunden ohne Schnarchen ist die Schnarchphase zu Ende. Sie dauert vom ersten bis zum letzten Schnarchgeräusch. In den Einstellungen kannst du eine andere Zeit wählen.</string>
     <string name="guide_decibels">Dezibel</string>
     <string name="guide_decibels_text">
-        Die App zeigt die Lautstärke so an, wie das Ohr sie wahrnimmt, in dB(A). In einem ruhigen Schlafzimmer sind es etwa 30 dB, beim Flüstern 40 dB und bei einem Gespräch 60 dB. Zehn Dezibel mehr klingen doppelt so laut.\n
-        Smartphones sind unterschiedlich empfindlich. In ruhigen Momenten hört die App das leise Eigenrauschen des Mikrofons, das bei allen Smartphones ähnlich ist, und gleicht damit ihre Messwerte ab. Trotzdem können sie um etwa 5 dB abweichen, und um mehr, solange es im Zimmer noch nicht einmal ruhig war.\n
-        Für die Schnarcherkennung spielt das keine Rolle, weil sie jedes Geräusch mit der Umgebung vergleicht.
+        Die App zeigt die Lautstärke so an, wie das Ohr sie wahrnimmt, in dB(A).\n
+        - Die Umgebung: Das, was immer da ist, also die leisesten Momente der letzten 25 Sekunden. Ein Ventilator, Regen oder ein CPAP-Gerät gehören dazu. Schnarchen nicht, weil es zwischen zwei Atemzügen still ist.\n
+        - Was zählt: Ein Geräusch muss um eine bestimmte Zahl von dB lauter sein als die Umgebung. In den Diagrammen ist die Umgebung der graue Boden, und die gestrichelte Linie darüber geht mit ihr mit.\n
+        - Eine laute Umgebung: Ab etwa 46 dB hebt sich leises Schnarchen nicht mehr ab. Die App sagt dir, wann das so war, denn dann sieht eine Nacht ruhiger aus, als sie war.\n
+        Smartphones sind unterschiedlich empfindlich. In ruhigen Momenten hört die App das leise Eigenrauschen des Mikrofons, das bei allen Smartphones ähnlich ist, und gleicht damit ihre Messwerte ab. Trotzdem können sie um etwa 5 dB abweichen, und um mehr, solange die Umgebung noch nicht einmal ruhig war.\n
+        Für die Schnarcherkennung spielt das keine Rolle, weil sie jedes Geräusch nur mit der Umgebung vergleicht.
     </string>
+    <string name="picture_decibels">Was die Zahlen bedeuten</string>
+    <string name="picture_30">ein ruhiges Schlafzimmer in der Nacht</string>
+    <string name="picture_40">Flüstern, leises Schnarchen</string>
+    <string name="picture_50">leises Sprechen, deutliches Schnarchen</string>
+    <string name="picture_60">ein Gespräch, lautes Schnarchen</string>
+    <string name="picture_twice">Zehn mehr klingen doppelt so laut. So lang sind auch die Balken.</string>
     <string name="guide_results">Die Ergebnisse verstehen</string>
     <string name="guide_results_text">
         - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende, in der Übersicht die letzte und im Verlauf jede. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächstgelegene Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n

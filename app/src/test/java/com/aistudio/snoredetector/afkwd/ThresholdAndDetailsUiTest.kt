@@ -86,7 +86,8 @@ class ThresholdAndDetailsUiTest {
     @Test
     fun aPresetSetsAllCriteriaAndOwnValuesAreRecognised() {
         var config by mutableStateOf(DetectionConfig())
-        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config) { config = it } } } }
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config, roomDb = null) { config = it } } } }
+        compose.onNodeWithTag("criterion_loudness_meaning").assertDoesNotExist()
         compose.onNodeWithTag("preset_BALANCED").assertIsSelected()
         compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
         assertEquals(DetectionPreset.LOUD_ONLY.applyTo(DetectionConfig()), config)
@@ -96,6 +97,16 @@ class ThresholdAndDetailsUiTest {
         compose.onNodeWithTag("preset_description").assertTextContains("Your own values", substring = true)
     }
 
+    @Test
+    fun theLimitOfTheLoudnessSaysWhatItMeantInTheLastNight() {
+        var config by mutableStateOf(DetectionConfig())
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config, roomDb = 33) { config = it } } } }
+        compose.onNodeWithTag("criterion_loudness_meaning").assertTextContains("In your latest night, that was from 40 dB on.")
+        compose.onNodeWithTag("criterion_loudness_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }
+        compose.onNodeWithTag("criterion_loudness_meaning").assertTextContains("In your latest night, that was from 45 dB on.")
+        compose.onNodeWithTag("criterion_likeness_meaning").assertDoesNotExist()
+    }
+
     private fun sound(change: Float = 1f, start: Long = 100_000) =
         Sound(start, 1.2f, 18.9f, -60f, -55f, SoundMeasures(change, 4f, 0.4f, 0.8f), FloatArray(19) { 1f })
 
@@ -103,11 +114,11 @@ class ThresholdAndDetailsUiTest {
     fun theLastSoundSaysHowItDidAndWhatIsMissing() {
         var last by mutableStateOf<Sound?>(null)
         var isOver by mutableStateOf(false)
-        compose.setContent { MyApplicationTheme { LastSoundCard(last, isOver, DetectionConfig()) } }
+        compose.setContent { MyApplicationTheme { LastSoundCard(last, isOver, DetectionConfig(), roomDb = 31.4f) } }
         compose.onNodeWithText("Nothing has stood out from the room yet.").assertExists()
 
         last = sound()
-        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("Loudness: 18 dB above the room")
+        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("Loudness: 49\u00a0dB, 18\u00a0dB above the room (31\u00a0dB)")
             .assertTextContains("Needs at least 7 dB above the room").assertContentDescriptionEquals("Met")
         compose.onNodeWithTag("criterion_result_repetition").assertTextContains("Repetition: 1 in a row")
             .assertTextContains("Needs at least 3 in a row").assertContentDescriptionEquals("Not met")

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -312,7 +313,9 @@ private fun LastSound(config: DetectionConfig) {
     val reading by SnoreDetectionService.liveReading.collectAsStateWithLifecycle()
     val sound = reading?.lastSound
     val isSeriesOver = sound != null && reading!!.timeMillis - sound.startMillis > BREATH_SECONDS * 1000L
-    LastSoundCard(sound, isSeriesOver, config)
+    // As it was then, because the sound can be some minutes old
+    val roomDb = remember(sound?.startMillis) { reading?.roomDb ?: 0f }
+    LastSoundCard(sound, isSeriesOver, config, roomDb)
 }
 
 @Composable
@@ -354,6 +357,7 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         if (night.events.isNotEmpty()) SettingText(snoringInWords(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
         else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
         LongGaps(night)
+        if (trace != null) RoomText(trace.room)
         NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids ->
             { focus ->
                 viewModel.openAnalysis(ids, focus)

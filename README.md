@@ -43,7 +43,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Shows why every sound of a night counted or not, with its values for the three criteria, for the whole night or a single minute. The slider below each chart tries another setting, and you see at once what it would have found in that night. That works without any recording. Nothing changes until you apply it.
 
 * **Intensity Grades**
-  Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
+  Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room and your usual snoring.
 
 * **Setup Test**
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.

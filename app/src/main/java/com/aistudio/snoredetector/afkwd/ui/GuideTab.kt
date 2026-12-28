@@ -81,7 +81,7 @@ private fun GuideText(text: String) {
 val GUIDE = listOf(
     GuideSection(R.string.guide_first_steps, R.string.guide_first_steps_text),
     GuideSection(R.string.guide_recognition, R.string.guide_recognition_text) { EpisodePicture() },
-    GuideSection(R.string.guide_decibels, R.string.guide_decibels_text),
+    GuideSection(R.string.guide_decibels, R.string.guide_decibels_text) { DecibelPicture() },
     GuideSection(R.string.guide_results, R.string.guide_results_text),
     GuideSection(R.string.guide_recordings, R.string.guide_recordings_text),
     GuideSection(R.string.guide_tuning, R.string.guide_tuning_text),

@@ -57,7 +57,8 @@ class SessionTracker {
         }
         if (silentSince != null) return
         roomLevels[roomDb.toInt().coerceIn(0, MAX_DB)]++
-        if (this.roomDb.size == minute && minute < MAX_MINUTES) this.roomDb += roomDb
+        // The last one of a minute, because it is found from what came before
+        if (this.roomDb.size == minute + 1) this.roomDb[minute] = roomDb else if (this.roomDb.size == minute && minute < MAX_MINUTES) this.roomDb += roomDb
     }
 
     /** From now on there is no audio because of [reason], until it comes again or the reason changes. */

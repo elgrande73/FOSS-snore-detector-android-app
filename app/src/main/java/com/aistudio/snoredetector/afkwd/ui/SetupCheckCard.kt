@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.RoomNoise
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckProblem
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckState
@@ -206,12 +207,11 @@ private fun Hint(text: String, modifier: Modifier = Modifier, isError: Boolean =
     )
 }
 
-/** What a level means in a bedroom at night. */
 @StringRes
-private fun roomText(db: Float): Int = when {
-    db < 36 -> R.string.test_room_quiet
-    db < 46 -> R.string.test_room_some_noise
-    else -> R.string.test_room_loud
+private fun roomText(db: Float): Int = when (RoomNoise.of(db)) {
+    RoomNoise.QUIET -> R.string.test_room_quiet
+    RoomNoise.SOME -> R.string.test_room_some_noise
+    RoomNoise.LOUD -> R.string.test_room_loud
 }
 
 private fun verdictText(resources: Resources, report: SetupCheckReport): String = when (report.verdict) {
