@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 import kotlin.math.log10
 
 /**
- * One snoring episode: snores that followed each other without a pause of a minute.
+ * One snoring episode: snores that followed each other without a pause of half a minute.
  *
  * The values from version 2.0 on are null for entries of older versions. Those measured single
  * frames with other criteria, on a scale that also counted inaudible rumble.

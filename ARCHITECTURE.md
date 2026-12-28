@@ -61,7 +61,7 @@ graph TB
     subgraph UI_Layer ["Presentation Layer (Jetpack Compose & Material 3)"]
         MainActivity["MainActivity<br/>(Compose Viewport & Permissions)"]
         DashboardTab["DashboardTab<br/>(Start/Stop, Live Level, Last Night)"]
-        HistoryTab["HistoryTab<br/>(Episodes, Near Misses, Playback, Export)"]
+        HistoryTab["HistoryTab<br/>(Episodes, Timeline, Playback, Export)"]
         SettingsTab["SettingsTab<br/>(Detection Criteria & Hardware Selectors)"]
         GuideTab["GuideTab<br/>(First Steps, Detection, Troubleshooting)"]
         StatisticsTab["StatisticsTab<br/>(Nightly Score, Trend Chart, Period Comparison)"]
@@ -137,12 +137,12 @@ graph TB
 | **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
 | **`SetupCheckController`** | Coroutines | Runs the 40-second setup test from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
 | **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
-| **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes, picks near misses and cuts their recordings out of the last 80 seconds. | `process()`, `takeEpisodes()`, `takeNearMisses()` |
+| **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes and cuts their recordings out of the last 80 seconds. | `process()`, `takeEpisodes()` |
 | **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria, and the one that is going on as well. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
-| **`EpisodeWriter`** | Coroutines / Room | Stores episodes, near misses and their recordings on its own thread. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
+| **`EpisodeWriter`** | Coroutines / Room | Stores episodes and their recordings on its own thread. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`WavWriter`** | Java I/O | Encodes 16-bit 16kHz PCM frames into RIFF/WAVE header and data chunks. | `saveWavFile(File, sampleRate, List<ShortArray>)` |
 | **`AppDatabase` / `SnoreDao`** | Room / SQLite v5 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
@@ -156,7 +156,6 @@ graph TB
 | **`AudioExportManager`**| Java Zip / SAF | Streams database records and audio files into standardized ZIP and CSV formats via `DocumentUri`. | `ZipOutputStream`, `FileProvider` |
 | **`BackupManager`** | Java Zip / SAF / Room | Writes and restores full backups: a ZIP with a database snapshot, optional clips and a `backup.json` manifest with the settings. Restore validates the file and migrates a copy of the database, then replaces existing data in one transaction; a bad file changes nothing. | `ZipInputStream`, `Room`, `org.json` |
 | **`WeeklyBackup` / `WeeklyBackupJob`** | JobScheduler / SAF | Writes a backup to the user's folder when the last one is a week old, and deletes only its own files beyond the newest 4. | `JobService`, `DocumentsContract` |
-| **`ThresholdTuner`** | Pure Kotlin | Suggests settings that let the near misses marked as snoring through and still reject the others. | `suggest()` |
 | **`ClipPlayer` / `PlaybackOrder`** | MediaPlayer / Pure Kotlin | Plays one clip at a time with audio focus and stops when headphones are unplugged. The order skips events without audio. | `MediaPlayer`, `AudioManager` |
 | **`Shortcuts` / `KeyChord` / `FocusRing`** | Pure Kotlin / Compose | Map key presses to actions, store the configurable start/stop shortcut, and outline the focused control while a keyboard is used. | `dispatchKeyEvent()` |
 | **`AppNavigation` / `AdaptiveLayout`** | Compose | Bottom bar, or a side rail on low or wide windows. Shared helpers that stack or wrap content at large font sizes. | `AppTab` |
@@ -183,7 +182,7 @@ flowchart LR
     Loud --> Like{"2. Like a snore?"}
     Like --> Repeat{"3. Enough in a row?"}
     Repeat --> Snore["Snore"]
-    Snore --> Episode["Episode: snores without<br/>a pause of a minute"]
+    Snore --> Episode["Episode: snores without<br/>a pause of half a minute"]
 ```
 
 ### Listening
@@ -198,7 +197,19 @@ flowchart LR
 
 ### Episodes
 
-Snores belong to one episode until none has come for a minute. The pause of ten seconds used before gave about 300 entries in a real night, a minute gives 50 to 100. Because an episode can contain pauses, the time spent snoring is counted separately, without pauses of ten seconds or more. The score uses only that time.
+Snores belong to one episode until none has come for half a minute. Two things speak for that time:
+
+- Breathing pauses last [24 seconds on average](https://pmc.ncbi.nlm.nih.gov/articles/PMC8314913). Snoring that they interrupt should stay together.
+- In real nights the number of entries grows quickly below half a minute, and changes little above it:
+
+| Pause | Night A, entries per 8 hours | Night C |
+| ---: | ---: | ---: |
+| 10 s | 324 | 150 |
+| 20 s | 164 | 122 |
+| **30 s** | **108** | **102** |
+| 60 s | 53 | 87 |
+
+That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it. Because an episode can contain pauses, the time spent snoring is counted separately, without pauses of ten seconds or more. The score uses only that time.
 
 An episode is stored as soon as its first snore is confirmed and updated while it goes on. If a snore confirmed later closes the pause between two episodes, they become one.
 
@@ -382,7 +393,7 @@ graph TD
     end
 
     subgraph Persistent_Storage ["2. Local App-Private Storage (Persistent)"]
-        Room_DB[("Room SQLite DB: snore_detector.db<br/>• snore_events: episodes with level, likeness, number of snores<br/>• monitoring_sessions, session_traces, near_misses<br/>• error_logs: diagnostics")]
+        Room_DB[("Room SQLite DB: snore_detector.db<br/>• snore_events: episodes with level, likeness, number of snores<br/>• monitoring_sessions, session_traces<br/>• error_logs: diagnostics")]
         WAV_Files["Filesystem WAV Clips<br/>• Location: context.filesDir/snore_clips/<br/>• Format: snore_<time>.wav<br/>• RIFF 16-bit mono 16kHz PCM"]
         Prefs["SharedPreferences: snore_detector_prefs<br/>• User threshold values & toggles"]
     end
@@ -422,7 +433,6 @@ graph TD
 | **Monitoring Sessions** | SQLite (`monitoring_sessions` table) | **Persistent**: Cleared with the snoring history. Deleting an event recalculates its session. Sessions rebuilt from pre-v3 events have no monitored time and therefore no score. | **Only via User-Initiated SAF Export or Backup** |
 | **Full-Session Recordings (.wav, opt-in)**| App Internal Storage (`noBackupFilesDir/session_recordings/`, excluded from backups)| **Bounded**: Last 3 kept, oldest deleted when a new recording starts; written by `SessionRecorder` on its own thread, stops below 500 MB free. | **Only via User-Initiated SAF Export** |
 | **Setup Check Audio** | RAM only (analysis results, no samples kept) | **Transient**: Discarded when the check ends. | **Never** |
-| **Near Misses (opt-in)** | SQLite (`near_misses` table) and clips in App Internal Storage | **Bounded**: At most 200 unreviewed. Marked ones stay until deleted. | **Only via User-Initiated Backup** |
 | **Night Tags** | SQLite (`tags` column of `monitoring_sessions`) | **Persistent**: Deleted with the session. | **Only via User-Initiated Export or Backup** |
 | **Weekly Backups (opt-in)** | Folder chosen by the user | **Bounded**: Last 4 kept. | **Wherever that folder is synced** |
 | **System Error Logs** | SQLite (`error_logs` table) | **Persistent**: Anonymized local logs for on-device diagnostics. | **Only via User-Initiated Share/Export or Backup** |
@@ -607,7 +617,7 @@ graph TD
 ### 12. Glossary of Terms
 - **DSP:** Digital Signal Processing.
 - **dB(A):** Sound level weighted by how well the ear hears each frequency.
-- **Episode:** Snores that follow each other without a pause of a minute. One entry in History.
+- **Episode:** Snores that follow each other without a pause of half a minute. One entry in History.
 - **Snoring time:** The length of the episodes without pauses of ten seconds or more.
 - **Gap:** Time in which a session was running but the app could not listen, because media was playing or the microphone delivered nothing.
 - **FFT (Fast Fourier Transform):** An efficient algorithm to compute the Discrete Fourier Transform (DFT), converting time-domain PCM samples into frequency-domain spectral magnitude bins.

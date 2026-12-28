@@ -41,6 +41,7 @@
     <string name="permission_title">Allow the microphone</string>
     <string name="permission_text">Snore Detector listens for snoring while you sleep, so it needs the microphone. Everything stays on this phone: the app has no internet access.</string>
     <string name="continue_button">Continue</string>
+    <string name="open_settings">Open the settings of the app</string>
     <string name="allow_microphone_first">Allow the microphone first</string>
     <string name="monitoring_started">Monitoring started</string>
     <string name="monitoring_stopped">Monitoring stopped</string>
@@ -88,7 +89,7 @@
     <string name="loudness">Loudness</string>
     <string name="likeness">Snore likeness</string>
     <string name="repetition">Repetition</string>
-    <!-- For example "Loudness: at least 7 dB above the room" -->
+    <!-- A criterion with its value or limit, for example "Loudness: at least 7 dB above the room" -->
     <string name="title_with_limit">%1$s: %2$s</string>
     <string name="above_room">%1$d dB above the room</string>
     <string name="in_a_row">%1$d in a row</string>
@@ -96,19 +97,16 @@
     <string name="at_least_percent">At least %1$d%%</string>
     <string name="at_least_in_a_row">At least %1$d in a row</string>
     <string name="single_sounds_count">Single sounds count</string>
-    <!-- For example "18 dB above the room (needs 7)" -->
-    <string name="value_needs">%1$s (needs %2$s)</string>
-    <string name="some_in_a_row">%1$d of %2$d in a row</string>
+    <!-- For example "Needs at least 7 dB above the room" -->
+    <string name="needs">Needs %1$s</string>
     <string name="too_quiet">Too quiet compared with the room</string>
     <string name="unsteady">Changes too much, like speech or movement</string>
     <string name="voice">Has a clear pitch, like a voice or a hum</string>
     <string name="wrong_length">Too long or too short for a breath</string>
     <string name="like_breathing">Quiet and not deep, like breathing</string>
     <string name="not_repeated">Too few similar sounds in a row</string>
-    <string name="this_sound">This sound</string>
     <string name="last_sound">Last sound</string>
-    <string name="waiting_for_sound">Waiting for a sound that stands out from the room.</string>
-    <string name="listening_to_sound">Listening.</string>
+    <string name="no_sound_yet">Nothing has stood out from the room yet.</string>
     <string name="counted_as_snore">Counted as a snore.</string>
     <string name="not_a_snore_because">Not a snore: %1$s.</string>
     <string name="could_have_been_snore">Could have been a snore, but no similar sound came within %1$d s.</string>
@@ -125,7 +123,6 @@
 
     <!-- History -->
     <string name="episodes">Episodes</string>
-    <string name="near_misses">Near misses</string>
     <string name="problems">Problems</string>
     <string name="nothing_recorded">Nothing recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, you find the night here.</string>
     <string name="no_snoring_in_session">No snoring detected</string>
@@ -142,7 +139,7 @@
     <string name="select_all">All</string>
     <string name="delete_history">Delete the history</string>
     <string name="delete_history_question">Delete the whole history?</string>
-    <string name="delete_history_text">This deletes all episodes, nights, near misses and their recordings. It can\'t be undone.</string>
+    <string name="delete_history_text">This deletes all nights with their episodes and recordings, also those of whole nights. It can\'t be undone.</string>
     <string name="playing">Playing</string>
     <string name="play_recording_of">Play the recording of %1$s</string>
     <string name="recording_saved">Recording saved</string>
@@ -177,6 +174,7 @@
     <string name="would_not_count">Would not count.</string>
     <string name="not_counted_because">Not counted: %1$s.</string>
     <string name="play_episode">Play this episode</string>
+    <string name="play_sound">Play this sound</string>
     <string name="try_title">What would other settings find?</string>
     <string name="try_text">Try them out on this session. Nothing changes until you decide to use them.</string>
     <string name="try_button">Try other settings</string>
@@ -185,24 +183,6 @@
     <!-- For example "3 episodes with 40 snores" -->
     <string name="found_episodes">%1$s with %2$s</string>
     <string name="in_use">In use</string>
-
-    <!-- Near misses -->
-    <string name="save_near_misses">Save near misses</string>
-    <string name="near_misses_text">Keeps sounds that came close to counting as a snore. Mark which ones were snores, and the app suggests settings for your bedroom. The recordings can include speech. They stay on this phone.</string>
-    <string name="mark_more">Mark %1$d more as \"Snore\" to get suggested settings.</string>
-    <string name="no_better_settings">Other settings would not separate your marked sounds better than the current ones.</string>
-    <string name="no_near_misses_yet">Nothing here yet. Near misses appear after the next session.</string>
-    <string name="near_misses_off">No near misses are saved.</string>
-    <string name="suggested_settings">Suggested settings</string>
-    <string name="like_a_snore">%1$d%% like a snore</string>
-    <string name="mark_snore">Snore</string>
-    <string name="mark_not_snore">Not a snore</string>
-    <string name="finds_all">Finds all %1$d sounds you marked as snores.</string>
-    <string name="finds_all_no_others">Finds all %1$d sounds you marked as snores, and none of the others.</string>
-    <string name="finds_all_some_others">Finds all %1$d sounds you marked as snores, but also %2$d of the %3$d others.</string>
-    <string name="finds_some">Finds %1$d of the %2$d sounds you marked as snores.</string>
-    <string name="finds_some_no_others">Finds %1$d of the %2$d sounds you marked as snores, and none of the others.</string>
-    <string name="finds_some_some_others">Finds %1$d of the %2$d sounds you marked as snores, but also %3$d of the %4$d others.</string>
 
     <!-- Problems -->
     <string name="problems_intro">Things that went wrong while the app was working. They stay on this phone. If you report a problem, share its details.</string>
@@ -424,7 +404,7 @@
     <string name="recordings_size">They take %1$s now. Entries and their values always stay.</string>
     <string name="delete_old_text">They are older than %1$s. Their entries in History stay.</string>
     <string name="record_nights">Record whole nights</string>
-    <string name="record_nights_text">Keeps all sound of a session, for example to try something out with it later. That includes speech. The files stay on this phone unless you save them elsewhere.</string>
+    <string name="record_nights_text">Keeps all sound of a night. In its timeline you can then play every sound, also those that did not count. That includes speech. The files stay on this phone unless you save them elsewhere.</string>
     <string name="record_nights_storage">Uses about %1$s per hour: %2$s for 8 hours, %3$s for the 12-hour limit. Free now: %4$s. Recording stops when less than %5$s is free. Only the last %6$d recordings are kept, so save the ones you need.</string>
     <string name="record_nights_locked">Stop monitoring to change this setting or manage recordings.</string>
     <string name="length_and_size">%1$s • %2$s</string>
@@ -532,6 +512,7 @@
     <string name="microphone_interrupted">The microphone delivered no sound %1$s–%2$s. Then it worked again.</string>
     <string name="restart_refused">Monitoring stopped at %1$s. Android did not allow it to restart.</string>
     <string name="silent_after_restart">Monitoring stopped at %1$s. Android kept the microphone silent after a restart.</string>
+    <string name="episode_not_saved">An episode could not be saved</string>
     <string name="listening_interrupted">Listening was interrupted for a moment</string>
     <string name="session_not_saved">A part of the session could not be saved</string>
     <string name="playback_failed">A recording could not be played</string>
@@ -569,7 +550,7 @@
     </plurals>
     <plurals name="could_be_snore">
         <item quantity="one">Could be a snore. It counts with %1$d more like it within %2$d s.</item>
-        <item quantity="other">Could be a snore. It counts with %1$d more like it, the next within %2$d s.</item>
+        <item quantity="other">Could be a snore. It counts with %1$d more like it, each within %2$d s.</item>
     </plurals>
     <plurals name="export_question">
         <item quantity="one">Export %1$d episode</item>
@@ -639,7 +620,7 @@
         - Loudness: It stands out from the room. The app follows how loud the room is, so a fan or a distant phone makes little difference.\n
         - Snore likeness: It is steady and about as long as a breath. Speech, humming, movement and breathing lose points here.\n
         - Repetition: Three similar sounds come in a row, each within ten seconds of the one before, as they do with every breath. With the third one, all three count.\n
-        While monitoring, the Dashboard shows a bar for each criterion. When all three are full, the sound counts as a snore at once. Below, you see the sounds of the last two minutes.\n
+        While monitoring, the Dashboard shows how the last sound did on each criterion. If it meets all three, it counts as a snore at once. Below, you see the sounds of the last two minutes.\n
         Under Settings, Snore detection, \"Sensitive\" finds more and \"Strict\" less. Each criterion also has its own slider. If other sounds are counted, raise Repetition first: each step lets about four times fewer through.
     </string>
     <string name="guide_decibels">Decibels</string>
@@ -650,7 +631,7 @@
     </string>
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
-        - Episodes: Snores without a pause of a minute are one entry in History. It shows the time spent snoring, without longer pauses. Its recording is taken around the loudest snore.\n
+        - Episodes: Snores without a pause of half a minute are one entry in History. It shows the time spent snoring, without longer pauses. Its recording is taken around the loudest snore.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n
         - Timeline: Every session in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red.\n
         - Snore score: Sums up each night from 0 (none) to 100 (heavy). It depends on how much of the night you snored and how loud. Stats shows the calculation.\n
@@ -662,7 +643,7 @@
         - Run \"Test your setup\" in Settings. It says what is in the way.\n
         - Move the phone closer and uncover it.\n
         - Open the timeline of the night in History and try other settings there. You see at once what they would have found.\n
-        - Switch on \"Save near misses\" in History. Mark which sounds were snores, and the app suggests settings.\n
+        - Switch on \"Record whole nights\" in Settings. Then you can play every sound in the timeline, also those that did not count.\n
         If other sounds are counted:\n
         - Listen to them in History to find out what they are.\n
         - Try stricter settings in the timeline of that night.\n
@@ -705,7 +686,7 @@
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n
         - Storage: The app keeps the 30 loudest recordings of each night, for as long as you choose in Settings.\n
         - Backup: Saves everything to a file, by hand or every week.\n
-        - Whole nights: Records all sound of a night, for example to try something out later.\n
+        - Whole nights: Records all sound of a night, so that you can play every sound in its timeline.\n
         - Keyboard: Ctrl+M starts and stops, Ctrl+1 to Ctrl+5 change the screen, and ? shows all shortcuts.\n
         - Automation: Apps such as Tasker can start and stop monitoring if you allow it.
     </string>

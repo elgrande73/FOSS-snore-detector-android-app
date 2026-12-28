@@ -1,10 +1,5 @@
 package com.aistudio.snoredetector.afkwd
 
-import com.aistudio.snoredetector.afkwd.data.NearMissLabel
-import com.aistudio.snoredetector.afkwd.data.NearMiss
-import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
-import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
-import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
@@ -17,14 +12,23 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -42,12 +46,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 /** Exercises backup and restore end to end on real ZIP files and real SQLite databases. */
 @RunWith(RobolectricTestRunner::class)
@@ -594,27 +592,15 @@ class BackupManagerTest {
     }
 
     @Test
-    fun nearMissesTagsAndShortcutSurviveARoundTrip() = runBlocking {
-        val clip = File(clipsDir, "near_miss_1.wav").apply { writeBytes(clipBytes) }
-        val miss = NearMiss(
-            id = 3, timestamp = 100, durationSeconds = 2.0, meanDb = 60f, audioFilePath = clip.absolutePath,
-            label = NearMissLabel.SNORE.name, aboveRoomDb = 12f, likeness = 48f, repeats = 5, reason = "UNSTEADY"
-        )
-        db.nearMissDao().insert(miss)
+    fun tagsAndShortcutSurviveARoundTrip() = runBlocking {
         db.sessionDao().insertSession(MonitoringSession(id = 5, startTime = 10, endTime = 20, monitoredMinutes = 3.0, tags = "Alcohol"))
-        prefs.edit().putString(BackupManager.SHORTCUT_SETTING, "Alt+S").putBoolean("saveNearMisses", true).commit()
+        prefs.edit().putString(BackupManager.SHORTCUT_SETTING, "Alt+S").commit()
         val bytes = backupBytes()
 
-        db.nearMissDao().deleteAll()
-        clip.delete()
         prefs.edit().clear().commit()
         assertTrue(restore(bytes).success)
 
-        val restored = db.nearMissDao().getAllOnce().single()
-        assertEquals(miss.copy(audioFilePath = restored.audioFilePath), restored)
-        assertArrayEquals(clipBytes, File(restored.audioFilePath!!).readBytes())
         assertEquals("Alcohol", db.sessionDao().getAllSessionsOnce().single().tags)
         assertEquals("Alt+S", prefs.getString(BackupManager.SHORTCUT_SETTING, null))
-        assertTrue(prefs.getBoolean("saveNearMisses", false))
     }
 }

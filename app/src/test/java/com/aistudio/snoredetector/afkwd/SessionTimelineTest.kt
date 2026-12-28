@@ -66,9 +66,9 @@ class SessionTimelineTest {
             0, listOf(
                 snore(0), snore(4_000), snore(8_000),
                 snore(12_000, likeness = 50f, isSnore = false),
-                snore(68_999), // less than a minute after the end of the third
-                snore(130_000), // a minute after the end of the last one: a new episode
-                snore(134_000, series = 2, isSnore = false)
+                snore(38_999), // less than half a minute after the end of the third
+                snore(70_000), // half a minute after the end of the last one: a new episode
+                snore(74_000, series = 2, isSnore = false)
             ), emptyList()
         )
         assertEquals(listOf(4, 1), trace.episodes { it.isSnore }.map { it.size })
@@ -118,7 +118,7 @@ class SessionTimelineTest {
         var last: Sound? = null
         for (time in 0L until 300_000L step 64) {
             if (time % 4_000 < 64) last = sound(time - 1_000)
-            recorder.add(LiveReading(time, if (time % 256 == 0L) 50f else 30f, 28f, 0f, null, last, isSnoring = false), time)
+            recorder.add(LiveReading(time, if (time % 256 == 0L) 50f else 30f, 28f, 0f, last, isSnoring = false), time)
         }
         val trace = recorder.snapshot(DetectionConfig())
         assertTrue(trace.levels.size in 460..485)

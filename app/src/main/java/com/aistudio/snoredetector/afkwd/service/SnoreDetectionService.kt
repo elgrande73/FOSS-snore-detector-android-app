@@ -83,7 +83,7 @@ class SnoreDetectionService : Service() {
     private lateinit var repository: SnoreRepository
 
     // Service parameters
-    private var isSaveClipsEnabled: Boolean = true
+    @Volatile private var isSaveClipsEnabled: Boolean = true
     private var isNotifyOnSnoreEnabled: Boolean = false
     private var isFullSessionRecordingEnabled: Boolean = false
     private var selectedAudioInputId: Int = -1
@@ -170,7 +170,6 @@ class SnoreDetectionService : Service() {
 
         const val NOTIFICATION_ID = 54321
         private const val SAMPLE_RATE = 16000
-        const val PREF_SAVE_NEAR_MISSES = "saveNearMisses"
         const val EVENT_NOTIFICATION_ID = 54322
         const val CHANNEL_ID = "snore_detector_service_channel"
         const val STOPPED_NOTIFICATION_ID = 54323
@@ -261,7 +260,7 @@ class SnoreDetectionService : Service() {
         // Initialize local Room repository
         val database = AppDatabase.getDatabase(applicationContext)
         repository = SnoreRepository(
-            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.nearMissDao(), database.traceDao()
+            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.traceDao()
         )
         sessionStore = RunningSessionStore(applicationContext)
 
@@ -752,7 +751,7 @@ class SnoreDetectionService : Service() {
             var liveTraceMillis = 0L
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
-            val monitor = SnoreMonitor(currentConfig, isSaveClipsEnabled, hiss, ::isSaveNearMissesEnabled)
+            val monitor = SnoreMonitor(currentConfig, isSaveClipsEnabled, hiss)
             val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope) { sessionId }
             var wasSnoring = false
 
@@ -823,7 +822,8 @@ class SnoreDetectionService : Service() {
 
                     // If media is currently marked as playing, periodically poll system playback state (every ~350ms)
                     // This provides a fallback to ensure immediate resumption if a player sleep timer or background stream finished
-                    if (currentConfig.ignoreDuringMediaPlayback && _isMediaPlaying.value) {
+                    // Before Android 8 this is the only way to notice that something plays.
+                    if (currentConfig.ignoreDuringMediaPlayback && (_isMediaPlaying.value || Build.VERSION.SDK_INT < Build.VERSION_CODES.O)) {
                         if (currentMillis - lastPlaybackPollMillis >= 350L) {
                             lastPlaybackPollMillis = currentMillis
                             mediaPlaybackDetector?.checkCurrentPlaybackState()
@@ -865,6 +865,7 @@ class SnoreDetectionService : Service() {
                     _isDetectionSuspendedForMedia.value = isMediaActive
 
                     monitor.config = currentConfig
+                    monitor.keepsAudio = isSaveClipsEnabled
                     _sessionSnoreCount.value += monitor.process(audioBuffer, readResult, currentMillis, isPaused = isMediaActive).size
                     val reading = monitor.reading
                     _liveReading.value = reading
@@ -892,7 +893,6 @@ class SnoreDetectionService : Service() {
                         _sessionEventCount.value += (if (update.isNew) 1 else 0) - update.absorbed
                         if (update.isNew && isNotifyOnSnoreEnabled) sendSnoreEventNotification()
                     }
-                    monitor.takeNearMisses().forEach { nearMiss -> writer.save(nearMiss, currentConfig) }
                     if (currentMillis - lastSessionCheckpointMillis >= SESSION_CHECKPOINT_MS) {
                         lastSessionCheckpointMillis = currentMillis
                         MicrophoneMemory.save(applicationContext, microphone, hiss)
@@ -925,7 +925,8 @@ class SnoreDetectionService : Service() {
                     }
 
                     liveTraceRecorder.add(reading, currentMillis)
-                    if (currentMillis - liveTraceMillis >= 500L) {
+                    // Nobody watches for most of the night
+                    if (currentMillis - liveTraceMillis >= 500L && _liveTrace.subscriptionCount.value > 0) {
                         liveTraceMillis = currentMillis
                         _liveTrace.value = liveTraceRecorder.snapshot(currentConfig)
                     }
@@ -951,7 +952,6 @@ class SnoreDetectionService : Service() {
                 withContext(NonCancellable) {
                     monitor.takeEpisodes(all = true).forEach(writer::save)
                     sessionTracker.onSounds(monitor.takeSettled(), monitor.config)
-                    monitor.takeNearMisses(all = true).forEach { nearMiss -> writer.save(nearMiss, currentConfig) }
                     writer.finish()
                 }
                 MicrophoneMemory.save(applicationContext, microphone, hiss)
@@ -1019,10 +1019,6 @@ class SnoreDetectionService : Service() {
         Log.w(TAG, "Could not ask whether the microphone is silenced", e)
         false
     }
-
-    /** Read on every use, so the switch in Settings works during a session. */
-    private fun isSaveNearMissesEnabled(): Boolean =
-        getSharedPreferences(MonitorControl.PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_SAVE_NEAR_MISSES, false)
 
     private suspend fun ensureSessionStarted() {
         if (sessionId != null) return

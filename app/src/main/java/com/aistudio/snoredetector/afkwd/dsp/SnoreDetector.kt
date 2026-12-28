@@ -35,9 +35,6 @@ class SnoreDetector(
     var lastSound: Sound? = null
         private set
 
-    /** The sound that is going on, judged by what was heard of it so far. */
-    fun soundSoFar(): Sound? = if (isPaused) null else splitter.soundSoFar()?.also(::findSeries)
-
     /**
      * Takes in the next [count] samples; [endMillis] is when the last of them was recorded.
      * @param isPaused only follow the level and ignore every sound.

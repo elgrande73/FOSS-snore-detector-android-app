@@ -7,10 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,12 +35,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.keyboard.FocusRing
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
@@ -97,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = dynamicColor
             ) {
                 val context = LocalContext.current
+                var wasMicRefused by rememberSaveable { mutableStateOf(false) }
                 var hasMicPermission by remember { mutableStateOf(isGranted(context, Manifest.permission.RECORD_AUDIO)) }
 
                 val permissionLauncher = rememberLauncherForActivityResult(
@@ -106,6 +113,12 @@ class MainActivity : ComponentActivity() {
                         permissions, Manifest.permission.RECORD_AUDIO, hasMicPermission
                     )
                     viewModel.refreshAvailableInputDevices()
+                    if (Manifest.permission.RECORD_AUDIO in permissions) wasMicRefused = !hasMicPermission
+                }
+                // It can also be allowed in Android's settings
+                LifecycleResumeEffect(Unit) {
+                    hasMicPermission = isGranted(context, Manifest.permission.RECORD_AUDIO)
+                    onPauseOrDispose { }
                 }
 
                 // The microphone is needed for everything, notifications only for alerts, so those are
@@ -118,12 +131,14 @@ class MainActivity : ComponentActivity() {
                     if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
                 }
 
+                BackHandler(enabled = selectedTab != AppTab.DASHBOARD) { selectedTab = AppTab.DASHBOARD }
                 FocusRing {
                     AppNavigation(selected = selectedTab, onSelect = { selectedTab = it }) {
                         if (!hasMicPermission) {
-                            PermissionExplanationScreen {
-                                permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-                            }
+                            PermissionExplanationScreen(
+                                onTriggerRequest = { permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
+                                onOpenSettings = if (wasMicRefused) ({ openAppSettings(context) }) else null
+                            )
                         } else {
                             when (selectedTab) {
                                 AppTab.DASHBOARD -> DashboardTab(viewModel, onOpenHistory = { selectedTab = AppTab.HISTORY })
@@ -258,8 +273,12 @@ internal fun permissionAfterResult(
     current: Boolean
 ): Boolean = results[permission] ?: current
 
+private fun openAppSettings(context: Context) =
+    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
+
+/** @param onOpenSettings null until the microphone was refused. After two refusals Android doesn't ask any more. */
 @Composable
-fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
+fun PermissionExplanationScreen(onTriggerRequest: () -> Unit, onOpenSettings: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -301,6 +320,11 @@ fun PermissionExplanationScreen(onTriggerRequest: () -> Unit) {
                 .testTag("request_permission_button")
         ) {
             Text(stringResource(R.string.continue_button), fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        }
+        if (onOpenSettings != null) {
+            TextButton(onClick = onOpenSettings, modifier = Modifier.testTag("open_app_settings_button")) {
+                Text(stringResource(R.string.open_settings))
+            }
         }
     }
 }

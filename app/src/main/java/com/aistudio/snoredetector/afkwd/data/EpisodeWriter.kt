@@ -1,13 +1,12 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import android.content.Context
-import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import androidx.annotation.StringRes
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.EpisodeUpdate
-import com.aistudio.snoredetector.afkwd.dsp.NearMissSound
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SpectrumAnalyzer
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
-import com.aistudio.snoredetector.afkwd.dsp.rejection
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +14,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
- * Stores episodes and near misses with their recordings, one after the other and on its own thread,
+ * Stores episodes with their recordings, one after the other and on its own thread,
  * so that a slow disk never makes the microphone lose sound.
  *
  * @param scope must outlive the recording, because the last episode is stored after it has ended.
@@ -36,7 +35,7 @@ class EpisodeWriter(
 
     fun save(update: EpisodeUpdate) {
         tasks.trySend {
-            guarded("a snoring episode") {
+            guarded {
                 val episode = update.episode
                 val known = episode.snores.mapNotNull { rows.remove(it) }
                 // Two episodes became one, because a snore between them was confirmed later
@@ -45,6 +44,11 @@ class EpisodeWriter(
                     repository.deleteEventById(row.id)
                 }
                 val row = known.firstOrNull()
+                if (row != null && !repository.hasEvent(row.id)) {
+                    // The user deleted the entry while the episode went on, and it must not come back
+                    if (!update.isFinished) rows[episode.snores.first()] = row
+                    return@guarded
+                }
                 val path = update.audio?.let { saveClip("snore_${episode.startMillis}.wav", it) } ?: row?.audioFilePath
                 if (path != null && row?.audioFilePath != null && path != row.audioFilePath) File(row.audioFilePath).delete()
                 val id = repository.saveEvent(
@@ -67,26 +71,6 @@ class EpisodeWriter(
         }
     }
 
-    fun save(nearMiss: NearMissSound, config: DetectionConfig) {
-        tasks.trySend {
-            guarded("a near miss") {
-                val sound = nearMiss.sound
-                repository.insertNearMiss(
-                    NearMiss(
-                        timestamp = sound.startMillis,
-                        durationSeconds = sound.seconds.toDouble(),
-                        meanDb = nearMiss.averageDb,
-                        audioFilePath = saveClip("near_miss_${sound.startMillis}.wav", nearMiss.audio),
-                        aboveRoomDb = sound.loudness,
-                        likeness = sound.likeness,
-                        repeats = sound.series,
-                        reason = sound.rejection(config)?.name
-                    )
-                )
-            }
-        }
-    }
-
     /** Stores what is waiting. Nothing can be saved afterwards. */
     suspend fun finish() {
         tasks.close()
@@ -103,22 +87,22 @@ class EpisodeWriter(
             File(folder, name).also { check(draft.renameTo(it)) { "Could not rename ${draft.name}" } }.absolutePath
         } catch (e: Exception) {
             // The entry is worth keeping without its recording
-            log("AUDIO_CLIP_SAVE_ERROR", "a recording", e)
+            log("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved, e)
             null
         }
     }
 
     /** A full disk must not end the night. */
-    private suspend fun guarded(what: String, save: suspend () -> Unit) = try {
+    private suspend fun guarded(save: suspend () -> Unit) = try {
         save()
     } catch (e: Exception) {
-        log("HISTORY_SAVE_ERROR", what, e)
+        log("HISTORY_SAVE_ERROR", R.string.episode_not_saved, e)
     }
 
-    private fun log(type: String, what: String, error: Exception) = ErrorLogger.log(
+    private fun log(type: String, @StringRes message: Int, error: Exception) = ErrorLogger.log(
         context = context,
         errorType = type,
-        message = "Could not save $what: ${error.message}",
+        message = context.getString(message),
         throwable = error,
         component = "EpisodeWriter"
     )

@@ -6,13 +6,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,11 +20,10 @@ import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
-import com.aistudio.snoredetector.afkwd.ui.DetectionCard
+import com.aistudio.snoredetector.afkwd.ui.LastSoundCard
 import com.aistudio.snoredetector.afkwd.ui.SnoreEventCard
 import com.aistudio.snoredetector.afkwd.ui.ThresholdCard
 import com.aistudio.snoredetector.afkwd.ui.detectionCriteria
@@ -103,31 +99,28 @@ class ThresholdAndDetailsUiTest {
     private fun sound(change: Float = 1f, start: Long = 100_000) =
         Sound(start, 1.2f, 18.9f, -60f, -55f, SoundMeasures(change, 4f, 0.4f, 0.8f), FloatArray(19) { 1f })
 
-    private fun reading(last: Sound?, current: Sound? = null, now: Long = 102_000) = LiveReading(now, 40f, 30f, 10f, current, last, isSnoring = false)
-
     @Test
-    fun theBarsFillUpToTheLimitAndSayWhatIsMissing() {
-        var reading by mutableStateOf<LiveReading?>(null)
-        compose.setContent { MyApplicationTheme { DetectionCard(reading, DetectionConfig()) } }
-        compose.onNodeWithTag("detection_verdict").assertTextContains("Waiting for a sound", substring = true)
+    fun theLastSoundSaysHowItDidAndWhatIsMissing() {
+        var last by mutableStateOf<Sound?>(null)
+        var isOver by mutableStateOf(false)
+        compose.setContent { MyApplicationTheme { LastSoundCard(last, isOver, DetectionConfig()) } }
+        compose.onNodeWithText("Nothing has stood out from the room yet.").assertExists()
 
-        reading = reading(last = null, current = sound())
-        compose.onNodeWithTag("detection_verdict").assertTextEquals("Listening.")
-        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("18 dB above the room (needs 7)").assert(hasStateDescription("Met"))
-        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("1 of 3 in a row").assert(hasStateDescription("Not met"))
+        last = sound()
+        compose.onNodeWithTag("criterion_result_loudness").assertTextContains("Loudness: 18 dB above the room")
+            .assertTextContains("Needs at least 7 dB above the room").assertContentDescriptionEquals("Met")
+        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("Repetition: 1 in a row")
+            .assertTextContains("Needs at least 3 in a row").assertContentDescriptionEquals("Not met")
+        compose.onNodeWithText("Could be a snore. It counts with 2 more like it, each within 10 s.").assertExists()
+        isOver = true
+        compose.onNodeWithText("Could have been a snore, but no similar sound came within 10 s.").assertExists()
 
-        reading = reading(last = sound())
-        compose.onNodeWithTag("detection_verdict").assertTextEquals("Could be a snore. It counts with 2 more like it, the next within 8 s.")
-        reading = reading(last = sound(), now = 111_000)
-        compose.onNodeWithTag("criterion_result_repetition").assertTextContains("1 of 3 in a row")
-        compose.onNodeWithTag("detection_verdict").assertTextEquals("Could have been a snore, but no similar sound came within 10 s.")
-
-        // A sound that counted stays full, also when nothing follows
-        reading = reading(last = sound().apply { series = 3 }, now = 140_000)
-        for (criterion in listOf("loudness", "likeness", "repetition")) compose.onNodeWithTag("criterion_result_$criterion").assert(hasStateDescription("Met"))
-        compose.onNodeWithTag("detection_verdict").assertTextEquals("Counted as a snore.")
-
-        reading = reading(last = sound(change = 9f))
+        // Ticks and text always say the same
+        last = sound().apply { series = 3 }
+        for (criterion in listOf("loudness", "likeness", "repetition")) compose.onNodeWithTag("criterion_result_$criterion").assertContentDescriptionEquals("Met")
+        compose.onNodeWithText("Counted as a snore.").assertExists()
+        last = sound(change = 9f)
+        compose.onNodeWithTag("criterion_result_likeness").assertContentDescriptionEquals("Not met")
         compose.onNodeWithText("Not a snore: changes too much", substring = true).assertExists()
     }
 

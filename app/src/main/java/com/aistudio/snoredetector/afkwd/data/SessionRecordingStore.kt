@@ -62,6 +62,10 @@ object SessionRecordingStore {
             }
             .sortedByDescending { it.startTimeMillis }
 
+    /** The recording in which [timeMillis] can be heard. */
+    fun covering(directory: File, timeMillis: Long): SessionRecording? =
+        list(directory).firstOrNull { timeMillis in it.startTimeMillis until it.startTimeMillis + it.durationSeconds * 1000 }
+
     /** Deletes the oldest recordings until at most [keep] remain. */
     fun prune(directory: File, keep: Int) {
         list(directory).drop(keep).forEach { it.file.delete() }

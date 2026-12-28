@@ -50,7 +50,7 @@ object DetectionSettings {
         ignoreDuringMediaPlayback = intent.getBooleanExtra(IGNORE_MEDIA, DEFAULTS.ignoreDuringMediaPlayback)
     )
 
-    /** Removes the thresholds of the filters used up to 1.1.1, which have no counterpart any more. */
+    /** Removes settings that have no counterpart any more, such as the thresholds of the filters used up to 1.1.1. */
     fun removeOutdated(prefs: SharedPreferences) {
         val outdated = prefs.all.keys.filter { it.removePrefix("bluetooth_") in OUTDATED }
         if (outdated.isNotEmpty()) prefs.edit().apply { outdated.forEach(::remove) }.apply()
@@ -58,7 +58,7 @@ object DetectionSettings {
 
     private val OUTDATED = setOf(
         "useRms", "rmsDbThreshold", "useZcr", "zcrThreshold", "useBandEnergy", "bandEnergyThreshold",
-        "useLowFreqRatio", "lowFreqRatioThreshold", "minDurationSeconds", "minRepeats"
+        "useLowFreqRatio", "lowFreqRatioThreshold", "minDurationSeconds", "minRepeats", "saveNearMisses"
     )
 }
 

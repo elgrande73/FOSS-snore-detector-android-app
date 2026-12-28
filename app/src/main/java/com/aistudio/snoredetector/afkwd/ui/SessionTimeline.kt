@@ -54,6 +54,7 @@ import com.aistudio.snoredetector.afkwd.data.formatSessionRange
 import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,7 +107,9 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
         } else if (loaded != null) {
             SettingText(stringResource(R.string.no_sounds_in_session))
         }
-        TextButton(onClick = { asksToDelete = true }, modifier = Modifier.testTag("delete_session_button")) {
+        // What is still being recorded would lose its session
+        val runningId by SnoreDetectionService.activeSessionId.collectAsState()
+        if (recorded.id != runningId) TextButton(onClick = { asksToDelete = true }, modifier = Modifier.testTag("delete_session_button")) {
             Text(stringResource(R.string.delete_session), color = MaterialTheme.colorScheme.error)
         }
     }
@@ -202,6 +205,8 @@ private fun rememberTimeFormat(windowMillis: Long): (Long) -> String {
 @Composable
 private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: DetectionConfig?, events: List<SnoreEvent>, viewModel: SnoreViewModel) {
     val playingId by viewModel.playingEventId.collectAsState()
+    val playingSound by viewModel.playingSoundMillis.collectAsState()
+    val isRecorded by produceState(false, sound) { value = viewModel.isRecorded(sound) }
     val time = rememberTimeFormat(0)
     val episode = events.firstOrNull { sound.timeMillis in it.timestamp..it.timestamp + (it.durationSeconds * 1000).toLong() }
     SoundCard(
@@ -215,7 +220,11 @@ private fun SelectedSound(sound: TracePoint, used: DetectionConfig, tried: Detec
         },
         testTag = "selected_sound_card"
     ) {
-        if (episode?.audioFilePath != null) {
+        if (isRecorded) {
+            TextButton(onClick = { viewModel.toggleSound(sound) }, modifier = Modifier.testTag("play_sound_button")) {
+                Text(stringResource(if (playingSound == sound.timeMillis) R.string.stop else R.string.play_sound))
+            }
+        } else if (episode?.audioFilePath != null) {
             TextButton(onClick = { viewModel.togglePlayback(episode) }, modifier = Modifier.testTag("play_episode_button")) {
                 Text(stringResource(if (playingId == episode.id) R.string.stop else R.string.play_episode))
             }

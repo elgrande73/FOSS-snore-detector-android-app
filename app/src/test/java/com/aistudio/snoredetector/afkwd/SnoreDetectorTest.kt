@@ -143,20 +143,19 @@ class SnoreDetectorTest {
     }
 
     @Test
-    fun everySoundThatFillsAllThreeBarsIsASnoreAndNoOther() {
+    fun everySoundThatMeetsAllThreeCriteriaIsASnoreAndNoOther() {
         val samples = TestSounds(180.0).snoring(5.0, 40.0).speech(45.0, 80.0).snore(85.0).snoring(100.0, 130.0, level = 40.0).snoring(135.0, 178.0, period = 7.0).samples()
         var checked = 0
         for (loudness in listOf(6f, 9f, 14f)) for (likeness in listOf(20f, 55f, 85f)) for (series in 1..6) {
             val config = DetectionConfig(loudness, likeness, series)
             for (sound in detect(samples, config).sounds) {
-                val bars = listOf(
+                val results = listOf(
                     CriterionResult(Criterion.LOUDNESS, sound.loudness, loudness), CriterionResult(Criterion.LIKENESS, sound.likeness, likeness),
                     CriterionResult(Criterion.REPETITION, sound.series.toFloat(), series.toFloat())
                 )
-                assertEquals("$config: $bars", bars.all { it.isMet }, sound.isSnore)
-                assertEquals("A full bar means that it is met", bars.map { it.isMet }, bars.map { it.fulfillment == 1f })
+                assertEquals("$config: $results", results.all { it.isMet }, sound.isSnore)
                 // What the user reads agrees with that: the shown number is only as high as the limit if that was reached
-                assertEquals(bars.map { it.isMet }, bars.map { it.measured.toInt() >= it.threshold.toInt() })
+                assertEquals(results.map { it.isMet }, results.map { it.measured.toInt() >= it.threshold.toInt() })
                 checked++
             }
         }
@@ -184,25 +183,6 @@ class SnoreDetectorTest {
         detector.config = config.copy(minSeries = 1)
         detector.process(ShortArray(1024), 1024, 12_200)
         assertTrue(detector.takeSnores().isEmpty())
-    }
-
-    @Test
-    fun aSoundCanBeWatchedWhileItGoesOn() {
-        val detector = SnoreDetector(config)
-        val samples = TestSounds(20.0).snore(10.0, seconds = 1.6).samples()
-        val buffer = ShortArray(1024)
-        val seen = ArrayList<Sound>()
-        for (from in 0..samples.size - 1024 step 1024) {
-            samples.copyInto(buffer, 0, from, from + 1024)
-            detector.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE)
-            detector.soundSoFar()?.let(seen::add)
-        }
-        val whole = detector.lastSound!!
-        assertTrue("${seen.size}", seen.size in 18..32)
-        assertTrue("It only grows", seen.zipWithNext { a, b -> b.seconds >= a.seconds && b.loudness >= a.loudness }.all { it })
-        assertTrue("Always the same start", seen.all { it.startMillis in whole.startMillis - 40..whole.startMillis + 40 })
-        assertEquals("In the end it is what was measured", whole.likeness, seen.last().likeness, 8f)
-        assertEquals(null, detector.soundSoFar())
     }
 
     @Test

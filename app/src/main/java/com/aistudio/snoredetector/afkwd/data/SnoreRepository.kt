@@ -12,17 +12,17 @@ class SnoreRepository(
     private val snoreDao: SnoreDao,
     private val errorLogDao: ErrorLogDao? = null,
     private val sessionDao: SessionDao? = null,
-    private val nearMissDao: NearMissDao? = null,
     private val traceDao: TraceDao? = null
 ) {
 
     val allEvents: Flow<List<SnoreEvent>> = snoreDao.getAllEvents()
     val allErrorLogs: Flow<List<ErrorLog>> = errorLogDao?.getAllLogs() ?: emptyFlow()
     val allSessions: Flow<List<MonitoringSession>> = sessionDao?.getAllSessions() ?: emptyFlow()
-    val allNearMisses: Flow<List<NearMiss>> = nearMissDao?.getAll() ?: emptyFlow()
 
     /** Adds [event], or replaces the entry with the same ID. */
     suspend fun saveEvent(event: SnoreEvent): Long = snoreDao.insertEvent(event)
+
+    suspend fun hasEvent(id: Int): Boolean = snoreDao.hasEvent(id)
 
     /** Pass the event's [sessionId] so the session's summary and score stop counting it. */
     suspend fun deleteEventById(id: Int, sessionId: Long? = null) {
@@ -33,7 +33,6 @@ class SnoreRepository(
     /** Clears events and sessions; [activeSessionId] survives so the running night still saves. */
     suspend fun clearHistory(activeSessionId: Long? = null) {
         snoreDao.deleteAllEvents()
-        nearMissDao?.deleteAll()
         sessionDao?.deleteSessionsExcept(activeSessionId)
         if (activeSessionId != null) sessionDao?.refreshSession(activeSessionId, null)
         traceDao?.deleteOrphans()
@@ -72,22 +71,6 @@ class SnoreRepository(
         sessionDao?.setTags(sessionIds, NightTags.format(tags))
     }
 
-    /** Saves [nearMiss] and drops the oldest unreviewed ones, with their clips, beyond [MAX_UNREVIEWED_NEAR_MISSES]. */
-    suspend fun insertNearMiss(nearMiss: NearMiss) {
-        val dao = nearMissDao ?: return
-        dao.insert(nearMiss)
-        dao.getSurplus(MAX_UNREVIEWED_NEAR_MISSES).forEach { deleteNearMiss(it) }
-    }
-
-    suspend fun labelNearMiss(id: Long, label: NearMissLabel?) {
-        nearMissDao?.setLabel(id, label?.name)
-    }
-
-    suspend fun deleteNearMiss(nearMiss: NearMiss) {
-        nearMiss.audioFilePath?.let { File(it).delete() }
-        nearMissDao?.deleteById(nearMiss.id)
-    }
-
     suspend fun insertErrorLog(log: ErrorLog): Long {
         return try {
             errorLogDao?.insertLog(log) ?: -1L
@@ -111,9 +94,5 @@ class SnoreRepository(
         } catch (e: Exception) {
             Log.e("SnoreRepository", "Failed to clear error logs", e)
         }
-    }
-
-    companion object {
-        const val MAX_UNREVIEWED_NEAR_MISSES = 200
     }
 }

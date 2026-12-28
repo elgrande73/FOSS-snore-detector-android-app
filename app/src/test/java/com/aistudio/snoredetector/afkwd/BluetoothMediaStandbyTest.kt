@@ -1,13 +1,15 @@
 package com.aistudio.snoredetector.afkwd
 
-import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -111,6 +113,7 @@ class BluetoothMediaStandbyTest {
     fun routeIsReleasedDuringPlaybackAndRestoredAfterItWithTheTimelineIntact() {
         val shadow = shadowOf(audioManager)
         val sessionStart = System.currentTimeMillis()
+        val watcher = CoroutineScope(Dispatchers.Default).launch { SnoreDetectionService.liveTrace.collect {} }
         startSession()
         waitUntil("the route to come up") { isRouteHeld() }
         waitUntil("a first timeline point") {
@@ -136,6 +139,7 @@ class BluetoothMediaStandbyTest {
 
         waitUntil("the route to be restored") { isRouteHeld() }
         assertEquals(firstPoint, SnoreDetectionService.liveTrace.value.levels.first())
+        watcher.cancel()
     }
 
     @Test

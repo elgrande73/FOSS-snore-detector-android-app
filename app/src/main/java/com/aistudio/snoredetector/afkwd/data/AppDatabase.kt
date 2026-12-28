@@ -17,21 +17,21 @@ import java.util.TimeZone
  * - v3 (2.0.0 betas): + monitoring_sessions, near_misses, snore_events.sessionId
  * - v4: + session_traces, and the values of the detector of 2.0 in snore_events and near_misses
  * - v5: + snore_events.snoringSeconds, and the loudness and gaps of monitoring_sessions
+ * - v6: - near_misses, because the timeline of a session shows the sounds that did not count
  *
  * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS].
  * There is deliberately no destructive fallback: a missing migration fails loudly
  * instead of silently wiping the user's snoring history.
  */
 @Database(
-    entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, NearMiss::class, SessionTrace::class],
-    version = 5,
+    entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, SessionTrace::class],
+    version = 6,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun snoreDao(): SnoreDao
     abstract fun errorLogDao(): ErrorLogDao
     abstract fun sessionDao(): SessionDao
-    abstract fun nearMissDao(): NearMissDao
     abstract fun traceDao(): TraceDao
 
     companion object {
@@ -116,7 +116,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /** v5 -> v6: near misses are gone. [ClipStorage] deletes their recordings. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE IF EXISTS near_misses")
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> =
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         @Volatile
         private var INSTANCE: AppDatabase? = null

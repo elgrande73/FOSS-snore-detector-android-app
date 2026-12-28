@@ -164,63 +164,55 @@ object AudioExportManager {
     }
 
     /**
-     * Copies a single audio recording directly to a user-chosen Document Uri (Storage Access Framework).
+     * Shares the table as a file. Android refuses to pass on texts of more than about half a megabyte,
+     * and some months of snoring are longer than that.
      */
-    fun exportSingleAudioToUri(context: Context, sourcePath: String, destinationUri: Uri): Boolean {
-        val sourceFile = File(sourcePath)
-        if (!sourceFile.exists() || sourceFile.length() == 0L) return false
-
-        return try {
-            context.contentResolver.openOutputStream(destinationUri)?.use { outStream ->
-                FileInputStream(sourceFile).use { inStream ->
-                    inStream.copyTo(outStream)
-                }
-                outStream.flush()
-            }
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Error exporting single audio to URI", e)
-            false
+    fun createShareTableIntent(context: Context, events: List<SnoreEvent>, sessions: List<MonitoringSession>): Intent? = try {
+        val file = File(File(context.cacheDir, "exports").apply { mkdirs() }, "SnoreDetector_Episodes.csv")
+        file.writeText(generateCsvContent(events, sessions))
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        Intent.createChooser(shareIntent, context.getString(R.string.share_table))
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to create the intent for sharing the table", e)
+        null
     }
 
     /**
-     * Exports CSV data directly to a user-chosen Document Uri.
+     * Writes to a file that the user has chosen in the system's file picker, replacing what is in it.
+     * @return whether everything arrived there.
      */
+    private fun write(context: Context, destination: Uri, content: (OutputStream) -> Unit): Boolean = try {
+        // "t" empties an older file first, or its end would remain behind a shorter new one
+        context.contentResolver.openOutputStream(destination, "wt")?.use {
+            content(it)
+            it.flush()
+        } != null
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not write to the chosen file", e)
+        false
+    }
+
+    /** Copies a single recording to a file that the user has chosen. */
+    fun exportSingleAudioToUri(context: Context, sourcePath: String, destinationUri: Uri): Boolean {
+        val source = File(sourcePath)
+        if (!source.exists() || source.length() == 0L) return false
+        return write(context, destinationUri) { output -> FileInputStream(source).use { it.copyTo(output) } }
+    }
+
     fun exportCsvToUri(
         context: Context,
         events: List<SnoreEvent>,
         destinationUri: Uri,
         sessions: List<MonitoringSession> = emptyList()
-    ): Boolean {
-        return try {
-            val csvText = generateCsvContent(events, sessions)
-            context.contentResolver.openOutputStream(destinationUri)?.use { outStream ->
-                outStream.write(csvText.toByteArray(Charsets.UTF_8))
-                outStream.flush()
-            }
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Error exporting CSV to URI", e)
-            false
-        }
-    }
+    ): Boolean = write(context, destinationUri) { it.write(generateCsvContent(events, sessions).toByteArray()) }
 
-    /**
-     * Exports the nightly summary CSV directly to a user-chosen Document Uri.
-     */
-    fun exportNightCsvToUri(context: Context, nights: List<NightSummary>, destinationUri: Uri): Boolean {
-        return try {
-            val csvText = generateNightCsv(nights)
-            context.contentResolver.openOutputStream(destinationUri)?.use { outStream ->
-                outStream.write(csvText.toByteArray(Charsets.UTF_8))
-                outStream.flush()
-            } != null
-        } catch (e: Exception) {
-            Log.e(TAG, "Error exporting nightly CSV to URI", e)
-            false
-        }
-    }
+    fun exportNightCsvToUri(context: Context, nights: List<NightSummary>, destinationUri: Uri): Boolean =
+        write(context, destinationUri) { it.write(generateNightCsv(nights).toByteArray()) }
 
     /**
      * Exports audio recordings into a ZIP package written to a Document Uri.
@@ -241,7 +233,7 @@ object AudioExportManager {
         val total = events.size
 
         try {
-            val outputStream: OutputStream = context.contentResolver.openOutputStream(destinationUri)
+            val outputStream: OutputStream = context.contentResolver.openOutputStream(destinationUri, "wt")
                 ?: return ExportSummary(false, 0, 0, total, context.getString(R.string.file_not_written))
 
             ZipOutputStream(outputStream).use { zipOut ->

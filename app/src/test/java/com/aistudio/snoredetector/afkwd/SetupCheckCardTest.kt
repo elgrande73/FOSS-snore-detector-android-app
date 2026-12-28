@@ -7,8 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -27,8 +26,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckProblem
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckState
-import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
+import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
@@ -38,6 +37,7 @@ import com.aistudio.snoredetector.afkwd.ui.SetupCheckCardContent
 import com.aistudio.snoredetector.afkwd.ui.StopSetupCheckWhenLeaving
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,7 +48,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
-import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
@@ -134,9 +133,9 @@ class SetupCheckCardTest {
 
         composeTestRule.onNodeWithTag("setup_check_room").assertTextContains("Your room: about 31 dB, quiet")
         composeTestRule.onNodeWithTag("criterion_result_loudness")
-            .assertTextContains("18 dB above the room (needs 7)").assert(hasStateDescription("Met"))
+            .assertTextContains("Loudness: 18 dB above the room").assertContentDescriptionEquals("Met")
         composeTestRule.onNodeWithTag("criterion_result_repetition")
-            .assertTextContains("2 of 3 in a row").assert(hasStateDescription("Not met"))
+            .assertTextContains("Repetition: 2 in a row").assertContentDescriptionEquals("Not met")
         composeTestRule.onNodeWithTag("setup_check_verdict").assertTextContains("don't count as snores: too few similar sounds in a row", substring = true)
         composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Test again")
     }

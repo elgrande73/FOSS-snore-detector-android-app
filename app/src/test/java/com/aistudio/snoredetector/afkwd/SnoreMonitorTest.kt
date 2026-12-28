@@ -3,7 +3,6 @@ package com.aistudio.snoredetector.afkwd
 import com.aistudio.snoredetector.afkwd.dsp.AudioHistory
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.EpisodeUpdate
-import com.aistudio.snoredetector.afkwd.dsp.NearMissSound
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import kotlin.math.abs
@@ -22,7 +21,6 @@ class SnoreMonitorTest {
 
         /** The last recording that was handed over, as it would lie on the disk. */
         val audio get() = updates.mapNotNull { it.audio }.last()
-        val nearMisses = ArrayList<NearMissSound>()
         val sounds = ArrayList<Sound>()
         val snoringSeconds = ArrayList<Double>()
 
@@ -35,32 +33,29 @@ class SnoreMonitorTest {
                 if (monitor.reading.isSnoring) snoringSeconds += second
                 sounds += monitor.takeSettled()
                 monitor.takeEpisodes().forEach { updates += it; updateTimes += second }
-                nearMisses += monitor.takeNearMisses()
             }
         }
 
         fun finish() = apply {
             updates += monitor.takeEpisodes(all = true)
             sounds += monitor.takeSettled()
-            nearMisses += monitor.takeNearMisses(all = true)
         }
     }
 
-    private fun night(collectsNearMisses: Boolean = false, keepsAudio: Boolean = true) =
-        Night(SnoreMonitor(DetectionConfig(), keepsAudio) { collectsNearMisses })
+    private fun night(keepsAudio: Boolean = true) = Night(SnoreMonitor(DetectionConfig(), keepsAudio))
 
     @Test
     fun snoresWithoutALongPauseAreOneEpisode() {
-        // 30 seconds of silence belong to the episode, 70 seconds end it
-        val night = night().play(TestSounds(320.0).snoring(10.0, 40.0).snoring(70.0, 100.0).snoring(170.0, 200.0).samples())
+        // 24 seconds of silence, as long as an average breathing pause, belong to the episode. 40 seconds end it
+        val night = night().play(TestSounds(320.0).snoring(10.0, 40.0).snoring(64.0, 94.0).snoring(134.0, 164.0).samples())
         // Both are over for long, so they are complete before the night is
         assertEquals(2, night.episodes.size)
         val (first, second) = night.episodes
         assertEquals(10_000.0, first.startMillis.toDouble(), 300.0)
-        assertEquals(90.0, first.seconds, 3.0)
+        assertEquals(84.0, first.seconds, 3.0)
         assertEquals("The pause doesn't count as snoring", 60.0, first.snoringSeconds, 6.0)
         assertTrue(first.snores.size >= 14)
-        assertEquals(170_000.0, second.startMillis.toDouble(), 300.0)
+        assertEquals(134_000.0, second.startMillis.toDouble(), 300.0)
         assertEquals(2, night.finish().episodes.size)
     }
 
@@ -127,13 +122,15 @@ class SnoreMonitorTest {
     }
 
     @Test
-    fun aConversationIsAtMostAFewNearMisses() {
-        val samples = TestSounds(100.0).speech(10.0, 60.0).snore(75.0).samples()
-        assertTrue(night().play(samples).finish().nearMisses.isEmpty())
-        val misses = night(collectsNearMisses = true).play(samples).finish().nearMisses
-        assertTrue("${misses.size}", misses.size in 1..4)
-        val single = misses.single { it.sound.startMillis > 70_000 }
-        assertEquals(single.sound.seconds + 1.4f, single.audio.size / 16000f, 0.1f)
+    fun recordingCanBeSwitchedWhileMonitoring() {
+        val night = night()
+        val snoring = TestSounds(45.0).snoring(8.0, 44.0).samples()
+        night.monitor.keepsAudio = false
+        night.play(snoring).finish()
+        assertTrue(night.updates.isNotEmpty() && night.updates.all { it.audio == null })
+        val later = night(keepsAudio = false)
+        later.monitor.keepsAudio = true
+        assertTrue(later.play(snoring).finish().audio.isNotEmpty())
     }
 
     @Test

@@ -176,7 +176,7 @@ private fun ReportContent(report: SetupCheckReport) {
     if (report.pausedForMedia) {
         Hint(stringResource(R.string.test_media), isError = true)
     }
-    report.criteria.forEach { it.Bar() }
+    report.criteria.forEach { it.Row() }
 }
 
 @Composable

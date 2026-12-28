@@ -13,7 +13,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
 ## 🌟 Key Features
 
 * **Snore Detection You Can Follow**
-  A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come in a row as they do with breathing. No black box: the dashboard has a bar for each of the three criteria, and when all are full, the snore counts at that moment. See [how it works](ARCHITECTURE.md#3-snore-detection).
+  A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come in a row as they do with breathing. No black box: the dashboard shows how the last sound did on each of the three criteria, and when it meets all of them, it counts at that moment. See [how it works](ARCHITECTURE.md#3-snore-detection).
   
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
   Optional notification when snoring starts, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
@@ -34,7 +34,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Records snoring episodes with their time, length, number of snores and loudness. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
 * **Timeline of the Night**
-  Every session in History has a chart of all its sounds with their values for the three criteria. Try other settings on it and see at once what they would have found.
+  Every session in History has a chart of all its sounds with their values for the three criteria, also of those that did not count. Try other settings on it and see at once what they would have found.
 
 * **Intensity Grades**
   Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room's background noise and your usual snoring.
@@ -57,14 +57,11 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Any Font and Screen Size**
   Layouts adapt to fonts up to 200%, small and large phones, foldables, tablets and landscape.
 
-* **Near Misses (Optional)**
-  Review sounds that came close to counting as a snore, with the reason. Once you have marked three as snoring, the app suggests detection settings that fit them.
-
 * **Nightly Score & Trends**
   A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Full-Session Recording (Optional)**
-  Off by default. Save the complete audio of a session (about 115 MB per hour) to analyze it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
+  Off by default. Save the complete audio of a session (about 115 MB per hour), to play any sound of its timeline and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
 
 * **Data Export & Sovereignty**
   Export your detection history and recordings as a complete `.zip` bundle (CSV + WAV files) or CSV format for personal analysis or medical consultation. A full backup (history, settings and optionally recordings) saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. Android's cloud backup only ever receives your settings.
@@ -78,7 +75,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
 
 | Keys | Action |
 | :--- | :--- |
-| `Ctrl+M` | Start or stop monitoring. Can be changed in **Settings → Keyboard Shortcuts** |
+| `Ctrl+M` | Start or stop monitoring. Can be changed in **Settings → Appearance, keyboard and automation** |
 | `Ctrl+1` … `Ctrl+5` | Dashboard, History, Stats, Settings, Guide |
 | `Space` | History: play or stop |
 | `N` / `P` | History: next or previous recording |
@@ -92,7 +89,7 @@ Shortcuts work while the app is on screen. To start monitoring from a key or Blu
 
 ## 🤖 Automation
 
-Turn on **Settings → Automation Control**, then have your automation app send an intent with the target set to **Activity**:
+Turn on **Automation** in **Settings → Appearance, keyboard and automation**, then have your automation app send an intent with the target set to **Activity**:
 
 | Field | Value |
 | :--- | :--- |

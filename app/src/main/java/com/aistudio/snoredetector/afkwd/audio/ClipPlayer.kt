@@ -9,6 +9,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 
@@ -24,6 +26,7 @@ class ClipPlayer(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var mediaPlayer: MediaPlayer? = null
     private var holdsFocus = false
+    private val handler = Handler(Looper.getMainLooper())
 
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -51,10 +54,12 @@ class ClipPlayer(
     /**
      * Starts [path], replacing the current clip.
      *
+     * @param fromMillis where to start, for a part of a long recording
+     * @param lengthMillis how much of it to play, or null for everything
      * @return false if another app, such as a phone call, does not release the audio
      * @throws Exception if the file can't be played
      */
-    fun play(path: String, onFinished: () -> Unit): Boolean {
+    fun play(path: String, fromMillis: Int = 0, lengthMillis: Long? = null, onFinished: () -> Unit): Boolean {
         releasePlayer()
         if (!holdsFocus) {
             if (requestFocus() != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
@@ -74,7 +79,9 @@ class ClipPlayer(
             player.setDataSource(path)
             player.prepare()
             player.setOnCompletionListener { onFinished() }
+            if (fromMillis > 0) player.seekTo(fromMillis)
             player.start()
+            if (lengthMillis != null) handler.postDelayed(onFinished, lengthMillis)
         } catch (e: Exception) {
             stop()
             throw e
@@ -109,6 +116,7 @@ class ClipPlayer(
     }
 
     private fun releasePlayer() {
+        handler.removeCallbacksAndMessages(null)
         mediaPlayer?.release()
         mediaPlayer = null
     }

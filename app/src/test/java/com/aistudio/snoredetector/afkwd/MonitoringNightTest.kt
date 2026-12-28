@@ -56,7 +56,7 @@ class MonitoringNightTest {
     /** @param failAt where the microphone stops working once, in seconds. Nobody hears the [outage] seconds after it. */
     private fun record(
         samples: ShortArray, saveClips: Boolean = true, config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
-        beforeStop: () -> Unit = {}
+        beforeRead: (Int) -> Unit = {}, beforeStop: () -> Unit = {}
     ) {
         position = 0
         var hasFailed = false
@@ -64,6 +64,7 @@ class MonitoringNightTest {
         ShadowAudioRecord.setSourceProvider { _: AudioRecord ->
             object : ShadowAudioRecord.AudioRecordSource {
                 override fun readInShortArray(data: ShortArray, offset: Int, size: Int, blocking: Boolean): Int {
+                    beforeRead(position)
                     if (failAt != null && !hasFailed && position >= failAt * 16_000) {
                         hasFailed = true
                         return AudioRecord.ERROR_DEAD_OBJECT
@@ -161,6 +162,23 @@ class MonitoringNightTest {
             waitFor { runBlocking { AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().size } == 1 }
         })
         assertEquals(2, AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single().snoreCount)
+    }
+
+    @Test
+    fun anEntryThatIsDeletedDuringItsEpisodeDoesNotComeBack(): Unit = runBlocking {
+        val dao = AppDatabase.getDatabase(app).snoreDao()
+        val snoring = TestSounds(100.0).snoring(10.0, 98.0).samples()
+        val feed = snoring.size / 2
+        var isDeleted = false
+        record(snoring, beforeRead = { position ->
+            if (!isDeleted && position > feed) runBlocking {
+                waitFor { runBlocking { dao.getAllEvents().first().size } == 1 }
+                dao.deleteEventById(dao.getAllEvents().first().single().id)
+                isDeleted = true
+            }
+        })
+        assertTrue(isDeleted)
+        assertEquals(0, dao.getAllEvents().first().size)
     }
 
     @Test

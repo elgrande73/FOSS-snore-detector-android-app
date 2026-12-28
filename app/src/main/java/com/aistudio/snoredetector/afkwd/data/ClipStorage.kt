@@ -49,11 +49,22 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao) {
     suspend fun thinOut(sessionId: Long) =
         delete(snoreDao.getRecorded(sessionId).sortedByDescending { it.loudestDb }.drop(KEPT_PER_NIGHT))
 
+    /**
+     * Deletes recordings that no entry refers to, for example those of the near misses of early betas
+     * or of an interrupted restore. Compares names, because the folder of an app can move. Leaves out
+     * new files, which may just be waiting for their entry.
+     */
+    suspend fun deleteOrphans(now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val known = snoreDao.getRecordingPaths().mapTo(HashSet()) { File(it).name }
+        folder.walkBottomUp().filter { it.isFile && it.name !in known && now - it.lastModified() > MILLIS_PER_DAY }.forEach { it.delete() }
+    }
+
     /** Everything that is due. A full or broken disk must not stop the app because of it. */
     suspend fun cleanUp(finishedSession: Long? = null) = try {
         chooseDefault()
         if (finishedSession != null) thinOut(finishedSession)
         deleteOld()
+        deleteOrphans()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

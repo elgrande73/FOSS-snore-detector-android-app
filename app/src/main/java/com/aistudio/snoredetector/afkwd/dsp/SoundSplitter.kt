@@ -22,7 +22,6 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
     private val share = FloatArray(Bands.COUNT)
 
     private var step = 0L
-    private var stepMillis = 0L
     private var isInSound = false
     private var start = 0L
     private var lastLoud = 0L
@@ -38,12 +37,6 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
 
     /** How far the last step was above the background, in dB. */
     val aboveRoom: Float get() = if (step == 0L) 0f else above[index(step - 1)]
-
-    /** What has been heard of the sound that is going on. Null if there is none, or too little of it. */
-    fun soundSoFar(): Sound? {
-        val length = lastLoud + 1 - start
-        return if (isInSound && length >= MIN_STEPS) measure(start, length.toInt(), step - 1, stepMillis) else null
-    }
 
     /**
      * Takes in the next [count] samples.
@@ -79,7 +72,6 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
         pitch[now] = if (above[now] >= END_DB) spectrum.pitchClarity(share) else 0f
 
         follow(above[now], endMillis)
-        stepMillis = endMillis
         step++
     }
 

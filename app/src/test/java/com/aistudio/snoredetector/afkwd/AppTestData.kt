@@ -12,8 +12,6 @@ import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
-import com.aistudio.snoredetector.afkwd.data.NearMiss
-import com.aistudio.snoredetector.afkwd.data.NearMissLabel
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
@@ -27,12 +25,12 @@ import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import java.io.File
+import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.util.ReflectionHelpers
-import java.io.File
-import kotlin.random.Random
 
 /** Fills the real app's storage for tests that open [MainActivity]. */
 object AppTestData {
@@ -84,16 +82,6 @@ object AppTestData {
                 )
             }
         }
-        repeat(4) {
-            db.nearMissDao().insert(
-                NearMiss(
-                    timestamp = now - it * hour, durationSeconds = 1.6, meanDb = 44f, audioFilePath = File(clips, "none.wav").path,
-                    label = if (it < 3) NearMissLabel.SNORE.name else NearMissLabel.NOT_SNORE.name,
-                    aboveRoomDb = 13f, likeness = if (it < 3) 52f else 41f, repeats = if (it < 3) 6 else 1,
-                    reason = (if (it < 3) Rejection.UNSTEADY else Rejection.VOICE).name
-                )
-            )
-        }
         db.errorLogDao().insertLog(
             ErrorLog(
                 errorType = "MONITORING_INTERRUPTED", message = "Monitoring interrupted 02:14–07:00, then resumed.",
@@ -101,7 +89,7 @@ object AppTestData {
             )
         )
         context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear()
-            .putBoolean("saveNearMisses", true).putBoolean("dynamicColor", false).commit()
+            .putBoolean("dynamicColor", false).commit()
     }
 
     /**
@@ -112,12 +100,15 @@ object AppTestData {
         fun <T> set(name: String, value: T) = ReflectionHelpers.getStaticField<MutableStateFlow<T>>(SnoreDetectionService::class.java, name).run { this.value = value }
         val sounds = (0 until 28).map { i ->
             val start = now - 118_000 + i * 4_200L
-            val isSnore = i % 9 != 4
+            // The last one has not come back yet
+            val isSnore = i % 9 != 4 && i < 27
             val sound = Sound(
-                start, 1.2f, if (isSnore) 18f + i % 5 else 9f, -58f, -52f,
-                SoundMeasures(if (isSnore) 1.8f else 7f, 9f, 0.4f, 0.8f), FloatArray(19) { 1f }
+                start, 1.2f, if (i % 9 != 4) 18f + i % 5 else 9f, -58f, -52f,
+                SoundMeasures(if (i % 9 != 4) 1.8f else 7f, 9f, 0.4f, 0.8f), FloatArray(19) { 1f }
             )
-            TracePoint.of(sound, DetectionConfig()).copy(series = (i % 9 + 1).coerceAtMost(8), rejection = if (isSnore && i % 9 != 4) null else Rejection.UNSTEADY) to sound
+            TracePoint.of(sound, DetectionConfig()).copy(
+                series = if (isSnore) 8 else 1, rejection = if (isSnore) null else if (i < 27) Rejection.UNSTEADY else Rejection.NOT_REPEATED
+            ) to sound
         }
         set("_liveTrace", if (!isRunning) LiveTrace() else LiveTrace(
             levels = (0 until 480).map { i ->
@@ -127,7 +118,7 @@ object AppTestData {
             },
             sounds = sounds.map { it.first }
         ))
-        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, null, sounds.last().second.also { if (isCounted) it.series = 8 }, isSnoring = true) else null)
+        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, sounds.last().second.also { if (isCounted) it.series = 8 }, isSnoring = true) else null)
         set("_isCurrentlySnoring", isRunning)
         set("_sessionStartTime", if (isRunning) now - 3_725_000 else 0L)
         set("_sessionEventCount", if (isRunning) 7 else 0)

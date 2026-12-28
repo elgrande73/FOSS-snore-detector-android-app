@@ -33,8 +33,6 @@ import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
-import com.aistudio.snoredetector.afkwd.data.NearMiss
-import com.aistudio.snoredetector.afkwd.data.NearMissLabel
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.PlaybackOrder
@@ -43,6 +41,7 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
@@ -53,6 +52,7 @@ import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
 import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +82,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     val recordedSessions: StateFlow<List<MonitoringSession>>
     /** Null while it is being worked out, which takes a moment after a year of nights. */
     val history: StateFlow<History?>
-    val nearMisses: StateFlow<List<NearMiss>>
     val nights: StateFlow<List<NightSummary>>
 
     // Media Player state
@@ -94,8 +93,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _playingEventId = MutableStateFlow<Int?>(null)
     val playingEventId = _playingEventId.asStateFlow()
 
-    private val _playingNearMissId = MutableStateFlow<Long?>(null)
-    val playingNearMissId = _playingNearMissId.asStateFlow()
+    private val _playingSoundMillis = MutableStateFlow<Long?>(null)
+    /** Start of the sound that is being played from the recording of a whole night. */
+    val playingSoundMillis = _playingSoundMillis.asStateFlow()
 
     private val _isAutoplaying = MutableStateFlow(false)
     val isAutoplaying = _isAutoplaying.asStateFlow()
@@ -163,9 +163,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _sessionStorageFreeBytes = MutableStateFlow(0L)
     val sessionStorageFreeBytes = _sessionStorageFreeBytes.asStateFlow()
 
-    private val _saveNearMisses = MutableStateFlow(prefs.getBoolean(SnoreDetectionService.PREF_SAVE_NEAR_MISSES, false))
-    val saveNearMisses = _saveNearMisses.asStateFlow()
-
     private val _weeklyBackup = MutableStateFlow(WeeklyBackup.state(context))
     val weeklyBackup = _weeklyBackup.asStateFlow()
 
@@ -181,9 +178,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val savedThemeModeStr = prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"
     private val _themeMode = MutableStateFlow(
         try {
-            com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.valueOf(savedThemeModeStr)
+            ThemeMode.valueOf(savedThemeModeStr)
         } catch (e: Exception) {
-            com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.SYSTEM
+            ThemeMode.SYSTEM
         }
     )
     val themeMode = _themeMode.asStateFlow()
@@ -195,7 +192,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _keepRecordings = MutableStateFlow(KeepRecordings.MONTH)
     val keepRecordings = _keepRecordings.asStateFlow()
     private val _recordingBytes = MutableStateFlow(0L)
-    /** Space taken by the recordings of episodes and near misses. */
+    /** Space taken by the recordings of episodes. */
     val recordingBytes = _recordingBytes.asStateFlow()
 
     private val _openedSessionId = MutableStateFlow<Long?>(null)
@@ -205,7 +202,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val database = AppDatabase.getDatabase(context)
         repository = SnoreRepository(
-            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.nearMissDao(), database.traceDao()
+            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.traceDao()
         )
         
         // Expose db stream directly to view
@@ -221,9 +218,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-        nearMisses = repository.allNearMisses
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
         recordedSessions = repository.allSessions
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -351,6 +345,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSaveAudioClips(value: Boolean) {
         _saveAudioClips.value = value
         prefs.edit().putBoolean("saveAudioClips", value).apply()
+        if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
     }
 
     /** Takes effect from the next session; the card blocks changes while monitoring. */
@@ -375,7 +370,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         prefs.edit().putBoolean(MonitorControl.PREF_AUTOMATION_ENABLED, value).apply()
     }
 
-    fun updateThemeMode(mode: com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode) {
+    fun updateThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         prefs.edit().putString("themeMode", mode.name).apply()
     }
@@ -392,10 +387,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         updateSaveAudioClips(true)
         updateNotifyOnSnore(false)
         updateRecordFullSession(false)
-        updateSaveNearMisses(false)
         updateMonitoringShortcut(KeyChord.DEFAULT_MONITORING)
         updateAutomationControlEnabled(false)
-        updateThemeMode(com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.SYSTEM)
+        updateThemeMode(ThemeMode.SYSTEM)
         updateDynamicColor(true)
         updateScheduleSettings(ScheduleSettings())
     }
@@ -445,7 +439,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private fun playEvent(event: SnoreEvent) {
         val path = event.audioFilePath
         if (path.isNullOrEmpty()) return
-        _playingNearMissId.value = null
+        _playingSoundMillis.value = null
         lastPlayedEventId = event.id
         if (playClip(path, "event #${event.id}") { onEventFinished(event.id) }) {
             _playingEventId.value = event.id
@@ -458,17 +452,25 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         if (next == null || hLogs.value.none { it.id == id }) stopAudio() else playEvent(next)
     }
 
-    fun toggleNearMissPlayback(nearMiss: NearMiss) {
-        val path = nearMiss.audioFilePath
-        val wasPlaying = _playingNearMissId.value == nearMiss.id
+    /** Whether [sound] can be heard, which it can if the whole night was recorded. */
+    suspend fun isRecorded(sound: TracePoint): Boolean = withContext(Dispatchers.IO) { recordingOf(sound) != null }
+
+    private fun recordingOf(sound: TracePoint) = SessionRecordingStore.covering(SessionRecordingStore.directory(context), sound.timeMillis)
+
+    /** Plays [sound] with a second around it, or stops it. */
+    fun toggleSound(sound: TracePoint) {
+        val wasPlaying = _playingSoundMillis.value == sound.timeMillis
         stopAudio()
-        if (wasPlaying || path.isNullOrEmpty()) return
-        if (playClip(path, "near miss #${nearMiss.id}") { stopAudio() }) _playingNearMissId.value = nearMiss.id
+        val recording = if (wasPlaying) null else recordingOf(sound)
+        if (recording == null) return
+        val from = (sound.timeMillis - recording.startTimeMillis - SOUND_MARGIN_MILLIS).coerceAtLeast(0)
+        val length = sound.endMillis - sound.timeMillis + 2 * SOUND_MARGIN_MILLIS
+        if (playClip(recording.file.path, "whole night", from.toInt(), length) { stopAudio() }) _playingSoundMillis.value = sound.timeMillis
     }
 
-    private fun playClip(path: String, description: String, onFinished: () -> Unit): Boolean {
+    private fun playClip(path: String, description: String, fromMillis: Int = 0, lengthMillis: Long? = null, onFinished: () -> Unit): Boolean {
         try {
-            if (clipPlayer.play(path, onFinished)) return true
+            if (clipPlayer.play(path, fromMillis, lengthMillis, onFinished)) return true
         } catch (e: Exception) {
             Log.e("SnoreVM", "Playback failed", e)
             ErrorLogger.log(
@@ -487,24 +489,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private fun stopAudio() {
         clipPlayer.stop()
         _playingEventId.value = null
-        _playingNearMissId.value = null
+        _playingSoundMillis.value = null
         _isAutoplaying.value = false
-    }
-
-    // --- NEAR MISSES ---
-
-    fun updateSaveNearMisses(value: Boolean) {
-        _saveNearMisses.value = value
-        prefs.edit().putBoolean(SnoreDetectionService.PREF_SAVE_NEAR_MISSES, value).apply()
-    }
-
-    fun labelNearMiss(nearMiss: NearMiss, label: NearMissLabel?) {
-        viewModelScope.launch { repository.labelNearMiss(nearMiss.id, label) }
-    }
-
-    fun deleteNearMiss(nearMiss: NearMiss) {
-        if (_playingNearMissId.value == nearMiss.id) stopAudio()
-        viewModelScope.launch(Dispatchers.IO) { repository.deleteNearMiss(nearMiss) }
     }
 
     // --- NIGHT TAGS ---
@@ -873,30 +859,17 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Generate standard CSV file and retrieve share Intent.
-     */
-    fun getCsvShareIntent(events: List<SnoreEvent>): Intent? {
-        if (events.isEmpty()) return null
-        
-        return try {
-            val csvContent = AudioExportManager.generateCsvContent(events, recordedSessions.value)
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Snore Detector Session Log")
-                putExtra(Intent.EXTRA_TEXT, csvContent)
+    /** Prepares the table for another app. [onReady] gets null if that did not work. */
+    fun shareTable(events: List<SnoreEvent>, onReady: (Intent?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _exportInProgress.value = true
+            _exportProgressText.value = context.getString(R.string.writing_files)
+            val intent = AudioExportManager.createShareTableIntent(context, events, repository.getAllSessions())
+            withContext(Dispatchers.Main) {
+                _exportInProgress.value = false
+                _exportProgressText.value = null
+                onReady(intent)
             }
-            Intent.createChooser(shareIntent, context.getString(R.string.share_table))
-        } catch (e: Exception) {
-            Log.e("SnoreVM", "Error creating CSV share intent", e)
-            ErrorLogger.log(
-                context = context,
-                errorType = "SHARE_CSV_ERROR",
-                message = context.getString(R.string.table_not_saved),
-                throwable = e,
-                component = "AudioExportManager"
-            )
-            null
         }
     }
 
@@ -963,12 +936,11 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         _detection.value = DetectionSettings.load(prefs)
         _saveAudioClips.value = prefs.getBoolean("saveAudioClips", true)
         _notifyOnSnore.value = prefs.getBoolean("notifyOnSnore", false)
-        _themeMode.value = com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.valueOf(
+        _themeMode.value = ThemeMode.valueOf(
             prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"
         )
         _dynamicColor.value = prefs.getBoolean("dynamicColor", true)
         _recordFullSession.value = prefs.getBoolean("recordFullSession", false)
-        _saveNearMisses.value = prefs.getBoolean(SnoreDetectionService.PREF_SAVE_NEAR_MISSES, false)
         _monitoringShortcut.value = loadMonitoringShortcut()
         _scheduleSettings.value = ScheduleSettings.load(prefs)
         ScheduleAlarms.reschedule(context)
@@ -989,5 +961,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
         super.onCleared()
     }
-}
 
+    private companion object {
+        const val SOUND_MARGIN_MILLIS = 1_000L
+    }
+}

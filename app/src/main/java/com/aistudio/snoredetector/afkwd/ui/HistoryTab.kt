@@ -1,6 +1,7 @@
 package com.aistudio.snoredetector.afkwd.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -53,8 +54,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class HistoryView { EPISODES, NEAR_MISSES, PROBLEMS }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoryTab(viewModel: SnoreViewModel) {
@@ -64,8 +63,8 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     val problems by viewModel.errorLogs.collectAsState()
     val context = LocalContext.current
     val dateFormat = remember { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMdjm"), Locale.getDefault()) }
-    var chosen by rememberSaveable { mutableStateOf(HistoryView.EPISODES) }
-    val view = if (chosen == HistoryView.PROBLEMS && problems.isEmpty()) HistoryView.EPISODES else chosen
+    var wantsProblems by rememberSaveable { mutableStateOf(false) }
+    val showsProblems = wantsProblems && problems.isNotEmpty()
 
     val opened = openedId?.let { id -> history?.sessions?.firstOrNull { it.recorded?.id == id } }
     if (opened != null) {
@@ -86,30 +85,25 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        FlowRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = view == HistoryView.EPISODES,
-                onClick = { chosen = HistoryView.EPISODES },
-                label = { Text(stringResource(R.string.episodes)) },
-                modifier = Modifier.testTag("filter_episodes_tab")
-            )
-            FilterChip(
-                selected = view == HistoryView.NEAR_MISSES,
-                onClick = { chosen = HistoryView.NEAR_MISSES },
-                label = { Text(stringResource(R.string.near_misses)) },
-                modifier = Modifier.testTag("filter_near_misses_tab")
-            )
-            if (problems.isNotEmpty()) FilterChip(
-                selected = view == HistoryView.PROBLEMS,
-                onClick = { chosen = HistoryView.PROBLEMS },
-                label = { Text(stringResource(R.string.problems)) },
-                modifier = Modifier.testTag("filter_errors_tab")
-            )
+        // Nothing to choose from as long as everything went well
+        if (problems.isNotEmpty()) {
+            FlowRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !showsProblems,
+                    onClick = { wantsProblems = false },
+                    label = { Text(stringResource(R.string.episodes)) },
+                    modifier = Modifier.testTag("filter_episodes_tab")
+                )
+                FilterChip(
+                    selected = showsProblems,
+                    onClick = { wantsProblems = true },
+                    label = { Text(stringResource(R.string.problems)) },
+                    modifier = Modifier.testTag("filter_errors_tab")
+                )
+            }
         }
-        when (view) {
-            HistoryView.EPISODES -> history?.let { Episodes(viewModel, events, it, Modifier.weight(1f)) }
-            HistoryView.NEAR_MISSES -> NearMissList(viewModel, dateFormat, Modifier.weight(1f))
-            HistoryView.PROBLEMS -> ProblemList(
+        if (showsProblems) {
+            ProblemList(
                 problems = problems,
                 dateFormatter = dateFormat,
                 onShare = { context.startActivity(viewModel.getShareErrorLogIntent(it)) },
@@ -121,6 +115,8 @@ fun HistoryTab(viewModel: SnoreViewModel) {
                 onDeleteAll = { asksToDeleteProblems = true },
                 modifier = Modifier.weight(1f)
             )
+        } else {
+            history?.let { Episodes(viewModel, events, it, Modifier.weight(1f)) }
         }
     }
     if (asksToDeleteProblems) {
@@ -172,6 +168,7 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, histor
         return
     }
 
+    BackHandler(enabled = isSelecting, onBack = viewModel::clearSelection)
     if (isSelecting) {
         SelectionBar(
             selected = selectedIds.size,
@@ -341,7 +338,10 @@ private fun ExportFlow(viewModel: SnoreViewModel, events: List<SnoreEvent>, isOp
                     ExportKind.EVERYTHING -> everythingLauncher.launch("SnoreDetector_Export_$date.zip")
                     ExportKind.RECORDINGS -> recordingsLauncher.launch("SnoreDetector_Audio_$date.zip")
                     ExportKind.TABLE -> tableLauncher.launch("SnoreDetector_Episodes_$date.csv")
-                    ExportKind.SHARE_TABLE -> viewModel.getCsvShareIntent(events)?.let(context::startActivity)
+                    ExportKind.SHARE_TABLE -> viewModel.shareTable(events) { intent ->
+                        if (intent != null) context.startActivity(intent)
+                        else Toast.makeText(context, R.string.table_not_saved, Toast.LENGTH_SHORT).show()
+                    }
                 }
             },
             onDismiss = onClose

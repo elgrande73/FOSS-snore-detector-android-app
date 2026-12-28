@@ -5,9 +5,6 @@ enum class Criterion { LOUDNESS, LIKENESS, REPETITION }
 
 data class CriterionResult(val criterion: Criterion, val measured: Float, val threshold: Float) {
     val isMet get() = measured >= threshold
-
-    /** How far the measured value got on its way to the threshold, 0 to 1. */
-    val fulfillment: Float get() = if (threshold <= 0f) 1f else (measured / threshold).coerceIn(0f, 1f)
 }
 
 enum class SetupVerdict {

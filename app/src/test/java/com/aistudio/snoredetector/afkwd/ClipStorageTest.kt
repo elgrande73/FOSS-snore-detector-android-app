@@ -6,10 +6,12 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -17,7 +19,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -80,6 +81,21 @@ class ClipStorageTest {
         assertTrue(!old.exists() && recent.exists())
         assertEquals(2, dao.getAllEvents().first().size)
         assertEquals(1000, storage.usedBytes())
+    }
+
+    @Test
+    fun recordingsWithoutAnEntryAreDeletedAfterADay(): Unit = runBlocking {
+        val used = add(daysAgo = 9)
+        val moved = File(folder, "restore_1/clip.wav").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(9)) }
+        dao.insertEvent(SnoreEvent(timestamp = 5, durationSeconds = 5.0, maxDb = 40f, audioFilePath = "/old/place/clip.wav"))
+        val leftOver = File(folder, "near_miss_1.wav").apply { writeBytes(ByteArray(9)) }
+        val fresh = File(folder, "snore_2.wav").apply { writeBytes(ByteArray(9)) }
+        for (file in listOf(used, moved, leftOver)) file.setLastModified(now - 2 * day)
+        fresh.setLastModified(now - 1000)
+        storage.deleteOrphans(now)
+        assertTrue("The folder of an app can move", used.exists() && moved.exists())
+        assertTrue("May still get its entry", fresh.exists())
+        assertFalse(leftOver.exists())
     }
 
     @Test

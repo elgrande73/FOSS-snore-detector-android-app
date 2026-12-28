@@ -3,8 +3,10 @@ package com.aistudio.snoredetector.afkwd
 import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.provider.Settings
 import android.view.InputEvent
 import android.view.KeyEvent
 import androidx.activity.viewModels
@@ -32,13 +34,16 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -102,6 +107,90 @@ class AppBehaviourTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun backLeadsToTheDashboardAndEndsTheSelectionFirst() {
+        launch()
+        openHistory()
+        compose.onNodeWithTag("history_menu_button").performClick()
+        compose.onNodeWithTag("multi_select_toggle_button").performClick()
+        compose.onNodeWithTag("exit_selection_button").assertExists()
+        fun back() {
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
+        back()
+        compose.onNodeWithTag("exit_selection_button").assertDoesNotExist()
+        compose.onNodeWithTag("autoplay_button").assertExists()
+        back()
+        compose.onNodeWithTag("dashboard_start_button").assertExists()
+        scenario.onActivity { assertFalse(it.isFinishing) }
+        back()
+        scenario.onActivity { assertTrue(it.isFinishing) }
+    }
+
+    @Test
+    fun theRunningSessionCannotBeDeleted() {
+        launch()
+        val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
+        openHistory()
+        compose.onNodeWithTag("open_timeline_3").performClick()
+        compose.onNodeWithTag("delete_session_button").assertExists()
+        running.value = 3
+        compose.waitForIdle()
+        compose.onNodeWithTag("delete_session_button").assertDoesNotExist()
+        running.value = null
+    }
+
+    @Test
+    fun aSoundOfTheTimelinePlaysFromTheRecordingOfTheNight() {
+        launch()
+        openHistory()
+        val session = runBlocking { AppDatabase.getDatabase(app).sessionDao().getSession(3)!! }
+        fun select() {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithTag("open_timeline_3").performClick()
+        select()
+        compose.onNodeWithTag("play_sound_button").assertDoesNotExist()
+        compose.onNodeWithTag("timeline_back_button").performClick()
+
+        // Only as long as the night, not as large
+        val file = SessionRecordingStore.newFile(SessionRecordingStore.directory(app).apply { mkdirs() }, session.startTime)
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(8 * SessionRecordingStore.BYTES_PER_HOUR) }
+        compose.onNodeWithTag("open_timeline_3").performClick()
+        select()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("play_sound_button")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("play_sound_button").performScrollTo().performClick()
+        compose.onNodeWithText("Stop").assertExists()
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS)
+        compose.waitForIdle()
+        compose.onNodeWithText("Play this sound").assertExists()
+        file.delete()
+    }
+
+    @Test
+    fun aRefusedMicrophoneCanBeAllowedInTheSettings() {
+        launch(permissions = false)
+        compose.onNodeWithTag("request_permission_button").assertExists()
+        scenario.onActivity { activity ->
+            // Android answers without asking once it was refused twice
+            activity.onRequestPermissionsResult(
+                shadowOf(activity).lastRequestedPermission.requestCode, arrayOf(Manifest.permission.RECORD_AUDIO), intArrayOf(PackageManager.PERMISSION_DENIED)
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("open_app_settings_button").performClick()
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(app).nextStartedActivity.action)
+
+        AppTestData.grantPermissions()
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithTag("dashboard_start_button").assertExists()
     }
 
     private fun openHistory() {

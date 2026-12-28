@@ -83,7 +83,7 @@ object BackupManager {
     // automation control, which opens the app to other apps and so is only ever switched on by hand.
     private val BOOLEAN_SETTINGS = listOf(
         "saveAudioClips", "notifyOnSnore", "ignoreDuringMediaPlayback", "dynamicColor",
-        "recordFullSession", "saveNearMisses", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
+        "recordFullSession", ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
     )
     private val FLOAT_SETTINGS = listOf(DetectionSettings.MIN_LOUDNESS, DetectionSettings.MIN_LIKENESS)
     private val INT_SETTINGS = mapOf(
@@ -158,11 +158,10 @@ object BackupManager {
         val events = database.snoreDao().getAllEvents().first()
         val logs = database.errorLogDao().getAllLogs().first()
         val sessions = database.sessionDao().getAllSessionsOnce()
-        val nearMisses = database.nearMissDao().getAllOnce()
         var recordingCount = 0
 
         try {
-            writeSnapshotDatabase(context, database, events, logs, sessions, nearMisses)
+            writeSnapshotDatabase(context, database, events, logs, sessions)
 
             val zipOut = ZipOutputStream(output)
             zipOut.putNextEntry(ZipEntry(DATABASE_ENTRY))
@@ -171,7 +170,7 @@ object BackupManager {
 
             if (includeRecordings) {
                 val usedNames = mutableSetOf<String>()
-                val clipPaths = events.map { it.audioFilePath } + nearMisses.map { it.audioFilePath }
+                val clipPaths = events.map { it.audioFilePath }
                 clipPaths.forEachIndexed { index, path ->
                     onProgress?.invoke(index + 1, clipPaths.size)
                     val clip = path?.let { File(it) }
@@ -212,8 +211,7 @@ object BackupManager {
         database: AppDatabase,
         events: List<SnoreEvent>,
         logs: List<ErrorLog>,
-        sessions: List<MonitoringSession>,
-        nearMisses: List<NearMiss>
+        sessions: List<MonitoringSession>
     ) {
         context.deleteDatabase(SNAPSHOT_DB_NAME)
         val snapshot = stagingDatabase(context, SNAPSHOT_DB_NAME)
@@ -223,7 +221,6 @@ object BackupManager {
                 events.forEach { snapshot.snoreDao().insertEvent(it) }
                 logs.forEach { snapshot.errorLogDao().insertLog(it) }
                 sessions.forEach { snapshot.sessionDao().insertSession(it) }
-                nearMisses.forEach { snapshot.nearMissDao().insert(it) }
                 copyTraces(sessions, database, snapshot)
             }
         } finally {
@@ -278,7 +275,6 @@ object BackupManager {
                 events = staged.snoreDao().getAllEvents().first()
                 val logs = staged.errorLogDao().getAllLogs().first()
                 val sessions = staged.sessionDao().getAllSessionsOnce()
-                val nearMisses = staged.nearMissDao().getAllOnce()
                 if (manifest.getInt("eventCount") != events.size) {
                     throw BackupException(R.string.backup_misses_entries)
                 }
@@ -288,18 +284,15 @@ object BackupManager {
                 fun restoredPath(path: String?) =
                     path?.let { File(stagingDir, File(it).name) }?.takeIf { it.isFile }?.absolutePath
                 val restoredEvents = events.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
-                val restoredNearMisses = nearMisses.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
 
                 database.withTransaction {
                     database.snoreDao().deleteAllEvents()
                     database.errorLogDao().deleteAllLogs()
                     database.sessionDao().deleteSessionsExcept(null)
-                    database.nearMissDao().deleteAll()
                     database.traceDao().deleteOrphans()
                     restoredEvents.forEach { database.snoreDao().insertEvent(it) }
                     logs.forEach { database.errorLogDao().insertLog(it) }
                     sessions.forEach { database.sessionDao().insertSession(it) }
-                    restoredNearMisses.forEach { database.nearMissDao().insert(it) }
                     copyTraces(sessions, staged, database)
                 }
             } finally {

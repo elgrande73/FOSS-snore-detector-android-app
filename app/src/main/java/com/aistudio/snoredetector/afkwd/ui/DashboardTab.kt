@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
@@ -64,6 +65,7 @@ import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -159,7 +161,7 @@ private fun BigButton(text: String, testTag: String, color: Color, onClick: () -
 /** Isolated from the rest of the screen, because it changes 15 times per second. */
 @Composable
 private fun DecibelDial() {
-    val reading by SnoreDetectionService.liveReading.collectAsState()
+    val reading by SnoreDetectionService.liveReading.collectAsStateWithLifecycle()
     val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
     val colors = MaterialTheme.colorScheme
     // Smaller in landscape and on cover screens, so that the button below it stays in reach
@@ -282,7 +284,7 @@ private fun NotListening(viewModel: SnoreViewModel) {
 private fun LiveSession(viewModel: SnoreViewModel) {
     val config by viewModel.detection.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        LiveDetection(config)
+        LastSound(config)
         LiveChart(config)
     }
 }
@@ -290,7 +292,7 @@ private fun LiveSession(viewModel: SnoreViewModel) {
 /** The last two minutes: the loudness, and below it a dot per sound for the other two criteria. */
 @Composable
 private fun LiveChart(config: DetectionConfig) {
-    val trace by SnoreDetectionService.liveTrace.collectAsState()
+    val trace by SnoreDetectionService.liveTrace.collectAsStateWithLifecycle()
     val now = trace.levels.lastOrNull()?.timeMillis ?: return
     val minute = 60_000L
     val resources = currentResources()
@@ -309,11 +311,12 @@ private fun LiveChart(config: DetectionConfig) {
     }
 }
 
-/** Isolated from the rest of the screen, because it changes several times per second. */
 @Composable
-private fun LiveDetection(config: DetectionConfig) {
-    val reading by SnoreDetectionService.liveReading.collectAsState()
-    DetectionCard(reading, config)
+private fun LastSound(config: DetectionConfig) {
+    val reading by SnoreDetectionService.liveReading.collectAsStateWithLifecycle()
+    val sound = reading?.lastSound
+    val isSeriesOver = sound != null && reading!!.timeMillis - sound.startMillis > SnoreDetector.NEXT_SECONDS * 1000L
+    LastSoundCard(sound, isSeriesOver, config)
 }
 
 @Composable

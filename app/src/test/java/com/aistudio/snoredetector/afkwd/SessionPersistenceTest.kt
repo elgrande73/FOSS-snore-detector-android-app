@@ -43,7 +43,7 @@ class SessionPersistenceTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
-        repository = SnoreRepository(db.snoreDao(), db.errorLogDao(), db.sessionDao(), db.nearMissDao(), db.traceDao())
+        repository = SnoreRepository(db.snoreDao(), db.errorLogDao(), db.sessionDao(), db.traceDao())
     }
 
     @After
