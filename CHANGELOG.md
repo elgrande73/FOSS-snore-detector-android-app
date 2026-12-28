@@ -21,16 +21,21 @@
 - Intensity grades in History: every snoring episode is light, moderate, strong or very strong, shown in color and text. The grade compares it with the background noise and with your other snoring of recent nights, so it still fits if the phone lies somewhere else. Each night lists how many strong ones it had.
 - Full-session recording (off by default): saves the complete audio of a session.
 - Monitoring sessions are now saved, with start, end, monitored time and summary values. Nights recorded before this update are grouped by date but have no score, because their monitored time was never recorded (#14).
-- New Stats tab with a nightly snore score from 0 to 100 (lower is better), an explanation of how it is calculated, a chart over a week, month, 3 months or a year with a 7-day average, markers for app updates and setting changes, and a comparison of the last 30 days with the 30 days before (#14).
+- New Stats tab with a nightly snore score from 0 to 100 (lower is better). Each percent of the night spent snoring counts 2 points, faint snoring half and very loud snoring one and a half times. With a chart over a week, month, 3 months or a year, a 7-day average, markers for app updates and setting changes, and a comparison of the last 30 days with the 30 days before (#14).
 - Nightly summaries can be exported as CSV and are included in the full ZIP export as `nightly_summaries.csv` (#14).
 - Schedule (#13): a reminder notification on selected days that starts monitoring with one tap, and an automatic stop at a set time or after a duration. Android doesn't allow apps to turn on the microphone from the background, so monitoring can't start without that tap.
-- The app now sends a notification when a session ends at the 12-hour safety limit.
+- When monitoring stops by itself, a silent notification tells how the night was. The dashboard shows it too, with the loudest snore to listen to.
+- Start with one tap: a tile for Android's quick settings and a shortcut on the app icon.
+- Recordings no longer fill the phone: the 30 loudest of each night are kept, for a week, a month, three months or always. If you already have older recordings, nothing is deleted until you choose.
+- The app tells when it could not listen during the night, because media was playing or the microphone gave no sound.
+- Themed icon for Android 13 and later.
 - Backup: save your history, error logs, settings and optionally recordings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. A damaged or wrong file is refused and leaves your data untouched (#18).
 
 ### Changes
 
 - Decibels now follow human hearing, like those of a sound level meter (dB(A)). Deep rumble that nobody hears no longer counts, so a quiet bedroom reads about 30 dB instead of 50 to 60. Phones differ in how sensitive their microphones are, so the app corrects its readings with the faint hiss that every microphone has itself. The values can still be off by about 5 dB. Entries from older versions keep their old values.
-- Snores that follow each other without a pause of ten seconds are now one entry with their number, instead of many short ones. Its recording is taken around the loudest snore.
+- Snores that follow each other without a pause of a minute are now one entry with their number, instead of hundreds of short ones. It appears with the first snore and grows while the snoring goes on. Its recording is taken around the loudest snore.
+- Music on wired or USB headphones no longer pauses detection, because the microphone can't hear it.
 - A snore is confirmed up to 40 seconds after it happens, because similar ones have to follow. Snore alerts come that much later.
 - Your old detection settings are not carried over, because the filters they belong to no longer exist.
 - The CSV export has new columns for the new values and no longer contains the old ones.
@@ -45,6 +50,7 @@
 
 ### Fixes
 
+- If the microphone fails during the night, the app opens it again and says so. Before, it kept waiting without a word, and the rest of the night looked quiet.
 - Monitoring that was interrupted overnight is reported and resumed where Android allows it, and the dashboard explains how to keep the phone from stopping it.
 - A chosen Bluetooth microphone is now used even if its name contains "phone", such as "Headphones". Android can give a Bluetooth microphone the name of the phone, so on a Fairphone the built-in microphone was always used instead.
 - Allowing one permission no longer makes the app forget another one (#22).

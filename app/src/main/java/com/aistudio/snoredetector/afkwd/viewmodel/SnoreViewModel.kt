@@ -25,9 +25,12 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
+import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.History
+import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NearMiss
 import com.aistudio.snoredetector.afkwd.data.NearMissLabel
@@ -47,6 +50,7 @@ import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
+import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +59,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +79,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     val hLogs: StateFlow<List<SnoreEvent>>
     val errorLogs: StateFlow<List<ErrorLog>>
     val recordedSessions: StateFlow<List<MonitoringSession>>
+    /** Null while it is being worked out, which takes a moment after a year of nights. */
+    val history: StateFlow<History?>
     val nearMisses: StateFlow<List<NearMiss>>
     val nights: StateFlow<List<NightSummary>>
 
@@ -183,6 +190,13 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamicColor", true))
     val dynamicColor = _dynamicColor.asStateFlow()
 
+    private val clipStorage: ClipStorage
+    private val _keepRecordings = MutableStateFlow(KeepRecordings.MONTH)
+    val keepRecordings = _keepRecordings.asStateFlow()
+    private val _recordingBytes = MutableStateFlow(0L)
+    /** Space taken by the recordings of episodes and near misses. */
+    val recordingBytes = _recordingBytes.asStateFlow()
+
     private val _openedSessionId = MutableStateFlow<Long?>(null)
     /** The session whose timeline History shows instead of the list. */
     val openedSessionId = _openedSessionId.asStateFlow()
@@ -213,6 +227,10 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         recordedSessions = repository.allSessions
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+        history = combine(repository.allEvents, repository.allSessions) { events, sessions -> History.of(events, sessions) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
         // Nights for the Statistics tab; a session still recording has no final numbers yet
         nights = combine(repository.allSessions, SnoreDetectionService.activeSessionId) { sessions, activeId ->
             NightStats.summarize(sessions.filter { it.id != activeId })
@@ -232,6 +250,14 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
         // The curve of the last session up to 1.1.1. Sessions keep their values in the database now.
         viewModelScope.launch(Dispatchers.IO) { File(context.filesDir, "last_measurement.txt").delete() }
+
+        viewModelScope.launch(Dispatchers.IO) { QuickStart.publishShortcut(context) }
+
+        clipStorage = ClipStorage(context, database.snoreDao())
+        viewModelScope.launch {
+            clipStorage.cleanUp()
+            refreshClipStorage()
+        }
 
         // Alarms don't survive a force-stop, and no broadcast announces the return from one
         ScheduleAlarms.reschedule(context)
@@ -576,6 +602,28 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             }
             repository.clearHistory(SnoreDetectionService.activeSessionId.value)
             deleteAllSessionRecordings()
+        }
+    }
+
+    // --- KEEPING RECORDINGS ---
+
+    fun refreshClipStorage() {
+        viewModelScope.launch(Dispatchers.IO) {
+            clipStorage.keep?.let { _keepRecordings.value = it }
+            _recordingBytes.value = clipStorage.usedBytes()
+        }
+    }
+
+    /** How many recordings would be deleted at once by choosing [keep]. */
+    suspend fun countRecordingsOlderThan(keep: KeepRecordings): Int = clipStorage.countOlder(keep)
+
+    fun updateKeepRecordings(keep: KeepRecordings) {
+        clipStorage.setKeep(keep)
+        _keepRecordings.value = keep
+        stopAudio()
+        viewModelScope.launch {
+            clipStorage.cleanUp()
+            refreshClipStorage()
         }
     }
 

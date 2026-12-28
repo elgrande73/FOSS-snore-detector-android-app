@@ -29,14 +29,14 @@ class AudioExportManagerTest {
 
         val lines = AudioExportManager.generateCsvContent(testEvents).trim().lines()
         assertEquals(
-            "Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start",
+            "Timestamp,Datetime,Duration_Seconds,Snoring_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start",
             lines[0]
         )
         val new = lines.single { it.startsWith("1771372800000") }
-        assertTrue(new, new.contains(",24.5,48.5,55.2,17.0,84.6,6,"))
+        assertTrue(new, new.contains(",24.5,24.5,48.5,55.2,17.0,84.6,6,"))
         assertTrue(new, new.contains("\"None\"")) // the file is gone
         // Entries of older versions have no values for the new criteria
         val old = lines.single { it.startsWith("1771372860000") }
-        assertTrue(old, old.contains(",1.8,62.0,90.1,,,,"))
+        assertTrue(old, old.contains(",1.8,1.8,62.0,90.1,,,,"))
     }
 }

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
@@ -173,17 +174,17 @@ class SessionPersistenceTest {
     @Test
     fun trackerExcludesPausedAudioFromMonitoredTime() {
         val tracker = SessionTracker()
-        repeat(100) { tracker.onAudio(600.0, start, 40f, isPaused = false) }
-        repeat(100) { tracker.onAudio(600.0, start, 40f, isPaused = true) }
+        repeat(100) { tracker.onAudio(600.0, start, 40f, gap = null) }
+        repeat(100) { tracker.onAudio(600.0, start, 40f, gap = Gap.MICROPHONE) }
         assertEquals(1.0, tracker.monitoredMinutes, 0.0001) // 100 frames of 600 ms
     }
 
     @Test
     fun trackerBackgroundIsTheMedianWithoutPauses() {
         val tracker = SessionTracker()
-        repeat(60) { tracker.onAudio(64.0, start, 31f, isPaused = false) }
-        repeat(40) { tracker.onAudio(64.0, start, 45f, isPaused = false) } // The fan was on for a while
-        repeat(500) { tracker.onAudio(64.0, start, 60f, isPaused = true) } // Media playing
+        repeat(60) { tracker.onAudio(64.0, start, 31f, gap = null) }
+        repeat(40) { tracker.onAudio(64.0, start, 45f, gap = null) } // The fan was on for a while
+        repeat(500) { tracker.onAudio(64.0, start, 60f, gap = Gap.MICROPHONE) } // Media playing
         assertEquals(31f, tracker.backgroundDb!!, 0.0001f)
     }
 

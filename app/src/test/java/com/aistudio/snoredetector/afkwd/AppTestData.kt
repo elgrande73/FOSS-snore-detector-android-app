@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
@@ -64,7 +65,8 @@ object AppTestData {
                     startTime = start, endTime = start + 8 * hour, monitoredMinutes = 480.0,
                     snoreEventCount = EVENTS_PER_NIGHT, totalSnoreMinutes = 12.0 + 20 * night,
                     longestEpisodeSeconds = 42.5, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f, detectionSettings = DetectionConfig().toSnapshot(),
-                    appVersion = "2.0.0", tags = if (night == 1) "Alcohol\nSide sleeping" else null
+                    appVersion = "2.0.0", tags = if (night == 1) "Alcohol\nSide sleeping" else null, aboveRoomDb = 17f,
+                    mediaGapMinutes = if (night == NIGHTS - 1) 95.0 else 0.0, microphoneGapMinutes = 0.0
                 )
             )
             db.traceDao().save(SessionTrace(session, TraceCodec.encode(night(start, night))))
@@ -149,6 +151,6 @@ object AppTestData {
                 time += 2_000 + random.nextLong(24_000)
             }
         }
-        return Trace(start, points, List(480) { 30f + it % 3 })
+        return Trace(start, points, List(480) { if (seed == NIGHTS - 1 && it in 300 until 395) Trace.gapValue(Gap.MEDIA) else 30f + it % 3 })
     }
 }

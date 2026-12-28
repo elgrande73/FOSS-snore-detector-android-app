@@ -47,14 +47,13 @@ fun LabelValueRow(label: String, value: String, valueColor: Color = MaterialThem
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp)
         )
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = valueColor,
             modifier = Modifier.align(Alignment.CenterVertically)

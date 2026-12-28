@@ -61,7 +61,7 @@ object AudioExportManager {
     fun generateCsvContent(events: List<SnoreEvent>, sessions: List<MonitoringSession> = emptyList()): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
-        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
+        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,Snoring_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
 
         val usedFileNames = mutableMapOf<String, Int>()
 
@@ -83,7 +83,7 @@ object AudioExportManager {
                 }
                 csvBuilder.append(
                     listOf(
-                        e.timestamp, "\"$formattedDate\"", e.durationSeconds, decimal(e.maxDb), decimal(e.loudestDb),
+                        e.timestamp, "\"$formattedDate\"", e.durationSeconds, e.snoringTime, decimal(e.maxDb), decimal(e.loudestDb),
                         decimal(e.aboveRoomDb), decimal(e.likeness), e.snoreCount ?: "",
                         intensities[e.id]?.grade?.label ?: "", "\"$clipName\"", "\"$sessionStart\""
                     ).joinToString(",")
@@ -101,9 +101,8 @@ object AudioExportManager {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         val csvBuilder = StringBuilder()
         csvBuilder.append(
-            "Night,Start,End,Sessions,Monitored_Minutes,Snore_Events,Snore_Minutes,Snore_Index_Min_Per_Hour," +
-                "Episodes_Per_Hour,Longest_Episode_Seconds,Avg_Peak_dB,Max_Peak_dB,Background_dB," +
-                "Above_Background_dB,Score,Status,App_Version,Detection_Settings,Tags\n"
+            "Night,Start,End,Sessions,Monitored_Minutes,Episodes,Snoring_Minutes,Snoring_Percent," +
+                "Above_Room_dB,Average_dB,Loudest_dB,Room_dB,Score,Status,App_Version,Detection_Settings,Tags\n"
         )
         fun decimal(value: Double?) = value?.let { String.format(Locale.US, "%.2f", it) } ?: ""
 
@@ -118,13 +117,11 @@ object AudioExportManager {
                     decimal(n.monitoredMinutes),
                     n.snoreEventCount,
                     decimal(n.totalSnoreMinutes),
-                    decimal(b?.snoreIndex),
-                    decimal(b?.episodesPerHour),
-                    decimal(n.longestEpisodeSeconds),
+                    decimal(b?.snoringPercent),
+                    decimal(b?.loudness),
                     decimal(n.avgPeakDb?.toDouble()),
                     decimal(n.maxPeakDb?.toDouble()),
                     decimal(n.backgroundDb?.toDouble()),
-                    decimal(b?.loudnessAboveBackgroundDb),
                     b?.score ?: "",
                     n.status.name,
                     n.appVersion ?: "",

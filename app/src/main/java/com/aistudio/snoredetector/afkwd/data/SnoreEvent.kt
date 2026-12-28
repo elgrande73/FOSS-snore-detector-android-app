@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 import kotlin.math.log10
 
 /**
- * One snoring episode: snores that followed each other without a pause of ten seconds.
+ * One snoring episode: snores that followed each other without a pause of a minute.
  *
  * The values from version 2.0 on are null for entries of older versions. Those measured single
  * frames with other criteria, on a scale that also counted inaudible rumble.
@@ -29,8 +29,12 @@ data class SnoreEvent(
     val peakDb: Float? = null,                 // Loudest moment in dB
     val aboveRoomDb: Float? = null,            // How far the snores rose above the room, on average
     val likeness: Float? = null,               // How much they sounded like snoring, 0..100
-    val snoreCount: Int? = null                // Number of snores
+    val snoreCount: Int? = null,               // Number of snores
+    val snoringSeconds: Double? = null         // durationSeconds without pauses of ten seconds or more
 ) {
+    /** Time spent snoring. */
+    val snoringTime: Double get() = snoringSeconds ?: durationSeconds
+
     /** Level of the loudest moment. */
     val loudestDb: Float
         get() = peakDb ?: if (maxRms > 0f) 20f * log10(maxRms) + 120f else maxDb

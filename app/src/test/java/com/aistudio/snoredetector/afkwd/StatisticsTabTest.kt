@@ -66,20 +66,20 @@ class StatisticsTabTest {
     fun showsLastNightScoreAndDisclaimer() {
         show(NightStats.summarize(listOf(night(1, 480.0)), utc))
 
-        composeTestRule.onNodeWithTag("last_night_score").assertTextEquals("28")
-        composeTestRule.onNodeWithText("7.5 min per hour").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("last_night_score").assertTextEquals("23")
+        composeTestRule.onNodeWithText("1 h of 8 h").assertIsDisplayed()
         composeTestRule
             .onNodeWithText("It is not a medical diagnosis and cannot detect sleep apnea", substring = true)
             .assertExists()
     }
 
     @Test
-    fun formulaPanelOpensWithTheNightsValues() {
+    fun theCalculationOpensWithTheNumbersOfTheNight() {
         show(NightStats.summarize(listOf(night(1, 480.0)), utc))
 
-        composeTestRule.onNodeWithText("15.0 of 60 points").assertDoesNotExist()
-        composeTestRule.onNodeWithText("How is this calculated?").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("15.0 of 60 points").assertExists()
+        composeTestRule.onNodeWithTag("score_calculation").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("score_calculation_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("12.5%, so 25.0 points", substring = true).assertExists()
     }
 
     @Test
@@ -114,7 +114,7 @@ class StatisticsTabTest {
     }
 
     @Test
-    fun comparisonShowsAbsoluteAndPercentChange() {
+    fun comparisonSaysWhetherItGotBetter() {
         show(
             NightStats.summarize(
                 listOf(night(40, 480.0, snoreMinutes = 120.0), night(1, 480.0, snoreMinutes = 60.0)),
@@ -122,8 +122,8 @@ class StatisticsTabTest {
             )
         )
 
-        // Scores: 43 before (30 + 5 + 2.5 + 5), 28 after (15 + 5 + 2.5 + 5)
-        composeTestRule.onNodeWithText("−15.0 points (−34.9%)").performScrollTo().assertIsDisplayed()
+        // Scores: 47 before (25% of the night, 15 dB above the room), 23 after
+        composeTestRule.onNodeWithTag("score_change").performScrollTo().assertTextEquals("24 points better")
     }
 
     @Test
@@ -133,16 +133,16 @@ class StatisticsTabTest {
         composeTestRule.onNodeWithTag("last_night_score").assertTextEquals("–")
         assertEquals(
             2,
-            composeTestRule.onAllNodes(hasText("No score: monitored time was not recorded")).fetchSemanticsNodes().size
+            composeTestRule.onAllNodes(hasText("No score, because the monitored time was not recorded")).fetchSemanticsNodes().size
         )
-        composeTestRule.onNodeWithText("How is this calculated?").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("score_calculation_button").assertDoesNotExist()
     }
 
     @Test
     fun emptyHistoryShowsAHintInsteadOfCharts() {
         show(emptyList())
 
-        composeTestRule.onNodeWithText("No monitoring sessions saved yet", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("No nights yet", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("score_trend_chart").assertDoesNotExist()
     }
 
@@ -151,7 +151,7 @@ class StatisticsTabTest {
         var exported = 0
         show(NightStats.summarize(listOf(night(1, 480.0)), utc)) { exported++ }
 
-        composeTestRule.onNodeWithText("Export nightly summaries (CSV)").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Export all nights as a table (.csv)").performScrollTo().performClick()
 
         assertEquals(1, exported)
     }

@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd.audio
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.os.Build
@@ -71,6 +72,19 @@ class MediaPlaybackDetector(
         }
 
         /**
+         * Whether it plays on headphones, where the microphone can't pick it up. Classic Bluetooth is
+         * left out, because Android doesn't say whether that is a headset or a loudspeaker.
+         */
+        @SuppressLint("NewApi")
+        private fun isOnlyInTheEar(config: AudioPlaybackConfiguration): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && config.audioDeviceInfo?.type in HEADPHONES
+
+        private val HEADPHONES = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID
+        )
+
+        /**
          * Evaluate a list of AudioPlaybackConfigurations combined with isMusicActive.
          */
         @SuppressLint("NewApi") // configs is only non-null on API 26+, the check above returns otherwise
@@ -102,7 +116,7 @@ class MediaPlaybackDetector(
             // Filter for media/entertainment streams (excluding transient system alerts, alarms, ringtones)
             val mediaConfigs = configs.filter {
                 val usage = it.audioAttributes?.usage ?: AudioAttributes.USAGE_UNKNOWN
-                isRelevantMediaUsage(usage)
+                isRelevantMediaUsage(usage) && !isOnlyInTheEar(it)
             }
 
             // If there are media configurations present while music is active, playback is active.

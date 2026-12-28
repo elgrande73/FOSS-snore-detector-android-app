@@ -85,7 +85,7 @@ graph TB
 
     subgraph Data_Layer ["Data Persistence & Storage Layer"]
         Repo["SnoreRepository<br/>(Data Coordination & Logging Facade)"]
-        RoomDB["AppDatabase (Room SQLite v4)"]
+        RoomDB["AppDatabase (Room SQLite v5)"]
         SnoreDao["SnoreDao<br/>(snore_events CRUD)"]
         ErrorLogDao["ErrorLogDao<br/>(system_error_logs CRUD)"]
         SessionDao["SessionDao / TraceDao<br/>(monitoring_sessions, session_traces)"]
@@ -142,15 +142,17 @@ graph TB
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
-| **`EpisodeWriter`** | Coroutines / Room | Stores episodes, near misses and their recordings on its own thread. An episode that is going on is stored once a minute. | `save()`, `finish()` |
+| **`EpisodeWriter`** | Coroutines / Room | Stores episodes, near misses and their recordings on its own thread. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`WavWriter`** | Java I/O | Encodes 16-bit 16kHz PCM frames into RIFF/WAVE header and data chunks. | `saveWavFile(File, sampleRate, List<ShortArray>)` |
-| **`AppDatabase` / `SnoreDao`** | Room / SQLite v4 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
+| **`AppDatabase` / `SnoreDao`** | Room / SQLite v5 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
 | **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, so an unclean end loses at most a minute. The tracker measures monitored time and background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
 | **`SessionTimeline` / `CriteriaChart`** | Compose | Chart of a session with one panel per criterion, also used live on the dashboard. The values of a sound don't depend on the settings, so other settings can be tried on a stored session without its audio (`Trace.episodes()`). | `CriterionPanel`, `LevelPanel` |
 | **`LiveTraceRecorder`** | Pure Kotlin | Keeps the level and the sounds of the last two minutes for the dashboard. | `snapshot()` |
 | **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |
-| **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score; noon-to-noon night grouping; moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `summarize()` |
+| **`ClipStorage`** | Coroutines / Room | Keeps the 30 loudest recordings of each session, for as long as the user has chosen. Entries stay. | `thinOut()`, `deleteOld()` |
+| **`QuickStart` / `NightResult`** | TileService / Notification | Tile and icon shortcut that start monitoring, and a silent notification with the result when it stopped by itself. | `MonitorTileService`, `notify()` |
+| **`SnoreScore` / `NightStats`** | Pure Kotlin | Fixed, documented 0–100 score: 2 points per percent of the night spent snoring, times 0.5 (faint) to 1.5 (very loud); noon-to-noon night grouping; moving average, period comparison, change markers. Derived from stored sessions on read, so the score is not stored. | `calculate()`, `summarize()` |
 | **`AudioExportManager`**| Java Zip / SAF | Streams database records and audio files into standardized ZIP and CSV formats via `DocumentUri`. | `ZipOutputStream`, `FileProvider` |
 | **`BackupManager`** | Java Zip / SAF / Room | Writes and restores full backups: a ZIP with a database snapshot, optional clips and a `backup.json` manifest with the settings. Restore validates the file and migrates a copy of the database, then replaces existing data in one transaction; a bad file changes nothing. | `ZipInputStream`, `Room`, `org.json` |
 | **`WeeklyBackup` / `WeeklyBackupJob`** | JobScheduler / SAF | Writes a backup to the user's folder when the last one is a week old, and deletes only its own files beyond the newest 4. | `JobService`, `DocumentsContract` |
@@ -181,7 +183,7 @@ flowchart LR
     Loud --> Like{"2. Like a snore?"}
     Like --> Repeat{"3. Does it come back?"}
     Repeat --> Snore["Snore"]
-    Snore --> Episode["Episode: snores without<br/>a pause of 10 s"]
+    Snore --> Episode["Episode: snores without<br/>a pause of a minute"]
 ```
 
 ### Listening
@@ -193,6 +195,12 @@ flowchart LR
 | Level | Bands weighted like hearing (A-weighting), then dB | A quiet bedroom is full of rumble that nobody hears. Without the weighting it read 50 to 60 dB. |
 | Room | Per band: quietest moment of every half second, nearly the lowest of the last 25 s (`RoomBackground`) | A fan becomes part of the room. Snoring doesn't, because it is quiet between breaths. |
 | Sounds | Start at 6 dB above the room, end when back at the room or 14 dB below their own loudest moment for 0.25 s (`SoundSplitter`) | One snore, one word, one creak at a time. |
+
+### Episodes
+
+Snores belong to one episode until none has come for a minute. The pause of ten seconds used before gave about 300 entries in a real night, a minute gives 50 to 100. Because an episode can contain pauses, the time spent snoring is counted separately, without pauses of ten seconds or more. The score uses only that time.
+
+An episode is stored as soon as its first snore is confirmed and updated while it goes on. If a snore confirmed later closes the pause between two episodes, they become one.
 
 ### Decibels on different phones
 
@@ -266,7 +274,7 @@ sequenceDiagram
         HAL->>Srv: read(shortBuffer, 0, 1024) [Blocking Read]
         Srv->>DSP: process(shortBuffer)
         DSP-->>Srv: Confirmed snores, settled sounds, finished episodes
-        opt Episode finished (or once a minute while it goes on)
+        opt New episode, every 15 s while it goes on, and at its end
             Srv->>DB: EpisodeWriter: SnoreDao.insertEvent(SnoreEvent)
             opt Audio Clip Recording Enabled
                 Srv->>Storage: WavWriter.saveWavFile(12 s around the loudest snore)
@@ -312,7 +320,9 @@ stateDiagram-v2
             Monitoring_DSP --> MediaStandby : isMusicActive == true
             MediaStandby --> Monitoring_DSP : isMusicActive == false (Auto Resume)
             Monitoring_DSP --> Snoring : First snores confirmed
-            Snoring --> Monitoring_DSP : Pause of 10 s, episode stored
+            Snoring --> Monitoring_DSP : Pause of 10 s
+            Monitoring_DSP --> MicrophoneLost : No audio for 10 s, or dead recorder
+            MicrophoneLost --> Monitoring_DSP : Opened again (0.5 to 30 s between attempts)
         }
         
         ActiveRecording --> ActiveRecording : Screen Off / Doze Mode Active
@@ -582,7 +592,9 @@ graph TD
 ### 12. Glossary of Terms
 - **DSP:** Digital Signal Processing.
 - **dB(A):** Sound level weighted by how well the ear hears each frequency.
-- **Episode:** Snores that follow each other without a pause of ten seconds. One entry in History.
+- **Episode:** Snores that follow each other without a pause of a minute. One entry in History.
+- **Snoring time:** The length of the episodes without pauses of ten seconds or more.
+- **Gap:** Time in which a session was running but the app could not listen, because media was playing or the microphone delivered nothing.
 - **FFT (Fast Fourier Transform):** An efficient algorithm to compute the Discrete Fourier Transform (DFT), converting time-domain PCM samples into frequency-domain spectral magnitude bins.
 - **SCO (Synchronous Connection-Oriented):** Bluetooth profile used for two-way voice communication and wireless microphone audio capture.
 - **SAF (Storage Access Framework):** Android platform file access mechanism allowing users to save and load files without broad storage permissions.

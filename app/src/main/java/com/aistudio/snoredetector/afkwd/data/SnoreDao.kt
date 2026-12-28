@@ -21,6 +21,15 @@ interface SnoreDao {
     @Query("DELETE FROM snore_events WHERE id = :id")
     suspend fun deleteEventById(id: Int)
 
+    @Query("SELECT * FROM snore_events WHERE audioFilePath IS NOT NULL AND timestamp < :timestamp")
+    suspend fun getRecordedBefore(timestamp: Long): List<SnoreEvent>
+
+    @Query("SELECT * FROM snore_events WHERE audioFilePath IS NOT NULL AND sessionId = :sessionId")
+    suspend fun getRecorded(sessionId: Long): List<SnoreEvent>
+
+    @Query("UPDATE snore_events SET audioFilePath = NULL WHERE id IN (:ids)")
+    suspend fun removeRecordings(ids: List<Int>)
+
     @Query("DELETE FROM snore_events")
     suspend fun deleteAllEvents()
 }

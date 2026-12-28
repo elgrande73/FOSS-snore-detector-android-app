@@ -66,9 +66,9 @@ class SessionTimelineTest {
             0, listOf(
                 snore(0), snore(4_000), snore(8_000),
                 snore(12_000, likeness = 50f, isSnore = false),
-                snore(18_999), // less than 10 s after the end of the third
-                snore(30_000), // 10 s after the end of the last one: a new episode
-                snore(34_000, repeats = 2, isSnore = false)
+                snore(68_999), // less than a minute after the end of the third
+                snore(130_000), // a minute after the end of the last one: a new episode
+                snore(134_000, repeats = 2, isSnore = false)
             ), emptyList()
         )
         assertEquals(listOf(4, 1), trace.episodes { it.isSnore }.map { it.size })

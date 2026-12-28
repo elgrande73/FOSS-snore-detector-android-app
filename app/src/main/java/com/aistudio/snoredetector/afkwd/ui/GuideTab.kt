@@ -107,10 +107,10 @@ val GUIDE = listOf(
     GuideSection(
         "Reading the results",
         """
-        - Episodes: Snores without a pause of ten seconds are one entry in History. Its recording is taken around the loudest snore.
+        - Episodes: Snores without a pause of a minute are one entry in History. It shows the time spent snoring, without longer pauses. Its recording is taken around the loudest snore.
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.
         - Timeline: Every session in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red.
-        - Snore score: Stats sums up each night from 0 (none) to 100 (heavy) and explains how the number comes about.
+        - Snore score: Sums up each night from 0 (none) to 100 (heavy). It depends on how much of the night you snored and how loud. Stats shows the calculation.
         - Tags: Add notes such as "Alcohol" to a night in Stats. The app compares nights with and without them. A difference is a hint, not proof.
         """
     ),
@@ -171,8 +171,10 @@ val GUIDE = listOf(
         "More features",
         """
         - Autoplay: Plays the recordings in History one after another.
+        - One tap: Start with the shortcut on the app icon, or with a tile in Android's quick settings (Settings, During the night).
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn't let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.
+        - Storage: The app keeps the 30 loudest recordings of each night, for as long as you choose in Settings.
         - Backup: Saves everything to a file, by hand or every week.
         - Whole nights: Records all sound of a night, for example to try something out later.
         - Keyboard: Ctrl+M starts and stops, Ctrl+1 to Ctrl+5 change the screen, and ? shows all shortcuts.

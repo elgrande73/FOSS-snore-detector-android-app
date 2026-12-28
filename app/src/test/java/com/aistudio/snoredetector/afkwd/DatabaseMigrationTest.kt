@@ -8,8 +8,12 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
+import java.io.File
+import java.util.GregorianCalendar
+import java.util.TimeZone
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,8 +24,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.GregorianCalendar
-import java.util.TimeZone
 
 /**
  * Verifies that upgrading from older databases keeps the user's snoring history.
@@ -251,6 +253,47 @@ class DatabaseMigrationTest {
             db.errorLogDao().insertLog(
                 ErrorLog(errorType = "TEST", message = "after migration", diagnosticDetails = "")
             )
+        } finally {
+            db.close()
+        }
+    }
+
+    /** The 2.0.0 betas 5 to 7 left the database like this. */
+    @Test
+    fun migrate4To5_keepsEverythingAndAddsEmptyValues(): Unit = runBlocking {
+        val schema = JSONObject(File("schemas/com.aistudio.snoredetector.afkwd.data.AppDatabase/4.json").readText()).getJSONObject("database")
+        val file = context.getDatabasePath(dbName).apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            val entities = schema.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                val indices = entity.optJSONArray("indices") ?: continue
+                for (k in 0 until indices.length()) {
+                    db.execSQL(indices.getJSONObject(k).getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                }
+            }
+            db.execSQL(
+                "INSERT INTO snore_events (timestamp, durationSeconds, maxDb, maxRms, meanZcr, meanBandEnergy, meanLowFreqRatio, sessionId, likeness, snoreCount) " +
+                    "VALUES (5, 9.5, 50, 0, 0, 0, 0, 3, 81, 4)"
+            )
+            db.execSQL(
+                "INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled) " +
+                    "VALUES (3, 1, 2, 480, 1, 0.2, 9.5, 0)"
+            )
+            db.version = 4
+        }
+
+        val db = openDatabase()
+        try {
+            val event = db.snoreDao().getAllEvents().first().single()
+            assertEquals(4, event.snoreCount)
+            assertNull(event.snoringSeconds)
+            assertEquals("Older entries have no long pauses", 9.5, event.snoringTime, 0.0)
+            val session = db.sessionDao().getAllSessionsOnce().single()
+            assertEquals(480.0, session.monitoredMinutes, 0.0)
+            assertNull(session.mediaGapMinutes)
+            assertNull(session.aboveRoomDb)
         } finally {
             db.close()
         }

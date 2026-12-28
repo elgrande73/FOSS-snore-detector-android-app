@@ -2,17 +2,17 @@ package com.aistudio.snoredetector.afkwd.data
 
 import android.content.Context
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.EpisodeUpdate
 import com.aistudio.snoredetector.afkwd.dsp.NearMissSound
-import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SpectrumAnalyzer
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.dsp.rejection
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
  * Stores episodes and near misses with their recordings, one after the other and on its own thread,
@@ -24,36 +24,45 @@ class EpisodeWriter(
     private val context: Context,
     private val repository: SnoreRepository,
     scope: CoroutineScope,
-    private val sessionId: () -> Long?,
-    private val onNewEpisode: () -> Unit
+    private val sessionId: () -> Long?
 ) {
+    private class Row(val id: Int, val audioFilePath: String?)
+
     private val tasks = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private val worker = scope.launch(Dispatchers.IO) { for (task in tasks) task() }
 
     /** Entries of episodes that are still going on, by a snore that belongs to them. */
-    private val rows = HashMap<Sound, Int>()
+    private val rows = HashMap<Sound, Row>()
 
-    /** @param isFinished false to store what there is so far; the entry is replaced later. */
-    fun save(episode: SnoreEpisode, isFinished: Boolean) {
+    fun save(update: EpisodeUpdate) {
         tasks.trySend {
             guarded("a snoring episode") {
-                val known = episode.snores.firstNotNullOfOrNull { rows[it] }
+                val episode = update.episode
+                val known = episode.snores.mapNotNull { rows.remove(it) }
+                // Two episodes became one, because a snore between them was confirmed later
+                known.drop(1).forEach { row ->
+                    row.audioFilePath?.let { File(it).delete() }
+                    repository.deleteEventById(row.id)
+                }
+                val row = known.firstOrNull()
+                val path = update.audio?.let { saveClip("snore_${episode.startMillis}.wav", it) } ?: row?.audioFilePath
+                if (path != null && row?.audioFilePath != null && path != row.audioFilePath) File(row.audioFilePath).delete()
                 val id = repository.saveEvent(
                     SnoreEvent(
-                        id = known ?: 0,
+                        id = row?.id ?: 0,
                         timestamp = episode.startMillis,
                         durationSeconds = episode.seconds,
                         maxDb = episode.averageDb,
-                        audioFilePath = saveClip("snore_${episode.startMillis}.wav", episode.audio),
+                        audioFilePath = path,
                         sessionId = sessionId(),
                         peakDb = episode.loudestDb,
                         aboveRoomDb = episode.loudness,
                         likeness = episode.likeness,
-                        snoreCount = episode.snores.size
+                        snoreCount = episode.snores.size,
+                        snoringSeconds = episode.snoringSeconds
                     )
                 )
-                if (known == null) onNewEpisode()
-                if (isFinished) rows.keys.removeAll(episode.snores.toSet()) else rows[episode.snores.first()] = id.toInt()
+                if (!update.isFinished) rows[episode.snores.first()] = Row(id.toInt(), path)
             }
         }
     }
@@ -88,7 +97,10 @@ class EpisodeWriter(
         if (audio.isEmpty()) return null
         return try {
             val folder = File(context.filesDir, "snore_clips").apply { mkdirs() }
-            File(folder, name).also { WavWriter.saveWavFile(it, SpectrumAnalyzer.SAMPLE_RATE, listOf(audio)) }.absolutePath
+            // Replaced as a whole, because somebody may be listening to the previous version
+            val draft = File(folder, "$name.tmp")
+            WavWriter.saveWavFile(draft, SpectrumAnalyzer.SAMPLE_RATE, listOf(audio))
+            File(folder, name).also { check(draft.renameTo(it)) { "Could not rename ${draft.name}" } }.absolutePath
         } catch (e: Exception) {
             // The entry is worth keeping without its recording
             log("AUDIO_CLIP_SAVE_ERROR", "a recording", e)

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,10 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,14 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
-import com.aistudio.snoredetector.afkwd.data.IntensityGrader
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.Trace
-import com.aistudio.snoredetector.afkwd.data.groupEventsIntoSessions
 import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -65,9 +66,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /** Starts and stops monitoring. In between it shows what the app hears, and afterwards how the night was. */
 @Composable
@@ -94,6 +93,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
                 BigButton("STOP", "dashboard_stop_button", MaterialTheme.colorScheme.error, viewModel::stopServiceDetection)
             }
             item(key = "microphone_in_use") { MicrophoneInUse() }
+            item(key = "not_listening") { NotListening(viewModel) }
             item(key = "live") { LiveSession(viewModel) }
         } else {
             if (reliability.hasBanner) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
@@ -108,6 +108,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
 private fun DashboardHeader(isRunning: Boolean) {
     val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
     val isPaused by SnoreDetectionService.isDetectionSuspendedForMedia.collectAsState()
+    val isSilent by SnoreDetectionService.isMicrophoneSilent.collectAsState()
     val colors = MaterialTheme.colorScheme
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -117,6 +118,7 @@ private fun DashboardHeader(isRunning: Boolean) {
         Text("Snore Detector", fontSize = 22.sp, color = colors.onBackground, modifier = Modifier.align(Alignment.CenterVertically))
         if (isRunning) {
             val (label, background, foreground) = when {
+                isSilent -> Triple("No sound", colors.error, colors.onError)
                 isSnoring -> Triple("Snoring", colors.errorContainer, colors.onErrorContainer)
                 isPaused -> Triple("Paused for media", colors.tertiaryContainer, colors.onTertiaryContainer)
                 else -> Triple("Monitoring", colors.primaryContainer, colors.onPrimaryContainer)
@@ -243,6 +245,28 @@ private fun MicrophoneInUse() {
     )
 }
 
+/** Explains why nothing is detected at the moment, if that is so. */
+@Composable
+private fun NotListening(viewModel: SnoreViewModel) {
+    val isSilent by SnoreDetectionService.isMicrophoneSilent.collectAsState()
+    val isPaused by SnoreDetectionService.isDetectionSuspendedForMedia.collectAsState()
+    if (isSilent) {
+        SettingCard("microphone_silent_card") {
+            SettingTitle("The microphone delivers no sound")
+            SettingText("Another app may be using it, or the microphone is blocked in Android's quick settings. The app keeps trying.")
+        }
+    } else if (isPaused) {
+        SettingCard("media_pause_card") {
+            SettingTitle("Paused while media plays")
+            SettingText("Detection goes on when the music or video ends. If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.")
+            TextButton(
+                onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) },
+                modifier = Modifier.testTag("keep_listening_button")
+            ) { Text("Listen all the time") }
+        }
+    }
+}
+
 @Composable
 private fun LiveSession(viewModel: SnoreViewModel) {
     val config by viewModel.detection.collectAsState()
@@ -295,10 +319,11 @@ private fun StartSection(viewModel: SnoreViewModel) {
 }
 
 /** What most people open the app for in the morning. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
     val nights by viewModel.nights.collectAsState()
-    val sessions by viewModel.recordedSessions.collectAsState()
+    val history by viewModel.history.collectAsState()
     val night = nights.lastOrNull()
     SettingCard("last_night_card") {
         if (night == null) {
@@ -308,18 +333,20 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         }
         SettingTitle(nightTitle(night))
         NightFigures(night)
-        StrongEpisodes(viewModel, night)
+        StrongEpisodes(night, history)
+        GapNote(night, viewModel)
         // A night can have several sessions, but the longest one is the one people slept in
-        val longest = sessions.filter { it.id in night.sessionIds }.maxByOrNull { it.monitoredMinutes }
+        val longest = history?.sessions?.mapNotNull { it.recorded }?.filter { it.id in night.sessionIds }?.maxByOrNull { it.monitoredMinutes }
         if (longest != null) NightChart(viewModel, longest)
-        Row {
+        FlowRow {
+            LoudestSnoreButton(viewModel, night, history)
             TextButton(
                 onClick = {
                     viewModel.openSession(null)
                     onOpenHistory()
                 },
                 modifier = Modifier.testTag("open_history_button")
-            ) { Text("Listen") }
+            ) { Text("All episodes") }
             if (longest?.usesHearingScale == true) {
                 TextButton(
                     onClick = {
@@ -333,6 +360,31 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
     }
 }
 
+/** Plays the recording that says most about the night. */
+@Composable
+private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSummary, history: History?) {
+    val playingId by viewModel.playingEventId.collectAsState()
+    val loudest = history?.sessions?.filter { it.recorded?.id in night.sessionIds }?.flatMap { it.events }
+        ?.filter { it.audioFilePath != null }?.maxByOrNull { it.loudestDb } ?: return
+    val isPlaying = playingId == loudest.id
+    TextButton(onClick = { viewModel.togglePlayback(loudest) }, modifier = Modifier.testTag("play_loudest_button")) {
+        Icon(if (isPlaying) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = null)
+        Text(if (isPlaying) "Stop" else "Loudest snore")
+    }
+}
+
+/** A night in which the app could not listen looks quieter than it was. */
+@Composable
+private fun GapNote(night: NightSummary, viewModel: SnoreViewModel) {
+    val note = gapNote(night.mediaGapMinutes, night.microphoneGapMinutes) ?: return
+    val pausesForMedia = viewModel.detection.collectAsState().value.ignoreDuringMediaPlayback
+    Text(note, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("gap_note"))
+    if (night.mediaGapMinutes >= MIN_GAP_MINUTES && pausesForMedia) {
+        SettingText("If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.")
+        TextButton(onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) }) { Text("Listen all the time") }
+    }
+}
+
 /** When it was loud during the night. The timeline in History shows the rest. */
 @Composable
 private fun NightChart(viewModel: SnoreViewModel, session: MonitoringSession) {
@@ -341,12 +393,15 @@ private fun NightChart(viewModel: SnoreViewModel, session: MonitoringSession) {
     val config = remember(session) { parseDetectionSnapshot(session.detectionSettings) } ?: return
     val window = session.startTime..maxOf(session.endTime, sounds.last().endMillis)
     val time = DateFormat.getTimeInstance(DateFormat.SHORT)
-    CriterionPanel(Criterion.LOUDNESS, ChartData(sounds, window, config), height = 72.dp, title = "Sounds, in dB above the room")
+    CriterionPanel(
+        Criterion.LOUDNESS, ChartData(sounds, window, config, gaps = trace?.gaps().orEmpty().map { it.first }), height = 72.dp,
+        title = "Sounds, in dB above the room"
+    )
     TimeAxis(window, format = { time.format(Date(it)) })
-    ChartLegend()
+    ChartLegend(hasGaps = trace?.gaps()?.isNotEmpty() == true)
 }
 
-private fun nightTitle(night: NightSummary): String {
+fun nightTitle(night: NightSummary): String {
     val today = NightStats.nightEpochDay(System.currentTimeMillis())
     // During the day, the last night is the one that began yesterday evening
     if (today - night.epochDay in 0..1) return "Last night"
@@ -369,18 +424,12 @@ private fun NightFigures(night: NightSummary) {
 }
 
 @Composable
-private fun StrongEpisodes(viewModel: SnoreViewModel, night: NightSummary) {
-    val events by viewModel.hLogs.collectAsState()
-    val sessions by viewModel.recordedSessions.collectAsState()
-    val strong by produceState(emptyList<String>(), events, sessions, night) {
-        value = withContext(Dispatchers.Default) {
-            val grades = IntensityGrader.grade(groupEventsIntoSessions(events, sessions))
-            strongCounts(events.filter { it.sessionId in night.sessionIds }.mapNotNull { grades[it.id]?.grade })
-        }
-    }
+private fun StrongEpisodes(night: NightSummary, history: History?) {
+    val grades = history?.sessions?.filter { it.recorded?.id in night.sessionIds }
+        ?.flatMap { it.events }?.mapNotNull { history.intensities[it.id]?.grade }.orEmpty()
     SettingText(
         if (night.snoreEventCount == 0) "No snoring was detected."
-        else (listOf(count(night.snoreEventCount, "episode")) + strong).joinToString(", ")
+        else (listOf(count(night.snoreEventCount, "episode")) + strongCounts(grades)).joinToString(", ")
     )
 }
 

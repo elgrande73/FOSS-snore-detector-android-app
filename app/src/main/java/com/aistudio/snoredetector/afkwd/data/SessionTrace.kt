@@ -54,14 +54,42 @@ data class TracePoint(
     }
 }
 
-/** What a session sounded like: every sound, oldest first, and the level of the room once a minute. */
+/**
+ * What a session sounded like: every sound, oldest first, and the level of the room once a minute.
+ * A minute without listening has a [gapValue] instead.
+ */
 class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: List<Float>) {
+    /** Times without listening, with their reason. */
+    fun gaps(): List<Pair<LongRange, Gap>> {
+        val gaps = ArrayList<Pair<LongRange, Gap>>()
+        roomDb.forEachIndexed { minute, value ->
+            val gap = gapOf(value) ?: return@forEachIndexed
+            val start = startMillis + minute * ROOM_STEP_MILLIS
+            val last = gaps.lastOrNull()
+            if (last != null && last.first.last == start && last.second == gap) {
+                gaps[gaps.lastIndex] = last.first.first..start + ROOM_STEP_MILLIS to gap
+            } else {
+                gaps += start..start + ROOM_STEP_MILLIS to gap
+            }
+        }
+        return gaps
+    }
+
     /** The episodes of snores that [isSnore] accepts, in the same way as [SnoreMonitor] forms them. */
     fun episodes(isSnore: (TracePoint) -> Boolean): List<List<TracePoint>> =
         points.filter(isSnore).groupIntoEpisodes({ it.timeMillis }, { it.endMillis })
 
     companion object {
         const val ROOM_STEP_MILLIS = 60_000L
+
+        /** Far below any level of a room. Without a known reason it is the microphone. */
+        fun gapValue(gap: Gap?): Float = if (gap == Gap.MEDIA) 1f else 0f
+
+        fun gapOf(value: Float): Gap? = when (value) {
+            1f -> Gap.MEDIA
+            0f -> Gap.MICROPHONE
+            else -> null
+        }
     }
 }
 

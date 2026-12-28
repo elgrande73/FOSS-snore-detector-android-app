@@ -53,9 +53,9 @@ class NightStatsTest {
         isBackfilled = backfilled
     )
 
-    /** A night on [day] whose score is exactly [score], from the snore index alone. */
+    /** A night on [day] whose score is exactly [score]. */
     private fun scoredNight(day: Long, score: Int, status: NightStatus = NightStatus.OK): NightSummary {
-        val snoreMinutes = score * 8 / 2.0 // 60 points at 30 min/h over 8 h
+        val snoreMinutes = score * 480 / 200.0 // 2 points per percent of 8 h
         val start = NightStats.epochDayToUtcMillis(day) + 22 * 3_600_000L
         val utc = TimeZone.getTimeZone("UTC")
         val night = NightStats.summarize(listOf(session(start, snoreMinutes = snoreMinutes)), utc).single()
@@ -126,8 +126,8 @@ class NightStatsTest {
         assertEquals(90.0, night.longestEpisodeSeconds, 0.001)
         assertEquals(67.5f, night.avgPeakDb!!, 0.001f)     // Weighted by events
         assertEquals(41.0f, night.backgroundDb!!, 0.001f)  // Weighted by monitored time
-        assertEquals(26.5, night.breakdown!!.loudnessAboveBackgroundDb!!, 0.001)
-        assertEquals(3.0, night.breakdown!!.snoreIndex, 0.001) // 20 min over 6.67 h
+        assertEquals(26.5, night.breakdown!!.loudness!!, 0.001)
+        assertEquals(5.0, night.breakdown!!.snoringPercent, 0.001) // 20 of 400 min
         assertEquals(time(2026, 3, 10, 23, 0), night.startTime)
     }
 

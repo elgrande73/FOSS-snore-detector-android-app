@@ -57,7 +57,9 @@ interface SessionDao {
             endTime = progress.endTime,
             monitoredMinutes = progress.monitoredMinutes,
             backgroundDb = progress.backgroundDb,
-            detectionSettings = progress.detectionSettings
+            detectionSettings = progress.detectionSettings,
+            mediaGapMinutes = progress.mediaGapMinutes,
+            microphoneGapMinutes = progress.microphoneGapMinutes
         )
         updateSession(updated.withSummary(EventSummary.from(events)))
     }

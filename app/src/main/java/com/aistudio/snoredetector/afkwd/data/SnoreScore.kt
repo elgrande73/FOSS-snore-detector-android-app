@@ -2,73 +2,50 @@ package com.aistudio.snoredetector.afkwd.data
 
 import kotlin.math.roundToInt
 
-/** A score and the measured values behind it, so the UI can show what drives the number. */
+/** A score and the two values behind it, so that the app can show how it comes about. */
 data class ScoreBreakdown(
     val score: Int,
-    val snoreIndex: Double,                 // Snoring minutes per monitored hour
-    val episodesPerHour: Double,
-    val longestEpisodeSeconds: Double,
-    val loudnessAboveBackgroundDb: Double?,
-    val snoreIndexPoints: Double,
-    val episodePoints: Double,
-    val longestEpisodePoints: Double,
-    val loudnessPoints: Double
-)
+    /** Part of the monitored time spent snoring, in percent. */
+    val snoringPercent: Double,
+    /** How far the snoring rose above the room on average, in dB. Null if that wasn't measured. */
+    val loudness: Double?,
+    /** How much the points count because of the loudness. */
+    val loudnessFactor: Double
+) {
+    /** Points for the time alone. */
+    val timePoints: Double get() = snoringPercent * SnoreScore.POINTS_PER_PERCENT
+}
 
 /**
- * The nightly snore score: 0 (no snoring recorded) to 100 (heavy snoring all night), lower is better.
+ * The nightly snore score: 0 (no snoring recorded) to 100, lower is better.
  *
- *     score = 60 × min(snoring minutes per monitored hour / 30, 1)
- *           + 20 × min(episodes per monitored hour / 60, 1)
- *           + 10 × min(longest episode in seconds / 600, 1)
- *           + 10 × min(average level above background in dB / 30, 1)
+ *     score = 2 × percent of the night spent snoring × loudness factor, 100 at the most
  *
- * The reference values are fixed on purpose. They do not follow the user's detection thresholds,
- * so a score stays comparable after those change. The Statistics tab shows this formula to the
- * user; keep the two in step. It describes recorded sound only and is not a medical measure.
+ * The factor is 0.5 for snoring up to 8 dB above the room, 1 at 16 dB and 1.5 from 24 dB on. Real
+ * nights average 10 to 20 dB. Loudness is measured against the room, because phones differ in how
+ * loud they record. The Stats tab explains this to the user; keep the two in step. The score
+ * describes recorded sound only and is not a medical measure.
  */
 object SnoreScore {
-    const val SNORE_INDEX_WEIGHT = 60.0
-    const val EPISODE_WEIGHT = 20.0
-    const val LONGEST_EPISODE_WEIGHT = 10.0
-    const val LOUDNESS_WEIGHT = 10.0
+    const val POINTS_PER_PERCENT = 2.0
+    const val FAINT_DB = 8.0
+    const val LOUD_DB = 24.0
+    const val FAINT_FACTOR = 0.5
+    const val LOUD_FACTOR = 1.5
 
-    const val FULL_SNORE_INDEX = 30.0       // Snoring minutes per hour
-    const val FULL_EPISODES_PER_HOUR = 60.0
-    const val FULL_LONGEST_EPISODE_SECONDS = 600.0
-    const val FULL_LOUDNESS_DB = 30.0
-
-    /** Returns null when nothing was monitored: no rate can be derived from zero time. */
-    fun calculate(
-        monitoredMinutes: Double,
-        snoreMinutes: Double,
-        episodes: Int,
-        longestEpisodeSeconds: Double,
-        loudnessAboveBackgroundDb: Double?
-    ): ScoreBreakdown? {
+    /** Returns null when nothing was monitored: there is no share of zero time. */
+    fun calculate(monitoredMinutes: Double, snoreMinutes: Double, loudness: Double?): ScoreBreakdown? {
         if (monitoredMinutes <= 0.0) return null
-        val monitoredHours = monitoredMinutes / 60.0
-        val snoreIndex = snoreMinutes / monitoredHours
-        val episodesPerHour = episodes / monitoredHours
-
-        val snoreIndexPoints = points(snoreIndex, FULL_SNORE_INDEX, SNORE_INDEX_WEIGHT)
-        val episodePoints = points(episodesPerHour, FULL_EPISODES_PER_HOUR, EPISODE_WEIGHT)
-        val longestPoints = points(longestEpisodeSeconds, FULL_LONGEST_EPISODE_SECONDS, LONGEST_EPISODE_WEIGHT)
-        val loudnessPoints = points(loudnessAboveBackgroundDb ?: 0.0, FULL_LOUDNESS_DB, LOUDNESS_WEIGHT)
-
+        val percent = (100 * snoreMinutes / monitoredMinutes).coerceIn(0.0, 100.0)
+        val factor = if (loudness == null) 1.0 else {
+            val position = ((loudness - FAINT_DB) / (LOUD_DB - FAINT_DB)).coerceIn(0.0, 1.0)
+            FAINT_FACTOR + position * (LOUD_FACTOR - FAINT_FACTOR)
+        }
         return ScoreBreakdown(
-            score = (snoreIndexPoints + episodePoints + longestPoints + loudnessPoints).roundToInt(),
-            snoreIndex = snoreIndex,
-            episodesPerHour = episodesPerHour,
-            longestEpisodeSeconds = longestEpisodeSeconds,
-            loudnessAboveBackgroundDb = loudnessAboveBackgroundDb,
-            snoreIndexPoints = snoreIndexPoints,
-            episodePoints = episodePoints,
-            longestEpisodePoints = longestPoints,
-            loudnessPoints = loudnessPoints
+            score = (percent * POINTS_PER_PERCENT * factor).coerceAtMost(100.0).roundToInt(),
+            snoringPercent = percent,
+            loudness = loudness,
+            loudnessFactor = factor
         )
     }
-
-    private fun points(value: Double, fullAt: Double, weight: Double): Double =
-        (value / fullAt).coerceIn(0.0, 1.0) * weight
 }

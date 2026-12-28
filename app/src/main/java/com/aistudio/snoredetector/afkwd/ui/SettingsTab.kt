@@ -31,10 +31,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,17 +44,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.BuildConfig
+import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.KeepRecordings
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
+import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** The groups of settings, in the order in which most people need them. */
 private enum class SettingsSection(val title: String, val icon: ImageVector) {
@@ -122,6 +131,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 }
             }
             item(key = "schedule") { ScheduleSettingsCard(schedule, viewModel::updateScheduleSettings) }
+            item(key = "quick_start") { QuickStartCard() }
             item(key = "reliability") { MonitoringReliabilityCard() }
         }
         section(SettingsSection.RECORDINGS, recordingsState(savesClips, savesSessions)) {
@@ -129,11 +139,12 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 SettingCard("save_audio_card") {
                     SwitchRow(
                         title = "Record snores",
-                        text = "Keeps up to 12 seconds of every snoring episode, to listen to in History. The recordings stay on this phone.",
+                        text = "Up to 12 seconds of the ${ClipStorage.KEPT_PER_NIGHT} loudest episodes of each night, to listen to in History. The recordings stay on this phone.",
                         checked = savesClips,
                         onCheckedChange = viewModel::updateSaveAudioClips,
                         testTag = "save_audio_clips_switch"
                     )
+                    KeepRecordingsPicker(viewModel)
                 }
             }
             item(key = "full_sessions") { SessionRecordingCard(viewModel) }
@@ -175,6 +186,52 @@ private fun recordingsState(clips: Boolean, sessions: Boolean): String = when {
 
 private val ThemeMode.label: String get() = name.lowercase().replaceFirstChar(Char::uppercase)
 
+private val KeepRecordings.label: String
+    get() = when (this) {
+        KeepRecordings.WEEK -> "1 week"
+        KeepRecordings.MONTH -> "1 month"
+        KeepRecordings.QUARTER -> "3 months"
+        KeepRecordings.ALWAYS -> "Always"
+    }
+
+/** Asks before anything is deleted at once. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeepRecordingsPicker(viewModel: SnoreViewModel) {
+    val keep by viewModel.keepRecordings.collectAsState()
+    val bytes by viewModel.recordingBytes.collectAsState()
+    val scope = rememberCoroutineScope()
+    var asksAbout by remember { mutableStateOf<Pair<KeepRecordings, Int>?>(null) }
+    LaunchedEffect(Unit) { viewModel.refreshClipStorage() }
+
+    SettingTitle("Keep recordings for")
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KeepRecordings.entries.forEach { option ->
+            FilterChip(
+                selected = keep == option,
+                onClick = {
+                    scope.launch {
+                        val old = viewModel.countRecordingsOlderThan(option)
+                        if (old > 0) asksAbout = option to old else viewModel.updateKeepRecordings(option)
+                    }
+                },
+                label = { Text(option.label) },
+                modifier = Modifier.testTag("keep_${option.name.lowercase()}")
+            )
+        }
+    }
+    SettingText("They take ${SessionRecordingStore.formatSize(bytes)} now. Entries and their values always stay.")
+
+    asksAbout?.let { (option, old) ->
+        ConfirmDeleteDialog(
+            title = "Delete ${count(old, "recording")}?",
+            text = "They are older than ${option.label}. Their entries in History stay.",
+            onConfirm = { viewModel.updateKeepRecordings(option) },
+            onDismiss = { asksAbout = null }
+        )
+    }
+}
+
 @Composable
 private fun AlertsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
     val context = LocalContext.current
@@ -197,6 +254,21 @@ private fun AlertsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
             testTag = "notify_on_snore_switch"
         )
         SnoreAlertWarning()
+    }
+}
+
+@Composable
+private fun QuickStartCard() {
+    val context = LocalContext.current
+    SettingCard("quick_start_card") {
+        SettingTitle("Start with one tap")
+        SettingText(
+            "Hold the app icon for a shortcut, or add the tile \"${stringResource(R.string.app_name)}\" to Android's quick settings" +
+                if (QuickStart.canOfferTile) "." else ": pull them down, tap the pencil and drag the tile up."
+        )
+        if (QuickStart.canOfferTile) {
+            TextButton(onClick = { QuickStart.offerTile(context) }, modifier = Modifier.testTag("add_tile_button")) { Text("Add the tile") }
+        }
     }
 }
 

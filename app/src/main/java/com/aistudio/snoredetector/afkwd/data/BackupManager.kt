@@ -95,7 +95,8 @@ object BackupManager {
     const val SHORTCUT_SETTING = "monitoringShortcut"
     private val ENUM_SETTINGS = mapOf(
         THEME_SETTING to ThemeMode.entries.map { it.name },
-        ScheduleSettings.KEY_STOP_MODE to AutoStopMode.entries.map { it.name }
+        ScheduleSettings.KEY_STOP_MODE to AutoStopMode.entries.map { it.name },
+        ClipStorage.KEY to KeepRecordings.entries.map { it.name }
     )
     private const val DAYS_SETTING = ScheduleSettings.KEY_START_DAYS
 

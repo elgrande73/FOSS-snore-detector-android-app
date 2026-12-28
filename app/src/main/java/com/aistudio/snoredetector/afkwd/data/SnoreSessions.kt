@@ -57,6 +57,14 @@ fun groupEventsIntoSessions(
     return groups.map { SnoreSession(it, recordedById[it.first().sessionId]) }
 }
 
+/** What History shows: all sessions, newest first, and how intense their episodes were, by the ID of the event. */
+class History(val sessions: List<SnoreSession> = emptyList(), val intensities: Map<Int, SnoreIntensity> = emptyMap()) {
+    companion object {
+        fun of(events: List<SnoreEvent>, recorded: List<MonitoringSession>): History =
+            allSessions(events, recorded).let { History(it, IntensityGrader.grade(it)) }
+    }
+}
+
 /**
  * All sessions, newest first, including nights in which no snoring was found: that is a result too,
  * and the timeline shows why. Tests of a few seconds are left out.

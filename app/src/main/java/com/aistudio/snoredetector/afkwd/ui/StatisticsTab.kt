@@ -1,24 +1,14 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import com.aistudio.snoredetector.afkwd.data.TagComparison
-import com.aistudio.snoredetector.afkwd.data.NightTags
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,19 +18,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,16 +49,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.data.ChangeKind
 import com.aistudio.snoredetector.afkwd.data.ChangeMarker
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightStatus
 import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.NightTags
 import com.aistudio.snoredetector.afkwd.data.PeriodComparison
 import com.aistudio.snoredetector.afkwd.data.ScoreBreakdown
 import com.aistudio.snoredetector.afkwd.data.SnoreScore
+import com.aistudio.snoredetector.afkwd.data.TagComparison
 import com.aistudio.snoredetector.afkwd.data.TrendPoint
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
@@ -89,13 +80,6 @@ private enum class TrendPeriod(val label: String, val days: Int) {
 }
 
 private const val RECENT_NIGHTS_SHOWN = 7
-
-private fun one(value: Double) = String.format(Locale.US, "%.1f", value)
-
-private fun Double.minutesAsHours(): String {
-    val minutes = roundToInt()
-    return "${minutes / 60} h ${minutes % 60} min"
-}
 
 /** Night dates are UTC-based day numbers, so they must be formatted in UTC to stay on that date. */
 private fun formatNight(epochDay: Long, pattern: String): String =
@@ -170,26 +154,18 @@ fun StatisticsContent(
             .testTag("statistics_tab"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "Statistics",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+        Text("Statistics", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
 
         val lastNight = nights.lastOrNull()
         if (lastNight == null) {
-            StatsCard {
-                Text(
-                    text = "No monitoring sessions saved yet. Your score appears here after a night of monitoring.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            SettingCard("no_statistics_card") {
+                SettingText("No nights yet. Your score appears here after a night of monitoring.")
             }
         } else {
             LastNightCard(lastNight, onEditTags = { editedNight = lastNight.epochDay })
 
-            StatsCard {
-                SectionTitle("Score over time")
+            SettingCard("score_card") {
+                SettingTitle("Score over time")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TrendPeriod.entries.forEach { option ->
                         FilterChip(
@@ -207,28 +183,20 @@ fun StatisticsContent(
                     endDay = today
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CaptionText(formatNight(startDay, "d MMM"))
-                    CaptionText(formatNight(today, "d MMM"))
+                    SettingText(formatNight(startDay, "d MMM"))
+                    SettingText(formatNight(today, "d MMM"))
                 }
                 ChartLegend(showMarkerKey = markers.any { it.epochDay in range })
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Include nights under ${(NightStats.MIN_RELIABLE_MINUTES / 60).roundToInt()} hours",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = includeShort,
-                        onCheckedChange = { includeShort = it },
-                        modifier = Modifier.testTag("include_short_nights")
-                    )
-                }
+                SwitchRow(
+                    title = "Include short nights",
+                    text = "Nights under ${(NightStats.MIN_RELIABLE_MINUTES / 60).roundToInt()} hours say little.",
+                    checked = includeShort,
+                    onCheckedChange = { includeShort = it },
+                    testTag = "include_short_nights"
+                )
                 val unscored = nights.count { it.status == NightStatus.NO_MONITORED_TIME }
                 if (unscored > 0) {
-                    CaptionText(
-                        "$unscored earlier nights have no score, because older versions " +
-                            "did not record how long monitoring ran."
-                    )
+                    SettingText("$unscored earlier nights have no score, because older versions didn't record how long monitoring ran.")
                 }
             }
 
@@ -237,176 +205,70 @@ fun StatisticsContent(
             RecentNightsCard(nights, onEditTags = { editedNight = it.epochDay })
 
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) {
-                Text("Export nightly summaries (CSV)")
+                Text("Export all nights as a table (.csv)")
             }
         }
-    }
-}
-
-@Composable
-private fun StatsCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text = text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-private fun CaptionText(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ValueRow(label: String, value: String) {
-    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(end = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
 private fun statusNote(status: NightStatus): String? = when (status) {
     NightStatus.OK -> null
     NightStatus.TOO_SHORT -> "Too short for a reliable score"
-    NightStatus.NO_MONITORED_TIME -> "No score: monitored time was not recorded"
+    NightStatus.NO_MONITORED_TIME -> "No score, because the monitored time was not recorded"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LastNightCard(night: NightSummary, onEditTags: () -> Unit) {
-    var showFormula by rememberSaveable { mutableStateOf(false) }
+    var showsCalculation by rememberSaveable { mutableStateOf(false) }
 
-    StatsCard {
-        SectionTitle("Last night, ${formatNight(night.epochDay, "EEE d MMM")}")
-        Row(verticalAlignment = Alignment.Bottom) {
+    SettingCard("last_night_statistics") {
+        SettingTitle(nightTitle(night))
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = night.score?.toString() ?: "–",
-                style = MaterialTheme.typography.displayMedium,
+                fontSize = 44.sp,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("last_night_score")
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            CaptionText("out of 100. Lower means less snoring was recorded.")
+            SettingText("Snore score, 0 to 100. Lower is better.", Modifier.padding(bottom = 8.dp))
         }
-        statusNote(night.status)?.let { note ->
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        statusNote(night.status)?.let { SettingTitle(it) }
 
-        night.breakdown?.let { ValueRow("Snore index", "${one(it.snoreIndex)} min per hour") }
-        ValueRow("Monitored", if (night.status == NightStatus.NO_MONITORED_TIME) "Not recorded" else night.monitoredMinutes.minutesAsHours())
-        ValueRow("Episodes", night.snoreEventCount.toString())
-        ValueRow("Longest episode", "${one(night.longestEpisodeSeconds)} s")
-        ValueRow(
-            "Loudness",
-            night.breakdown?.loudnessAboveBackgroundDb?.let { "${one(it)} dB above background" } ?: "Not available"
+        val breakdown = night.breakdown
+        LabelValueRow(
+            "Snoring",
+            formatDuration(night.totalSnoreMinutes * 60) + (breakdown?.let { " of ${formatDuration(night.monitoredMinutes * 60)}" } ?: "")
         )
-
-        ValueRow("Tags", night.tags.sorted().joinToString(", ").ifEmpty { "None" })
-        OutlinedButton(onClick = onEditTags, modifier = Modifier.testTag("edit_tags_button")) {
-            Text(if (night.tags.isEmpty()) "Add tags" else "Edit tags")
-        }
-
-        night.breakdown?.let { breakdown ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showFormula = !showFormula }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "How is this calculated?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Icon(
-                    imageVector = if (showFormula) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        breakdown?.loudness?.let { LabelValueRow("Loudness", "${it.roundToInt()} dB above the room") }
+        LabelValueRow("Episodes", night.snoreEventCount.toString())
+        LabelValueRow("Tags", night.tags.sorted().joinToString(", ").ifEmpty { "None" })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onEditTags, modifier = Modifier.testTag("edit_tags_button")) {
+                Text(if (night.tags.isEmpty()) "Add tags" else "Edit tags")
             }
-            AnimatedVisibility(visible = showFormula) {
-                FormulaPanel(breakdown)
+            if (breakdown != null) {
+                TextButton(onClick = { showsCalculation = !showsCalculation }, modifier = Modifier.testTag("score_calculation_button")) {
+                    Text("How is the score calculated?")
+                }
             }
         }
-
-        CaptionText(
-            "This score only summarises sounds the app recorded. " +
-                "It is not a medical diagnosis and cannot detect sleep apnea."
-        )
+        if (breakdown != null && showsCalculation) {
+            SettingText(scoreExplanation(breakdown), Modifier.testTag("score_calculation"))
+        }
+        SettingText("The score only sums up recorded sound. It is not a medical diagnosis and cannot detect sleep apnea.")
     }
 }
 
-@Composable
-private fun FormulaPanel(breakdown: ScoreBreakdown) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CaptionText(
-            "The score adds up four parts, each capped at a fixed value. Your detection settings " +
-                "do not change these caps, so nights stay comparable."
-        )
-        FormulaPart(
-            label = "Snoring time",
-            points = breakdown.snoreIndexPoints,
-            weight = SnoreScore.SNORE_INDEX_WEIGHT,
-            detail = "${one(breakdown.snoreIndex)} min per hour, full points at " +
-                "${SnoreScore.FULL_SNORE_INDEX.roundToInt()}"
-        )
-        FormulaPart(
-            label = "Episodes",
-            points = breakdown.episodePoints,
-            weight = SnoreScore.EPISODE_WEIGHT,
-            detail = "${one(breakdown.episodesPerHour)} per hour, full points at " +
-                "${SnoreScore.FULL_EPISODES_PER_HOUR.roundToInt()}"
-        )
-        FormulaPart(
-            label = "Longest episode",
-            points = breakdown.longestEpisodePoints,
-            weight = SnoreScore.LONGEST_EPISODE_WEIGHT,
-            detail = "${one(breakdown.longestEpisodeSeconds)} s, full points at " +
-                "${SnoreScore.FULL_LONGEST_EPISODE_SECONDS.roundToInt()} s"
-        )
-        FormulaPart(
-            label = "Loudness",
-            points = breakdown.loudnessPoints,
-            weight = SnoreScore.LOUDNESS_WEIGHT,
-            detail = (breakdown.loudnessAboveBackgroundDb?.let { "${one(it)} dB" } ?: "Not available") +
-                " above background, full points at ${SnoreScore.FULL_LOUDNESS_DB.roundToInt()} dB"
-        )
-    }
-}
-
-@Composable
-private fun FormulaPart(label: String, points: Double, weight: Double, detail: String) {
-    Column {
-        ValueRow(label, "${one(points)} of ${weight.roundToInt()} points")
-        CaptionText(detail)
-    }
+/** The formula with the numbers of this night. */
+internal fun scoreExplanation(breakdown: ScoreBreakdown): String {
+    fun number(value: Double) = String.format(Locale.getDefault(), "%.1f", value)
+    val time = "Each percent of the night spent snoring counts ${SnoreScore.POINTS_PER_PERCENT.roundToInt()} points. " +
+        "Here: ${number(breakdown.snoringPercent)}%, so ${number(breakdown.timePoints)} points."
+    val loudness = breakdown.loudness ?: return time
+    return "$time\nFaint snoring counts half, very loud snoring one and a half times. " +
+        "Here: ${loudness.roundToInt()} dB above the room, so ${number(breakdown.loudnessFactor)} times."
 }
 
 @Composable
@@ -504,7 +366,7 @@ private fun ChartLegend(showMarkerKey: Boolean) {
                     drawCircle(dotColor, radius = 3.dp.toPx())
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                CaptionText("Each night")
+                SettingText("Each night")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Canvas(modifier = Modifier.size(width = 18.dp, height = 12.dp)) {
@@ -512,45 +374,36 @@ private fun ChartLegend(showMarkerKey: Boolean) {
                     drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                CaptionText("${NightStats.MOVING_AVERAGE_DAYS}-day average")
+                SettingText("${NightStats.MOVING_AVERAGE_DAYS}-day average")
             }
         }
         if (showMarkerKey) {
-            CaptionText("A: app updated. S: detection settings changed.")
+            SettingText("A: app updated. S: detection settings changed.")
         }
-    }
-}
-
-private fun signed(value: Double): String {
-    val text = one(abs(value))
-    return when {
-        text == "0.0" -> text
-        value < 0 -> "−$text"
-        else -> "+$text"
     }
 }
 
 @Composable
 private fun ComparisonCard(comparison: PeriodComparison) {
+    val recent = comparison.recentAverage ?: return
     val days = NightStats.COMPARISON_DAYS
-
-    StatsCard {
-        SectionTitle("Compare periods")
-        ValueRow(
-            "Last $days days",
-            comparison.recentAverage?.let { "${one(it)} (${comparison.recentNights} nights)" } ?: "No nights"
-        )
-        ValueRow(
-            "The $days days before",
-            comparison.previousAverage?.let { "${one(it)} (${comparison.previousNights} nights)" } ?: "No nights"
-        )
-        val change = comparison.change
-        if (change == null) {
-            CaptionText("A comparison needs at least one scored night in both periods.")
+    SettingCard("comparison_card") {
+        SettingTitle("Last $days days")
+        LabelValueRow("Average score", "${recent.roundToInt()} (${count(comparison.recentNights, "night")})")
+        val previous = comparison.previousAverage
+        if (previous == null) {
+            SettingText("There are no nights from the $days days before to compare with.")
         } else {
-            val percent = comparison.percentChange?.let { " (${signed(it)}%)" }.orEmpty()
-            ValueRow("Change", "${signed(change)} points$percent")
-            CaptionText("A lower score means less snoring was recorded.")
+            LabelValueRow("The $days days before", "${previous.roundToInt()} (${count(comparison.previousNights, "night")})")
+            val change = recent.roundToInt() - previous.roundToInt()
+            SettingText(
+                when {
+                    change < 0 -> "${count(-change, "point")} better"
+                    change > 0 -> "${count(change, "point")} worse"
+                    else -> "No change"
+                },
+                Modifier.testTag("score_change")
+            )
         }
     }
 }
@@ -558,26 +411,24 @@ private fun ComparisonCard(comparison: PeriodComparison) {
 @Composable
 private fun TagComparisonCard(comparisons: List<TagComparison>) {
     if (comparisons.isEmpty()) return
-    StatsCard {
-        SectionTitle("Tags and score")
+    SettingCard("tag_comparison_card") {
+        SettingTitle("Average score with and without your tags")
         comparisons.forEach { tag ->
             Column(modifier = Modifier.testTag("tag_comparison_${tag.tag}")) {
-                Text(tag.tag, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                ValueRow("With", "${one(tag.averageWith)} (${nightCount(tag.nightsWith)})")
-                ValueRow("Without", "${one(tag.averageWithout)} (${nightCount(tag.nightsWithout)})")
+                Text(tag.tag, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                LabelValueRow("With", "${tag.averageWith.roundToInt()} (${count(tag.nightsWith, "night")})")
+                LabelValueRow("Without", "${tag.averageWithout.roundToInt()} (${count(tag.nightsWithout, "night")})")
             }
         }
-        CaptionText("Average scores, lower means less snoring. A few nights can differ by chance, and a difference does not show what caused it.")
+        SettingText("A few nights can differ by chance, and a difference doesn't show what caused it.")
     }
 }
 
-private fun nightCount(count: Int) = if (count == 1) "1 night" else "$count nights"
-
 @Composable
 private fun RecentNightsCard(nights: List<NightSummary>, onEditTags: (NightSummary) -> Unit) {
-    StatsCard {
-        SectionTitle("Recent nights")
-        CaptionText("Tap a night to add tags.")
+    SettingCard("recent_nights_card") {
+        SettingTitle("Recent nights")
+        SettingText("Tap a night to add tags.")
         nights.takeLast(RECENT_NIGHTS_SHOWN).asReversed().forEach { night ->
             Column(
                 modifier = Modifier
@@ -585,9 +436,9 @@ private fun RecentNightsCard(nights: List<NightSummary>, onEditTags: (NightSumma
                     .clickable(onClickLabel = "Edit tags") { onEditTags(night) }
                     .padding(vertical = 6.dp)
             ) {
-                ValueRow(formatNight(night.epochDay, "EEE d MMM"), night.score?.toString() ?: "–")
-                if (night.tags.isNotEmpty()) CaptionText(night.tags.sorted().joinToString(", "))
-                statusNote(night.status)?.let { CaptionText(it) }
+                LabelValueRow(formatNight(night.epochDay, "EEE d MMM"), night.score?.toString() ?: "–")
+                if (night.tags.isNotEmpty()) SettingText(night.tags.sorted().joinToString(", "))
+                statusNote(night.status)?.let { SettingText(it) }
             }
         }
     }

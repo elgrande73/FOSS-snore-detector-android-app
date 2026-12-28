@@ -23,14 +23,17 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.MainActivity
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.MediaPlaybackDetector
 import com.aistudio.snoredetector.afkwd.audio.MicrophoneMemory
 import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.EpisodeWriter
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
@@ -107,6 +110,14 @@ class SnoreDetectionService : Service() {
     @Volatile
     private var awaitingAudioAfterRestart = false
 
+    /** Whether to tell the result afterwards. Not if the user is in the app, because it shows there. */
+    private var endsByItself = false
+
+    private var unexpectedErrors = 0
+
+    /** When the microphone failed, until it delivers audio again. */
+    @Volatile private var microphoneFailedAt: Long? = null
+
     companion object {
         private const val TAG = "SnoreService"
 
@@ -161,7 +172,6 @@ class SnoreDetectionService : Service() {
         private const val SAMPLE_RATE = 16000
         const val PREF_SAVE_NEAR_MISSES = "saveNearMisses"
         const val EVENT_NOTIFICATION_ID = 54322
-        const val SAFETY_STOP_NOTIFICATION_ID = 54324
         const val CHANNEL_ID = "snore_detector_service_channel"
         const val STOPPED_NOTIFICATION_ID = 54323
         const val CHANNEL_EVENT_ID = "snore_detector_events_channel"
@@ -170,7 +180,15 @@ class SnoreDetectionService : Service() {
         internal const val LIMIT_DURATION_MS = ScheduleTime.SAFETY_LIMIT_MS
 
         // ~10 seconds of 64 ms frames. Real microphones are never digitally silent for this long.
-        private const val SILENT_RESTART_FRAME_LIMIT = 156
+        private const val SILENT_FRAME_LIMIT = 156
+
+        private const val MAX_UNEXPECTED_ERRORS = 20
+
+        /** After this long without any audio, the microphone is opened again. */
+        private const val NO_AUDIO_LIMIT_NANOS = 10_000_000_000L
+
+        /** How long to wait before opening a failed microphone again. The last one is repeated all night. */
+        private val RETRY_DELAYS_MS = longArrayOf(500, 2_000, 5_000, 15_000, 30_000)
 
         // How much of a session can be lost if the process dies without a clean stop
         private const val SESSION_CHECKPOINT_MS = 60 * 1000L
@@ -216,6 +234,10 @@ class SnoreDetectionService : Service() {
         private val _isDetectionSuspendedForMedia = MutableStateFlow(false)
         val isDetectionSuspendedForMedia = _isDetectionSuspendedForMedia.asStateFlow()
 
+        private val _isMicrophoneSilent = MutableStateFlow(false)
+        /** The microphone failed, or Android lets nothing but silence through. */
+        val isMicrophoneSilent = _isMicrophoneSilent.asStateFlow()
+
         private val _serviceError = MutableStateFlow<String?>(null)
         val serviceError = _serviceError.asStateFlow()
 
@@ -226,7 +248,7 @@ class SnoreDetectionService : Service() {
         /**
          * Helper command to easily stop the service externally.
          */
-        const val ACTION_STOP_SERVICE = "com.example.service.ACTION_STOP_SERVICE"
+        const val ACTION_STOP_SERVICE = "com.aistudio.snoredetector.afkwd.action.STOP_SERVICE"
     }
 
     override fun onCreate() {
@@ -248,6 +270,7 @@ class SnoreDetectionService : Service() {
         }
         
         _isServiceRunning.value = true
+        QuickStart.refreshTile(this)
         _liveTrace.value = LiveTrace()
         _serviceError.value = null
         startTimeMillis = System.currentTimeMillis()
@@ -264,13 +287,7 @@ class SnoreDetectionService : Service() {
                     _isMediaPlaying.value = isPlaying
                     val isSuspended = isPlaying && currentConfig.ignoreDuringMediaPlayback
                     _isDetectionSuspendedForMedia.value = isSuspended
-                    if (isRecording.get()) {
-                        if (isSuspended) {
-                            updateNotification("Media playback active — Detection on standby")
-                        } else if (!_isCurrentlySnoring.value) {
-                            updateNotification("Monitoring bedroom acoustics dynamically...")
-                        }
-                    }
+                    if (isRecording.get()) updateNotification()
                 }
             }
         }
@@ -279,6 +296,7 @@ class SnoreDetectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_SERVICE) {
             Log.d(TAG, "Stop command received via action")
+            endsByItself = true
             stopSelf()
             return START_NOT_STICKY
         }
@@ -349,9 +367,7 @@ class SnoreDetectionService : Service() {
                 val remaining = plan.stopAtMillis - now
                 if (remaining <= 0) {
                     Log.d(TAG, "Automatic stop reached (safety limit: ${plan.isSafetyLimit}).")
-                    if (plan.isSafetyLimit) {
-                        sendSafetyStopNotification()
-                    }
+                    endsByItself = true
                     stopSelf()
                     break
                 }
@@ -370,7 +386,7 @@ class SnoreDetectionService : Service() {
      * may not on Android 14+. Both apply to a system restart, where an unguarded call crashes the app.
      */
     private fun enterForeground(): Boolean = try {
-        startForeground(NOTIFICATION_ID, buildNotification("Ready to analyze..."))
+        startForeground(NOTIFICATION_ID, buildNotification())
         true
     } catch (e: IllegalStateException) {
         Log.w(TAG, "Not allowed to enter the foreground", e)
@@ -470,7 +486,7 @@ class SnoreDetectionService : Service() {
             .setContentTitle("Monitoring stopped unexpectedly")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_notification)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -489,7 +505,7 @@ class SnoreDetectionService : Service() {
             return
         }
 
-        recordingJob = serviceScope.launchCapture(resumingAfterMediaStandby = false)
+        recordingJob = serviceScope.launchCapture()
     }
 
     /**
@@ -501,10 +517,14 @@ class SnoreDetectionService : Service() {
     }
 
     /**
-     * Runs one capture pass. A Bluetooth pass that yields to media restarts as a child coroutine,
-     * so cancelling [recordingJob] always reaches whichever pass is current.
+     * Runs one capture pass. A pass that yields to media, or whose microphone fails, starts the next
+     * one as a child coroutine, so cancelling [recordingJob] always reaches whichever pass is current.
+     *
+     * @param isContinuing the session goes on after a pass that ended early.
+     * @param failures how often in a row the microphone could not be used. Above 0, a pass that
+     *     can't open it tries again later instead of ending the session: the night is not over yet.
      */
-    private fun CoroutineScope.launchCapture(resumingAfterMediaStandby: Boolean): Job =
+    private fun CoroutineScope.launchCapture(isContinuing: Boolean = false, failures: Int = 0): Job =
         launch(Dispatchers.Default) {
             val sampleRate = SAMPLE_RATE
             val channelConfig = AudioFormat.CHANNEL_IN_MONO
@@ -529,9 +549,11 @@ class SnoreDetectionService : Service() {
                 AudioInputManager.disableBluetoothCommunicationRouting(applicationContext)
                 _isDetectionSuspendedForMedia.value = true
                 _liveReading.value = null
-                updateNotification("Media playback active — Detection on standby")
+                updateNotification()
+                val pausedAt = clock()
                 awaitMediaStandbyEnd { isBluetoothRouteYieldedToMedia(isBluetoothTarget) }
-                launchCapture(resumingAfterMediaStandby = true)
+                clock().let { now -> sessionTracker.onGap(Gap.MEDIA, now - pausedAt, now) }
+                launchCapture(isContinuing = true)
                 return@launch
             }
 
@@ -550,9 +572,9 @@ class SnoreDetectionService : Service() {
 
             val minBufferSize = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
             if (minBufferSize == AudioRecord.ERROR || minBufferSize == AudioRecord.ERROR_BAD_VALUE) {
-                val errorStr = "Hardware microphonic recording not supported"
-                _serviceError.value = errorStr
-                ErrorLogger.log(
+                val errorStr = "This phone does not support recording from the microphone."
+                if (failures == 0) _serviceError.value = errorStr
+                if (failures <= 1) ErrorLogger.log(
                     context = applicationContext,
                     errorType = "AUDIO_BUFFER_ERROR",
                     message = errorStr,
@@ -562,9 +584,7 @@ class SnoreDetectionService : Service() {
                         "MinBufferSize" to minBufferSize.toString()
                     )
                 )
-                _isServiceRunning.value = false
-                AudioInputManager.disableBluetoothCommunicationRouting(applicationContext)
-                stopSelf()
+                failOrRetry(failures)
                 return@launch
             }
 
@@ -581,7 +601,7 @@ class SnoreDetectionService : Service() {
                     finalBufferSize
                 )
             } catch (e: SecurityException) {
-                val errorStr = "Microphone record audio permissions not granted"
+                val errorStr = "Allow the microphone for Snore Detector first."
                 _serviceError.value = errorStr
                 ErrorLogger.log(
                     context = applicationContext,
@@ -628,9 +648,9 @@ class SnoreDetectionService : Service() {
             }
 
             if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
-                val errorStr = "Failed to initialize microphone hardware. Device might be busy."
-                _serviceError.value = errorStr
-                ErrorLogger.log(
+                val errorStr = "The microphone could not be opened. Another app may be using it."
+                if (failures == 0) _serviceError.value = errorStr
+                if (failures <= 1) ErrorLogger.log(
                     context = applicationContext,
                     errorType = "AUDIO_HARDWARE_BUSY",
                     message = errorStr,
@@ -641,9 +661,7 @@ class SnoreDetectionService : Service() {
                     )
                 )
                 try { record?.release() } catch (_: Exception) {}
-                _isServiceRunning.value = false
-                AudioInputManager.disableBluetoothCommunicationRouting(applicationContext)
-                stopSelf()
+                failOrRetry(failures)
                 return@launch
             }
 
@@ -691,9 +709,9 @@ class SnoreDetectionService : Service() {
             try {
                 record.startRecording()
             } catch (e: Exception) {
-                val errorStr = "Microphone is being locked by another application."
-                _serviceError.value = errorStr
-                ErrorLogger.log(
+                val errorStr = "The microphone could not be started. Another app may be using it."
+                if (failures == 0) _serviceError.value = errorStr
+                if (failures <= 1) ErrorLogger.log(
                     context = applicationContext,
                     errorType = "AUDIO_LOCK_ERROR",
                     message = errorStr,
@@ -702,9 +720,7 @@ class SnoreDetectionService : Service() {
                 )
                 try { record.release() } catch (_: Exception) {}
                 audioRecord = null
-                _isServiceRunning.value = false
-                AudioInputManager.disableBluetoothCommunicationRouting(applicationContext)
-                stopSelf()
+                failOrRetry(failures)
                 return@launch
             }
 
@@ -743,9 +759,7 @@ class SnoreDetectionService : Service() {
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
             val monitor = SnoreMonitor(currentConfig, isSaveClipsEnabled, hiss, ::isSaveNearMissesEnabled)
-            val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope, { sessionId }) {
-                if (isRecording.get()) _sessionEventCount.value += 1
-            }
+            val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope) { sessionId }
             var wasSnoring = false
 
             // Pre-allocate reading buffer (N=1024 samples)
@@ -754,13 +768,17 @@ class SnoreDetectionService : Service() {
             // Diagnostic logging counters for non-zero audio verification
             var diagnosticFrameCount = 0
             var consecutiveZeroFrames = 0
+            var isSilent = false
+            var lastAudioNanos = System.nanoTime()
+            var hasMicrophoneFailed = false
+            var failuresInARow = failures
             var lastPlaybackPollMillis = 0L
             var lastSessionCheckpointMillis = clock()
             var yieldedToMedia = false
 
-            // One file per microphone. A Bluetooth pass that only made room for media continues the same
-            // file: otherwise every podcast would push an older night out of the kept recordings.
-            val continuedRecorder = sessionRecorder.takeIf { resumingAfterMediaStandby }
+            // One file per microphone. A pass that only made room for media or lost its microphone continues
+            // the same file: otherwise every podcast would push an older night out of the kept recordings.
+            val continuedRecorder = sessionRecorder.takeIf { isContinuing }
             continuedRecorder?.skip(System.currentTimeMillis() - recorderPausedAtMillis)
             val recorder = continuedRecorder ?: if (isFullSessionRecordingEnabled) {
                 SessionRecorder(
@@ -793,9 +811,19 @@ class SnoreDetectionService : Service() {
                     if (!isRecording.get() || !isActive) break
 
                     if (readResult <= 0) {
+                        // A dead recorder never comes back by itself. Everything else gets a little time.
+                        hasMicrophoneFailed = readResult == AudioRecord.ERROR_DEAD_OBJECT ||
+                            System.nanoTime() - lastAudioNanos > NO_AUDIO_LIMIT_NANOS
+                        if (hasMicrophoneFailed) {
+                            Log.e(TAG, "The microphone stopped delivering audio (read result $readResult)")
+                            break
+                        }
                         delay(10)
                         continue
                     }
+                    lastAudioNanos = System.nanoTime()
+                    failuresInARow = 0
+                    microphoneFailedAt?.let(::reportRecovery)
 
                     val currentMillis = clock()
 
@@ -820,9 +848,12 @@ class SnoreDetectionService : Service() {
                     if (hasNonZeroAudio) {
                         consecutiveZeroFrames = 0
                         awaitingAudioAfterRestart = false
+                        isSilent = false
                     } else {
                         consecutiveZeroFrames++
-                        if (awaitingAudioAfterRestart && consecutiveZeroFrames >= SILENT_RESTART_FRAME_LIMIT) {
+                        // Bluetooth headsets with noise reduction are digitally silent between sounds
+                        if (consecutiveZeroFrames % SILENT_FRAME_LIMIT == 0) isSilent = !isBluetoothTarget || isSilencedByAndroid(record)
+                        if (awaitingAudioAfterRestart && consecutiveZeroFrames >= SILENT_FRAME_LIMIT) {
                             reportStoppedUnexpectedly(
                                 MonitoringInterruptions.silentRestartMessage(currentMillis),
                                 sessionStore.activeSession()
@@ -844,34 +875,32 @@ class SnoreDetectionService : Service() {
                     val reading = monitor.reading
                     _liveReading.value = reading
 
+                    if (_isMicrophoneSilent.value != (isSilent && !isMediaActive)) {
+                        _isMicrophoneSilent.value = isSilent && !isMediaActive
+                        updateNotification()
+                    }
                     sessionTracker.onAudio(
                         durationMs = readResult * 1000.0 / sampleRate,
                         nowMillis = currentMillis,
                         roomDb = reading.roomDb,
-                        isPaused = isMediaActive || !hasNonZeroAudio
+                        gap = if (isMediaActive) Gap.MEDIA else if (isSilent) Gap.MICROPHONE else null
                     )
                     sessionTracker.onSounds(monitor.takeSettled(), monitor.config)
 
                     if (reading.isSnoring != wasSnoring) {
                         wasSnoring = reading.isSnoring
                         _isCurrentlySnoring.value = wasSnoring
-                        updateNotification(
-                            when {
-                                wasSnoring -> "Snoring detected"
-                                isMediaActive -> "Media playback active — Detection on standby"
-                                else -> "Monitoring bedroom acoustics dynamically..."
-                            }
-                        )
-                        if (wasSnoring && isNotifyOnSnoreEnabled) sendSnoreEventNotification()
+                        updateNotification()
                     }
 
-                    // Finished episodes, and once a minute the one that is going on, so that little is lost
-                    // if the process dies
-                    monitor.takeEpisodes().forEach { episode -> writer.save(episode, isFinished = true) }
+                    for (update in monitor.takeEpisodes()) {
+                        writer.save(update)
+                        _sessionEventCount.value += (if (update.isNew) 1 else 0) - update.absorbed
+                        if (update.isNew && isNotifyOnSnoreEnabled) sendSnoreEventNotification()
+                    }
                     monitor.takeNearMisses().forEach { nearMiss -> writer.save(nearMiss, currentConfig) }
                     if (currentMillis - lastSessionCheckpointMillis >= SESSION_CHECKPOINT_MS) {
                         lastSessionCheckpointMillis = currentMillis
-                        monitor.currentEpisode?.let { writer.save(it, isFinished = false) }
                         MicrophoneMemory.save(applicationContext, microphone, hiss)
                         launch { saveSessionProgress() }
                     }
@@ -907,13 +936,26 @@ class SnoreDetectionService : Service() {
                         _liveTrace.value = liveTraceRecorder.snapshot(currentConfig)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Whatever it was, the night must go on. A mistake that comes again and again must show, though.
+                if (++unexpectedErrors > MAX_UNEXPECTED_ERRORS) throw e
+                hasMicrophoneFailed = true
+                ErrorLogger.log(
+                    context = applicationContext,
+                    errorType = "CAPTURE_ERROR",
+                    message = "Listening was interrupted by an unexpected error: ${e.message}",
+                    throwable = e,
+                    component = "SnoreDetectionService"
+                )
             } finally {
                 // First: the suspending database insert below throws once this job is cancelled
-                if (yieldedToMedia) recorderPausedAtMillis = System.currentTimeMillis() else recorder?.close()
+                if (yieldedToMedia || hasMicrophoneFailed) recorderPausedAtMillis = System.currentTimeMillis() else recorder?.close()
 
                 // A stop cancels this job, and a plain suspend call here would drop the last episode
                 withContext(NonCancellable) {
-                    monitor.takeEpisodes(all = true).forEach { episode -> writer.save(episode, isFinished = true) }
+                    monitor.takeEpisodes(all = true).forEach(writer::save)
                     sessionTracker.onSounds(monitor.takeSettled(), monitor.config)
                     monitor.takeNearMisses(all = true).forEach { nearMiss -> writer.save(nearMiss, currentConfig) }
                     writer.finish()
@@ -940,10 +982,49 @@ class SnoreDetectionService : Service() {
                 Log.d(TAG, "Record thread loop finished & hardware released safely")
             }
 
-            if (yieldedToMedia) {
-                launchCapture(resumingAfterMediaStandby = true)
+            if (yieldedToMedia) launchCapture(isContinuing = true)
+            if (hasMicrophoneFailed) {
+                if (microphoneFailedAt == null) microphoneFailedAt = clock()
+                failOrRetry(failuresInARow + 1)
             }
         }
+
+    /** Ends a session whose microphone could never be opened, and keeps trying in one that was running. */
+    private fun CoroutineScope.failOrRetry(failures: Int) {
+        AudioInputManager.disableBluetoothCommunicationRouting(applicationContext)
+        if (failures == 0) {
+            _isServiceRunning.value = false
+            stopSelf()
+            return
+        }
+        _isMicrophoneSilent.value = true
+        _liveReading.value = null
+        updateNotification()
+        launch {
+            delay(RETRY_DELAYS_MS[minOf(failures, RETRY_DELAYS_MS.size) - 1])
+            launchCapture(isContinuing = true, failures = failures + 1)
+        }
+    }
+
+    /** The microphone works again. The user should know that a part of the night is missing. */
+    private fun reportRecovery(failedAt: Long) {
+        microphoneFailedAt = null
+        val now = clock()
+        sessionTracker.onGap(Gap.MICROPHONE, now - failedAt, now)
+        MonitoringInterruptions.record(
+            applicationContext, sessionStore, MonitoringInterruptions.microphoneMessage(failedAt, now), sessionStore.activeSession()
+        )
+        updateNotification()
+    }
+
+    /** Whether another app or the privacy setting keeps the microphone from us. Before Android 10 there is no telling. */
+    private fun isSilencedByAndroid(record: AudioRecord): Boolean = try {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && record.activeRecordingConfiguration?.isClientSilenced == true
+    } catch (e: RuntimeException) {
+        // Seen while the audio system itself is in trouble
+        Log.w(TAG, "Could not ask whether the microphone is silenced", e)
+        false
+    }
 
     /** Read on every use, so the switch in Settings works during a session. */
     private fun isSaveNearMissesEnabled(): Boolean =
@@ -956,7 +1037,9 @@ class SnoreDetectionService : Service() {
                 resumedRowId = null
                 // Null when the history was cleared in the meantime: then the rest gets a new row
                 val row = repository.getSession(rowId) ?: return@let
-                sessionTracker.restore(row.monitoredMinutes, row.backgroundDb, repository.getTrace(rowId))
+                sessionTracker.restore(row.monitoredMinutes, row.backgroundDb, repository.getTrace(rowId)) { gap ->
+                    (if (gap == Gap.MEDIA) row.mediaGapMinutes else row.microphoneGapMinutes) ?: 0.0
+                }
                 _sessionEventCount.value += row.snoreEventCount
                 sessionId = rowId
                 _activeSessionId.value = rowId
@@ -998,7 +1081,9 @@ class SnoreDetectionService : Service() {
                     endTime = System.currentTimeMillis(),
                     monitoredMinutes = sessionTracker.monitoredMinutes,
                     backgroundDb = sessionTracker.backgroundDb,
-                    detectionSettings = currentConfig.toSnapshot()
+                    detectionSettings = currentConfig.toSnapshot(),
+                    mediaGapMinutes = sessionTracker.gapMinutes(Gap.MEDIA),
+                    microphoneGapMinutes = sessionTracker.gapMinutes(Gap.MICROPHONE)
                 )
             )
             sessionTracker.trace()?.let { repository.saveTrace(id, it) }
@@ -1018,11 +1103,16 @@ class SnoreDetectionService : Service() {
 
     /** Waits for [captureJob] so that the event flushed by its finally block is counted. */
     private fun closeSession(captureJob: Job?) {
+        val tellsResult = endsByItself
+        // The rest of the night was lost if the microphone never came back
+        microphoneFailedAt?.let { failedAt -> clock().let { now -> sessionTracker.onGap(Gap.MICROPHONE, now - failedAt, now) } }
         sessionCloseScope.launch {
             captureJob?.join()
             val id = sessionId ?: return@launch
             saveSessionProgress()
             _activeSessionId.compareAndSet(id, null)
+            if (tellsResult) NightResult.notify(applicationContext, repository.getAllSessions(), isSafetyLimit = stopPlan?.isSafetyLimit == true)
+            ClipStorage(applicationContext, AppDatabase.getDatabase(applicationContext).snoreDao()).cleanUp(finishedSession = id)
         }
     }
 
@@ -1080,9 +1170,9 @@ class SnoreDetectionService : Service() {
         AudioInputManager.disableBluetoothCommunicationRouting(applicationContext)
     }
 
-    private fun updateNotification(contentText: String) {
+    private fun updateNotification() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(NOTIFICATION_ID, buildNotification(contentText))
+        manager.notify(NOTIFICATION_ID, buildNotification())
     }
 
     /**
@@ -1112,9 +1202,9 @@ class SnoreDetectionService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_EVENT_ID)
-            .setContentTitle("Snoring Detected")
-            .setContentText("A snoring incident was detected.")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("You are snoring")
+            .setContentText("A new episode has started.")
+            .setSmallIcon(R.drawable.ic_notification)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -1126,42 +1216,13 @@ class SnoreDetectionService : Service() {
         manager.notify(EVENT_NOTIFICATION_ID, notification)
     }
 
-    /**
-     * Tells the user why the session ended. Stays silent on the low-importance channel: it is
-     * information for the morning, not worth waking someone up for.
-     */
-    private fun sendSafetyStopNotification() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            Log.w(TAG, "POST_NOTIFICATIONS permission not granted; skipping safety limit notification")
-            return
+    private fun buildNotification(): Notification {
+        val text = when {
+            _isMicrophoneSilent.value -> "No sound from the microphone"
+            _isDetectionSuspendedForMedia.value -> "Paused while media plays"
+            _isCurrentlySnoring.value -> "Snoring"
+            else -> "Listening"
         }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            3,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Snore Detector")
-            .setContentText("Monitoring stopped after 12 hours (safety limit)")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .build()
-
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(SAFETY_STOP_NOTIFICATION_ID, notification)
-    }
-
-    private fun buildNotification(text: String): Notification {
         val stopIntent = Intent(this, SnoreDetectionService::class.java).apply {
             action = ACTION_STOP_SERVICE
         }
@@ -1175,12 +1236,12 @@ class SnoreDetectionService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Snore Detector Active")
+            .setContentTitle("Snore Detector")
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setContentIntent(mainPendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Monitoring", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
@@ -1193,20 +1254,20 @@ class SnoreDetectionService : Service() {
             // Foreground Service Channel (Low importance, persistent)
             val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
-                "Acoustics Monitoring Service",
+                "Monitoring",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Real-time snoring sound detection, FFT analysis, and offline persistence"
+                description = "Shows that the app is listening, and the result of the night"
             }
             manager.createNotificationChannel(serviceChannel)
 
             // Real-Time Snoring Event Alerts Channel (High importance, forwardable to companion smartwatches)
             val eventChannel = NotificationChannel(
                 CHANNEL_EVENT_ID,
-                "Snoring Event Alerts",
+                "Snore alerts",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Real-time notifications sent immediately when a snoring episode is confirmed"
+                description = "When snoring starts, if you have switched this on"
                 enableVibration(true)
             }
             manager.createNotificationChannel(eventChannel)
@@ -1336,12 +1397,14 @@ class SnoreDetectionService : Service() {
         wakeLock = null
 
         _isServiceRunning.value = false
+        QuickStart.refreshTile(this)
         _isCurrentlySnoring.value = false
         _liveReading.value = null
         _sessionStartTime.value = 0L
         _sessionEventCount.value = 0
         _isMediaPlaying.value = false
         _isDetectionSuspendedForMedia.value = false
+        _isMicrophoneSilent.value = false
         _configuredInputDeviceName.value = AudioInputDevice.DEFAULT_DEVICE.name
         _activeInputDeviceName.value = AudioInputDevice.DEFAULT_DEVICE.name
         _isFallbackActive.value = false

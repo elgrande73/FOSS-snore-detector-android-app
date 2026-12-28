@@ -88,6 +88,7 @@ fun SessionTimeline(viewModel: SnoreViewModel, session: SnoreSession, onBack: ()
             SettingTitle(formatSessionRange(session))
         }
         val trace = loaded?.trace
+        gapNote(recorded.mediaGapMinutes ?: 0.0, recorded.microphoneGapMinutes ?: 0.0)?.let { SettingText(it) }
         if (trace != null && trace.points.isNotEmpty()) {
             TimelineChart(
                 trace = trace,
@@ -130,7 +131,8 @@ private fun TimelineChart(
     onSelect: (TracePoint) -> Unit
 ) {
     var window by remember(trace.startMillis) { mutableStateOf(limits) }
-    val data = ChartData(trace.points, window, config, selected, isSnore)
+    val gaps = remember(trace) { trace.gaps().map { it.first } }
+    val data = ChartData(trace.points, window, config, selected, gaps, isSnore)
     // Around the selected sound if it is in view, so that + leads to its details
     fun zoom(factor: Float) {
         window = window.zoomed(factor, selected?.timeMillis?.takeIf { it in window } ?: ((window.first + window.last) / 2), limits)
@@ -138,7 +140,7 @@ private fun TimelineChart(
 
     SettingCard("timeline_card") {
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            ChartLegend(Modifier.align(Alignment.CenterVertically))
+            ChartLegend(Modifier.align(Alignment.CenterVertically), hasGaps = gaps.isNotEmpty())
             Row {
                 IconButton(onClick = { zoom(0.5f) }, enabled = window.length < limits.length, modifier = Modifier.testTag("zoom_out_button")) {
                     Icon(AppIcons.Minus, contentDescription = "Zoom out")

@@ -25,12 +25,15 @@ open class MonitorControlActivity : Activity() {
 
     private var startPending = false
 
+    /** Whether whoever opened this may control the monitor. */
+    protected open val isAllowed: Boolean get() = MonitorControl.isAutomationEnabled(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val decision = MonitorControl.decide(
             action = intent?.action,
-            automationEnabled = MonitorControl.isAutomationEnabled(this),
+            automationEnabled = isAllowed,
             hasMicrophonePermission = ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.RECORD_AUDIO
@@ -46,9 +49,9 @@ open class MonitorControlActivity : Activity() {
             }
             MonitorControl.Decision.STOP -> MonitorControl.stopMonitoring(this)
             MonitorControl.Decision.REJECT_DISABLED ->
-                showToast("Automation Control is off. Turn it on in Snore Detector settings.")
+                showToast("Automation is off. Turn it on in the settings of Snore Detector.")
             MonitorControl.Decision.REJECT_NO_MICROPHONE_PERMISSION ->
-                showToast("Open Snore Detector and grant microphone access first.")
+                showToast("Open Snore Detector and allow the microphone first.")
             MonitorControl.Decision.IGNORE -> Unit
         }
         finish()
@@ -91,7 +94,7 @@ open class MonitorControlActivity : Activity() {
     }
 
     private fun reportStartFailure(cause: Throwable?) {
-        val message = "Could not start monitoring from automation."
+        val message = "Monitoring could not be started."
         ErrorLogger.log(
             context = applicationContext,
             errorType = "AUTOMATION_START_FAILED",

@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![F-Droid](https://img.shields.io/badge/F--Droid-FOSS-green.svg)](https://f-droid.org/)
-[![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=26)
+[![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://developer.android.com/tools/releases/platforms#7.0)
 
 **Snore Detector** is a privacy-first, 100% open-source Android application for real-time acoustic snore monitoring and sleep analysis.
 
@@ -43,7 +43,10 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.
 
 * **Audio Clip Capturing**
-  Option to record and save short `.wav` clips of snoring episodes for playback directly within the app history.
+  Saves up to 12 seconds of the 30 loudest episodes of each night, to listen to in the app. You choose how long recordings are kept.
+
+* **Start With One Tap**
+  A tile in Android's quick settings and a shortcut on the app icon start monitoring without opening the app. If it stops by itself in the morning, a silent notification tells how the night was.
 
 * **Autoplay**
   Plays the recordings in History one after another, highlighting the current one and scrolling along.
@@ -58,7 +61,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Review sounds that came close to counting as a snore, with the reason. Once you have marked three as snoring, the app suggests detection settings that fit them.
 
 * **Nightly Score & Trends**
-  A snore score for each night with its formula shown in the app, a chart over weeks and months, and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
+  A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months and a comparison of two 30-day periods. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Full-Session Recording (Optional)**
   Off by default. Save the complete audio of a session (about 115 MB per hour) to analyze it later and tune the detector. Only the last 3 recordings are kept on the device; save the ones you need as `.wav`.
@@ -103,7 +106,7 @@ Sessions always use the settings saved in the app, and any extras in the intent 
 * The automation app needs the **Display over other apps** permission, otherwise Android blocks the request without an error.
 * A broadcast will not work: Android only allows microphone recording to begin while the app is in the foreground, so the target has to be an activity.
 * Starting from a sleeping phone turns the screen on for a moment, for the same reason.
-* While Automation Control is on, any app installed on the phone can start or stop monitoring. It cannot read your recordings or history.
+* While Automation is on, any app installed on the phone can start or stop monitoring. It cannot read your recordings or history.
 
 ---
 
@@ -146,7 +149,7 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the complete arc42-aligned System &
 
 * Android Studio Ladybug or newer
 * JDK 17+
-* Android SDK 35 (Minimum SDK 26 / Android 8.0)
+* Android SDK 35 (Minimum SDK 24 / Android 7.0)
 
 ### Build Commands
 

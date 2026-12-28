@@ -43,10 +43,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
-import com.aistudio.snoredetector.afkwd.data.IntensityGrader
+import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
-import com.aistudio.snoredetector.afkwd.data.SnoreSession
-import com.aistudio.snoredetector.afkwd.data.allSessions
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
@@ -59,8 +57,7 @@ private enum class HistoryView { EPISODES, NEAR_MISSES, PROBLEMS }
 @Composable
 fun HistoryTab(viewModel: SnoreViewModel) {
     val events by viewModel.hLogs.collectAsState()
-    val recordedSessions by viewModel.recordedSessions.collectAsState()
-    val sessions = remember(events, recordedSessions) { allSessions(events, recordedSessions) }
+    val history by viewModel.history.collectAsState()
     val openedId by viewModel.openedSessionId.collectAsState()
     val problems by viewModel.errorLogs.collectAsState()
     val context = LocalContext.current
@@ -68,7 +65,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     var chosen by rememberSaveable { mutableStateOf(HistoryView.EPISODES) }
     val view = if (chosen == HistoryView.PROBLEMS && problems.isEmpty()) HistoryView.EPISODES else chosen
 
-    val opened = openedId?.let { id -> sessions.firstOrNull { it.recorded?.id == id } }
+    val opened = openedId?.let { id -> history?.sessions?.firstOrNull { it.recorded?.id == id } }
     if (opened != null) {
         SessionTimeline(viewModel, opened, onBack = { viewModel.openSession(null) }, Modifier.padding(horizontal = 16.dp))
         return
@@ -108,7 +105,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             )
         }
         when (view) {
-            HistoryView.EPISODES -> Episodes(viewModel, events, sessions, Modifier.weight(1f))
+            HistoryView.EPISODES -> history?.let { Episodes(viewModel, events, it, Modifier.weight(1f)) }
             HistoryView.NEAR_MISSES -> NearMissList(viewModel, dateFormat, Modifier.weight(1f))
             HistoryView.PROBLEMS -> ProblemList(
                 problems = problems,
@@ -135,7 +132,9 @@ fun HistoryTab(viewModel: SnoreViewModel) {
 }
 
 @Composable
-private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, sessions: List<SnoreSession>, modifier: Modifier) {
+private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, history: History, modifier: Modifier) {
+    val sessions = history.sessions
+    val intensities = history.intensities
     val playingId by viewModel.playingEventId.collectAsState()
     val isAutoplaying by viewModel.isAutoplaying.collectAsState()
     val isSelecting by viewModel.isMultiSelectMode.collectAsState()
@@ -143,7 +142,6 @@ private fun Episodes(viewModel: SnoreViewModel, events: List<SnoreEvent>, sessio
     val runningId by SnoreDetectionService.activeSessionId.collectAsState()
     val context = LocalContext.current
 
-    val intensities = remember(sessions) { IntensityGrader.grade(sessions) }
     val listState = rememberLazyListState()
     val autoplayScroll = rememberAutoplayScroll(listState, sessions, playingId, isAutoplaying)
 

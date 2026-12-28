@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
+import java.util.Date
 import java.util.Locale
 
 /** Dark on light or light on dark, both with enough contrast to read the text on them. */
@@ -74,17 +77,19 @@ fun IntensityBadge(grade: IntensityGrade, modifier: Modifier = Modifier) {
 fun SnoreEventDetails(event: SnoreEvent, intensity: SnoreIntensity?, modifier: Modifier = Modifier) {
     fun number(pattern: String, value: Float) = String.format(Locale.getDefault(), pattern, value)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Only if there are pauses in it, otherwise the length says it all
+        if (event.durationSeconds - event.snoringTime >= 1) {
+            val time = DateFormat.getTimeFormat(LocalContext.current)
+            val end = event.timestamp + (event.durationSeconds * 1000).toLong()
+            LabelValueRow("With pauses", "${time.format(Date(event.timestamp))} – ${time.format(Date(end))}")
+        }
         event.snoreCount?.let { LabelValueRow("Snores", it.toString()) }
         LabelValueRow("Average level", number("%.0f dB", event.maxDb))
         LabelValueRow("Loudest moment", number("%.0f dB", event.loudestDb))
         intensity?.aboveRoomDb?.let { LabelValueRow("Louder than the room by", number("%.0f dB", it)) }
         event.likeness?.let { LabelValueRow("Snore likeness", number("%.0f%%", it)) }
         if (intensity != null) {
-            Text(
-                text = "The grade depends on how far the snoring rises above the room, how long it goes on, and how it compares with your other snoring of this and recent nights.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SettingText("The grade depends on how far the snoring rises above the room, how long it goes on, and how it compares with your other snoring of this and recent nights.")
         }
     }
 }

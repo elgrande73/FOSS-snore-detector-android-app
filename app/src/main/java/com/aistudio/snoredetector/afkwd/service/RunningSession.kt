@@ -117,13 +117,16 @@ internal object MonitoringInterruptions {
     fun resumedMessage(from: Long, to: Long): String =
         "Monitoring interrupted ${clock(from)}–${clock(to)}, then resumed."
 
+    fun microphoneMessage(from: Long, to: Long): String =
+        "The microphone delivered no sound ${clock(from)}–${clock(to)}. Then it worked again."
+
     fun restartRefusedMessage(at: Long): String =
         "Monitoring stopped at ${clock(at)}. Android did not allow it to restart."
 
     fun silentRestartMessage(at: Long): String =
         "Monitoring stopped at ${clock(at)}. Android kept the microphone silent after a restart."
 
-    /** Shows [message] on the dashboard and keeps it in History under System Errors. */
+    /** Shows [message] on the dashboard and keeps it in History under Problems. */
     fun record(context: Context, store: RunningSessionStore, message: String, session: RunningSession?) {
         store.pendingNotice = message
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager

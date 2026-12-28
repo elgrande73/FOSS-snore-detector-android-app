@@ -2,17 +2,20 @@ package com.aistudio.snoredetector.afkwd.dsp
 
 import kotlin.math.pow
 
-/** Snores that follow each other without a longer pause, oldest first: one entry in the history. */
+/**
+ * Snores that follow each other, oldest first, until none came for [SnoreMonitor.EPISODE_PAUSE_SECONDS]
+ * seconds: one entry in the history.
+ */
 class SnoreEpisode(
     val snores: List<Sound>,
     /** See [MicrophoneHiss.correction]. */
-    correction: Float,
-    /** Up to [SnoreMonitor.CLIP_SECONDS] seconds around the loudest snore. Empty if no audio is kept. */
-    val audio: ShortArray = ShortArray(0)
+    correction: Float
 ) {
     val startMillis = snores.first().startMillis
-    val endMillis = snores.last().endMillis
-    val seconds = (endMillis - startMillis) / 1000.0
+
+    /** From the first snore to the end of the last one. */
+    val seconds = (snores.last().endMillis - startMillis) / 1000.0
+    val snoringSeconds = snores.snoringMillis({ it.startMillis }, { it.endMillis }) / 1000.0
     val loudest: Sound = snores.maxBy { it.loudestLevel }
 
     /** Average level of the snores without the pauses between them. */
@@ -25,16 +28,36 @@ class SnoreEpisode(
     val likeness = snores.map { it.likeness }.average().toFloat()
 }
 
-/** Splits snores, oldest first, wherever there is a pause of [SnoreMonitor.MAX_PAUSE_SECONDS] seconds or more. */
-fun <T> List<T>.groupIntoEpisodes(startMillis: (T) -> Long, endMillis: (T) -> Long): List<List<T>> {
+/** What is known about an episode by now. An episode is reported with its first snore and again as it goes on. */
+class EpisodeUpdate(
+    val episode: SnoreEpisode,
+    val isNew: Boolean,
+    /** Nothing can change any more. */
+    val isFinished: Boolean,
+    /** Episodes reported before that turned out to belong to this one. */
+    val absorbed: Int,
+    /** Up to [SnoreMonitor.CLIP_SECONDS] seconds with the loudest snore. Null if the last one still fits. */
+    val audio: ShortArray?
+)
+
+/** Splits snores, oldest first, wherever there is a pause of [pauseMillis] or more. */
+fun <T> List<T>.groupIntoEpisodes(
+    startMillis: (T) -> Long,
+    endMillis: (T) -> Long,
+    pauseMillis: Long = SnoreMonitor.EPISODE_PAUSE_SECONDS * 1000L
+): List<List<T>> {
     val episodes = ArrayList<MutableList<T>>()
     for (snore in this) {
         val current = episodes.lastOrNull()
-        val isNew = current == null || startMillis(snore) - endMillis(current.last()) >= SnoreMonitor.MAX_PAUSE_SECONDS * 1000L
+        val isNew = current == null || startMillis(snore) - endMillis(current.last()) >= pauseMillis
         if (isNew) episodes += mutableListOf(snore) else current!! += snore
     }
     return episodes
 }
+
+/** How long the snoring went on, without the pauses that are longer than those between two breaths. */
+fun <T> List<T>.snoringMillis(startMillis: (T) -> Long, endMillis: (T) -> Long): Long =
+    groupIntoEpisodes(startMillis, endMillis, SnoreMonitor.BREATH_PAUSE_SECONDS * 1000L).sumOf { endMillis(it.last()) - startMillis(it.first()) }
 
 /** What stopped a sound from counting as a snore. */
 enum class Rejection { TOO_QUIET, UNSTEADY, VOICE, LENGTH, BREATHING, NOT_REPEATED }
@@ -82,8 +105,12 @@ class SnoreMonitor(
     /** Confirmed snores that don't belong to a finished episode yet, oldest first. */
     private val open = ArrayList<Sound>()
 
+    /** What was reported about the open episodes, by a snore that belongs to them. */
+    private val reports = HashMap<Sound, Report>()
+
     /** Recordings around the loudest snore of each open episode. */
-    private val clips = HashMap<Sound, ShortArray>()
+    private val clips = HashMap<Sound, Clip>()
+    private var checkedMillis = 0L
     private val nearMisses = ArrayList<NearMissSound>()
     private var bestNearMiss: NearMissSound? = null
     private var now = 0L
@@ -99,11 +126,8 @@ class SnoreMonitor(
         get() = LiveReading(
             LevelScale.toDecibels(detector.level, hiss.correction), LevelScale.toDecibels(detector.roomLevel, hiss.correction),
             detector.aboveRoom, detector.lastSound,
-            isSnoring = open.isNotEmpty() && now - open.last().endMillis < MAX_PAUSE_MILLIS
+            isSnoring = open.isNotEmpty() && now - open.last().endMillis < BREATH_PAUSE_SECONDS * 1000L
         )
-
-    /** The episode that is going on or has just ended, without audio. */
-    val currentEpisode: SnoreEpisode? get() = episodes().lastOrNull()?.let { SnoreEpisode(it, hiss.correction) }
 
     /**
      * Takes in the next [count] samples; [endMillis] is when the last of them was recorded.
@@ -120,23 +144,51 @@ class SnoreMonitor(
         if (snores.isNotEmpty()) {
             open += snores
             open.sortBy { it.startMillis }
+            checkedMillis = 0L
         }
-        keepLoudest()
         return snores
     }
 
     /** Sounds that can't change any more, for drawing the session. */
     fun takeSettled(): List<Sound> = detector.takeSettled().also(::collectNearMisses)
 
-    /** Episodes that have ended. With [all], also the one that is still going on. */
-    fun takeEpisodes(all: Boolean = false): List<SnoreEpisode> {
+    /**
+     * News about the episodes: a new one at once, one that goes on every [UPDATE_MILLIS], and one that
+     * is over a last time. With [all], everything is over.
+     */
+    fun takeEpisodes(all: Boolean = false): List<EpisodeUpdate> {
         if (all) detector.finish()
-        val finished = episodes().filter { all || now - it.last().endMillis >= FINAL_MILLIS }
-        return finished.map { snores ->
+        // Most calls come between two snores, when there is nothing to tell
+        if (open.isEmpty() || (!all && now - checkedMillis < CHECK_MILLIS)) return emptyList()
+        checkedMillis = now
+        return episodes().mapNotNull { snores -> update(snores, isFinished = all || now - snores.last().endMillis >= FINAL_MILLIS) }
+    }
+
+    private fun update(snores: List<Sound>, isFinished: Boolean): EpisodeUpdate? {
+        val loudest = snores.maxBy { it.loudestLevel }
+        val clip = clip(snores, loudest)
+        val known = snores.mapNotNull { reports[it] }
+        val last = known.firstOrNull()
+        val hasNews = last != null && (snores.size != last.snores || clip !== last.clip) && now - last.atMillis >= UPDATE_MILLIS
+        if (!isFinished && last != null && known.size == 1 && !hasNews) return null
+
+        reports.keys.removeAll(snores.toSet())
+        if (isFinished) {
+            clips.remove(loudest)
             open.removeAll(snores.toSet())
-            val loudest = snores.maxBy { it.loudestLevel }
-            SnoreEpisode(snores, hiss.correction, clip(snores, loudest) ?: clips.remove(loudest) ?: ShortArray(0))
+        } else {
+            reports[snores.first()] = Report(snores.size, clip, now)
         }
+        // The end of a short episode is only certain now, so its silence can be cut off
+        val length = clip?.let { ((snores.last().endMillis + CLIP_MARGIN_MILLIS - it.startMillis) * SpectrumAnalyzer.SAMPLE_RATE / 1000).toInt() } ?: 0
+        val isTooLong = isFinished && clip != null && length < clip.audio.size
+        return EpisodeUpdate(
+            episode = SnoreEpisode(snores, hiss.correction),
+            isNew = last == null,
+            isFinished = isFinished,
+            absorbed = (known.size - 1).coerceAtLeast(0),
+            audio = if (isTooLong) clip!!.audio.copyOf(length) else clip?.audio.takeIf { clip !== last?.clip }
+        )
     }
 
     fun takeNearMisses(all: Boolean = false): List<NearMissSound> {
@@ -146,27 +198,15 @@ class SnoreMonitor(
 
     private fun episodes(): List<List<Sound>> = open.groupIntoEpisodes({ it.startMillis }, { it.endMillis })
 
-    /** An episode can outlast [history], so its loudest moment is cut out as soon as it is complete. */
-    private fun keepLoudest() {
-        if (history == null || open.isEmpty()) return
-        val loudest = episodes().map { snores -> snores.maxBy { it.loudestLevel } }
-        clips.keys.retainAll(loudest.toSet())
-        for (snore in loudest) {
-            if (snore !in clips && now >= snore.startMillis + CLIP_SECONDS * 1000L - CLIP_LEAD_MILLIS) {
-                clips[snore] = history.cut(snore.startMillis - CLIP_LEAD_MILLIS, snore.startMillis - CLIP_LEAD_MILLIS + CLIP_SECONDS * 1000L)
-            }
-        }
-    }
-
-    /** A recording that starts with the episode if that is short, and otherwise shortly before its loudest snore. */
-    private fun clip(snores: List<Sound>, loudest: Sound): ShortArray? {
+    /** Starts shortly before the loudest snore, or with the episode. Grows until it is long enough. */
+    private fun clip(snores: List<Sound>, loudest: Sound): Clip? {
         val history = history ?: return null
-        val end = snores.last().endMillis + CLIP_MARGIN_MILLIS
-        val from = maxOf(
-            snores.first().startMillis - CLIP_MARGIN_MILLIS,
-            minOf(loudest.startMillis - CLIP_LEAD_MILLIS, end - CLIP_SECONDS * 1000L)
-        )
-        return if (history.reachesBackTo(from)) history.cut(from, minOf(end, from + CLIP_SECONDS * 1000L)) else null
+        clips.keys.removeAll { it !== loudest && it in snores }
+        val known = clips[loudest]
+        if (known != null && known.isComplete) return known
+        val start = maxOf(snores.first().startMillis - CLIP_MARGIN_MILLIS, loudest.startMillis - CLIP_LEAD_MILLIS)
+        val end = start + CLIP_SECONDS * 1000L
+        return Clip(start, history.cut(start, minOf(end, now)), isComplete = now >= end).also { clips[loudest] = it }
     }
 
     /** Keeps the best of each group of sounds: a conversation is one near miss, not fifty. */
@@ -177,13 +217,13 @@ class SnoreMonitor(
                 sound.likeness >= config.minLikeness - NEAR_MISS_LIKENESS
             if (!isClose || open.any { sound.startMillis in it.startMillis..it.endMillis }) continue
             val best = bestNearMiss
-            if (best != null && sound.startMillis - best.sound.endMillis >= MAX_PAUSE_MILLIS) closeNearMiss()
+            if (best != null && sound.startMillis - best.sound.endMillis >= EPISODE_PAUSE_SECONDS * 1000L) closeNearMiss()
             if (bestNearMiss == null || sound.likeness > bestNearMiss!!.sound.likeness) {
                 val audio = history?.cut(sound.startMillis - CLIP_MARGIN_MILLIS, sound.endMillis + CLIP_MARGIN_MILLIS)
                 bestNearMiss = NearMissSound(sound, LevelScale.toDecibels(sound.averageLevel, hiss.correction), audio ?: ShortArray(0))
             }
         }
-        bestNearMiss?.let { if (now - it.sound.endMillis > FINAL_MILLIS + MAX_PAUSE_MILLIS) closeNearMiss() }
+        bestNearMiss?.let { if (now - it.sound.endMillis > FINAL_MILLIS) closeNearMiss() }
     }
 
     private fun closeNearMiss() {
@@ -191,15 +231,24 @@ class SnoreMonitor(
         bestNearMiss = null
     }
 
+    /** What was last said about an episode. */
+    private class Report(val snores: Int, val clip: Clip?, val atMillis: Long)
+
+    private class Clip(val startMillis: Long, val audio: ShortArray, val isComplete: Boolean)
+
     companion object {
-        /** A longer pause than this ends an episode. It is also what counts as a pause in breathing. */
-        const val MAX_PAUSE_SECONDS = 10
+        /** An episode is over when no snore came for this long. */
+        const val EPISODE_PAUSE_SECONDS = 60
+
+        /** Longer pauses don't count as time spent snoring. */
+        const val BREATH_PAUSE_SECONDS = 10
         const val CLIP_SECONDS = 12
 
-        private const val MAX_PAUSE_MILLIS = MAX_PAUSE_SECONDS * 1000L
+        private const val CHECK_MILLIS = 1_000L
+        private const val UPDATE_MILLIS = 15_000L
 
         /** From here on no snore can be confirmed that would still belong to the episode. */
-        private const val FINAL_MILLIS = MAX_PAUSE_MILLIS + SnoreDetector.REPEAT_SECONDS * 1000L + 5_000L
+        private const val FINAL_MILLIS = (EPISODE_PAUSE_SECONDS + SnoreDetector.REPEAT_SECONDS) * 1000L + 5_000L
         private const val CLIP_LEAD_MILLIS = 3_000L
         private const val CLIP_MARGIN_MILLIS = 700L
 

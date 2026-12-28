@@ -54,6 +54,8 @@ class ChartData(
     val window: LongRange,
     val config: DetectionConfig,
     val selected: TracePoint? = null,
+    /** When the app was not listening. */
+    val gaps: List<LongRange> = emptyList(),
     val isSnore: (TracePoint) -> Boolean = TracePoint::isSnore
 )
 
@@ -112,6 +114,11 @@ fun CriterionPanel(
             val scale = Scale(size, axis.width.toFloat(), data.window, criterion.top, margin = SNORE_DOT.toPx() / 2)
             drawAxis(axis, scale, colors.outlineVariant)
             clipRect(left = scale.left - OTHER_DOT.toPx(), right = size.width + OTHER_DOT.toPx()) {
+                for (gap in data.gaps) {
+                    val from = scale.x(gap.first).coerceAtLeast(scale.left)
+                    val to = scale.x(gap.last).coerceAtMost(scale.right)
+                    if (to > from) drawRect(colors.outlineVariant, Offset(from, 0f), Size(to - from, size.height))
+                }
                 val (snores, others) = data.visible().partition(data.isSnore)
                 fun dots(sounds: List<TracePoint>, color: Color, diameter: Dp) =
                     drawPoints(
@@ -195,13 +202,19 @@ fun TimeAxis(window: LongRange, format: (Long) -> String, ticks: ((most: Int) ->
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChartLegend(modifier: Modifier = Modifier) {
+fun ChartLegend(modifier: Modifier = Modifier, hasGaps: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         for ((label, color, diameter) in listOf(Triple("Snore", colors.error, SNORE_DOT), Triple("Other sound", colors.outline, OTHER_DOT))) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Canvas(Modifier.size(SNORE_DOT)) { drawCircle(color, diameter.toPx() / 2) }
                 Text(label, fontSize = 13.sp, color = colors.onSurfaceVariant)
+            }
+        }
+        if (hasGaps) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Canvas(Modifier.size(12.dp)) { drawRect(colors.outlineVariant) }
+                Text("Not listening", fontSize = 13.sp, color = colors.onSurfaceVariant)
             }
         }
     }

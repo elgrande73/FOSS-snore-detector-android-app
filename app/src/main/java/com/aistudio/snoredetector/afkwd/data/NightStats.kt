@@ -26,7 +26,9 @@ data class NightSummary(
     val status: NightStatus,
     val breakdown: ScoreBreakdown?,
     val sessionIds: List<Long> = emptyList(),
-    val tags: Set<String> = emptySet()
+    val tags: Set<String> = emptySet(),
+    val mediaGapMinutes: Double = 0.0,
+    val microphoneGapMinutes: Double = 0.0
 ) {
     val score: Int? get() = breakdown?.score
 }
@@ -130,11 +132,9 @@ object NightStats {
         val longest = used.maxOf { it.longestEpisodeSeconds }
         val avgPeak = weightedAverage(used) { it.avgPeakDb?.toDouble()?.to(it.snoreEventCount.toDouble()) }
         val background = weightedAverage(used) { it.backgroundDb?.toDouble()?.to(it.monitoredMinutes) }
-        val loudness = if (avgPeak != null && background != null) {
-            (avgPeak - background).coerceAtLeast(0.0)
-        } else {
-            null
-        }
+        // Sessions before 2.0 only have the average levels
+        val loudness = weightedAverage(used) { it.aboveRoomDb?.toDouble()?.to(it.totalSnoreMinutes) }
+            ?: if (avgPeak != null && background != null) (avgPeak - background).coerceAtLeast(0.0) else null
 
         return NightSummary(
             epochDay = epochDay,
@@ -158,10 +158,12 @@ object NightStats {
             breakdown = if (measured.isEmpty()) {
                 null
             } else {
-                SnoreScore.calculate(monitoredMinutes, snoreMinutes, eventCount, longest, loudness)
+                SnoreScore.calculate(monitoredMinutes, snoreMinutes, loudness)
             },
             sessionIds = sessions.map { it.id },
-            tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet()
+            tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet(),
+            mediaGapMinutes = used.sumOf { it.mediaGapMinutes ?: 0.0 },
+            microphoneGapMinutes = used.sumOf { it.microphoneGapMinutes ?: 0.0 }
         )
     }
 

@@ -90,6 +90,9 @@ private fun SessionTexts(session: SnoreSession, summary: String, modifier: Modif
             color = MaterialTheme.colorScheme.primary
         )
         Text(text = summary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        gapNote(session.recorded?.mediaGapMinutes ?: 0.0, session.recorded?.microphoneGapMinutes ?: 0.0)?.let {
+            Text(text = it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
@@ -103,7 +106,7 @@ private fun sessionSummary(session: SnoreSession, intensities: Map<Int, SnoreInt
     return (
         listOf(
             count(session.events.size, "episode"),
-            "${formatDuration(session.events.sumOf { it.durationSeconds })} of snoring"
+            "${formatDuration(session.events.sumOf { it.snoringTime })} of snoring"
         ) + strongCounts(session.events.mapNotNull { intensities[it.id]?.grade })
         ).joinToString(", ")
 }

@@ -63,7 +63,7 @@ class MonitorControlActivityTest {
         assertNull(shadowOf(app).nextStartedService)
         assertTrue(activity.isFinishing)
         assertFalse(shadowOf(activity).turnScreenOn)
-        assertTrue(ShadowToast.getTextOfLatestToast().contains("Automation Control is off"))
+        assertTrue(ShadowToast.getTextOfLatestToast().contains("Automation is off"))
     }
 
     @Test
@@ -135,7 +135,7 @@ class MonitorControlActivityTest {
 
         assertNull(shadowOf(app).nextStartedService)
         assertTrue(activity.isFinishing)
-        assertTrue(ShadowToast.getTextOfLatestToast().contains("Could not start"))
+        assertTrue(ShadowToast.getTextOfLatestToast().contains("could not be started"))
     }
 
     @Test
@@ -149,7 +149,7 @@ class MonitorControlActivityTest {
         controller.create().start().stop()
 
         assertTrue(controller.get().isFinishing)
-        assertTrue(ShadowToast.getTextOfLatestToast().contains("Could not start"))
+        assertTrue(ShadowToast.getTextOfLatestToast().contains("could not be started"))
 
         // Waking the phone later must not start a session the user no longer expects.
         controller.resume()

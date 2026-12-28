@@ -101,7 +101,7 @@ fun SnoreEventCard(
             }
         }
         SettingText(
-            formatDuration(event.durationSeconds) + (event.snoreCount?.let { ", ${count(it, "snore")}" } ?: "")
+            formatDuration(event.snoringTime) + (event.snoreCount?.let { ", ${count(it, "snore")}" } ?: "")
         )
     }
 }
