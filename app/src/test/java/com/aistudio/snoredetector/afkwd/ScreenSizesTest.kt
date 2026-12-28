@@ -38,11 +38,13 @@ import org.robolectric.annotation.GraphicsMode
  * checks every text on every screen: nothing cut off, and no word broken in the middle.
  *
  * The windows are as wide as the phones but very tall, so that a whole screen is laid out at once.
- * Set the SCREENSHOTS environment variable to a folder to also save an image of each screen.
+ * Set the SCREENSHOTS environment variable to a folder to also save an image of each screen, and
+ * ALL_SCREENS to anything for every width with every font size, as before a release. That takes minutes.
  */
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
-abstract class ScreenSizesTest(private val name: String, private val widthDp: Int, private val fontScale: Float, private val language: String = "en-rUS") {
+class ScreenSizesTest(private val name: String, private val widthDp: Int, private val fontScale: Float, private val language: String) {
 
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -193,54 +195,29 @@ abstract class ScreenSizesTest(private val name: String, private val widthDp: In
     companion object {
         private const val HEIGHT_DP = 12000
 
-        fun screens(): List<Array<Any>> = listOf(
-            "Small phone or enlarged display" to 320,
-            "Motorola 720p and 1080p" to 360,
-            "Motorola 1220p" to 406,
-            "Fairphone 6" to 414,
-            "Large phone" to 448,
-            "Tablet or unfolded" to 600,
-            "Phone in landscape" to 800
-        ).map { (name, width) -> arrayOf(name, width) }
-    }
-}
+        private const val ENGLISH = "en-rUS"
+        private const val GERMAN = "de-rDE"
 
-// One class per font size, so that they can run side by side
+        private val WIDTHS = mapOf(
+            320 to "Small phone or enlarged display",
+            360 to "Motorola 720p and 1080p",
+            406 to "Motorola 1220p",
+            414 to "Fairphone 6",
+            448 to "Large phone",
+            600 to "Tablet or unfolded",
+            800 to "Phone in landscape"
+        )
 
-@RunWith(ParameterizedRobolectricTestRunner::class)
-class ScreenSizesNormalFontTest(name: String, widthDp: Int) : ScreenSizesTest(name, widthDp, 1.0f) {
-    companion object {
+        /** The narrowest and the widest, every font size, and both languages: German words are long. */
+        private val USUAL = listOf(
+            Triple(320, 1.3f, ENGLISH), Triple(360, 2.0f, ENGLISH), Triple(800, 1.0f, ENGLISH),
+            Triple(320, 2.0f, GERMAN), Triple(414, 1.0f, GERMAN), Triple(600, 1.3f, GERMAN)
+        )
+        private val ALL = WIDTHS.keys.flatMap { width -> listOf(1.0f, 1.3f, 2.0f).map { Triple(width, it, ENGLISH) } + listOf(1.0f, 2.0f).map { Triple(width, it, GERMAN) } }
+
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun data() = screens()
-    }
-}
-
-@RunWith(ParameterizedRobolectricTestRunner::class)
-class ScreenSizesLargeFontTest(name: String, widthDp: Int) : ScreenSizesTest(name, widthDp, 1.3f) {
-    companion object {
-        @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun data() = screens()
-    }
-}
-
-@RunWith(ParameterizedRobolectricTestRunner::class)
-class ScreenSizesLargestFontTest(name: String, widthDp: Int) : ScreenSizesTest(name, widthDp, 2.0f) {
-    companion object {
-        @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun data() = screens()
-    }
-}
-
-// German words are long. The widths in between are covered by the tests above
-
-@RunWith(ParameterizedRobolectricTestRunner::class)
-class ScreenSizesGermanTest(name: String, widthDp: Int, fontScale: Float) : ScreenSizesTest(name, widthDp, fontScale, "de-rDE") {
-    companion object {
-        @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, {2}")
-        fun data() = screens().flatMap { (name, width) -> listOf(1.0f, 2.0f).map { arrayOf(name, width, it) } }
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, {2}x, {3}")
+        fun data(): List<Array<Any>> =
+            (if (System.getenv("ALL_SCREENS") == null) USUAL else ALL).map { (width, font, language) -> arrayOf(WIDTHS.getValue(width), width, font, language) }
     }
 }

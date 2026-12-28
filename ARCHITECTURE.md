@@ -4,6 +4,8 @@
 **Package:** `com.aistudio.snoredetector.afkwd`  
 **Target Platform:** Android 7.0 (API Level 24) through Android 15 / 16 (API Level 36)
 
+**Start here:** [`CONCEPT.md`](CONCEPT.md) defines on one page what a night, an episode and a recording are. This document says how that is built.
+
 ---
 
 ## 1. System Context

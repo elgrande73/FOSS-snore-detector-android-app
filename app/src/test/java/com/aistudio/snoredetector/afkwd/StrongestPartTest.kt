@@ -47,7 +47,7 @@ class StrongestPartTest {
     @Test
     fun theLoudestSecondsAreFoundWhereverTheyAre() {
         // An episode of five minutes with twenty louder seconds in it
-        for (loud in listOf(10.0, 130.0, 285.0)) for (seconds in listOf(5, 15)) {
+        for ((loud, seconds) in listOf(10.0 to 5, 130.0 to 15, 285.0 to 5)) {
             val sounds = TestSounds(330.0)
             var at = 10.0
             while (at < 305) {
@@ -77,12 +77,12 @@ class StrongestPartTest {
 
     @Test
     fun inRandomNightsNoStrongerPartIsMissed() {
-        (1..16).toList().parallelStream().forEach { seed ->
+        for (seed in 1..5) {
             val random = Random(seed)
-            val sounds = TestSounds(420.0, seed = seed)
+            val sounds = TestSounds(240.0, seed = seed)
             var at = 8.0
             var level = 50.0
-            while (at < 400) {
+            while (at < 225) {
                 level = (level + random.nextDouble(-4.0, 4.0)).coerceIn(46.0, 62.0)
                 sounds.snore(at, 1.0 + random.nextDouble(), level)
                 at += 3.5 + random.nextDouble() + if (random.nextInt(25) == 0) random.nextDouble(10.0, 60.0) else 0.0

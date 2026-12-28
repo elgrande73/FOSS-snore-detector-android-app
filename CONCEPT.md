@@ -1,0 +1,47 @@
+# One night, one chart
+
+How Snore Detector sees a night. Every screen follows these rules, in every recording mode. If something needs an exception, this page changes first.
+
+## A night
+
+A night is everything that was monitored between evening and morning, with all its interruptions. Every moment of it is exactly one of these:
+
+- **Snoring**: an episode, from its first to its last snore.
+- **No snoring**: the app listened, and there was no episode.
+- **Not monitored**, with the reason: media was playing, the microphone gave no sound, the app was not running, or monitoring was switched off for a while.
+
+So all durations add up, and every screen shows the same ones.
+
+## An episode
+
+1. A sound is *like a snore* if it is loud enough and sounds like one. These are the criteria loudness and likeness.
+2. Such sounds belong together as long as each of them starts within 10 seconds of the one before. That is one breath, or two slow ones.
+3. They are snoring as soon as enough similar ones follow each other, usually three. That is the criterion repetition. Then all of them are snores, also those before and after.
+4. With less than half a minute between them, it is one episode, and whatever is like a snore in between is a snore too.
+
+An episode has one start and one end: the start of its first and the end of its last snore. Its colour, its duration, the score and its recording all use them. The recording has one more second on both sides, so that no sound is cut off.
+
+This is one function in the code (`findEpisodes`), for the night that is going on as well as for trying other settings on a night that is over.
+
+## What can be heard
+
+The recording mode only decides what can be played. Nothing else depends on it.
+
+| Recordings | Snoring | No snoring |
+| :--- | :--- | :--- |
+| Whole episodes | all of it | nothing |
+| Only the loudest part | its loudest 5 to 60 seconds | nothing |
+| Whole nights | all of it | all of it |
+| Nothing | nothing | nothing |
+
+Deleting an episode says "this was no snoring": its time becomes time without snoring, and its own recording goes. The recording of a whole night stays.
+
+## The chart
+
+A night is one chart from its start to its end. The height shows how loud it was, the colour what it was. It looks like the waveform of a recording but needs none: how loud every sound was is always stored. So it looks the same in every recording mode.
+
+- **Dashboard**: the last night.
+- **History**: every night, the newest one first, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
+- **Analysis**: why a sound counted or not, and what other settings would find.
+
+A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play it, analyse it, delete it.

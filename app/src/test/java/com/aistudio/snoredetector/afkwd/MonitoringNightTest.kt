@@ -371,13 +371,13 @@ class MonitoringNightTest {
         val directory = SessionRecordingStore.directory(app)
         SessionRecordingStore.deleteAll(directory)
         // Not faster than ten times real time, so that the switch comes where it should
-        record(TestSounds(240.0).samples(), switchNightAt = listOf(60, 120, 180), beforeRead = { Thread.sleep(5) })
+        record(TestSounds(80.0).samples(), switchNightAt = listOf(20, 40, 60), beforeRead = { Thread.sleep(5) })
         waitFor { SessionRecordingStore.list(directory).let { all -> all.size == 2 && all.all { night -> night.parts.all { "-" in it.file.name } } } }
         val (second, first) = SessionRecordingStore.list(directory).map { night -> night.parts.single().let { (it.startMillis - start) / 1000.0 to (it.endMillis - start) / 1000.0 } }
-        assertEquals(60.0, first.first, 3.0)
-        assertEquals(120.0, first.second, 3.0)
-        assertEquals(180.0, second.first, 3.0)
-        assertEquals("Until the end", 240.0, second.second, 1.0)
+        assertEquals(20.0, first.first, 3.0)
+        assertEquals(40.0, first.second, 3.0)
+        assertEquals(60.0, second.first, 3.0)
+        assertEquals("Until the end", 80.0, second.second, 1.0)
         SessionRecordingStore.deleteAll(directory)
     }
 
