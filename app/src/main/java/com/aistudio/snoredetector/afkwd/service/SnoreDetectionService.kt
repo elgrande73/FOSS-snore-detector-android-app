@@ -887,7 +887,7 @@ class SnoreDetectionService : Service() {
                         roomDb = reading.roomDb,
                         gap = if (isMediaActive) Gap.MEDIA else if (isSilent) Gap.MICROPHONE else null
                     )
-                    sessionTracker.onSounds(monitor.takeSettled(), monitor.config)
+                    sessionTracker.onSounds(monitor.takeSounds(), monitor.config)
 
                     if (reading.isSnoring != wasSnoring) {
                         wasSnoring = reading.isSnoring
@@ -959,7 +959,7 @@ class SnoreDetectionService : Service() {
                 // A stop cancels this job, and a plain suspend call here would drop the last episode
                 withContext(NonCancellable) {
                     monitor.takeEpisodes(all = true).forEach(writer::save)
-                    sessionTracker.onSounds(monitor.takeSettled(), monitor.config)
+                    sessionTracker.onSounds(monitor.takeSounds(), monitor.config)
                     writer.finish()
                 }
                 MicrophoneMemory.save(applicationContext, microphone, hiss)

@@ -9,6 +9,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.data.SoundPart
@@ -30,13 +32,14 @@ class SoundPlayer(
     /** Until the player has arrived there, its own position is an old one. */
     private var seekingTo: Int? = null
     private var holdsFocus = false
+    private val watch = Handler(Looper.getMainLooper())
 
     /** The moment of the night that can be heard right now. */
     val positionMillis: Long?
         get() {
             val part = part ?: return null
             val played = seekingTo ?: mediaPlayer?.currentPosition ?: return null
-            return (part.startMillis + played).coerceAtMost(part.endMillis)
+            return (part.fileStartMillis + played).coerceAtMost(part.endMillis)
         }
 
     private val attributes = AudioAttributes.Builder()
@@ -103,8 +106,9 @@ class SoundPlayer(
         player.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK) // goes on with the screen off
         player.setDataSource(next.file.path)
         player.prepare()
-        player.setOnCompletionListener { goOn(parts, index + 1, next.endMillis, onPart, onFinished) }
-        val offset = (fromMillis - next.startMillis).toInt()
+        fun end() = goOn(parts, index + 1, next.endMillis, onPart, onFinished)
+        player.setOnCompletionListener { end() }
+        val offset = (maxOf(fromMillis, next.startMillis) - next.fileStartMillis).toInt()
         if (offset > 0) {
             seekingTo = offset
             player.setOnSeekCompleteListener { if (mediaPlayer === it) seekingTo = null }
@@ -112,6 +116,12 @@ class SoundPlayer(
         }
         player.start()
         onPart(next)
+        if (next.hasMore) watch.postDelayed(object : Runnable {
+            override fun run() {
+                if (mediaPlayer !== player) return
+                if ((positionMillis ?: 0) >= next.endMillis) end() else watch.postDelayed(this, WATCH_MILLIS)
+            }
+        }, WATCH_MILLIS)
     }
 
     /** With the next part that can be played. A damaged one must not end the night. */
@@ -155,9 +165,14 @@ class SoundPlayer(
     }
 
     private fun release() {
+        watch.removeCallbacksAndMessages(null)
         mediaPlayer?.release()
         mediaPlayer = null
         part = null
         seekingTo = null
+    }
+
+    private companion object {
+        const val WATCH_MILLIS = 50L
     }
 }

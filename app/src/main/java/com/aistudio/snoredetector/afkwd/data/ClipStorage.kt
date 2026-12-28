@@ -19,8 +19,8 @@ enum class KeepRecordings(val days: Int?) {
 
 /**
  * Keeps recordings from filling the phone: those of episodes and of whole nights stay for the time that
- * the user has chosen. An hour takes 15 MB. The episodes of two real nights with a lot of snoring took
- * 43 and 90 MB per 8 hours, and a whole night takes 120 MB.
+ * the user has chosen. An hour takes 15 MB. The episodes of two real nights, one with little and one
+ * with a lot of snoring, took 16 and 78 MB per 8 hours, and a whole night takes 120 MB.
  */
 class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val sessionDao: SessionDao) {
     private val prefs: SharedPreferences = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)

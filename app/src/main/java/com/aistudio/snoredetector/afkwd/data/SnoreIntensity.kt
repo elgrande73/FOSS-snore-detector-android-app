@@ -64,7 +64,7 @@ object IntensityGrader {
     private fun level(event: SnoreEvent): Float = (event.maxDb + maxOf(event.loudestDb, event.maxDb)) / 2
 
     private fun strength(event: SnoreEvent, aboveRoom: Float): Float =
-        aboveRoom + 5f * log10(event.snoringTime.coerceIn(1.0, 60.0)).toFloat()
+        aboveRoom + 5f * log10(event.durationSeconds.coerceIn(1.0, 60.0)).toFloat()
 
     /** What counts as usual. With few recordings it stays close to [typical]. */
     private fun reference(night: List<Float>, recent: List<Float>, typical: Float): Float {

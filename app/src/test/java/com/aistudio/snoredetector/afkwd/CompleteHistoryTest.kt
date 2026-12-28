@@ -51,7 +51,7 @@ class CompleteHistoryTest {
                 at = start + random.nextLong(length)
                 while (random.nextInt(12) > 0 && at + 4_000 < start + length) {
                     val seconds = random.nextDouble(3.0, minOf(900.0, (start + length - at) / 1000.0))
-                    own += SnoreEvent(events.size + own.size + 1, at, seconds, 50f, sessionId = number + 1L, snoringSeconds = seconds * 0.8)
+                    own += SnoreEvent(events.size + own.size + 1, at, seconds, 50f, sessionId = number + 1L)
                     at += (seconds * 1000).toLong() + random.nextLong(30_000, HOUR)
                 }
                 events += own

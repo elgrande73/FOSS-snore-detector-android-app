@@ -111,6 +111,8 @@
     <string name="last_sound">Last sound</string>
     <string name="no_sound_yet">Nothing has stood out from the room yet.</string>
     <string name="counted_as_snore">Counted as a snore.</string>
+    <string name="counted_in_episode">Counted as a snore, because it belongs to an episode.</string>
+    <string name="episode_deleted">You deleted its episode</string>
     <string name="not_a_snore_because">Not a snore: %1$s.</string>
     <string name="could_have_been_snore">Could have been a snore, but no similar sound came within %1$d s.</string>
     <string name="met">Met</string>
@@ -373,7 +375,7 @@
     <string name="likeness_purpose">How much a single sound has to be like a snore.</string>
     <string name="likeness_details" formatted="false">Every sound starts at 100% and loses points for what speaks against a snore:\n• Loudness and tone jump around, as in speech or movement: up to 100\n• A clear pitch, as in a voice or a hum: up to 60\n• Much longer than a breath: up to 80, or much shorter: up to 40\n• Quiet and without deep sound, as in breathing: up to 60</string>
     <string name="repetition_purpose">How many similar sounds have to come in a row.</string>
-    <string name="repetition_details">Snores come back with every breath and sound alike. A cough, a creak or a word doesn\'t. Each sound has to start within %1$d seconds of the one before. As soon as there are enough, all of them count, the first ones too.\n\nWith each step more, about four times fewer other sounds get through, and it takes one breath longer until snoring is noticed.</string>
+    <string name="repetition_details">Snores come back with every breath and sound alike. A cough, a creak or a word doesn\'t. Each sound has to start within %1$d seconds of the one before. As soon as there are enough, all of them count, the first ones too, and with them everything close by that is like a snore.\n\nWith each step more, about four times fewer other sounds get through, and it takes one breath longer until snoring is noticed.</string>
     <string name="default_value">Default</string>
     <string name="details_with_default">%1$s\n\nDefault: %2$s</string>
     <string name="stricter_than_default">Stricter than default</string>
@@ -662,7 +664,7 @@
         A sound counts as a snore when it meets three criteria:\n
         - Loudness: It stands out from the room. The app follows how loud the room is, so a fan or a distant phone makes little difference.\n
         - Snore likeness: It is steady and about as long as a breath. Speech, humming, movement and breathing lose points here.\n
-        - Repetition: Three similar sounds come in a row, each within ten seconds of the one before, as they do with every breath. With the third one, all three count.\n
+        - Repetition: Three similar sounds come in a row, each within ten seconds of the one before, as they do with every breath. With the third one, all three count. So does everything else that is like a snore, as long as it is no more than ten seconds away from the next one.\n
         While monitoring, the Dashboard shows how the last sound did on each criterion. If it meets all three, it counts as a snore at once. Below, you see the sounds of the last two minutes.\n
         Settings, Snore detection has three presets: \"Sensitive\" also finds quiet snoring, \"Balanced\" fits most people, and \"Loud only\" counts nothing but loud and regular snoring. Each criterion also has its own slider. If other sounds are counted, raise Repetition first: each step lets about four times fewer through.\n
         To find out what fits, try the presets on your own nights: tap \"Try other settings\" on the dashboard or in the timeline of a night.
@@ -678,7 +680,7 @@
         - History: Shows each night from start to stop without a gap, with the snoring, the time without it, and the time in which the app could not listen. The newest night is open, the others open with a tap. Above the list you choose whether to see everything, only the snoring or only the time without it.\n
         - Episodes: Snores without a pause of half a minute are one episode. It lasts from the first snore to the last one, like its recording.\n
         - Time without snoring: A tap shows in the timeline what was heard instead. There you can try whether other settings would find more, also without a recording.\n
-        - Timeline: Every night in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red.\n
+        - Timeline: Every night in History has one. Each dot is a sound with its value for a criterion, and the dashed line is what your settings ask for. Snores are red, and every episode has a red background from its first to its last snore.\n
         - Looking closer: Choose how much of the night the timeline shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the chart to move through the night, or tap a place in the small overview below it.\n
         - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there. The bar below shows where something was recorded.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n

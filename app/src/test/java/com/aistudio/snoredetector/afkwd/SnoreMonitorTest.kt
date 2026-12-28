@@ -31,14 +31,14 @@ class SnoreMonitorTest {
                 val second = from / 16000.0
                 monitor.process(buffer, 1024, (from + 1024) / 16L, isPaused(second))
                 if (monitor.reading.isSnoring) snoringSeconds += second
-                sounds += monitor.takeSettled()
+                sounds += monitor.takeSounds()
                 monitor.takeEpisodes().forEach { updates += it; updateTimes += second }
             }
         }
 
         fun finish() = apply {
             updates += monitor.takeEpisodes(all = true)
-            sounds += monitor.takeSettled()
+            sounds += monitor.takeSounds()
         }
     }
 
@@ -53,7 +53,6 @@ class SnoreMonitorTest {
         val (first, second) = night.episodes
         assertEquals(10_000.0, first.startMillis.toDouble(), 300.0)
         assertEquals(84.0, first.seconds, 3.0)
-        assertEquals("The pause doesn't count as snoring", 60.0, first.snoringSeconds, 6.0)
         assertTrue(first.snores.size >= 14)
         assertEquals(134_000.0, second.startMillis.toDouble(), 300.0)
         assertEquals(2, night.finish().episodes.size)

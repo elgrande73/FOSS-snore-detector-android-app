@@ -100,6 +100,8 @@
     <string name="last_sound">Letztes Geräusch</string>
     <string name="no_sound_yet">Bisher war kein Geräusch deutlich lauter als die Umgebung.</string>
     <string name="counted_as_snore">Zählt als Schnarchen.</string>
+    <string name="counted_in_episode">Zählt als Schnarchen, weil es zu einer Schnarchphase gehört.</string>
+    <string name="episode_deleted">Du hast die Schnarchphase gelöscht</string>
     <string name="not_a_snore_because">Kein Schnarchen: %1$s.</string>
     <string name="could_have_been_snore">Könnte Schnarchen gewesen sein, aber innerhalb von %1$d s folgte kein ähnliches Geräusch.</string>
     <string name="met">Erfüllt</string>
@@ -349,7 +351,7 @@
     <string name="likeness_purpose">Wie sehr ein einzelnes Geräusch nach Schnarchen klingen muss.</string>
     <string name="likeness_details" formatted="false">Jedes Geräusch beginnt bei 100 % und verliert Punkte für alles, was gegen Schnarchen spricht:\n• Lautstärke und Klang wechseln schnell, wie bei Sprache oder Bewegungen: bis zu 100\n• Klare Tonhöhe, wie bei einer Stimme oder beim Summen: bis zu 60\n• Viel länger als ein Atemzug: bis zu 80, viel kürzer: bis zu 40\n• Leise und ohne tiefe Töne, wie beim Atmen: bis zu 60</string>
     <string name="repetition_purpose">Wie viele ähnliche Geräusche aufeinander folgen müssen.</string>
-    <string name="repetition_details">Schnarchen wiederholt sich mit jedem Atemzug und klingt dabei ähnlich. Bei Husten, Knarren oder einzelnen Wörtern ist das nicht so. Jedes Geräusch muss innerhalb von %1$d Sekunden nach dem vorherigen beginnen. Sobald es genug sind, zählen alle, auch die ersten.\n\nMit jeder Stufe wird nur noch etwa ein Viertel der anderen Geräusche mitgezählt, und es dauert einen Atemzug länger, bis Schnarchen erkannt wird.</string>
+    <string name="repetition_details">Schnarchen wiederholt sich mit jedem Atemzug und klingt dabei ähnlich. Bei Husten, Knarren oder einzelnen Wörtern ist das nicht so. Jedes Geräusch muss innerhalb von %1$d Sekunden nach dem vorherigen beginnen. Sobald es genug sind, zählen alle, auch die ersten, und mit ihnen alles in der Nähe, was wie Schnarchen klingt.\n\nMit jeder Stufe wird nur noch etwa ein Viertel der anderen Geräusche mitgezählt, und es dauert einen Atemzug länger, bis Schnarchen erkannt wird.</string>
     <string name="default_value">Standard</string>
     <string name="details_with_default">%1$s\n\nStandard: %2$s</string>
     <string name="stricter_than_default">Strenger als Standard</string>
@@ -637,7 +639,7 @@
         Ein Geräusch zählt als Schnarchen, wenn es drei Kriterien erfüllt:\n
         - Lautstärke: Es ist deutlich lauter als die Umgebung. Die App misst laufend, wie laut es im Zimmer ist. Ein Ventilator oder ein größerer Abstand zum Smartphone machen daher wenig Unterschied.\n
         - Ähnlichkeit: Es klingt gleichmäßig und dauert etwa so lange wie ein Atemzug. Sprache, Summen, Bewegungen und Atmen bekommen hier Abzüge.\n
-        - Wiederholung: Drei ähnliche Geräusche folgen aufeinander, jedes innerhalb von zehn Sekunden nach dem vorherigen, so wie bei jedem Atemzug. Mit dem dritten zählen alle drei.\n
+        - Wiederholung: Drei ähnliche Geräusche folgen aufeinander, jedes innerhalb von zehn Sekunden nach dem vorherigen, so wie bei jedem Atemzug. Mit dem dritten zählen alle drei. Dazu zählt auch alles andere, was wie Schnarchen klingt, solange höchstens zehn Sekunden dazwischen liegen.\n
         Während der Messung zeigt die Übersicht, wie das letzte Geräusch bei jedem Kriterium abgeschnitten hat. Erfüllt es alle drei, zählt es sofort als Schnarchen. Darunter siehst du die Geräusche der letzten zwei Minuten.\n
         In den Einstellungen gibt es unter „Schnarcherkennung“ drei Voreinstellungen: „Empfindlich“ findet auch leises Schnarchen, „Normal“ passt für die meisten, und „Nur Lautes“ zählt nur lautes und regelmäßiges Schnarchen. Jedes Kriterium hat auch einen eigenen Regler. Werden andere Geräusche mitgezählt, erhöhe zuerst die Wiederholung: Mit jeder Stufe bleibt nur etwa ein Viertel davon übrig.\n
         Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder in der Zeitleiste einer Nacht auf „Andere Einstellungen testen“.
@@ -653,7 +655,7 @@
         - Verlauf: Zeigt jede Nacht lückenlos vom Start bis zum Ende, mit dem Schnarchen, der Zeit ohne Schnarchen und der Zeit, in der die App nicht messen konnte. Die neueste Nacht ist aufgeklappt, die anderen öffnest du durch Antippen. Über der Liste wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest.\n
         - Schnarchphasen: Schnarchgeräusche ohne eine Pause von einer halben Minute bilden eine Schnarchphase. Sie dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme.\n
         - Zeit ohne Schnarchen: Wenn du sie antippst, siehst du in der Zeitleiste, was stattdessen zu hören war. Dort kannst du testen, ob andere Einstellungen mehr erkennen würden, auch ohne Aufnahme.\n
-        - Zeitleiste: Zu jeder Nacht im Verlauf gibt es eine. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium. Die gestrichelte Linie zeigt, welchen Wert deine Einstellungen verlangen. Schnarchen ist rot.\n
+        - Zeitleiste: Zu jeder Nacht im Verlauf gibt es eine. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium. Die gestrichelte Linie zeigt, welchen Wert deine Einstellungen verlangen. Schnarchen ist rot, und jede Schnarchphase ist vom ersten bis zum letzten Schnarchgeräusch rot hinterlegt.\n
         - Genauer hinsehen: Wähle, wie viel von der Nacht die Zeitleiste zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe das Diagramm zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle in der kleinen Übersicht darunter.\n
         - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören. Der Balken darunter zeigt, wo es eine Aufnahme gibt.\n
         - Intensität: Leicht, mittel, stark oder sehr stark. Sie richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Smartphone an einem anderen Platz liegt.\n

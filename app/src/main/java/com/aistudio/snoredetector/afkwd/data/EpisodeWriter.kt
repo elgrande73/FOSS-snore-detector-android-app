@@ -94,7 +94,6 @@ class EpisodeWriter(
             aboveRoomDb = episode.loudness,
             likeness = episode.likeness,
             snoreCount = episode.snores.size,
-            snoringSeconds = episode.snoringSeconds,
             recordingStart = entry.startMillis,
             recordingSeconds = (entry.samples.toDouble() / SpectrumAnalyzer.SAMPLE_RATE).takeIf { it > 0 }
         )

@@ -16,9 +16,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 
@@ -47,7 +47,7 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, onChange: (Detectio
         CriterionCard(
             criterion = Criterion.REPETITION,
             purpose = stringResource(R.string.repetition_purpose),
-            details = stringResource(R.string.repetition_details, SnoreDetector.NEXT_SECONDS),
+            details = stringResource(R.string.repetition_details, BREATH_SECONDS),
             config = config,
             onChange = onChange
         )

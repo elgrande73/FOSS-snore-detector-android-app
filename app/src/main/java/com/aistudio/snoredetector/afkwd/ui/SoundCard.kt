@@ -23,11 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.missing
 
@@ -50,16 +50,17 @@ fun LastSoundCard(sound: Sound?, isSeriesOver: Boolean, config: DetectionConfig)
         sound = TracePoint.of(sound, config),
         config = config,
         // From the same values as the ticks, so that both always say the same
-        verdict = verdict(currentResources(), sound.missing(config), config.minSeries - sound.series, isSeriesOver),
+        verdict = verdict(currentResources(), sound.isSnore, sound.missing(config), config.minSeries - sound.series, isSeriesOver),
         testTag = "last_sound_card"
     )
 }
 
-private fun verdict(resources: Resources, missing: Rejection?, moreNeeded: Int, isSeriesOver: Boolean): String = when {
+private fun verdict(resources: Resources, isSnore: Boolean, missing: Rejection?, moreNeeded: Int, isSeriesOver: Boolean): String = when {
     missing == null -> resources.getString(R.string.counted_as_snore)
+    isSnore -> resources.getString(R.string.counted_in_episode)
     missing != Rejection.NOT_REPEATED -> resources.getString(R.string.not_a_snore_because, resources.getString(missing.text).afterColon())
-    isSeriesOver -> resources.getString(R.string.could_have_been_snore, SnoreDetector.NEXT_SECONDS)
-    else -> resources.getQuantityString(R.plurals.could_be_snore, moreNeeded, moreNeeded, SnoreDetector.NEXT_SECONDS)
+    isSeriesOver -> resources.getString(R.string.could_have_been_snore, BREATH_SECONDS)
+    else -> resources.getQuantityString(R.plurals.could_be_snore, moreNeeded, moreNeeded, BREATH_SECONDS)
 }
 
 /** One sound with its values for the three criteria. */

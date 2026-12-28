@@ -80,7 +80,7 @@ graph TB
     end
 
     subgraph DSP_Layer ["Digital Signal Processing (DSP) Engine"]
-        Analyzer["SnoreMonitor / SnoreDetector<br/>(Room, Sounds, Three Criteria, Episodes)"]
+        Analyzer["SnoreMonitor<br/>(Room, Sounds, Three Criteria, Episodes)"]
         FFTEngine["FFT<br/>(1024-point Radix-2 Cooley-Tukey)"]
         WavOut["SoundFile<br/>(AAC, or WAV without an encoder)"]
     end
@@ -139,8 +139,9 @@ graph TB
 | **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
 | **`SetupCheckController`** | Coroutines | Runs the 40-second setup test from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
 | **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
-| **`SnoreMonitor`** | Pure Kotlin | Groups confirmed snores into episodes and hands over their sound out of the last 150 seconds: all of it piece by piece, or only the seconds with the strongest snoring. | `process()`, `takeEpisodes()` |
-| **`SnoreDetector` / `SnoreLikeness`** | Pure Kotlin | Judges every sound by the three criteria, and the one that is going on as well. See [section 3](#3-snore-detection). | `process()`, `takeSnores()`, `takeSettled()` |
+| **`SnoreMonitor`** | Pure Kotlin | Listens to a running session: the sounds, their episodes, and the sound that an episode is recorded with, all of it piece by piece or only the seconds with the strongest snoring. | `process()`, `takeEpisodes()`, `takeSounds()` |
+| **`findEpisodes`** | Pure Kotlin | The only place that knows what an episode is, for a running night and for trying other settings. See [Episodes](#episodes). | `List<HeardSound>.findEpisodes(config)` |
+| **`SeriesCounter` / `SnoreLikeness`** | Pure Kotlin | The values of a sound that don't depend on any setting: how many similar ones follow each other, and how much it is like a snore. | `add()`, `deductions()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
@@ -177,6 +178,8 @@ A sound counts as a snore when it meets three criteria:
 2. **Snore likeness**: it is at least 55% like a snore.
 3. **Repetition**: it is one of at least 3 similar sounds in a row, as breathing makes them.
 
+Once a sound meets all three, those around it only need the first two: whatever is like a snore and no more than ten seconds away from the next one belongs to the same episode and counts as well.
+
 The numbers are the defaults ("Balanced"). Each criterion has one slider in Settings. The three values of a sound do not depend on the settings, so the app can always show how close a sound came and what other settings would do. There is no machine learning; every step below can be checked by hand.
 
 ```mermaid
@@ -188,8 +191,7 @@ flowchart LR
     Split --> Loud{"1. Loud enough?"}
     Loud --> Like{"2. Like a snore?"}
     Like --> Repeat{"3. Enough in a row?"}
-    Repeat --> Snore["Snore"]
-    Snore --> Episode["Episode: snores without<br/>a pause of half a minute"]
+    Repeat --> Episode["Episode, with all sounds like<br/>a snore in and around it"]
 ```
 
 ### Listening
@@ -204,30 +206,31 @@ flowchart LR
 
 ### Episodes
 
-Snores belong to one episode until none has come for half a minute. Two things speak for that time:
+[`CONCEPT.md`](CONCEPT.md#an-episode) has the rules. They are one function, `findEpisodes`. The monitor calls it for the sounds of the last minutes whenever a new one has ended, and "Try other settings" calls it for all sounds of a stored night. `EpisodesTest` checks the rules with 300 random nights, and that a night heard bit by bit has exactly the same episodes as when it is over.
+
+**Ten seconds between two sounds.** It is the same time as within a series of similar sounds: two slow breaths, or one that made no sound in between. In two real nights it leads back at most a minute before there are enough similar sounds. The limit is 80 seconds, so that everything is decided after three minutes.
+
+**Half a minute between two episodes.** Two things speak for that time:
 
 - Breathing pauses last [24 seconds on average](https://pmc.ncbi.nlm.nih.gov/articles/PMC8314913). Snoring that they interrupt should stay together.
 - In real nights the number of entries grows quickly below half a minute, and changes little above it:
 
 | Pause | Night A, entries per 8 hours | Night C |
 | ---: | ---: | ---: |
-| 10 s | 324 | 150 |
-| 20 s | 164 | 122 |
-| **30 s** | **108** | **102** |
-| 60 s | 53 | 87 |
+| 10 s | 271 | 134 |
+| 20 s | 117 | 106 |
+| **30 s** | **87** | **98** |
+| 60 s | 50 | 87 |
 
-That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it. An episode lasts from its first snore to its last one, like its recording. In two real nights, a quarter of that time and up to half of it were pauses of 10 to 30 seconds. Up to beta 12 they were subtracted from the time spent snoring, but then nothing added up: neither with the length of the recording nor with the time around the episode.
+That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it.
 
-An episode is stored as soon as its first snore is confirmed and updated while it goes on. If a snore confirmed later closes the pause between two episodes, they become one.
+An episode is stored as soon as there are enough similar sounds, and updated while it goes on. If the pause between two episodes turns out to be snoring too, they become one.
 
 ### Recordings
 
-The recording of an episode has everything from its first to its last snore without a gap, whatever comes between them. It starts earlier and ends later if there was something that whoever listens would miss:
+The recording of an episode is the episode, with everything in between and one second more on both sides. `EpisodeRecordingTest` checks this with talking, humming, movement, coughs, music and silence in all places, and with random nights. In two real nights of five hours together, one with little and one with a lot of snoring, this took 16 and 78 MB per eight hours.
 
-- sounds that were loud enough and like a snore, but too few in a row to count, as long as the pauses between them are shorter than half a minute, and
-- anything else that was loud within ten seconds. A snore that directly follows talking is one sound with the end of the sentence, and that is not like a snore.
-
-One second is added on both sides. Two recordings never overlap: the later one starts where the earlier one ends. `EpisodeRecordingTest` checks this with talking, humming, movement, coughs, music and silence in all places, and with random nights. In two real nights of five hours together, this took 43 and 90 MB per eight hours.
+Up to beta 13 a recording also had what was loud or like a snore around its episode, up to half a minute away. So in the same two nights, 28 and 37 percent of the time without snoring was recorded, and nobody could tell why. Of those recordings, only the part that belongs to the episode is played.
 
 Instead of all of it, only the strongest seconds of an episode can be recorded, from 5 to 60. That is the stretch with the most snoring energy, and it starts right before a snore. While the episode goes on, a stronger stretch replaces the one before. `StrongestPartTest` compares the result with every possible stretch of random nights.
 
@@ -306,9 +309,9 @@ A choice is only worth having if it makes a difference, so the three presets are
 
 | Preset | Loudness, likeness, in a row | Snoring clips found | False entries per hour of talking | Snores in the two nights |
 | :--- | :--- | ---: | ---: | ---: |
-| Sensitive | 6 dB, 35%, 3 | 91% | 8 | 1,674 and 158 |
-| **Balanced** | **7 dB, 55%, 3** | **80%** | **4** | **1,292 and 98** |
-| Loud only | 12 dB, 60%, 4 | 65% | 1 | 591 and 21 |
+| Sensitive | 6 dB, 35%, 3 | 91% | 8 | 2,073 and 273 |
+| **Balanced** | **7 dB, 55%, 3** | **80%** | **4** | **1,517 and 143** |
+| Loud only | 12 dB, 60%, 4 | 65% | 1 | 677 and 26 |
 
 A repetition of two was no good for the sensitive one: it found hardly more snoring, but 31 false entries per hour of talking. The clips are often faint, so what "Loud only" leaves out here is mostly what it is meant to leave out.
 
@@ -447,7 +450,7 @@ The app contains no trained model and calls no remote service. Detection is a sh
 graph TD
     subgraph Volatile_Memory ["1. Volatile In-Memory Streams (Short-Lived)"]
         PCM_Buffer["Raw PCM Buffer: ShortArray(1024)<br/>• Retention: ~64 milliseconds<br/>• Cleared immediately on next read"]
-        Recent_Frames["AudioHistory: ShortArray<br/>• The last 150 seconds, for cutting out recordings<br/>• Overwritten continuously"]
+        Recent_Frames["AudioHistory: ShortArray<br/>• The last 3 minutes, for cutting out recordings<br/>• Overwritten continuously"]
         Live_Timeline["liveTrace: StateFlow<LiveTrace><br/>• Level and sounds of the last two minutes"]
     end
 
@@ -641,7 +644,7 @@ graph TD
 ### 5. Building Block View
 - **Presentation:** Compose UI (`MainActivity`, `DashboardTab`, `HistoryTab`, `SettingsTab`, `GuideTab`).
 - **Orchestration:** `SnoreViewModel`, `AudioInputManager`, `MediaPlaybackDetector`.
-- **Processing:** `SnoreMonitor`, `SnoreDetector`, `SoundSplitter`, `SpectrumAnalyzer`, `FFT`.
+- **Processing:** `SnoreMonitor`, `findEpisodes`, `SeriesCounter`, `SoundSplitter`, `SpectrumAnalyzer`, `FFT`.
 - **Persistence:** `AppDatabase`, `SnoreDao`, `ErrorLogDao`, `AudioExportManager`.
 
 ### 6. Runtime View

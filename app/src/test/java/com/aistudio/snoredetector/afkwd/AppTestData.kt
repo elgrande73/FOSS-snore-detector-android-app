@@ -27,7 +27,7 @@ import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
-import com.aistudio.snoredetector.afkwd.dsp.groupIntoEpisodes
+import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
 import kotlin.random.Random
@@ -107,7 +107,7 @@ object AppTestData {
         val db = AppDatabase.getDatabase(context)
         listOf(start to start + breakAt, start + breakAt + breakMillis to start + 12 * HOUR).mapIndexed { index, (from, to) ->
             val random = Random(index + 7)
-            val points = ArrayList<TracePoint>()
+            val heard = ArrayList<TracePoint>()
             var time = from + 5_000
             val last = to - 5_000
             while (time < last) {
@@ -116,30 +116,32 @@ object AppTestData {
                 val level = 9f + 12 * random.nextFloat()
                 while (time < until) {
                     val isSnore = random.nextInt(12) > 0
-                    points += if (isSnore) TracePoint(time, 1.1f + random.nextFloat(), level + 8 * random.nextFloat(), 62f + 36 * random.nextFloat(), 4 + random.nextInt(9), null)
+                    heard += if (isSnore) TracePoint(time, 1.1f + random.nextFloat(), level + 8 * random.nextFloat(), 62f + 36 * random.nextFloat(), 4 + random.nextInt(9), null)
                     else TracePoint(time, 0.4f + random.nextFloat(), 6f + 10 * random.nextFloat(), 20f + 60 * random.nextFloat(), 1 + random.nextInt(3), Rejection.UNSTEADY)
                     time += 3_400 + random.nextLong(1_200)
                 }
                 val quiet = minOf(time + (30 + random.nextInt(30)) * MINUTE, last)
                 while (time < quiet) {
-                    points += TracePoint(time, 0.3f + random.nextFloat(), 6f + 9 * random.nextFloat() * random.nextFloat(), 70 * random.nextFloat(), 1 + random.nextInt(4), Rejection.BREATHING)
+                    heard += TracePoint(time, 0.3f + random.nextFloat(), 6f + 9 * random.nextFloat() * random.nextFloat(), 50 * random.nextFloat(), 1 + random.nextInt(4), Rejection.BREATHING)
                     time += 1_500 + random.nextLong(9_000)
                 }
             }
+            val episodes = heard.findEpisodes(DetectionConfig())
+            val snores = episodes.flatten().toSet()
+            val points = heard.map { it.copy(rejection = if (it in snores) null else it.rejection ?: Rejection.NOT_REPEATED) }
             val trace = Trace(from, points, List(((to - from) / MINUTE).toInt()) { 30f + it % 3 })
-            val episodes = points.filter { it.isSnore }.groupIntoEpisodes({ it.timeMillis }, { it.endMillis })
-            val snoringMinutes = episodes.sumOf { it.last().endMillis - it.first().timeMillis } / MINUTE.toDouble()
+            val snoringMinutes = episodes.sumOf { it.last().endMillis - it.first().startMillis } / MINUTE.toDouble()
             val id = db.sessionDao().insertSession(
                 MonitoringSession(
                     startTime = from, endTime = to, monitoredMinutes = (to - from) / MINUTE.toDouble(), snoreEventCount = episodes.size, totalSnoreMinutes = snoringMinutes,
-                    longestEpisodeSeconds = episodes.maxOf { it.last().endMillis - it.first().timeMillis } / 1000.0, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f,
+                    longestEpisodeSeconds = episodes.maxOf { it.last().endMillis - it.first().startMillis } / 1000.0, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f,
                     detectionSettings = DetectionConfig().toSnapshot(), appVersion = "2.0.0", aboveRoomDb = 17f
                 )
             )
             db.traceDao().save(SessionTrace(id, TraceCodec.encode(trace)))
             for (episode in episodes) db.snoreDao().insertEvent(
                 SnoreEvent(
-                    timestamp = episode.first().timeMillis, durationSeconds = (episode.last().endMillis - episode.first().timeMillis) / 1000.0, maxDb = 45f, peakDb = 58f,
+                    timestamp = episode.first().startMillis, durationSeconds = (episode.last().endMillis - episode.first().startMillis) / 1000.0, maxDb = 45f, peakDb = 58f,
                     aboveRoomDb = episode.map { it.loudness }.average().toFloat(), likeness = 80f, snoreCount = episode.size, sessionId = id
                 )
             )
@@ -175,7 +177,7 @@ object AppTestData {
         set("_liveTrace", if (!isRunning) LiveTrace() else LiveTrace(
             levels = (0 until 480).map { i ->
                 val time = now - 120_000 + i * 250L
-                val sound = sounds.firstOrNull { (point, _) -> time in point.timeMillis..point.endMillis }?.first
+                val sound = sounds.firstOrNull { (point, _) -> time in point.startMillis..point.endMillis }?.first
                 LevelPoint(time, 31f + (i * 7 % 5) + (sound?.loudness ?: 0f), 31f)
             },
             sounds = sounds.map { it.first }

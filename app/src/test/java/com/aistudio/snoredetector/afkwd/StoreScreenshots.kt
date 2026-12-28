@@ -153,7 +153,7 @@ class StoreScreenshots(private val language: String) {
                 }.toList()
                 points += snores
                 events += SnoreEvent(
-                    timestamp = from, durationSeconds = (until - from) / 1000.0, snoringSeconds = (until - from) / 1000.0, maxDb = 30f + loudness, peakDb = 36f + loudness,
+                    timestamp = from, durationSeconds = (until - from) / 1000.0, maxDb = 30f + loudness, peakDb = 36f + loudness,
                     aboveRoomDb = loudness, likeness = snores.map { it.likeness }.average().toFloat(), snoreCount = snores.size,
                     audioFilePath = clip.path, recordingStart = from - 1_000, recordingSeconds = (until - from) / 1000.0 + 2
                 )
@@ -176,7 +176,7 @@ class StoreScreenshots(private val language: String) {
                     aboveRoomDb = events.map { it.aboveRoomDb!! }.average().toFloat(), mediaGapMinutes = 0.0, microphoneGapMinutes = 0.0
                 )
             )
-            db.traceDao().save(SessionTrace(session, TraceCodec.encode(Trace(start, points.sortedBy { it.timeMillis }, List((length / MINUTE).toInt()) { 29f + it % 3 }))))
+            db.traceDao().save(SessionTrace(session, TraceCodec.encode(Trace(start, points.sortedBy { it.startMillis }, List((length / MINUTE).toInt()) { 29f + it % 3 }))))
             events.forEach { db.snoreDao().insertEvent(it.copy(sessionId = session)) }
         }
     }

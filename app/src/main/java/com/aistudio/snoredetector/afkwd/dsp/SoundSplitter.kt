@@ -167,6 +167,9 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
         /** A sound has to rise this far above the background to be looked at. */
         const val START_DB = 6f
 
+        /** No sound is longer, together with the moment until it is certain that it is over. */
+        const val LONGEST_MILLIS = 11_000L
+
         private const val MIN_LEVEL = -100f
         private const val END_DB = 3f
         private const val DROP_DB = 14f

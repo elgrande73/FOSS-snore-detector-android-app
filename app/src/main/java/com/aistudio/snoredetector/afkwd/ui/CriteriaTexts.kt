@@ -79,4 +79,5 @@ val Rejection.text: Int
         Rejection.LENGTH -> R.string.wrong_length
         Rejection.BREATHING -> R.string.like_breathing
         Rejection.NOT_REPEATED -> R.string.not_repeated
+        Rejection.DELETED -> R.string.episode_deleted
     }

@@ -1,0 +1,69 @@
+package com.aistudio.snoredetector.afkwd.dsp
+
+/** A sound with its values for the three criteria, while it is heard as well as from a stored night. */
+interface HeardSound {
+    val startMillis: Long
+    val endMillis: Long
+
+    /** Loudest moment above the background, in dB. */
+    val loudness: Float
+
+    /** How much it sounds like a snore, 0 to 100 percent. */
+    val likeness: Float
+
+    /** How many similar sounds follow each other, this one included. */
+    val series: Int
+
+    /** The two criteria that say something about the sound itself. */
+    fun isLikeSnore(config: DetectionConfig) = loudness >= config.minLoudness && likeness >= config.minLikeness
+}
+
+/** Two slow breaths, or one that made no sound in between. */
+const val BREATH_SECONDS = 10
+
+/**
+ * An episode is over when no snore came for this long. Breathing pauses last 24 seconds on average, and
+ * snoring that they interrupt is still one episode. With less than half a minute the number of episodes
+ * grows quickly, with more it hardly changes. See ARCHITECTURE.md.
+ */
+const val PAUSE_SECONDS = 30
+
+/** How far back an episode can begin before there are enough similar sounds. In real nights it was never more than a minute. */
+const val LOOK_BACK_SECONDS = 80
+
+/** After this time nothing can change any more: neither whether a sound is a snore, nor which episode it belongs to. */
+const val DECIDED_SECONDS = 180
+
+/**
+ * The snoring in a night: every episode with its snores, oldest first. This is the only place that
+ * knows what an episode is, see CONCEPT.md. Everything else works with the result.
+ *
+ * @receiver sounds in the order in which they began
+ */
+fun <T : HeardSound> List<T>.findEpisodes(config: DetectionConfig): List<List<T>> =
+    findEpisodes(isLikeSnore = { it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
+
+/** @param isRepeated only asked for sounds that are like a snore */
+fun <T : HeardSound> List<T>.findEpisodes(isLikeSnore: (T) -> Boolean, isRepeated: (T) -> Boolean): List<List<T>> {
+    val sounds = filter(isLikeSnore)
+    val episodes = ArrayList<MutableList<T>>()
+    var end = 0 // behind the last snore of the last episode
+    var first = 0
+    while (first < sounds.size) {
+        // Sounds that belong together, because each of them starts soon after the one before
+        var last = first
+        while (last + 1 < sounds.size && sounds[last + 1].startMillis - sounds[last].startMillis <= BREATH_SECONDS * 1000L) last++
+
+        val repeated = (first..last).firstOrNull { isRepeated(sounds[it]) }
+        if (repeated != null) {
+            // Then all of them are snores, also those before and after
+            val start = (first..repeated).first { sounds[repeated].startMillis - sounds[it].startMillis <= LOOK_BACK_SECONDS * 1000L }
+            val before = episodes.lastOrNull()
+            if (before != null && sounds[start].startMillis - before.last().endMillis < PAUSE_SECONDS * 1000L) before += sounds.subList(end, last + 1)
+            else episodes += sounds.subList(start, last + 1).toMutableList()
+            end = last + 1
+        }
+        first = last + 1
+    }
+    return episodes
+}

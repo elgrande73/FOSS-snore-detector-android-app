@@ -142,7 +142,6 @@ class MonitoringNightTest {
         val (first, second) = db.snoreDao().getAllEvents().first().sortedBy { it.timestamp }.also { assertEquals(2, it.size) }
         assertEquals(start + 10_000.0, first.timestamp.toDouble(), 500.0)
         assertEquals(60.0, first.durationSeconds, 4.0)
-        assertEquals(first.durationSeconds, first.snoringSeconds!!, 0.01)
         assertTrue("${first.snoreCount}", first.snoreCount!! in 12..16)
         assertTrue("${first.likeness}", first.likeness!! >= 60f)
         assertTrue("${first.aboveRoomDb}", first.aboveRoomDb!! in 14f..26f)
@@ -151,8 +150,8 @@ class MonitoringNightTest {
         assertTrue("The second one is louder", second.maxDb > first.maxDb + 5)
         // Their recordings have all of it, from a second before the first snore until a second after the last one
         for (event in listOf(first, second)) {
-            assertTrue("${event.timestamp - event.recordingStart!!} ms before", event.timestamp - event.recordingStart!! in 900..1_100)
-            assertTrue("${event.recordingSeconds} s", event.recordingSeconds!! - event.durationSeconds in 1.0..12.0)
+            assertEquals("A second before", event.timestamp - 1_000.0, event.recordingStart!!.toDouble(), 2.0)
+            assertEquals("And a second after it, unless monitoring was stopped before", 2.0, event.recordingSeconds!! - event.durationSeconds, if (event === second) 1.0 else 0.01)
             val from = ((event.recordingStart!! - start) * 16).toInt()
             val heard = samplesOf(File(event.audioFilePath!!))
             assertEquals((event.recordingSeconds!! * 16_000).toInt(), heard.size)

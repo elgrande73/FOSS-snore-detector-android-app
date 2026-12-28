@@ -113,13 +113,13 @@ class PlayLine(
 
     /** To the sound that was tapped, or to where the finger was. */
     fun tap(at: Long, nearest: TracePoint?, reachMillis: Long) {
-        val start = nearest?.timeMillis?.takeIf { showsValues || sound?.covers(it) == true }
+        val start = nearest?.startMillis?.takeIf { showsValues || sound?.covers(it) == true }
         if (start != null) release((start - LEAD_MILLIS).coerceIn(limits), LEAD_MILLIS) else release(at, reachMillis)
     }
 
     /** The sound at the line: while playing, the one that can be heard. */
     fun soundIn(sounds: List<TracePoint>): TracePoint? =
-        if (isSet) position.value?.let { at -> sounds.lastOrNull { it.timeMillis <= at + LEAD_MILLIS + 50 } } else null
+        if (isSet) position.value?.let { at -> sounds.lastOrNull { it.startMillis <= at + LEAD_MILLIS + 50 } } else null
 
     override fun playOrPause() {
         if (isPlaying) viewModel.stopAudio() else sound?.let { viewModel.playNight(it, millis ?: it.start) }

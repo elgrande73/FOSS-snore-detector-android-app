@@ -4,12 +4,11 @@ package com.aistudio.snoredetector.afkwd.dsp
 class SoundPiece(val startMillis: Long, val samples: ShortArray, val end: Long)
 
 /**
- * Keeps the last [SECONDS] seconds of sound, because it only turns out later whether something was
- * snoring: with six in a row after a minute, and the sounds before it can reach back further.
+ * Keeps the last minutes of sound, because it only turns out later whether something was snoring.
  *
  * Positions count samples from the beginning, so that two pieces join without a gap.
  */
-class AudioHistory(seconds: Int = SECONDS) {
+class AudioHistory(seconds: Int = DECIDED_SECONDS) {
     private val samples = ShortArray(seconds * SpectrumAnalyzer.SAMPLE_RATE)
     private var written = 0L
     private var endMillis = 0L
@@ -31,9 +30,5 @@ class AudioHistory(seconds: Int = SECONDS) {
             samples = ShortArray((end - first).toInt()) { samples[((first + it) % samples.size).toInt()] },
             end = end
         )
-    }
-
-    companion object {
-        const val SECONDS = 150
     }
 }

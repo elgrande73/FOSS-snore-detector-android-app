@@ -9,7 +9,6 @@ import androidx.core.content.FileProvider
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import java.io.File
-import java.io.FileInputStream
 import java.io.OutputStream
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -72,7 +71,7 @@ object AudioExportManager {
 
     /** Copies a recording of its own, and cuts out a piece of a whole night. */
     private fun write(sound: EntrySound, output: OutputStream) =
-        if (sound.isOwn) FileInputStream(sound.file).use { it.copyTo(output) }.let { } else SoundFile.join(sound.parts, output, sound.startMillis, sound.endMillis)
+        SoundFile.join(sound.parts, output)
 
     /**
      * Generates standard CSV text for a list of snore events.
@@ -87,7 +86,7 @@ object AudioExportManager {
     ): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
-        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,Snoring_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
+        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
 
         val names = fileNames(events, soundOf)
 
@@ -102,7 +101,7 @@ object AudioExportManager {
                 val clipName = names[e.id] ?: "None"
                 csvBuilder.append(
                     listOf(
-                        e.timestamp, "\"$formattedDate\"", e.durationSeconds, e.snoringTime, decimal(e.maxDb), decimal(e.loudestDb),
+                        e.timestamp, "\"$formattedDate\"", e.durationSeconds, decimal(e.maxDb), decimal(e.loudestDb),
                         decimal(e.aboveRoomDb), decimal(e.likeness), e.snoreCount ?: "",
                         intensities[e.id]?.grade?.label ?: "", "\"$clipName\"", "\"$sessionStart\""
                     ).joinToString(",")
@@ -155,7 +154,7 @@ object AudioExportManager {
     /** For sharing the recording of an entry with another app. Null if it is not there any more. */
     fun createShareAudioIntent(context: Context, event: SnoreEvent, sound: EntrySound): Intent? = try {
         if (sound.file.length() == 0L) null else {
-            val file = if (sound.isOwn) sound.file else exportFile(context, formatAudioFileName(event, sound)).also { file ->
+            val file = exportFile(context, formatAudioFileName(event, sound)).also { file ->
                 file.outputStream().buffered().use { write(sound, it) }
             }
             val shareIntent = Intent(Intent.ACTION_SEND).apply {

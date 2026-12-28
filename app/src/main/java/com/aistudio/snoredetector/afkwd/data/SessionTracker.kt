@@ -1,7 +1,9 @@
 package com.aistudio.snoredetector.afkwd.data
 
-import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.DECIDED_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
+import com.aistudio.snoredetector.afkwd.dsp.Sound
 
 /**
  * Follows a running session: when the app could not listen, how loud the room was, and every sound
@@ -20,6 +22,10 @@ class SessionTracker {
 
     private var traceStart = 0L
     private val points = ArrayList<TracePoint>()
+
+    /** The sounds of the last minutes, which can still change, see [SnoreMonitor.takeSounds]. */
+    private val recent = ArrayDeque<Sound>()
+    private var config = DetectionConfig()
     private val roomDb = ArrayList<Float>()
 
     /**
@@ -69,10 +75,9 @@ class SessionTracker {
     @Synchronized
     fun onSounds(sounds: List<Sound>, config: DetectionConfig) {
         if (traceStart == 0L) traceStart = sounds.firstOrNull()?.startMillis ?: return
-        for (sound in sounds) {
-            if (points.size >= MAX_POINTS) return
-            points += TracePoint.of(sound, config)
-        }
+        this.config = config
+        for (sound in sounds) if (points.size + recent.size < MAX_POINTS) recent += sound
+        while (recent.isNotEmpty() && recent.last().startMillis - recent.first().startMillis > DECIDED_SECONDS * 1000L) points += TracePoint.of(recent.removeFirst(), config)
     }
 
     /** Continues a session that a killed process left behind. */
@@ -106,7 +111,8 @@ class SessionTracker {
 
     /** Everything heard so far, or null if there was nothing. */
     @Synchronized
-    fun trace(): Trace? = if (points.isEmpty() && roomDb.isEmpty()) null else Trace(traceStart, points.toList(), roomDb.toList())
+    fun trace(): Trace? =
+        if (points.isEmpty() && recent.isEmpty() && roomDb.isEmpty()) null else Trace(traceStart, points + recent.map { TracePoint.of(it, config) }, roomDb.toList())
 
     private companion object {
         const val FRAME_MS = 64.0 // 1024 samples at 16 kHz

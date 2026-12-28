@@ -172,7 +172,7 @@ private fun Timeline(
     }
     val charts: @Composable (Modifier) -> Unit = { modifier -> TimelineCard(viewModel, line, night, visible, night.settingsAt(visible.middle) ?: current, selected, modifier) }
     val details: @Composable () -> Unit = {
-        selected?.let { SelectedSound(it, night.settingsAt(it.timeMillis) ?: current) }
+        selected?.let { SelectedSound(it, night.settingsAt(it.startMillis) ?: current) }
         SettingCard("try_settings_card") {
             SettingTitle(stringResource(R.string.try_title))
             SettingText(stringResource(R.string.try_text))
@@ -239,7 +239,7 @@ private fun TimelineCard(
 ) {
     val view = rememberTimelineView(visible, line)
     val window = visible.window
-    val data = ChartData(night.points, window, config, selected, night.gaps, night.settings)
+    val data = ChartData(night.points, window, config, selected, night.gaps, night.settings, night.episodes)
     SettingCard("timeline_card", modifier) {
         if (visible.levels.isNotEmpty()) ZoomLevels(visible) { level ->
             view.change { if (level == null) showAll() else zoomTo(level, line.anchor ?: middle) }
@@ -286,9 +286,8 @@ fun ColumnScope.TryOut(
     onTry: (DetectionConfig?) -> Unit
 ) {
     val view = rememberTimelineView(visible, line)
-    val data = ChartData(night.points, visible.window, tried, selected, night.gaps, isSnore = { it.meets(tried) })
-    val recorded = remember(night) { night.episodes { it.isSnore } }
-    val found = remember(night, tried) { night.episodes { it.meets(tried) } }
+    val found = remember(night, tried) { night.with(tried) }
+    val data = ChartData(found.points, visible.window, tried, selected, found.gaps, episodes = found.episodes)
     BackHandler { onTry(null) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,19 +313,19 @@ fun ColumnScope.TryOut(
             slider(Modifier)
         }
     }
-    FoundInstead(recorded, found, isInUse = tried == current, onUse = { viewModel.updateDetection(tried) })
+    FoundInstead(night, found, isInUse = tried == current, onUse = { viewModel.updateDetection(tried) })
     // To hear what was found in addition
     NightPlayer(viewModel, line, visible.window, rememberTimeFormat(0), hasTrack = false) { ShowLineButton(view) }
 }
 
 /** How much more or less these settings would have found, with the way to keep them. */
 @Composable
-private fun FoundInstead(recorded: List<List<TracePoint>>, found: List<List<TracePoint>>, isInUse: Boolean, onUse: () -> Unit) {
+private fun FoundInstead(recorded: NightTrace, found: NightTrace, isInUse: Boolean, onUse: () -> Unit) {
     val resources = currentResources()
     fun compare(@PluralsRes unit: Int, now: Int, before: Int) = resources.getString(R.string.try_result, resources.count(unit, now), before)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingText(
-            compare(R.plurals.episode_count, found.size, recorded.size) + "\n" + compare(R.plurals.snore_count, found.sumOf { it.size }, recorded.sumOf { it.size }),
+            compare(R.plurals.episode_count, found.episodes.size, recorded.episodes.size) + "\n" + compare(R.plurals.snore_count, found.snoreCount, recorded.snoreCount),
             modifier = Modifier
                 .weight(1f)
                 .testTag("try_settings_result")
@@ -408,11 +407,14 @@ fun rememberTimeFormat(windowMillis: Long): (Long) -> String {
 private fun SelectedSound(sound: TracePoint, used: DetectionConfig) {
     val time = rememberTimeFormat(0)
     SoundCard(
-        title = stringResource(R.string.sound_title, time(sound.timeMillis), sound.seconds),
+        title = stringResource(R.string.sound_title, time(sound.startMillis), sound.seconds),
         sound = sound,
         config = used,
-        verdict = if (sound.rejection == null) stringResource(R.string.counted_as_snore)
-        else stringResource(R.string.not_counted_because, stringResource(sound.rejection.text).afterColon()),
+        verdict = when {
+            sound.rejection != null -> stringResource(R.string.not_counted_because, stringResource(sound.rejection.text).afterColon())
+            sound.series < used.minSeries -> stringResource(R.string.counted_in_episode)
+            else -> stringResource(R.string.counted_as_snore)
+        },
         testTag = "selected_sound_card"
     )
 }

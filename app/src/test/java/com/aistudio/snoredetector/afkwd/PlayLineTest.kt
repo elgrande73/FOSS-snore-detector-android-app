@@ -200,8 +200,8 @@ class PlayLineTest {
         compose.onNodeWithTag("chart_loudness").performScrollTo().performTouchInput { click(center) }
         compose.waitForIdle()
         compose.onNodeWithTag("selected_sound_card").assertExists()
-        val sound = trace.points.minBy { abs(it.timeMillis - 250 - line!!) }
-        assertEquals("The line is right before the sound", sound.timeMillis - 250.0, line!!.toDouble(), 1.0)
+        val sound = trace.points.minBy { abs(it.startMillis - 250 - line!!) }
+        assertEquals("The line is right before the sound", sound.startMillis - 250.0, line!!.toDouble(), 1.0)
         screenshot("timeline-tapped")
     }
 
@@ -352,9 +352,9 @@ class PlayLineTest {
         screenshot("dashboard")
         tap("play_night_button")
         assertLineAt(episodes[0].recordingStart!!)
-        val loudest = trace.points.filter { sound -> sound.isSnore && episodes.any { it.recordingStart != null && sound.timeMillis - it.recordingStart!! in 0..(it.recordingSeconds!! * 1000).toLong() } }.maxBy { it.loudness }
+        val loudest = trace.points.filter { sound -> sound.isSnore && episodes.any { it.recordingStart != null && sound.startMillis - it.recordingStart!! in 0..(it.recordingSeconds!! * 1000).toLong() } }.maxBy { it.loudness }
         tap("play_loudest_button")
-        assertLineAt(loudest.timeMillis - 2_000)
+        assertLineAt(loudest.startMillis - 2_000)
         assertTrue(isPlaying)
         screenshot("dashboard-playing")
         listen(3)
@@ -362,7 +362,7 @@ class PlayLineTest {
         waitFor("chart_likeness")
         waitFor("play_track")
         assertTrue("Changing the screen doesn't stop it", isPlaying)
-        assertLineAt(loudest.timeMillis + 1_000)
+        assertLineAt(loudest.startMillis + 1_000)
         compose.onNode(hasContentDescription("Pause")).assertExists()
         compose.onNodeWithTag("selected_sound_card").assertExists()
     }

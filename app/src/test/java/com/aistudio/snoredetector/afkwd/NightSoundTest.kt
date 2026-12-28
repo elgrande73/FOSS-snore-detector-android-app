@@ -22,8 +22,9 @@ class NightSoundTest {
     val folder = TemporaryFolder()
 
     private fun file() = folder.newFile().apply { writeBytes(ByteArray(9)) }
+    /** An episode that is recorded in this time, a second before and after it included. */
     private fun episode(id: Int, from: Long, to: Long, file: File? = file()) =
-        SnoreEvent(id, from + 1000, (to - from) / 1000.0, 50f, audioFilePath = file?.path, recordingStart = from, recordingSeconds = (to - from) / 1000.0)
+        SnoreEvent(id, from + 1000, (to - from) / 1000.0 - 2, 50f, audioFilePath = file?.path, recordingStart = from, recordingSeconds = (to - from) / 1000.0)
 
     private fun part(from: Long, to: Long) = SoundPart(file(), from, to)
 
@@ -69,15 +70,25 @@ class NightSoundTest {
         fun entry(from: Long, to: Long) = SnoreEvent(7, from, (to - from) / 1000.0, 50f)
         val inside = entry(20_000, 30_000).soundIn(listOf(night))!!
         assertEquals(19_000L to 31_000L, inside.startMillis to inside.endMillis)
-        assertEquals(night.parts.take(1), inside.parts)
-        assertFalse(inside.isOwn)
-        assertEquals("Over the border between two files", night.parts, entry(95_000, 105_000).soundIn(listOf(night))!!.parts)
+        assertEquals(listOf(night.parts[0].between(19_000, 31_000)), inside.parts)
+        assertEquals("The file itself begins earlier", 0L, inside.parts.single().fileStartMillis)
+        assertEquals("Over the border between two files", listOf(night.parts[0].between(94_000, 100_000), night.parts[1].between(100_000, 106_000)), entry(95_000, 105_000).soundIn(listOf(night))!!.parts)
         val last = entry(190_000, 210_000).soundIn(listOf(night))!!
         assertEquals("As far as there is something", 200_000L, last.endMillis)
         assertNull(entry(300_000, 310_000).soundIn(listOf(night)))
         val own = episode(1, 20_000, 30_000).soundIn(listOf(night))!!
-        assertTrue("Its own one comes first", own.isOwn)
+        assertEquals("Its own one comes first", 1, own.parts.single().eventId)
         assertEquals(20_000L to 30_000L, own.startMillis to own.endMillis)
+    }
+
+    /** The betas of 2.0 recorded more than the episode. That is still in the file, but not heard as part of it. */
+    @Test
+    fun whatWasRecordedAroundAnEpisodeIsNotPartOfIt() {
+        val event = SnoreEvent(7, 60_000, 10.0, 50f, audioFilePath = file().path, recordingStart = 40_000, recordingSeconds = 60.0)
+        val part = event.sound()!!
+        assertEquals(59_000L to 71_000L, part.startMillis to part.endMillis)
+        assertEquals(40_000L, part.fileStartMillis)
+        assertEquals(listOf(59_000L..71_000L), NightSound.of(emptyList(), listOf(event))!!.ranges)
     }
 
     @Test

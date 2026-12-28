@@ -52,7 +52,7 @@ import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
+import com.aistudio.snoredetector.afkwd.dsp.SeriesCounter
 import kotlin.math.abs
 
 /** Everything the panels of one chart have in common. */
@@ -66,7 +66,8 @@ class ChartData(
     val gaps: List<LongRange> = emptyList(),
     /** Where [config] did not apply all the time: the settings in use, and when. */
     val settings: List<Pair<LongRange, DetectionConfig>> = emptyList(),
-    val isSnore: (TracePoint) -> Boolean = TracePoint::isSnore
+    /** Every episode from its first to its last snore. */
+    val episodes: List<LongRange> = emptyList()
 )
 
 private fun TracePoint.value(criterion: Criterion): Float = when (criterion) {
@@ -80,7 +81,7 @@ private val Criterion.top: Float
     get() = when (this) {
         Criterion.LOUDNESS -> 40f
         Criterion.LIKENESS -> 100f
-        Criterion.REPETITION -> SnoreDetector.LONGEST_SERIES.toFloat()
+        Criterion.REPETITION -> SeriesCounter.LONGEST_SERIES.toFloat()
     }
 
 /**
@@ -124,7 +125,7 @@ fun CriterionPanel(
                                     Size(size.width.toFloat(), size.height.toFloat()), axis.width.toFloat(), currentData.window, criterion.top,
                                     margin = SNORE_DOT.toPx() / 2
                                 )
-                                fun distance(sound: TracePoint) = (Offset(scale.x(sound.timeMillis), scale.y(sound.value(criterion))) - tap).getDistance()
+                                fun distance(sound: TracePoint) = (Offset(scale.x(sound.startMillis), scale.y(sound.value(criterion))) - tap).getDistance()
                                 val nearest = currentData.visible().minByOrNull(::distance)?.takeIf { distance(it) < REACH.toPx() }
                                 currentLine?.tap(scale.time.millis(tap.x), nearest, scale.time.millisIn(REACH.toPx()))
                                 doubleTap(tap) { doubleTapped?.invoke(scale.time.millis(tap.x)) }
@@ -135,20 +136,24 @@ fun CriterionPanel(
                 val scale = Scale(size, axis.width.toFloat(), data.window, criterion.top, margin = SNORE_DOT.toPx() / 2)
                 drawAxis(axis, scale, colors.outlineVariant)
                 clipRect(left = scale.left - OTHER_DOT.toPx(), right = size.width + OTHER_DOT.toPx()) {
-                    for (gap in data.gaps) {
-                        val from = scale.x(gap.first).coerceAtLeast(scale.left)
-                        val to = scale.x(gap.last).coerceAtMost(scale.right)
-                        if (to > from) drawRect(colors.outlineVariant, Offset(from, 0f), Size(to - from, size.height))
+                    fun fill(ranges: List<LongRange>, color: Color) {
+                        for (range in ranges) {
+                            val from = scale.x(range.first).coerceAtLeast(scale.left)
+                            val to = scale.x(range.last).coerceAtMost(scale.right)
+                            if (to > from) drawRect(color, Offset(from, 0f), Size(to - from, size.height))
+                        }
                     }
-                    val (snores, others) = data.visible().partition(data.isSnore)
+                    fill(data.gaps, colors.outlineVariant)
+                    fill(data.episodes, colors.error.copy(alpha = 0.12f))
+                    val (snores, others) = data.visible().partition { it.isSnore }
                     fun dots(sounds: List<TracePoint>, color: Color, diameter: Dp) {
                         // One dot is cheap, thousands of short lines are not
-                        val (long, short) = sounds.partition { scale.x(it.endMillis) - scale.x(it.timeMillis) > SNORE_DOT.toPx() / 2 }
+                        val (long, short) = sounds.partition { scale.x(it.endMillis) - scale.x(it.startMillis) > SNORE_DOT.toPx() / 2 }
                         drawPoints(
                             scale.positions(short, criterion), PointMode.Points, color, strokeWidth = diameter.toPx(), cap = StrokeCap.Round
                         )
                         for (sound in long) scale.y(sound.value(criterion)).let { y ->
-                            drawLine(color, Offset(scale.x(sound.timeMillis), y), Offset(scale.x(sound.endMillis), y), diameter.toPx(), StrokeCap.Round)
+                            drawLine(color, Offset(scale.x(sound.startMillis), y), Offset(scale.x(sound.endMillis), y), diameter.toPx(), StrokeCap.Round)
                         }
                     }
                     dots(others, colors.outline.copy(alpha = 0.6f), OTHER_DOT)
@@ -161,7 +166,7 @@ fun CriterionPanel(
                         if (to > from) drawLine(colors.onSurface, Offset(from, y), Offset(to, y), 1.5.dp.toPx(), pathEffect = dashes())
                     }
                     data.selected?.let { sound ->
-                        drawCircle(colors.onSurface, 7.dp.toPx(), Offset(scale.x(sound.timeMillis), scale.y(sound.value(criterion))), style = Stroke(2.dp.toPx()))
+                        drawCircle(colors.onSurface, 7.dp.toPx(), Offset(scale.x(sound.startMillis), scale.y(sound.value(criterion))), style = Stroke(2.dp.toPx()))
                     }
                 }
             }
@@ -195,9 +200,9 @@ fun LevelPanel(levels: List<LevelPoint>, data: ChartData, height: Dp, modifier: 
             val scale = Scale(size, axis.width.toFloat(), data.window, top, bottomValue = 20f)
             drawAxis(axis, scale, colors.outlineVariant)
             if (levels.size < 2) return@Canvas
-            val snores = data.sounds.filter(data.isSnore)
+            val snores = data.sounds.filter { it.isSnore }
             clipRect(left = scale.left) {
-                fun isInSnore(time: Long) = snores.any { time in it.timeMillis..it.endMillis + 250 }
+                fun isInSnore(time: Long) = snores.any { time in it.startMillis..it.endMillis + 250 }
                 val width = (scale.x(levels[1].timeMillis) - scale.x(levels[0].timeMillis)).coerceIn(1f, 6.dp.toPx())
                 for (level in levels) {
                     val x = scale.x(level.timeMillis)
@@ -314,7 +319,7 @@ private class Scale(
         val taken = BooleanArray(columns * ((size.height / CELL).toInt() + 1))
         val positions = ArrayList<Offset>()
         for (sound in sounds) {
-            val at = Offset(x(sound.timeMillis), y(sound.value(criterion)))
+            val at = Offset(x(sound.startMillis), y(sound.value(criterion)))
             val cell = (at.y / CELL).toInt() * columns + (at.x / CELL).toInt().coerceIn(0, columns - 1)
             if (!taken[cell]) {
                 taken[cell] = true
@@ -331,8 +336,8 @@ private class Scale(
 
 /** Also those that began before the window, because they can reach into it. */
 private fun ChartData.visible(): List<TracePoint> {
-    val from = sounds.binarySearchBy(window.first - LONGEST_SOUND_MILLIS) { it.timeMillis }.let { if (it < 0) -it - 1 else it }
-    val to = sounds.binarySearchBy(window.last) { it.timeMillis }.let { if (it < 0) -it - 1 else it + 1 }
+    val from = sounds.binarySearchBy(window.first - LONGEST_SOUND_MILLIS) { it.startMillis }.let { if (it < 0) -it - 1 else it }
+    val to = sounds.binarySearchBy(window.last) { it.startMillis }.let { if (it < 0) -it - 1 else it + 1 }
     return sounds.subList(from, maxOf(from, to))
 }
 

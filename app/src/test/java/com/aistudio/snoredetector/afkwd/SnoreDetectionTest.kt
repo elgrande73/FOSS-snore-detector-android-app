@@ -8,16 +8,18 @@ import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.LevelScale
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.SnoreLikeness
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
+import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.rejection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SnoreDetectorTest {
+/** From sound to snores, with artificial sounds. */
+class SnoreDetectionTest {
     private val config = DetectionConfig()
 
     private class Result(val sounds: List<Sound>, val roomDb: Float) {
@@ -25,16 +27,13 @@ class SnoreDetectorTest {
     }
 
     private fun detect(samples: ShortArray, config: DetectionConfig = this.config, block: Int = 1024): Result {
-        val detector = SnoreDetector(config)
-        val sounds = ArrayList<Sound>()
+        val monitor = SnoreMonitor(config, recordedSeconds = 0)
         val buffer = ShortArray(block)
         for (from in 0..samples.size - block step block) {
             samples.copyInto(buffer, 0, from, from + block)
-            detector.process(buffer, block, (from + block) * 1000L / TestSounds.RATE)
-            sounds += detector.takeSettled()
+            monitor.process(buffer, block, (from + block) * 1000L / TestSounds.RATE)
         }
-        detector.finish()
-        return Result(sounds + detector.takeSettled(), LevelScale.toDecibels(detector.roomLevel, detector.hiss.correction))
+        return Result(monitor.takeSounds(), monitor.reading.roomDb)
     }
 
     @Test
@@ -112,13 +111,12 @@ class SnoreDetectorTest {
 
     /** Runs [samples] and notes when each snore was confirmed, in seconds. */
     private fun confirmations(samples: ShortArray, config: DetectionConfig = this.config): List<Pair<Double, Int>> {
-        val detector = SnoreDetector(config)
+        val monitor = SnoreMonitor(config, recordedSeconds = 0)
         val buffer = ShortArray(1024)
         val times = ArrayList<Pair<Double, Int>>()
         for (from in 0..samples.size - 1024 step 1024) {
             samples.copyInto(buffer, 0, from, from + 1024)
-            detector.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE)
-            detector.takeSnores().size.let { if (it > 0) times += from / 16000.0 to it }
+            monitor.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE).size.let { if (it > 0) times += from / 16000.0 to it }
         }
         return times
     }
@@ -145,24 +143,16 @@ class SnoreDetectorTest {
         assertEquals(3, detect(TestSounds(60.0).snore(10.0).hum(13.0, 0.4).snore(16.0).snore(22.0).samples()).snores.size)
     }
 
+    /** What the user reads agrees with what counts: the shown number is only as high as the limit if that was reached. */
     @Test
-    fun everySoundThatMeetsAllThreeCriteriaIsASnoreAndNoOther() {
-        val samples = TestSounds(180.0).snoring(5.0, 40.0).speech(45.0, 80.0).snore(85.0).snoring(100.0, 130.0, level = 40.0).snoring(135.0, 178.0, period = 7.0).samples()
-        var checked = 0
-        for (loudness in listOf(6f, 14f)) for (likeness in listOf(20f, 55f, 85f)) for (series in listOf(1, 3)) {
-            val config = DetectionConfig(loudness, likeness, series)
-            for (sound in detect(samples, config).sounds) {
-                val results = listOf(
-                    CriterionResult(Criterion.LOUDNESS, sound.loudness, loudness), CriterionResult(Criterion.LIKENESS, sound.likeness, likeness),
-                    CriterionResult(Criterion.REPETITION, sound.series.toFloat(), series.toFloat())
-                )
-                assertEquals("$config: $results", results.all { it.isMet }, sound.isSnore)
-                // What the user reads agrees with that: the shown number is only as high as the limit if that was reached
-                assertEquals(results.map { it.isMet }, results.map { it.measured.toInt() >= it.threshold.toInt() })
-                checked++
-            }
+    fun theShownNumbersNeverContradictTheResult() {
+        val samples = TestSounds(130.0).snoring(5.0, 40.0).speech(45.0, 80.0).snore(85.0).snoring(100.0, 128.0, level = 40.0).samples()
+        for (config in listOf(DetectionConfig(6f, 20f, 1), DetectionConfig(14f, 55f, 3), DetectionConfig(9f, 85f, 2))) for (sound in detect(samples, config).sounds) {
+            val results = listOf(CriterionResult(Criterion.LOUDNESS, sound.loudness, config.minLoudness), CriterionResult(Criterion.LIKENESS, sound.likeness, config.minLikeness))
+            assertEquals(results.map { it.isMet }, results.map { it.measured.toInt() >= it.threshold.toInt() })
+            assertEquals("$config: $results", results.all { it.isMet }, sound.isLikeSnore(config))
+            assertTrue("$config: $results", !sound.isSnore || sound.isLikeSnore(config))
         }
-        assertTrue("$checked sounds", checked > 300)
     }
 
     /** What "Try other settings" promises, above all for a night in which nothing was found. */
@@ -177,7 +167,7 @@ class SnoreDetectorTest {
         for (loudness in listOf(6f, 9f, 14f)) for (likeness in listOf(35f, 55f, 85f)) for (series in listOf(1, 3, 5)) {
             val tried = DetectionConfig(loudness, likeness, series)
             val snores = detect(samples, tried).snores.map { it.startMillis / 100 }
-            assertEquals("$tried", snores, stored.points.filter { it.meets(tried) }.map { it.timeMillis / 100 })
+            assertEquals("$tried", snores, stored.points.findEpisodes(tried).flatten().map { it.startMillis / 100 })
             found += snores.size
         }
         assertTrue("$found snores", found > 100)
@@ -185,25 +175,18 @@ class SnoreDetectorTest {
 
     @Test
     fun aLimitThatIsLoweredCountsTheLastSoundsAtOnce() {
-        val detector = SnoreDetector(config.copy(minSeries = 4))
-        val samples = TestSounds(20.0).snore(5.0).snore(9.0).samples()
-        val buffer = ShortArray(1024)
-        fun listen(until: Double) {
-            for (from in 0..(until * TestSounds.RATE).toInt() - 1024 step 1024) {
-                samples.copyInto(buffer, 0, from, from + 1024)
-                detector.process(buffer, 1024, (from + 1024) * 1000L / TestSounds.RATE)
-            }
-        }
-        listen(12.0)
-        assertTrue(detector.takeSnores().isEmpty())
-        detector.config = config.copy(minSeries = 2)
-        detector.process(ShortArray(1024), 1024, 12_100)
-        assertEquals(2, detector.takeSnores().size)
-        assertTrue(detector.lastSound!!.isSnore)
-        // Nothing is counted twice
-        detector.config = config.copy(minSeries = 1)
-        detector.process(ShortArray(1024), 1024, 12_200)
-        assertTrue(detector.takeSnores().isEmpty())
+        val monitor = SnoreMonitor(config.copy(minSeries = 4), recordedSeconds = 0)
+        val samples = TestSounds(12.0).snore(5.0).snore(9.0).samples()
+        for (from in 0..samples.size - 1024 step 1024) assertTrue(monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L).isEmpty())
+        monitor.config = config.copy(minSeries = 2)
+        assertEquals(2, monitor.process(ShortArray(1024), 1024, 12_100).size)
+        assertTrue(monitor.reading.lastSound!!.isSnore)
+        // Nothing is counted twice, and what has counted stays
+        monitor.config = config.copy(minSeries = 1)
+        assertTrue(monitor.process(ShortArray(1024), 1024, 12_200).isEmpty())
+        monitor.config = config.copy(minSeries = 6)
+        assertTrue(monitor.process(ShortArray(1024), 1024, 12_300).isEmpty())
+        assertEquals(2, monitor.takeEpisodes(all = true).single().episode.snores.size)
     }
 
     @Test

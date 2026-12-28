@@ -8,7 +8,7 @@ import com.aistudio.snoredetector.afkwd.data.EpisodeWriter
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.dsp.EpisodeUpdate
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundPiece
@@ -37,10 +37,9 @@ class EpisodeWriterTest {
 
     /** Three snores as the app would find them. */
     private val snores: List<Sound> by lazy {
-        val detector = SnoreDetector()
+        val monitor = SnoreMonitor()
         val samples = TestSounds(24.0).snoring(8.0, 18.0).samples()
-        for (from in 0..samples.size - 1024 step 1024) detector.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L)
-        detector.takeSnores()
+        (0..samples.size - 1024 step 1024).flatMap { from -> monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L) }
     }
 
     /** Which write fails, as on a full disk, counted over all files. */

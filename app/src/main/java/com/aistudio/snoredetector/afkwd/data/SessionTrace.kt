@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.HeardSound
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.rejection
@@ -31,20 +32,16 @@ interface TraceDao {
 
 /** A sound in a [Trace], with the values of the three criteria. */
 data class TracePoint(
-    val timeMillis: Long,
+    override val startMillis: Long,
     val seconds: Float,
-    val loudness: Float,
-    val likeness: Float,
-    /** Length of its series of similar sounds. */
-    val series: Int,
+    override val loudness: Float,
+    override val likeness: Float,
+    override val series: Int,
     /** Null for a snore. */
     val rejection: Rejection?
-) {
-    val endMillis get() = timeMillis + (seconds * 1000).toLong()
+) : HeardSound {
+    override val endMillis get() = startMillis + (seconds * 1000).toLong()
     val isSnore get() = rejection == null
-
-    fun meets(config: DetectionConfig) =
-        loudness >= config.minLoudness && likeness >= config.minLikeness && series >= config.minSeries
 
     companion object {
         fun of(sound: Sound, config: DetectionConfig) = TracePoint(
@@ -106,7 +103,7 @@ object TraceCodec {
         val buffer = ByteBuffer.allocate(HEADER + trace.points.size * BYTES_PER_POINT + trace.roomDb.size)
         buffer.put(VERSION).putLong(trace.startMillis).putInt(trace.points.size).putInt(trace.roomDb.size)
         for (point in trace.points) {
-            val tenths = ((point.timeMillis - trace.startMillis) / 100).coerceIn(0, MAX_TENTHS.toLong()).toInt()
+            val tenths = ((point.startMillis - trace.startMillis) / 100).coerceIn(0, MAX_TENTHS.toLong()).toInt()
             buffer.put((tenths shr 16).toByte()).put((tenths shr 8).toByte()).put(tenths.toByte())
             buffer.put(byte(point.seconds * 10)).put(byte(point.loudness * 4)).put(byte(point.likeness))
             buffer.put(byte(point.series.toFloat())).put(((point.rejection?.ordinal ?: -1) + 1).toByte())
@@ -131,7 +128,7 @@ object TraceCodec {
             points = List(points) {
                 val tenths = (next() shl 16) or (next() shl 8) or next()
                 TracePoint(
-                    timeMillis = start + tenths * 100L,
+                    startMillis = start + tenths * 100L,
                     seconds = next() / 10f,
                     loudness = next() / 4f,
                     likeness = next().toFloat(),

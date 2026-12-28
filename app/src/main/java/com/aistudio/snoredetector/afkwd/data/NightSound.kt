@@ -1,41 +1,53 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import java.io.File
 import kotlin.math.abs
 
-/** A file with sound, the time it covers, and the episode it belongs to if it is the recording of one. */
-data class SoundPart(val file: File, val startMillis: Long, val endMillis: Long, val eventId: Int? = null)
+/** A stretch of the night that can be heard, the file it is in, and the episode if it is the recording of one. */
+data class SoundPart(
+    val file: File,
+    val startMillis: Long,
+    val endMillis: Long,
+    val eventId: Int? = null,
+    /** The file itself can begin earlier. */
+    val fileStartMillis: Long = startMillis,
+    /** Whether the file goes on after [endMillis]. */
+    val hasMore: Boolean = false
+) {
+    /** Only what lies between two moments. */
+    fun between(from: Long, until: Long) =
+        copy(startMillis = maxOf(from, startMillis), endMillis = minOf(until, endMillis), hasMore = hasMore || until < endMillis)
+}
 
-/** What can be heard of an entry: [parts] from [startMillis] to [endMillis]. */
-data class EntrySound(val parts: List<SoundPart>, val startMillis: Long, val endMillis: Long) {
+/** What can be heard of an entry. */
+data class EntrySound(val parts: List<SoundPart>) {
+    val startMillis: Long get() = parts.first().startMillis
+    val endMillis: Long get() = parts.last().endMillis
     val file: File get() = parts.first().file
-
-    /** Whether it is a recording of its own, or a piece of a whole night. */
-    val isOwn: Boolean get() = parts.first().eventId != null
 }
 
 /** The recording of an episode, or its piece of the whole night if there is one in [nights]. */
-fun SnoreEvent.soundIn(nights: List<SessionRecording>): EntrySound? {
-    sound()?.let { return EntrySound(listOf(it), it.startMillis, it.endMillis) }
-    return nights.soundBetween(timestamp - AROUND_EPISODE_MILLIS, endMillis + AROUND_EPISODE_MILLIS)
-}
+fun SnoreEvent.soundIn(nights: List<SessionRecording>): EntrySound? =
+    sound()?.let { EntrySound(listOf(it)) } ?: nights.soundBetween(timestamp - MARGIN_MILLIS, endMillis + MARGIN_MILLIS)
 
 /** What was recorded between two moments in one of these nights, or null if nothing was. */
-fun List<SessionRecording>.soundBetween(from: Long, until: Long): EntrySound? {
-    val parts = filter { it.startTimeMillis < until && it.endTimeMillis > from }.flatMap { it.parts }.filter { it.startMillis < until && it.endMillis > from }.sortedBy { it.startMillis }
-    if (parts.isEmpty()) return null
-    return EntrySound(parts, maxOf(from, parts.first().startMillis), minOf(until, parts.last().endMillis))
-}
+fun List<SessionRecording>.soundBetween(from: Long, until: Long): EntrySound? =
+    filter { it.startTimeMillis < until && it.endTimeMillis > from }.flatMap { it.parts }
+        .filter { it.startMillis < until && it.endMillis > from }.sortedBy { it.startMillis }.map { it.between(from, until) }
+        .takeIf { it.isNotEmpty() }?.let(::EntrySound)
 
-private const val AROUND_EPISODE_MILLIS = 1_000L
-
-/** The own recording of an episode. Those of version 1 begin with the snoring, and only the file knows their length. */
+/** The own recording of an episode. */
 fun SnoreEvent.sound(): SoundPart? {
     val file = audioFilePath?.takeIf { it.isNotEmpty() }?.let(::File) ?: return null
     val start = recordingStart ?: timestamp
-    return SoundPart(file, start, start + (recordingSeconds?.let { (it * 1000).toLong() } ?: SoundFile.millis(file)), id)
+    val part = SoundPart(file, start, start + (recordingSeconds?.let { (it * 1000).toLong() } ?: SoundFile.millis(file)), id)
+    // Version 1 did not note when a recording begins. The betas of 2.0 recorded more than the episode
+    return if (recordingStart == null) part else part.between(timestamp - MARGIN_MILLIS, endMillis + MARGIN_MILLIS)
 }
+
+private const val MARGIN_MILLIS = SnoreMonitor.MARGIN_MILLIS
 
 /**
  * What can be heard of a night: all of it if the whole night was recorded, otherwise its episodes.
@@ -88,7 +100,7 @@ class NightSound private constructor(
             fun isInNight(millis: Long) = night.any { millis in it.startMillis..it.endMillis }
             val parts = (night + own.filter { !isInNight(it.startMillis) || !isInNight(it.endMillis) }).sortedBy { it.startMillis }
             if (parts.isEmpty()) return null
-            val starts = episodes.map { it.recordingStart ?: (it.timestamp - AROUND_EPISODE_MILLIS) }.filter { start -> parts.any { start in it.startMillis..it.endMillis } }
+            val starts = episodes.map { event -> own.firstOrNull { it.eventId == event.id }?.startMillis ?: (event.timestamp - MARGIN_MILLIS) }.filter { start -> parts.any { start in it.startMillis..it.endMillis } }
             return NightSound(parts, night.sortedBy { it.startMillis }, starts.sorted())
         }
     }

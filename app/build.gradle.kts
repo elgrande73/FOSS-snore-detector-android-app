@@ -69,7 +69,7 @@ android {
     create("beta") {
         initWith(getByName("release"))
         applicationIdSuffix = ".beta"
-        versionNameSuffix = "-beta13"
+        versionNameSuffix = "-beta14"
         signingConfig = signingConfigs.getByName("debug")
         matchingFallbacks += "release"
     }

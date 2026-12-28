@@ -422,15 +422,13 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     private class Playback(
         val parts: List<SoundPart>,
-        /** Null to play all of them to their end. */
-        val until: Long?,
         /** The entry it belongs to, if it isn't the recording of that entry anyway. */
         val eventId: Int?,
         /** When the time without snoring began that is played from the list. */
         val quiet: Long? = null,
         val onFinished: () -> Unit
     ) {
-        val end get() = until ?: parts.last().endMillis
+        val end get() = parts.last().endMillis
     }
 
     /** What can be heard of [event]. The file of a night that is going on gets another name when it is full. */
@@ -493,7 +491,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         val sound = soundOf(event) ?: return
         lastPlayedEventId = event.id
         showNightOf(event)
-        play(Playback(sound.parts, sound.endMillis.takeUnless { sound.isOwn }, event.id) { onEventFinished(event.id) }, sound.startOr(_playPosition.value.takeIf { resumes }))
+        play(Playback(sound.parts, event.id) { onEventFinished(event.id) }, sound.startOr(_playPosition.value.takeIf { resumes }))
     }
 
     /** Goes on at [position], if that is somewhere in it. */
@@ -504,7 +502,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         val isSame = _playedQuiet.value == sound.startMillis
         if (isSame && _isPlaying.value) return stopAudio()
         _isAutoplaying.value = false
-        play(Playback(sound.parts, sound.endMillis, eventId = null, quiet = sound.startMillis) { stopAudio() }, sound.startOr(_playPosition.value.takeIf { isSame }))
+        play(Playback(sound.parts, eventId = null, quiet = sound.startMillis) { stopAudio() }, sound.startOr(_playPosition.value.takeIf { isSame }))
     }
 
     /** Nobody should hear something and not find it in the list. */
@@ -525,7 +523,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** What was heard in [sessions], which can be nothing. Null for sessions of versions that did not note it. */
     suspend fun loadTrace(sessions: List<SnoreSession>): NightTrace? = load {
         val recorded = sessions.mapNotNull { it.recorded }
-        if (recorded.none { it.usesHearingScale }) null else NightTrace.of(recorded.map { it to repository.getTrace(it.id) })
+        if (recorded.none { it.usesHearingScale }) null
+        else NightTrace.of(sessions, recorded.mapNotNull { session -> repository.getTrace(session.id)?.let { session.id to it } }.toMap())
     }
 
     /** Everything that can be heard of [sessions], or null if nothing was recorded. */
@@ -538,7 +537,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** Plays a night from [line] on. What was not recorded is skipped. */
     fun playNight(night: NightSound, line: Long) {
         _isAutoplaying.value = false
-        play(Playback(night.parts, until = null, eventId = null) { stopAudio() }, night.playFrom(line))
+        play(Playback(night.parts, eventId = null) { stopAudio() }, night.playFrom(line))
     }
 
     /** While a finger holds the play line. [movePlayLine] follows when it lets go. */
@@ -568,7 +567,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             val isStarted = player.play(playback.parts, fromMillis, onPart = { _playingEventId.value = playback.eventId ?: it.eventId }) { finish(playback) }
             if (isStarted) {
                 _isPlaying.value = true
-                followPosition(playback)
+                followPosition()
                 return
             }
         } catch (e: Exception) {
@@ -591,17 +590,11 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         playback.onFinished()
     }
 
-    private fun followPosition(playback: Playback) {
+    private fun followPosition() {
         positionJob?.cancel()
         positionJob = viewModelScope.launch {
             while (true) {
-                val position = player.positionMillis
-                // A piece of a whole night ends in the middle of its file
-                if (position != null && playback.until != null && position >= playback.until) {
-                    finish(playback)
-                    return@launch
-                }
-                if (position != null) _playPosition.value = position
+                player.positionMillis?.let { _playPosition.value = it }
                 delay(POSITION_STEP_MILLIS)
             }
         }

@@ -1,6 +1,6 @@
 package com.aistudio.snoredetector.afkwd
 
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -44,16 +44,13 @@ class RecordingsCheck {
     }
 
     private fun detect(samples: ShortArray): List<Sound> {
-        val detector = SnoreDetector()
-        val sounds = ArrayList<Sound>()
+        val monitor = SnoreMonitor(recordedSeconds = 0)
         val buffer = ShortArray(1024)
         for (from in 0..samples.size - buffer.size step buffer.size) {
             samples.copyInto(buffer, 0, from, from + buffer.size)
-            detector.process(buffer, buffer.size, (from + buffer.size) * 1000L / 16000)
-            sounds += detector.takeSettled()
+            monitor.process(buffer, buffer.size, (from + buffer.size) * 1000L / 16000)
         }
-        detector.finish()
-        return sounds + detector.takeSettled()
+        return monitor.takeSounds()
     }
 
     private companion object {

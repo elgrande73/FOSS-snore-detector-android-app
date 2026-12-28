@@ -6,7 +6,7 @@ data class DetectionConfig(
     val minLoudness: Float = 7f,
     /** How much the sound has to sound like a snore, in percent. See [SnoreLikeness]. */
     val minLikeness: Float = 55f,
-    /** How many similar sounds have to come in a row, this one included. At 1, single sounds count. See [SnoreDetector]. */
+    /** How many similar sounds have to come in a row, this one included. At 1, single sounds count. See [SeriesCounter]. */
     val minSeries: Int = 3,
     /** Suspends detection while this phone plays media. */
     val ignoreDuringMediaPlayback: Boolean = true
@@ -28,38 +28,33 @@ data class Deductions(
 
 /** One sound that rose above the room's background, with everything the criteria need. */
 class Sound(
-    val startMillis: Long,
+    override val startMillis: Long,
     val seconds: Float,
-    /** Loudest moment above the background, in dB. */
-    val loudness: Float,
+    override val loudness: Float,
     /** Average level in dB relative to full scale, weighted the way the ear hears it. */
     val averageLevel: Float,
     val loudestLevel: Float,
     val measures: SoundMeasures,
     /** Distribution over the [Bands]. */
     val tone: FloatArray
-) {
-    val endMillis: Long = startMillis + (seconds * 1000).toLong()
+) : HeardSound {
+    override val endMillis: Long = startMillis + (seconds * 1000).toLong()
     val deductions: Deductions = SnoreLikeness.deductions(this)
 
-    /** How much it sounds like a snore, 0 to 100 percent. */
-    val likeness: Float = (100f - deductions.total).coerceIn(0f, 100f)
+    override val likeness: Float = (100f - deductions.total).coerceIn(0f, 100f)
 
-    /** Length of the series of similar sounds it belongs to, itself included. Grows while the series goes on. */
-    var series: Int = 1
+    /** Grows while the series goes on. */
+    override var series: Int = 1
         internal set
 
-    /** Its place in that series, the sound before it, and the start of the last one. Kept by [SnoreDetector]. */
+    /** Its place in that series, the sound before it, and the start of the last one. Kept by [SeriesCounter]. */
     internal var position: Int = 1
     internal var previous: Sound? = null
     internal var seriesEndMillis: Long = startMillis
 
+    /** Whether it belongs to an episode, as far as that is known by now. See [findEpisodes]. */
     var isSnore: Boolean = false
         internal set
-
-    /** Whether it meets all three criteria as far as they are known by now. */
-    fun meets(config: DetectionConfig) =
-        loudness >= config.minLoudness && likeness >= config.minLikeness && series >= config.minSeries
 }
 
 /** The measured properties behind [Sound.likeness]. */

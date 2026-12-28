@@ -40,12 +40,11 @@ internal object GapBackfill {
 
     private fun readEvents(db: SupportSQLiteDatabase, sessionId: Long): List<SnoreEvent> {
         val events = ArrayList<SnoreEvent>()
-        db.query("SELECT timestamp, durationSeconds, maxDb, maxRms, peakDb, aboveRoomDb, snoringSeconds FROM snore_events WHERE sessionId = ?", arrayOf<Any>(sessionId)).use {
+        db.query("SELECT timestamp, durationSeconds, maxDb, maxRms, peakDb, aboveRoomDb FROM snore_events WHERE sessionId = ?", arrayOf<Any>(sessionId)).use {
             while (it.moveToNext()) events += SnoreEvent(
                 timestamp = it.getLong(0), durationSeconds = it.getDouble(1), maxDb = it.getFloat(2), maxRms = it.getFloat(3),
                 peakDb = if (it.isNull(4)) null else it.getFloat(4),
-                aboveRoomDb = if (it.isNull(5)) null else it.getFloat(5),
-                snoringSeconds = if (it.isNull(6)) null else it.getDouble(6)
+                aboveRoomDb = if (it.isNull(5)) null else it.getFloat(5)
             )
         }
         return events

@@ -67,9 +67,9 @@ import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.SnoreDetector
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -319,7 +319,7 @@ private fun LiveChart(config: DetectionConfig) {
 private fun LastSound(config: DetectionConfig) {
     val reading by SnoreDetectionService.liveReading.collectAsStateWithLifecycle()
     val sound = reading?.lastSound
-    val isSeriesOver = sound != null && reading!!.timeMillis - sound.startMillis > SnoreDetector.NEXT_SECONDS * 1000L
+    val isSeriesOver = sound != null && reading!!.timeMillis - sound.startMillis > BREATH_SECONDS * 1000L
     LastSoundCard(sound, isSeriesOver, config)
 }
 
@@ -420,7 +420,7 @@ private fun NightChart(viewModel: SnoreViewModel, night: NightTrace, sound: Nigh
     val config = night.settings.lastOrNull()?.second ?: return
     val line = rememberPlayLine(viewModel, sound, night.limits, showsValues = false)
     CriterionPanel(
-        Criterion.LOUDNESS, ChartData(night.points, night.limits, config, gaps = night.gaps, settings = night.settings), height = 72.dp,
+        Criterion.LOUDNESS, ChartData(night.points, night.limits, config, gaps = night.gaps, settings = night.settings, episodes = night.episodes), height = 72.dp,
         modifier = if (sound == null) Modifier else Modifier.movesPlayLine(line, night.limits),
         title = stringResource(R.string.sounds_above_room),
         line = line.takeIf { sound != null }
@@ -435,9 +435,9 @@ private fun NightChart(viewModel: SnoreViewModel, night: NightTrace, sound: Nigh
 /** Leads to the moment that says most about the night. */
 @Composable
 private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSound, points: List<TracePoint>) {
-    val loudest = remember(night, points) { points.filter { it.isSnore && night.covers(it.timeMillis) }.maxByOrNull { it.loudness } } ?: return
+    val loudest = remember(night, points) { points.filter { it.isSnore && night.covers(it.startMillis) }.maxByOrNull { it.loudness } } ?: return
     TextButton(
-        onClick = { viewModel.playNight(night, night.snap(loudest.timeMillis - 2_000, 2_000)) },
+        onClick = { viewModel.playNight(night, night.snap(loudest.startMillis - 2_000, 2_000)) },
         modifier = Modifier.testTag("play_loudest_button")
     ) { Text(stringResource(R.string.loudest_snore)) }
 }

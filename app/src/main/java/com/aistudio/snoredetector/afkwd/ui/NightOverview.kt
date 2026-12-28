@@ -100,7 +100,7 @@ fun NightOverview(night: NightTrace, visible: VisiblePart, formatTime: (Long) ->
                 val snores = FloatArray((size.width / width).toInt() + 1)
                 val others = FloatArray(snores.size)
                 for (sound in night.points) {
-                    val column = (scale.x(sound.timeMillis) / width).toInt().coerceIn(snores.indices)
+                    val column = (scale.x(sound.startMillis) / width).toInt().coerceIn(snores.indices)
                     (if (sound.isSnore) snores else others).let { it[column] = maxOf(it[column], sound.loudness.coerceIn(4f, 40f)) }
                 }
                 onDrawBehind {

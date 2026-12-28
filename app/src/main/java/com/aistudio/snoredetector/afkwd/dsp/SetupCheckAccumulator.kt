@@ -55,7 +55,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
         val isPaused = mediaPlaying && config.ignoreDuringMediaPlayback
         pausedForMedia = pausedForMedia || isPaused
         monitor.process(samples, count, samplesSeen * 1000 / SpectrumAnalyzer.SAMPLE_RATE, isPaused)
-        sounds += monitor.takeSettled()
+        sounds += monitor.takeSounds()
         val last = monitor.reading.lastSound
         if (last !== lastSound) {
             lastSound = last
@@ -65,7 +65,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
 
     fun report(): SetupCheckReport {
         monitor.takeEpisodes(all = true)
-        sounds += monitor.takeSettled()
+        sounds += monitor.takeSounds()
         val roomDb = monitor.reading.roomDb
         if (!hasSignal || sounds.isEmpty()) {
             val verdict = if (hasSignal) SetupVerdict.NO_TEST_SOUND else SetupVerdict.NO_SIGNAL
@@ -100,7 +100,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
             Criterion.REPETITION -> config.copy(minSeries = failed.measured.toInt())
         }
         val isSensible = eased.minLikeness >= MIN_SUGGESTED_LIKENESS && eased.minSeries >= MIN_SUGGESTED_SERIES
-        return eased.takeIf { isSensible && tested.any { it.meets(eased) } }
+        return eased.takeIf { isSensible && tested.any { it.missing(eased) == null } }
     }
 
     private fun median(values: List<Float>) = values.sorted()[values.size / 2]

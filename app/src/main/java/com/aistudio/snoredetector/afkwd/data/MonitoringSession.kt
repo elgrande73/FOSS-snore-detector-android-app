@@ -64,8 +64,8 @@ fun MonitoringSession.withSummary(events: List<SnoreEvent>): MonitoringSession {
 /** Longer episodes count more. */
 private fun averageAboveRoom(events: List<SnoreEvent>): Float? {
     val measured = events.filter { it.aboveRoomDb != null }
-    val time = measured.sumOf { it.snoringTime }
-    return if (time <= 0) null else (measured.sumOf { it.aboveRoomDb!! * it.snoringTime } / time).toFloat()
+    val time = measured.sumOf { it.durationSeconds }
+    return if (time <= 0) null else (measured.sumOf { it.aboveRoomDb!! * it.durationSeconds } / time).toFloat()
 }
 
 /** Canonical text form of the detection settings; two sessions differ only if this differs. */

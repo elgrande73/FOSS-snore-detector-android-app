@@ -357,8 +357,6 @@ class DatabaseMigrationTest {
         try {
             val event = db.snoreDao().getAllEvents().first().single()
             assertEquals(4, event.snoreCount)
-            assertNull(event.snoringSeconds)
-            assertEquals("Older entries have no long pauses", 9.5, event.snoringTime, 0.0)
             val session = db.sessionDao().getAllSessionsOnce().single()
             assertEquals(480.0, session.monitoredMinutes, 0.0)
             assertNull(session.aboveRoomDb)

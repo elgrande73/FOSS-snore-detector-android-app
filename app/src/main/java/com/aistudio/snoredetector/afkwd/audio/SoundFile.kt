@@ -71,8 +71,8 @@ interface SoundFile {
             }
             for ((piece, gap) in pieces zip gaps) {
                 val (part, range) = piece
-                val from = range.first - part.startMillis
-                val until = range.last - part.startMillis
+                val from = range.first - part.fileStartMillis
+                val until = range.last - part.fileStartMillis
                 if (type == WAV) {
                     copySamples(part.file, from, until, output::write)
                     copy(null, bytes(gap), output::write)

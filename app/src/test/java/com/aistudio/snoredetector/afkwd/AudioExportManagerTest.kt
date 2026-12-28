@@ -36,7 +36,7 @@ class AudioExportManagerTest {
     fun testAudioFileNameGeneration() {
         val timestamp = 1771372800000L // Specific epoch millis
         val event = SnoreEvent(id = 42, timestamp = timestamp, durationSeconds = 2.0, maxDb = 50f)
-        fun sound(file: String) = EntrySound(listOf(SoundPart(File(file), timestamp, timestamp + 2_000)), timestamp, timestamp + 2_000)
+        fun sound(file: String) = EntrySound(listOf(SoundPart(File(file), timestamp, timestamp + 2_000)))
         assertTrue(AudioExportManager.formatAudioFileName(event, sound("/clips/snore_1.aac")).matches(Regex("SnoreDetector_2026-02-1\\d_\\d\\d-\\d\\d-\\d\\d\\.aac")))
         assertTrue("Several of the same second", AudioExportManager.formatAudioFileName(event, sound("/clips/snore_1.aac"), 2).endsWith("_2.aac"))
         assertTrue("Older recordings", AudioExportManager.formatAudioFileName(event, sound("/clips/snore_1.wav")).endsWith(".wav"))
@@ -86,15 +86,15 @@ class AudioExportManagerTest {
 
         val lines = AudioExportManager.generateCsvContent(testEvents).trim().lines()
         assertEquals(
-            "Timestamp,Datetime,Duration_Seconds,Snoring_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start",
+            "Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start",
             lines[0]
         )
         val new = lines.single { it.startsWith("1771372800000") }
-        assertTrue(new, new.contains(",24.5,24.5,48.5,55.2,17.0,84.6,6,"))
+        assertTrue(new, new.contains(",24.5,48.5,55.2,17.0,84.6,6,"))
         assertTrue(new, new.contains("\"None\"")) // the file is gone
         // Entries of older versions have no values for the new criteria
         val old = lines.single { it.startsWith("1771372860000") }
-        assertTrue(old, old.contains(",1.8,1.8,62.0,90.1,,,,"))
+        assertTrue(old, old.contains(",1.8,62.0,90.1,,,,"))
     }
 
     /** Android ends an app that puts more than about a megabyte into an intent. */
