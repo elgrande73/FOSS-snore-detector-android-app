@@ -6,17 +6,15 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,9 +32,10 @@ import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
 
+/** With a Bluetooth microphone, a pause also gives its link free, so that media and calls can use the headset. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class BluetoothMediaStandbyTest {
+class BluetoothPauseTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -48,6 +47,7 @@ class BluetoothMediaStandbyTest {
 
     @Before
     fun audibleCaptureSource() {
+        SnoreDetectionService.pauseCheckMillis = 50
         ShadowAudioRecord.setSource(object : ShadowAudioRecord.AudioRecordSource {
             override fun readInShortArray(
                 audioData: ShortArray,
@@ -64,37 +64,7 @@ class BluetoothMediaStandbyTest {
     @After
     fun stopSession() {
         service?.destroy()
-    }
-
-    @Test
-    fun routeIsYieldedOnlyWhenBluetoothMicSamplesWouldBeDiscarded() {
-        assertTrue(yield(bluetooth = true, pause = true, media = true))
-        assertFalse(yield(bluetooth = true, pause = false, media = true))
-        assertFalse(yield(bluetooth = true, pause = true, media = false))
-        assertFalse(yield(bluetooth = false, pause = true, media = true))
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun standbyOutlastsAGapBetweenTracks() = runTest {
-        var standingBy = false
-        var ended = false
-        launch {
-            SnoreDetectionService.awaitMediaStandbyEnd(pollMillis = 100, graceMillis = 1000) { standingBy }
-            ended = true
-        }
-
-        advanceTimeBy(500)
-        standingBy = true
-        advanceTimeBy(200)
-        standingBy = false
-        advanceTimeBy(800)
-        runCurrent()
-        assertFalse("A track starting inside the grace period restarts it", ended)
-
-        advanceTimeBy(200)
-        runCurrent()
-        assertTrue(ended)
+        SnoreDetectionService.pauseCheckMillis = 500
     }
 
     @Test
@@ -145,6 +115,39 @@ class BluetoothMediaStandbyTest {
     }
 
     @Test
+    fun aCallGetsTheHeadsetEvenIfThePauseSettingIsOff() {
+        startSession(ignoreDuringMediaPlayback = false)
+        waitUntil("the route to come up") { isRouteHeld() }
+
+        audioManager.mode = AudioManager.MODE_IN_CALL
+
+        waitUntil("the route to be released") { !isRouteHeld() }
+        assertEquals(Gap.CALL, SnoreDetectionService.pausedFor.value)
+        assertRouteStaysDownFor(SETTLE_MS)
+
+        audioManager.mode = AudioManager.MODE_NORMAL
+
+        waitUntil("the route to be restored") { isRouteHeld() }
+        assertEquals(null, SnoreDetectionService.pausedFor.value)
+    }
+
+    /** Up to Android 11, the route is one for all apps. */
+    @Test
+    @Config(sdk = [30])
+    fun theRouteOfSomebodysCallStaysAsItIs() {
+        for (mode in listOf(AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)) {
+            audioManager.mode = mode
+            audioManager.isBluetoothScoOn = true
+            AudioInputManager.disableBluetoothCommunicationRouting(context)
+            assertTrue("Somebody talks through a headset", audioManager.isBluetoothScoOn)
+            assertEquals(mode, audioManager.mode)
+        }
+        audioManager.mode = AudioManager.MODE_NORMAL
+        AudioInputManager.disableBluetoothCommunicationRouting(context)
+        assertFalse("Left over from a session that was killed", audioManager.isBluetoothScoOn)
+    }
+
+    @Test
     fun routeStaysUpDuringPlaybackWhenThePauseSettingIsOff() {
         shadowOf(audioManager).setIsMusicActive(true)
 
@@ -176,9 +179,6 @@ class BluetoothMediaStandbyTest {
 
         assertEquals(1, SessionRecordingStore.list(directory).size)
     }
-
-    private fun yield(bluetooth: Boolean, pause: Boolean, media: Boolean) =
-        SnoreDetectionService.shouldYieldBluetoothRoute(bluetooth, pause, media)
 
     private fun isRouteHeld() = audioManager.communicationDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
 

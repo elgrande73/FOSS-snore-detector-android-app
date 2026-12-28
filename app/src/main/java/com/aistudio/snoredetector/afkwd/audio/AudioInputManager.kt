@@ -156,6 +156,9 @@ object AudioInputManager {
         return null
     }
 
+    /** Whether this app holds the link to a Bluetooth microphone. Only for Android 11 and older. */
+    @Volatile private var isScoRequested = false
+
     /**
      * Enable Bluetooth communication audio routing (SCO/HFP) for microphone capture.
      * On Android 12+ (API 31+): Uses AudioManager.setCommunicationDevice().
@@ -187,8 +190,8 @@ object AudioInputManager {
                 }
             } else {
                 // Legacy Android 6.0 to 11 (API 23 to 30) SCO start
-                @Suppress("DEPRECATION")
-                if (!audioManager.isBluetoothScoOn) {
+                if (!isScoRequested) {
+                    isScoRequested = true
                     Log.i(TAG, "Starting Bluetooth SCO audio link (API < 31)")
                     @Suppress("DEPRECATION")
                     audioManager.startBluetoothSco()
@@ -217,19 +220,15 @@ object AudioInputManager {
                     audioManager.clearCommunicationDevice()
                 }
             } else {
-                @Suppress("DEPRECATION")
-                if (audioManager.isBluetoothScoOn) {
+                if (isScoRequested) {
+                    isScoRequested = false
                     Log.i(TAG, "Stopping Bluetooth SCO audio link (API < 31)")
                     @Suppress("DEPRECATION")
                     audioManager.stopBluetoothSco()
-                    @Suppress("DEPRECATION")
-                    audioManager.isBluetoothScoOn = false
                 }
+                // During a call, the route is not ours: somebody may be talking through a headset
                 @Suppress("DEPRECATION")
-                if (audioManager.mode == AudioManager.MODE_IN_COMMUNICATION) {
-                    @Suppress("DEPRECATION")
-                    audioManager.mode = AudioManager.MODE_NORMAL
-                }
+                if (audioManager.isBluetoothScoOn && audioManager.mode == AudioManager.MODE_NORMAL) audioManager.isBluetoothScoOn = false
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error disabling Bluetooth communication routing", e)

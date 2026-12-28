@@ -136,7 +136,7 @@ class LongNightTest {
     @Test
     fun theLastNightHasBothSessions() {
         screenshot("dashboard")
-        assertTrue(text("night_span"), text("night_span").endsWith(", 40 min break") && "9:30" in text("night_span"))
+        assertTrue(text("night_span"), text("night_span").endsWith(", 40 min switched off") && "9:30" in text("night_span"))
         val chart = compose.onNodeWithTag("night_chart").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
         assertEquals("From the start of the first one to the end of the last one", end - start, chart)
         openAnalysis()

@@ -25,8 +25,6 @@ data class SetupCheckReport(
     val criteria: List<CriterionResult> = emptyList(),
     /** What stopped most of the test sounds from counting. */
     val rejection: Rejection? = null,
-    /** Media was playing with "Pause while media plays" on, so detection was paused. */
-    val pausedForMedia: Boolean = false,
     /** Settings that would have counted the test sounds, if only one criterion stood in the way. */
     val suggestion: DetectionConfig? = null
 )
@@ -40,7 +38,6 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
     private val sounds = ArrayList<Sound>()
     private var samplesSeen = 0L
     private var hasSignal = false
-    private var pausedForMedia = false
 
     val elapsedSeconds: Float get() = samplesSeen.toFloat() / SpectrumAnalyzer.SAMPLE_RATE
 
@@ -49,12 +46,10 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
         private set
     private var lastSound: Sound? = null
 
-    fun add(samples: ShortArray, count: Int, mediaPlaying: Boolean = false) {
+    fun add(samples: ShortArray, count: Int) {
         samplesSeen += count
         hasSignal = hasSignal || (0 until count).any { samples[it].toInt() != 0 }
-        val isPaused = mediaPlaying && config.ignoreDuringMediaPlayback
-        pausedForMedia = pausedForMedia || isPaused
-        monitor.process(samples, count, samplesSeen * 1000 / SpectrumAnalyzer.SAMPLE_RATE, isPaused)
+        monitor.process(samples, count, samplesSeen * 1000 / SpectrumAnalyzer.SAMPLE_RATE)
         sounds += monitor.takeSounds()
         val last = monitor.reading.lastSound
         if (last !== lastSound) {
@@ -69,7 +64,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
         val roomDb = monitor.reading.roomDb
         if (!hasSignal || sounds.isEmpty()) {
             val verdict = if (hasSignal) SetupVerdict.NO_TEST_SOUND else SetupVerdict.NO_SIGNAL
-            return SetupCheckReport(roomDb, verdict, pausedForMedia = pausedForMedia)
+            return SetupCheckReport(roomDb, verdict)
         }
 
         val snores = sounds.filter { it.isSnore }
@@ -85,8 +80,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
             verdict = if (snores.isEmpty()) SetupVerdict.NOT_DETECTED else SetupVerdict.DETECTED,
             criteria = criteria,
             rejection = tested.mapNotNull { it.rejection(config) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key,
-            pausedForMedia = pausedForMedia,
-            suggestion = if (snores.isEmpty() && !pausedForMedia) suggest(criteria, tested) else null
+            suggestion = if (snores.isEmpty()) suggest(criteria, tested) else null
         )
     }
 

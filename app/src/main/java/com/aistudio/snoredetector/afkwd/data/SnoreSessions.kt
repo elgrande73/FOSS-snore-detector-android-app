@@ -164,7 +164,7 @@ class History(
  * in History. Only who stops at once leaves nothing behind. A night in which the microphone gave no
  * sound counts nowhere, but nobody should have to wonder where it is.
  */
-val MonitoringSession.hasResult: Boolean get() = snoreEventCount > 0 || monitoredMinutes > 0 || endTime - startTime >= 60_000
+val MonitoringSession.hasResult: Boolean get() = snoreEventCount > 0 || monitoredMinutes > 0 || endTime - startTime >= SessionGap.SHORTEST_MILLIS
 
 /**
  * All sessions, newest first, including those in which no snoring was found: that is a result too, and

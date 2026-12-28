@@ -43,7 +43,7 @@ import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 
-private val FILTERS = listOf(HistoryFilter.ALL to R.string.filter_all, HistoryFilter.SNORING to R.string.filter_snoring, HistoryFilter.QUIET to R.string.filter_quiet)
+private val FILTERS = listOf(HistoryFilter.ALL to R.string.filter_all, HistoryFilter.SNORING to R.string.filter_snoring, HistoryFilter.QUIET to R.string.section_quiet)
 
 /**
  * Every night as a list, the newest one first. The rows of an open night are its sections, from top to
@@ -156,12 +156,12 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                             is NightEntry.Snoring -> EpisodeCard(entry, onAnalyse)
                             is NightEntry.Quiet -> {
                                 val isPlayed = entry.sound != null && playedQuiet == entry.sound.startMillis
-                                QuietRow(
+                                SectionRow(
                                     entry, onAnalyse, isPlaying = isPlaying && isPlayed, onPlay = { entry.sound?.let(viewModel::togglePlayback) },
                                     playPosition = playPosition.takeIf { isPlayed }, onDrag = viewModel::dragPlayLine, onMove = viewModel::movePlayLine
                                 )
                             }
-                            is NightEntry.NotMonitored -> NotMonitoredRow(entry)
+                            is NightEntry.NotMonitored -> SectionRow(entry, onAnalyse)
                         }
                     }
                 }

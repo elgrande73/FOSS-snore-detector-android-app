@@ -125,9 +125,10 @@ private fun Modifier.nightPicture(night: HistoryNight, sounds: List<TracePoint>,
         val sections = night.entries.filter { it.endMillis > window.first && it.startMillis < window.last }
         fun from(entry: NightEntry) = scale.x(entry.startMillis).coerceAtLeast(0f)
         fun until(entry: NightEntry) = scale.x(entry.endMillis).coerceAtMost(size.width)
-        val isMonitored = BooleanArray(count)
-        for (entry in sections) if (entry !is NightEntry.NotMonitored) {
-            for (i in (from(entry) / step).toInt()..(until(entry) / step).toInt()) if (i < count) isMonitored[i] = true
+        // A bar stands for what was in its middle, and for all snoring
+        val isMonitored = BooleanArray(count) { column ->
+            val middle = (column + 0.5f) * step
+            sections.none { it is NightEntry.NotMonitored && middle >= from(it) && middle < until(it) }
         }
 
         onDrawBehind {
@@ -136,10 +137,11 @@ private fun Modifier.nightPicture(night: HistoryNight, sounds: List<TracePoint>,
                 drawRoundRect(color, Offset(column * step, (barsHeight - height) / 2), Size(BAR_WIDTH.toPx(), height), CornerRadius(BAR_WIDTH.toPx() / 2))
             }
             for (entry in sections) if (entry is NightEntry.NotMonitored) hatch(colors.outline.copy(alpha = 0.5f), from(entry), until(entry), barsHeight)
-            for (column in 0 until count) if (isMonitored[column]) {
+            for (column in 0 until count) {
+                val snoring = levels.snoring[column]
                 // Silence is a row of dots
-                if (levels.other[column] > 0f || levels.snoring[column] == 0f) bar(column, levels.other[column], colors.outline)
-                if (levels.snoring[column] > 0f) bar(column, levels.snoring[column], colors.error)
+                if (isMonitored[column] && (levels.other[column] > 0f || snoring == 0f)) bar(column, levels.other[column], colors.outline)
+                if (snoring > 0f) bar(column, snoring, colors.error)
             }
             fun section(entry: NightEntry, color: Color, shortest: Float) =
                 drawRect(color, Offset(from(entry), size.height - stripHeight.toPx()), Size((until(entry) - from(entry)).coerceAtLeast(shortest), stripHeight.toPx()))

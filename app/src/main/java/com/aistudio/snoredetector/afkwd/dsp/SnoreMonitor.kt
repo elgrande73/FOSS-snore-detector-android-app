@@ -119,7 +119,6 @@ class SnoreMonitor(
     private var judgedBy = config
     private var checkedMillis = 0L
     private var now = 0L
-    private var isPaused = false
 
     val reading: LiveReading
         get() = LiveReading(
@@ -130,12 +129,10 @@ class SnoreMonitor(
 
     /**
      * Takes in the next [count] samples; [endMillis] is when the last of them was recorded.
-     * @param isPaused only follow the level and ignore every sound, for example while media plays.
      * @return the sounds that turned out to be snores just now, oldest first.
      */
-    fun process(samples: ShortArray, count: Int, endMillis: Long, isPaused: Boolean = false): List<Sound> {
+    fun process(samples: ShortArray, count: Int, endMillis: Long): List<Sound> {
         now = endMillis
-        this.isPaused = isPaused
         history?.add(samples, count, endMillis)
         val before = lastSound
         splitter.process(samples, count, endMillis)
@@ -147,7 +144,6 @@ class SnoreMonitor(
     }
 
     private fun onSound(sound: Sound) {
-        if (isPaused) return
         series.add(sound)
         sounds += sound
         newSounds += sound

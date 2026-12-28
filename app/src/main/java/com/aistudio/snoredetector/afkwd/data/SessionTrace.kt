@@ -79,6 +79,7 @@ class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: Lis
             Gap.MICROPHONE -> 0f
             Gap.MEDIA -> 1f
             Gap.INTERRUPTED -> 2f
+            Gap.CALL -> 3f
         }
 
         fun gapOf(value: Float): Gap? = Gap.entries.firstOrNull { gapValue(it) == value }

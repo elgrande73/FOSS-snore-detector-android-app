@@ -9,6 +9,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * know about.
  */
 internal object GapBackfill {
+    /** They did not know it better than that. */
+    private const val SHORTEST_MILLIS = Trace.ROOM_STEP_MILLIS
+
     fun run(db: SupportSQLiteDatabase) {
         val sessions = ArrayList<MonitoringSession>()
         db.query("SELECT id, startTime, endTime, monitoredMinutes FROM monitoring_sessions WHERE isBackfilled = 0").use { cursor ->
@@ -29,10 +32,10 @@ internal object GapBackfill {
 
     private fun findGaps(session: MonitoringSession, trace: Trace?): List<SessionGap> {
         if (trace != null) return trace.gaps().map { (range, reason) -> SessionGap(maxOf(range.first, session.startTime), minOf(range.last, session.endTime), reason) }
-            .filter { it.endMillis - it.startMillis >= SessionGap.SHORTEST_MILLIS }
+            .filter { it.millis >= SHORTEST_MILLIS }
         // Without a trace only the length is known. It has to be somewhere
         val missing = session.endTime - session.startTime - (session.monitoredMinutes * 60_000).toLong()
-        return if (missing < SessionGap.SHORTEST_MILLIS) emptyList() else listOf(SessionGap(session.endTime - missing, session.endTime, Gap.MICROPHONE))
+        return if (missing < SHORTEST_MILLIS) emptyList() else listOf(SessionGap(session.endTime - missing, session.endTime, Gap.MICROPHONE))
     }
 
     private fun readTrace(db: SupportSQLiteDatabase, sessionId: Long): Trace? =

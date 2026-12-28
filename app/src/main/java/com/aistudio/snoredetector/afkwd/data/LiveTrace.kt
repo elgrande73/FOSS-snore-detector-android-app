@@ -8,7 +8,10 @@ import com.aistudio.snoredetector.afkwd.dsp.Sound
 data class LevelPoint(val timeMillis: Long, val db: Float, val roomDb: Float)
 
 /** The last [LiveTraceRecorder.SECONDS] seconds of a running session, for the chart on the dashboard. */
-class LiveTrace(val levels: List<LevelPoint> = emptyList(), val sounds: List<TracePoint> = emptyList())
+class LiveTrace(val levels: List<LevelPoint> = emptyList(), val sounds: List<TracePoint> = emptyList()) {
+    /** When the app did not listen in between. */
+    val gaps: List<LongRange> = levels.zipWithNext { before, after -> before.timeMillis..after.timeMillis }.filter { it.last - it.first >= SessionGap.SHORTEST_MILLIS }
+}
 
 class LiveTraceRecorder {
     private val levels = ArrayDeque<LevelPoint>()

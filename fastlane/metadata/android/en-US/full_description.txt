@@ -13,7 +13,7 @@ A sound counts as a snore when it stands out from the room, is like a snore, and
 <b>Made for real nights</b>
 * Starts with one tap, reminds you in the evening and stops by itself in the morning
 * Goes on after interruptions, and tells you if a part of the night is missing
-* Pauses while media plays, if you like
+* Pauses during calls and, if you like, while media plays
 * Records whole snoring episodes, only their loudest part, or the whole night. Recordings are kept as long as you choose
 
 <b>Your data stays yours</b>

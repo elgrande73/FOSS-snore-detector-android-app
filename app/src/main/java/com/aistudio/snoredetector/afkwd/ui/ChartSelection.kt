@@ -65,6 +65,7 @@ fun SelectionBox(
     color: NightColor?,
     arrows: Pair<Int, Int>?,
     arrowsTo: String = kind,
+    isProblem: Boolean = false,
     note: String? = null,
     actions: @Composable () -> Unit
 ) {
@@ -94,7 +95,7 @@ fun SelectionBox(
                     if (title != null) Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.testTag("${kind}_title"))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (color != null) NightSwatch(color, Modifier.padding(top = 4.dp))
-                        Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant, modifier = Modifier.testTag("${kind}_text"))
+                        Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = if (isProblem) colors.error else colors.onSurfaceVariant, modifier = Modifier.testTag("${kind}_text"))
                     }
                 }
                 if (!isNarrow) arrowButtons()

@@ -173,9 +173,6 @@ private fun ReportContent(report: SetupCheckReport) {
         isError = report.verdict != SetupVerdict.DETECTED,
         modifier = Modifier.testTag("setup_check_verdict")
     )
-    if (report.pausedForMedia) {
-        Hint(stringResource(R.string.test_media), isError = true)
-    }
     report.criteria.forEach { it.Row() }
 }
 
@@ -231,4 +228,6 @@ private fun problemText(problem: SetupCheckProblem): Int = when (problem) {
     SetupCheckProblem.PERMISSION_MISSING -> R.string.test_needs_microphone
     SetupCheckProblem.MONITORING_ACTIVE -> R.string.test_while_monitoring
     SetupCheckProblem.MIC_UNAVAILABLE -> R.string.test_unavailable
+    SetupCheckProblem.PAUSED_FOR_MEDIA -> R.string.test_media
+    SetupCheckProblem.PAUSED_FOR_CALL -> R.string.test_call
 }

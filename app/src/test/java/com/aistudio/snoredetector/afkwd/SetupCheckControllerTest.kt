@@ -4,6 +4,7 @@ import com.aistudio.snoredetector.afkwd.audio.SetupCheckAudioSource
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckProblem
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckState
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SetupVerdict
 import kotlinx.coroutines.CoroutineScope
@@ -35,10 +36,10 @@ class SetupCheckControllerTest {
     ) : SetupCheckAudioSource {
         var reads = 0
         var closes = 0
-        var mediaPlaying = false
+        var pause: Gap? = null
 
         override fun read(buffer: ShortArray): Int = onRead(reads++, buffer)
-        override fun isMediaPlaying() = mediaPlaying
+        override fun pauseReason() = pause
         override fun close() {
             closes++
         }
@@ -117,15 +118,22 @@ class SetupCheckControllerTest {
     }
 
     @Test
-    fun mediaStateFromTheSourceReachesTheReport() = runTest {
-        val source = FakeSource().apply { mediaPlaying = true }
-        val harness = Harness(testScheduler, source)
+    fun aTestPausesLikeMonitoringAndSaysWhyAtOnce() = runTest {
+        for ((pause, problem) in listOf(Gap.MEDIA to SetupCheckProblem.PAUSED_FOR_MEDIA, Gap.CALL to SetupCheckProblem.PAUSED_FOR_CALL)) {
+            lateinit var source: FakeSource
+            source = FakeSource { frame, buffer ->
+                if (frame == 100) source.pause = pause
+                buffer.size
+            }
+            val harness = Harness(testScheduler, source)
 
-        harness.controller.start()
-        advanceUntilIdle()
+            harness.controller.start()
+            advanceUntilIdle()
 
-        val state = harness.controller.state.value as SetupCheckState.Finished
-        assertTrue(state.report.pausedForMedia)
+            assertEquals(SetupCheckState.Failed(problem), harness.controller.state.value)
+            assertEquals("Nobody has to wait until the end", 101, source.reads)
+            assertEquals(1, source.closes)
+        }
     }
 
     @Test

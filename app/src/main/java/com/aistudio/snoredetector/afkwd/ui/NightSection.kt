@@ -79,7 +79,7 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
     val event = (section as? NightEntry.Snoring)?.event
     val isPause = detection.ignoreDuringMediaPlayback && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
     SelectionBox(
-        view, "section", sectionTimes(section), text, NightColor.of(section),
+        view, "section", sectionTimes(section), text, NightColor.of(section), isProblem = section.isProblem,
         arrows = if (view.hasEpisodes) R.string.previous_episode to R.string.next_episode else null, arrowsTo = "episode",
         note = if (isPause) stringResource(R.string.steady_sounds_hint) else null
     ) {
@@ -103,40 +103,27 @@ private fun LoudestSnoreButton(viewModel: SnoreViewModel, night: NightSound, poi
     ) { Text(stringResource(R.string.loudest_snore)) }
 }
 
+/** From when to when it lasted. */
 @Composable
-private fun sectionTimes(entry: NightEntry): String {
+fun sectionTimes(entry: NightEntry): String {
     val time = rememberTimeFormat(Long.MAX_VALUE)
     return listOf(entry.startMillis, entry.endMillis).map(time).distinct().joinToString(" – ")
 }
 
 /**
- * What [entry] was, in the words of the legend: "Snoring, strong, 2 min 46 s" or "No snoring, 19 min, not
- * recorded". Inside a section that can be heard, it also says where the play line is: "Snoring, strong, 0:12 of 2:46".
+ * What [entry] was. Inside a section that can be heard, it also says where the play line is: "Snoring,
+ * strong, 0:12 of 2:46". Nobody expects to hear the time in which the app did not listen.
  */
 @Composable
 private fun sectionText(view: NightChartState, entry: NightEntry): String {
     val resources = currentResources()
     val canPlay = view.canPlay(entry)
     val passed by remember(view, canPlay) { derivedStateOf { view.passedSeconds.takeIf { canPlay } } }
-    val length = (passed?.let { resources.getString(R.string.position_of, formatClock(it), formatClock(entry.seconds.toLong())) } ?: formatDuration(entry.seconds)).replace(' ', '\u00A0')
-    fun words(vararg texts: Int?) = texts.filterNotNull().map { resources.getString(it).afterColon() }
-    val color = resources.getString(NightColor.of(entry).label)
-    val text = when (entry) {
-        is NightEntry.Snoring -> listOf(color) + words(view.history.intensities[entry.event.id]?.grade?.title) + length
-        is NightEntry.Quiet -> listOf(color, length)
-        is NightEntry.NotMonitored -> return (listOf(color, length) + resources.getString(entry.reason.text)).joinToString(", ")
-    }.joinToString(", ")
-    return if (canPlay) text else resources.getString(R.string.not_recorded_at, text)
+    // No line ends in the middle of it
+    val length = passed?.let { resources.getString(R.string.position_of, formatClock(it), formatClock(entry.seconds.toLong())).replace(' ', '\u00A0') } ?: formatDuration(entry.seconds)
+    val text = entryText(resources, entry, (entry as? NightEntry.Snoring)?.let { view.history.intensities[it.event.id]?.grade }, length)
+    return if (canPlay || entry is NightEntry.NotMonitored) text else resources.getString(R.string.not_recorded_at, text)
 }
-
-@get:StringRes
-private val Gap?.text: Int
-    get() = when (this) {
-        null -> R.string.because_break
-        Gap.MEDIA -> R.string.because_media
-        Gap.MICROPHONE -> R.string.because_microphone
-        Gap.INTERRUPTED -> R.string.because_interrupted
-    }
 
 /** What can be done with an episode, in the list as well as below the chart. */
 class EpisodeActions(val share: (SnoreEvent) -> Unit, val save: (SnoreEvent) -> Unit, val delete: (SnoreEvent) -> Unit)

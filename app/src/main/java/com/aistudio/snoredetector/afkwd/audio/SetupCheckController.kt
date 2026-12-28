@@ -1,6 +1,7 @@
 package com.aistudio.snoredetector.afkwd.audio
 
 import android.util.Log
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckAccumulator
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class SetupCheckProblem { PERMISSION_MISSING, MONITORING_ACTIVE, MIC_UNAVAILABLE }
+enum class SetupCheckProblem { PERMISSION_MISSING, MONITORING_ACTIVE, MIC_UNAVAILABLE, PAUSED_FOR_MEDIA, PAUSED_FOR_CALL }
 
 sealed interface SetupCheckState {
     data object Idle : SetupCheckState
@@ -106,6 +107,9 @@ class SetupCheckController(
                 val read = source.read(buffer)
                 currentCoroutineContext().ensureActive()
                 if (isMonitoring.value) return SetupCheckState.Failed(SetupCheckProblem.MONITORING_ACTIVE)
+                source.pauseReason()?.let {
+                    return SetupCheckState.Failed(if (it == Gap.CALL) SetupCheckProblem.PAUSED_FOR_CALL else SetupCheckProblem.PAUSED_FOR_MEDIA)
+                }
                 if (read < 0) return SetupCheckState.Failed(SetupCheckProblem.MIC_UNAVAILABLE)
 
                 // A blocking read returns less only on trouble
@@ -116,7 +120,7 @@ class SetupCheckController(
                 }
                 shortReads = 0
 
-                accumulator.add(buffer, read, source.isMediaPlaying())
+                accumulator.add(buffer, read)
                 _state.value = SetupCheckState.Running(accumulator.elapsedSeconds.toInt(), accumulator.soundsHeard)
             }
             return SetupCheckState.Finished(accumulator.report())

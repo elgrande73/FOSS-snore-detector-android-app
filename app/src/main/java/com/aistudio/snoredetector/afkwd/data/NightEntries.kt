@@ -1,21 +1,29 @@
 package com.aistudio.snoredetector.afkwd.data
 
 /** Why the app did not listen for a while, although a session was running. */
-enum class Gap {
+enum class Gap(
+    /** On purpose. The others are problems that the user should know about. */
+    val isPause: Boolean
+) {
     /** "Pause while media plays" is on, and something was playing. */
-    MEDIA,
+    MEDIA(isPause = true),
+
+    /** A phone call from the ringing on, or a call in another app. */
+    CALL(isPause = true),
 
     /** The microphone failed, or Android let nothing but silence through. */
-    MICROPHONE,
+    MICROPHONE(isPause = false),
 
     /** The process was gone: Android had ended it, or the phone was off. */
-    INTERRUPTED
+    INTERRUPTED(isPause = false)
 }
 
 data class SessionGap(val startMillis: Long, val endMillis: Long, val reason: Gap) {
+    val millis: Long get() = endMillis - startMillis
+
     companion object {
-        /** Shorter ones, for example while the microphone is opened again, don't change the picture of a night. */
-        const val SHORTEST_MILLIS = 60_000L
+        /** Opening the microphone again can take nearly this long. A pause always lasts longer. */
+        const val SHORTEST_MILLIS = 5_000L
 
         /** For the database, for example "1790000000000-1790000360000 MEDIA". */
         fun encode(gaps: List<SessionGap>): String = gaps.joinToString(";") { "${it.startMillis}-${it.endMillis} ${it.reason}" }

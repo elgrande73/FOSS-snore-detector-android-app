@@ -8,7 +8,7 @@ A night is everything that was monitored between evening and morning, with all i
 
 - **Snoring**: an episode, from its first to its last snore.
 - **No snoring**: the app listened, and there was no episode.
-- **Not monitored**, with the reason: media was playing, the microphone gave no sound, the app was not running, or monitoring was switched off for a while.
+- **Not monitored**, with the reason: paused for media, paused for a call, switched off for a while, no sound from the microphone, or the app was not running.
 
 So all durations add up, and every screen shows the same ones.
 
@@ -21,18 +21,32 @@ So all durations add up, and every screen shows the same ones.
 
 An episode has one start and one end: the start of its first and the end of its last snore. Its colour, its duration, the score and its recording all use them. The recording has one more second on both sides, so that no sound is cut off.
 
+Whenever the app stops listening, the episode ends. No episode goes on after a pause.
+
 This is one function in the code (`findEpisodes`), for the night that is going on as well as for trying other settings on a night that is over.
+
+## A pause
+
+The app pauses while media plays, if the user wants that, and during calls: phone calls from the ringing on, and calls in other apps.
+
+1. A pause switches the microphone off. So nothing is measured, counted or recorded, in every recording mode, and the time is not monitored.
+2. Monitoring goes on by itself 5 seconds after the media or the call has ended. Music has short breaks between two songs.
+3. Every pause is kept, however short. Only a moment of less than 5 seconds without sound, for example while the microphone is opened again, belongs to what is around it.
+
+Calls always pause, because Android gives the microphone to them, and other apps only get silence.
+
+The words are the same everywhere. While it lasts, the dashboard and the notification say "Paused for a call". Later, the chart, the list and the analysis say "Not monitored, 4 min (paused for a call)". Pauses and what was switched off are intended, so they look neutral. Only problems are red: a microphone without sound, and an app that was not running.
 
 ## What can be heard
 
 The recording mode only decides what can be played. Nothing else depends on it.
 
-| Recordings | Snoring | No snoring |
-| :--- | :--- | :--- |
-| Whole episodes | all of it | nothing |
-| Only the loudest part | its loudest 5 to 60 seconds | nothing |
-| Whole nights | all of it | all of it |
-| Nothing | nothing | nothing |
+| Recordings | Snoring | No snoring | Not monitored |
+| :--- | :--- | :--- | :--- |
+| Whole episodes | all of it | nothing | nothing |
+| Only the loudest part | its loudest 5 to 60 seconds | nothing | nothing |
+| Whole nights | all of it | all of it | nothing |
+| Nothing | nothing | nothing | nothing |
 
 Deleting an episode says "this was no snoring": its time becomes time without snoring, and its own recording goes. The recording of a whole night stays.
 

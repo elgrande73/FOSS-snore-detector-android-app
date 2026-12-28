@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd
 
 import android.app.Application
 import androidx.activity.viewModels
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
@@ -117,6 +118,31 @@ class NightAnalysisTest {
         assertEquals(listOf(sound.loudness >= 7f, sound.likeness >= 55f, sound.series >= 3), ticks())
         assertTrue(text("sound_text"), text("sound_text").startsWith(if (sound.isSnore) "Counted as a snore" else "Not counted: "))
         screenshot("tapped")
+    }
+
+    @Test
+    fun whereTheAppDidNotListenTheAnalysisSaysWhyLikeTheChart() {
+        val gap = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
+        compose.onNodeWithTag("chart_loudness").performScrollTo().performTouchInput {
+            val middle = ((gap.startMillis + gap.endMillis) / 2 - night.range.first).toFloat() / (night.range.last - night.range.first)
+            click(Offset(width * (0.12f + 0.88f * middle), centerY))
+        }
+        compose.waitForIdle()
+        assertTrue("${model.playPosition.value}", model.playPosition.value!! in gap.startMillis..gap.endMillis)
+        assertEquals("Not monitored, 1 h 35 min (paused for media)", text("sound_text"))
+        assertTrue(text("sound_title"), " – " in text("sound_title"))
+        assertFalse("There is no sound with values", compose.onAllNodes(hasTestTag("measured_loudness"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
+        screenshot("pause")
+        // Whatever settings are tried, nobody listened
+        compose.onNodeWithTag("preset_SENSITIVE").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("Not monitored, 1 h 35 min (paused for media)", text("sound_text"))
+        // The arrows lead to the sounds before and after it
+        press("next_sound_button")
+        assertTrue(model.playPosition.value!! + 250 >= gap.endMillis)
+        press("previous_sound_button")
+        assertTrue(model.playPosition.value!! < gap.startMillis)
     }
 
     private fun textsIn(tag: String): String {

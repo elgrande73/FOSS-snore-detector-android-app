@@ -149,7 +149,7 @@ class NightChartTest {
 
         val gap = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
         tap((gap.startMillis + gap.endMillis) / 2)
-        assertEquals("Not monitored, 1 h 35 min, media was playing", section)
+        assertEquals("Not monitored, 1 h 35 min (paused for media)", section)
         screenshot("not-monitored")
         press("keep_listening_button")
         assertFalse(model.detection.value.ignoreDuringMediaPlayback)

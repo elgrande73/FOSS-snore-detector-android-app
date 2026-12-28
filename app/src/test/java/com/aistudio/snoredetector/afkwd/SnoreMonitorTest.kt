@@ -24,12 +24,12 @@ class SnoreMonitorTest {
         val sounds = ArrayList<Sound>()
         val snoringSeconds = ArrayList<Double>()
 
-        fun play(samples: ShortArray, isPaused: (Double) -> Boolean = { false }) = apply {
+        fun play(samples: ShortArray) = apply {
             val buffer = ShortArray(1024)
             for (from in 0..samples.size - 1024 step 1024) {
                 samples.copyInto(buffer, 0, from, from + 1024)
                 val second = from / 16000.0
-                monitor.process(buffer, 1024, (from + 1024) / 16L, isPaused(second))
+                monitor.process(buffer, 1024, (from + 1024) / 16L)
                 if (monitor.reading.isSnoring) snoringSeconds += second
                 sounds += monitor.takeSounds()
                 monitor.takeEpisodes().forEach { updates += it; updateTimes += second }
@@ -92,14 +92,6 @@ class SnoreMonitorTest {
         val night = night(recordedSeconds = 0).play(TestSounds(45.0).snoring(8.0, 44.0).samples()).finish()
         assertEquals(1, night.episodes.size)
         assertTrue(night.updates.all { it.audio == null })
-    }
-
-    @Test
-    fun nothingCountsWhileMediaPlays() {
-        val samples = TestSounds(160.0).snoring(10.0, 158.0).samples()
-        val night = night().play(samples) { it in 40.0..115.0 }.finish()
-        assertTrue(night.sounds.none { it.startMillis in 41_000..114_000 })
-        assertEquals(2, night.episodes.size)
     }
 
     @Test

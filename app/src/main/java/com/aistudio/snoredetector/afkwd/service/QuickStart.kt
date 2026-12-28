@@ -18,6 +18,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.aistudio.snoredetector.afkwd.MainActivity
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.ui.pausedText
 
 /**
  * Starts monitoring for the tile and the icon's shortcut. Not exported, so unlike
@@ -34,7 +35,7 @@ class MonitorTileService : TileService() {
         qsTile?.apply {
             state = if (isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             label = getString(R.string.app_name)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = getString(if (isRunning) R.string.listening else R.string.off)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = getString(if (!isRunning) R.string.off else SnoreDetectionService.pausedFor.value?.pausedText ?: R.string.listening)
             updateTile()
         }
     }

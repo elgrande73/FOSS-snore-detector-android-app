@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.service.quicksettings.Tile
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitorTileService
@@ -64,6 +65,10 @@ class QuickStartTest {
         AppTestData.pretendMonitoring(true)
         tile.onStartListening()
         assertEquals(Tile.STATE_ACTIVE, tile.qsTile.state)
+        assertEquals("Listening", tile.qsTile.subtitle)
+        AppTestData.pretendPause(Gap.CALL)
+        tile.onStartListening()
+        assertEquals("Paused for a call", tile.qsTile.subtitle)
         tile.onClick()
         assertEquals(SnoreDetectionService::class.java.name, shadowOf(app).nextStoppedService.component!!.className)
     }

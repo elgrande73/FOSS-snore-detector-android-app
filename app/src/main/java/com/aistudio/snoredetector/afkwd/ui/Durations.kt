@@ -1,9 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import android.content.res.Resources
-import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
-import com.aistudio.snoredetector.afkwd.data.NightSummary
 import kotlin.math.roundToInt
 
 /** A length of time as exact as it matters: "12 s", "4 min 10 s", "52 min", "1 h 12 min". The symbols are international. */
@@ -44,13 +41,3 @@ class NightDurations(monitoredSeconds: Double, snoringSeconds: Double) {
 fun formatClock(seconds: Long): String =
     (if (seconds >= 3600) "${seconds / 3600}:" + (seconds / 60 % 60).toString().padStart(2, '0') else "${seconds / 60}") +
         ":" + (seconds % 60).toString().padStart(2, '0')
-
-/** Shorter gaps, for example a phone call, don't change the picture of a night. */
-private const val MIN_GAP_MINUTES = 5.0
-
-/** For how long the app could not listen and why, or null if that is not worth a mention. */
-fun gapNote(resources: Resources, night: NightSummary): String? =
-    listOf(R.string.media_gap to night.mediaGapMinutes, R.string.microphone_gap to night.microphoneGapMinutes, R.string.interrupted_gap to night.interruptedMinutes)
-        .filter { (_, minutes) -> minutes >= MIN_GAP_MINUTES }
-        .joinToString(" ") { (text, minutes) -> resources.getString(text, formatDuration(minutes * 60)) }
-        .ifEmpty { null }

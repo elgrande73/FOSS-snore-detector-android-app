@@ -81,10 +81,9 @@ class CompleteHistoryTest {
             assertEquals(name, night.monitoredSeconds, night.snoringSeconds + quiet, 0.001)
             // And they say where the rest of the time went
             val rounding = night.sessions.size + 1.0
-            assertEquals(name, night.entries.gapSeconds(Gap.INTERRUPTED), summary.interruptedMinutes * 60, rounding)
             assertEquals(name, breaks.sumOf { it.seconds }, summary.breakMinutes * 60, rounding)
-            val missing = summary.mediaGapMinutes + summary.microphoneGapMinutes + summary.interruptedMinutes + summary.breakMinutes
-            assertEquals(name, (summary.endTime - summary.startTime) / 1000.0, (summary.monitoredMinutes + missing) * 60, rounding)
+            val missing = Gap.entries.sumOf { night.entries.gapSeconds(it) } + summary.breakMinutes * 60
+            assertEquals(name, (summary.endTime - summary.startTime) / 1000.0, summary.monitoredMinutes * 60 + missing, rounding)
         }
         assertEquals("$name: every episode once", events.map { it.id }.sorted(), history.events.map { it.id }.sorted())
         assertEquals("$name: the nights of the statistics", NightStats.summarize(sessions), history.nights.asReversed().map { it.summary })

@@ -152,8 +152,9 @@ class SetupCheckCardTest {
 
     @Test
     fun mediaPlaybackIsExplained() {
-        setCard(SetupCheckState.Finished(report.copy(pausedForMedia = true)))
-        composeTestRule.onNodeWithText("Media was playing", substring = true).assertIsDisplayed()
+        setCard(SetupCheckState.Failed(SetupCheckProblem.PAUSED_FOR_MEDIA))
+        composeTestRule.onNodeWithText("Media is playing", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("setup_check_start").assertTextContains("Test again")
     }
 
     @Test

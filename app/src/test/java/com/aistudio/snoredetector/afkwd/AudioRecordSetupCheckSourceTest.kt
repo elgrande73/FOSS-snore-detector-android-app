@@ -42,7 +42,7 @@ class AudioRecordSetupCheckSourceTest {
     }
 
     private fun open(inputId: Int, inputName: String) =
-        AudioRecordSetupCheckSource.open(context, inputId, inputName) as AudioRecordSetupCheckSource
+        AudioRecordSetupCheckSource.open(context, inputId, inputName, pausesForMedia = true) as AudioRecordSetupCheckSource
 
     @Test
     fun phoneMicUsesTheSameRawSourceAsDetection() {

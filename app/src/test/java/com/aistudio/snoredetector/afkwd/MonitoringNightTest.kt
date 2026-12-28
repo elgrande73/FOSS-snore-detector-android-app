@@ -2,7 +2,10 @@ package com.aistudio.snoredetector.afkwd
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.media.AudioRecord
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
@@ -14,6 +17,7 @@ import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.RecordingSettings
+import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.soundIn
@@ -26,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 
@@ -52,33 +58,66 @@ class MonitoringNightTest {
     @Volatile
     private var position = 0
     private var eventsBeforeStop = 0
+    private var running: ServiceController<SnoreDetectionService>? = null
+    private var pausedText = ""
+    private var monitoredBefore = 0L
 
     @Before
     fun setUp() {
         AppTestData.resetDatabase()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         SnoreDetectionService.clock = { begin + position / 16L }
+        SnoreDetectionService.pauseCheckMillis = 20
     }
 
     @After
     fun tearDown() {
+        // Otherwise a test that failed would disturb the next one
+        running?.destroy()
         SnoreDetectionService.clock = System::currentTimeMillis
+        SnoreDetectionService.pauseCheckMillis = 500
+        SnoreDetectionService.noAudioLimitMillis = 10_000
+        say(null)
         ShadowAudioRecord.clearSource()
         AppTestData.resetDatabase()
     }
 
-    /** @param failAt where the microphone stops working once, in seconds. Nobody hears the [outage] seconds after it. */
+    /** For [seconds] seconds, there is a [reason] to pause. Then the [next] one, or the user has switched the pause off, or it is over. */
+    private class Pause(val at: Int, val seconds: Int, val reason: Gap, val next: Pause? = null, val isSwitchedOff: Boolean = false)
+
+    private val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    private fun say(reason: Gap?) {
+        shadowOf(audio).setIsMusicActive(reason == Gap.MEDIA)
+        audio.mode = if (reason == Gap.CALL) AudioManager.MODE_IN_CALL else AudioManager.MODE_NORMAL
+    }
+
+    /**
+     * @param failAt where the microphone stops working once, in seconds. Nobody hears the [outage] seconds after it.
+     * @param pauses must be in the order in which they come. The time goes on without the microphone.
+     */
     private fun record(
         samples: ShortArray, recording: RecordingSettings = RecordingSettings(), config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
-        beforeRead: (Int) -> Unit = {}, beforeStop: () -> Unit = {}, switchNightAt: List<Int> = emptyList()
+        beforeRead: (Int) -> Unit = {}, beforeStop: () -> Unit = {}, switchNightAt: List<Int> = emptyList(), pauses: List<Pause> = emptyList(),
+        /** From here on, nothing comes any more until the microphone is stopped. */
+        hangsAt: Int? = null
     ) {
         position = 0
+        pauses.firstOrNull { it.at == 0 }?.let { say(it.reason) }
         var hasFailed = false
         var missed = 0
-        ShadowAudioRecord.setSourceProvider { _: AudioRecord ->
+        var hasHung = false
+        ShadowAudioRecord.setSourceProvider { recorder: AudioRecord ->
             object : ShadowAudioRecord.AudioRecordSource {
                 override fun readInShortArray(data: ShortArray, offset: Int, size: Int, blocking: Boolean): Int {
                     beforeRead(position)
+                    pauses.firstOrNull { position - it.at * 16_000 in 0 until 1024 }?.let { say(it.reason) }
+                    if (hangsAt != null && !hasHung && position >= hangsAt * 16_000) {
+                        hasHung = true
+                        while (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) Thread.sleep(5)
+                        position += outage * 16_000
+                        return 0
+                    }
                     if (failAt != null && !hasFailed && position >= failAt * 16_000) {
                         hasFailed = true
                         return AudioRecord.ERROR_DEAD_OBJECT
@@ -98,16 +137,34 @@ class MonitoringNightTest {
             }
         }
         val intent = DetectionSettings.putInto(Intent(app, SnoreDetectionService::class.java), config).let(recording::putInto)
-        val service = Robolectric.buildService(SnoreDetectionService::class.java, intent).create().startCommand(0, 1)
+        val service = Robolectric.buildService(SnoreDetectionService::class.java, intent).create().startCommand(0, 1).also { running = it }
         // The settings reach a running service with another start
         switchNightAt.forEachIndexed { index, second ->
             waitFor { position >= second * 16_000 }
             val other = if (recording.mode == RecordingMode.NIGHTS) RecordingMode.EPISODES else RecordingMode.NIGHTS
             service.get().onStartCommand(recording.copy(mode = if (index % 2 == 0) other else recording.mode).putInto(Intent(intent)), 0, 2 + index)
         }
+        for (first in pauses) {
+            for (pause in generateSequence(first) { it.next }) {
+                // The first one began at its time, see above
+                if (pause !== first) say(pause.reason)
+                waitFor { SnoreDetectionService.pausedFor.value == pause.reason }
+                pausedText = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(SnoreDetectionService.NOTIFICATION_ID).extras.getString("android.text").orEmpty()
+                monitoredBefore = SnoreDetectionService.monitoredSeconds.value
+                position += pause.seconds * 16_000
+                Thread.sleep(3 * SnoreDetectionService.pauseCheckMillis)
+                assertEquals("The time stands still", monitoredBefore, SnoreDetectionService.monitoredSeconds.value)
+            }
+            val end = System.currentTimeMillis()
+            if (first.isSwitchedOff) service.get().onStartCommand(DetectionSettings.putInto(Intent(intent), config.copy(ignoreDuringMediaPlayback = false)), 0, 9) else say(null)
+            waitFor { SnoreDetectionService.pausedFor.value == null }
+            val checks = (System.currentTimeMillis() - end) / SnoreDetectionService.pauseCheckMillis
+            assertTrue("$checks", if (first.isSwitchedOff) checks <= 3 else checks >= 9)
+        }
         waitFor { position + 1024 > samples.size }
         eventsBeforeStop = SnoreDetectionService.sessionEventCount.value
         beforeStop()
+        running = null
         service.destroy()
         waitFor { SnoreDetectionService.activeSessionId.value == null }
     }
@@ -173,7 +230,7 @@ class MonitoringNightTest {
         assertTrue(trace.roomDb.all { it in 27f..34f })
     }
 
-    /** A call that takes the microphone, a microphone that fails, a break, and another recording mode after each break. */
+    /** A microphone that gives nothing but silence, one that fails, a break, and another recording mode after each break. */
     @Test
     fun everySecondOfANightIsInHistoryInEveryMode(): Unit = runBlocking {
         val db = AppDatabase.getDatabase(app)
@@ -202,13 +259,97 @@ class MonitoringNightTest {
                 when (it) { is NightEntry.Snoring -> "snoring"; is NightEntry.Quiet -> "quiet"; is NightEntry.NotMonitored -> "${it.reason}" }
             })
             assertEquals("$mode", 520.0, own.sumOf { it.seconds }, 3.0)
-            assertEquals("$mode: ten seconds pass until it is certain that the microphone is silent", 150.0, own[3].seconds, 2.0)
+            assertEquals("$mode: all of the silence, although it takes ten seconds until it is certain", 160.0, own[3].seconds, 2.0)
             assertEquals("$mode", 90.0, own[7].seconds, 2.0)
             // Only the recording of a whole night has the time without snoring
             assertEquals("$mode", mode == RecordingMode.NIGHTS, own.filterIsInstance<NightEntry.Quiet>().all { it.sound != null })
             assertEquals("$mode", mode == RecordingMode.NIGHTS, own.filterIsInstance<NightEntry.Quiet>().any { it.sound != null })
         }
         SessionRecordingStore.deleteAll(recordings)
+    }
+
+    /** An audiobook at first, a short call in the middle of snoring, music that a call interrupts, and a call at the end. */
+    @Test
+    fun everyPauseIsNotMonitoredInEveryMode(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        val directory = SessionRecordingStore.directory(app).also(SessionRecordingStore::deleteAll)
+        ClipStorage(app, db.snoreDao(), db.sessionDao()).setKeep(KeepRecordings.ALWAYS)
+        // Snoring all the time, also where nobody listens
+        val samples = TestSounds(400.0).snoring(5.0, 160.0).snoring(200.0, 399.0).samples()
+        val pauses = listOf(
+            Pause(0, 60, Gap.MEDIA), Pause(100, 12, Gap.CALL),
+            Pause(240, 30, Gap.MEDIA, next = Pause(270, 20, Gap.CALL, next = Pause(290, 15, Gap.MEDIA))), Pause(350, 45, Gap.CALL)
+        )
+        for (mode in RecordingMode.entries) {
+            SessionRecordingStore.deleteAll(directory)
+            record(samples, RecordingSettings(mode), pauses = pauses)
+            val session = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
+            val events = db.snoreDao().getAllEvents().first().filter { it.sessionId == session.id }
+            val entries = History.of(events, listOf(session), SessionRecordingStore.list(directory)).nights.single().entries
+            fun name(entry: NightEntry) = when (entry) { is NightEntry.Snoring -> "snoring"; is NightEntry.Quiet -> "quiet"; is NightEntry.NotMonitored -> "${entry.reason}" }
+
+            assertEquals("$mode", listOf("MEDIA", "CALL", "MEDIA", "CALL", "MEDIA", "CALL"), entries.map(::name).filter { it != "snoring" && it != "quiet" })
+            for ((gap, seconds) in entries.filterIsInstance<NightEntry.NotMonitored>() zip listOf(60.0, 12.0, 30.0, 20.0, 15.0, 45.0)) assertEquals("$mode: ${gap.reason}", seconds, gap.seconds, 1.6)
+            // No episode goes on after a pause, although there is less than half a minute between the snores
+            val call = entries.indexOfFirst { name(it) == "CALL" }
+            assertTrue("$mode: ${entries.map(::name)}", entries.subList(0, call).any { it is NightEntry.Snoring } && entries.subList(call, entries.size).any { it is NightEntry.Snoring })
+            assertEquals("$mode: all of it adds up", 400.0, entries.sumOf { it.seconds }, 1.5)
+            assertEquals("$mode: what the dashboard said all the time", session.monitoredMinutes * 60, monitoredBefore + 5.0, 6.0)
+            assertEquals("Paused for a call", pausedText)
+
+            // Nothing was recorded during a pause
+            val gaps = entries.filterIsInstance<NightEntry.NotMonitored>()
+            fun touches(from: Long, until: Long) = gaps.any { from < it.endMillis - 700 && until > it.startMillis + 700 }
+            val nights = SessionRecordingStore.list(directory)
+            assertEquals("$mode: one recording, whatever interrupts it", if (mode == RecordingMode.NIGHTS) 1 else 0, nights.size)
+            for (part in nights.flatMap { it.parts }) assertFalse("$mode", touches(part.startMillis, part.endMillis))
+            for (event in events) event.recordingStart?.let { assertFalse("$mode", touches(it, it + (event.recordingSeconds!! * 1000).toLong())) }
+            begin += 5 * 3_600_000
+        }
+        assertEquals("Nothing went wrong", 0, db.errorLogDao().getAllLogs().first().size)
+        SessionRecordingStore.deleteAll(directory)
+    }
+
+    @Test
+    fun aMicrophoneThatFailsBecauseOfACallIsNoProblem(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        // Older phones take the microphone away before they say that there is a call
+        record(TestSounds(200.0).snoring(5.0, 60.0).samples(), failAt = 70, pauses = listOf(Pause(70, 60, Gap.CALL)))
+        val session = db.sessionDao().getAllSessionsOnce().single()
+        assertEquals(listOf(Gap.CALL), SessionGap.decode(session.gaps).map { it.reason })
+        assertEquals(140 / 60.0, session.monitoredMinutes, 0.05)
+        assertEquals("Nobody has to read about it under Problems", 0, db.errorLogDao().getAllLogs().first().size)
+    }
+
+    @Test
+    fun aMicrophoneThatHangsDoesNotHangTheApp(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        val samples = TestSounds(200.0).snoring(5.0, 60.0).snoring(150.0, 198.0).samples()
+        // During a call. The app notices the call although nothing comes from the microphone
+        record(samples, hangsAt = 70, pauses = listOf(Pause(70, 60, Gap.CALL)))
+        val call = db.sessionDao().getAllSessionsOnce().single()
+        assertEquals(listOf(Gap.CALL), SessionGap.decode(call.gaps).map { it.reason })
+        assertEquals(0, db.errorLogDao().getAllLogs().first().size)
+
+        // For no reason. Then it is opened again
+        SnoreDetectionService.noAudioLimitMillis = 1_500
+        begin += 10 * 3_600_000
+        record(samples, hangsAt = 70, outage = 60)
+        val failure = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
+        assertEquals(listOf(Gap.MICROPHONE), SessionGap.decode(failure.gaps).map { it.reason })
+        assertEquals("The night goes on", 2, db.snoreDao().getAllEvents().first().count { it.sessionId == failure.id })
+        assertEquals("Under Problems", 1, db.errorLogDao().getAllLogs().first().size)
+    }
+
+    @Test
+    fun whoeverListensAllTheTimeHasNoPause(): Unit = runBlocking {
+        SnoreDetectionService.pauseCheckMillis = 100
+        // Rain to fall asleep: it pauses, and the user switches that off
+        record(TestSounds(120.0).snoring(60.0, 118.0).samples(), pauses = listOf(Pause(10, 20, Gap.MEDIA, isSwitchedOff = true)))
+        val db = AppDatabase.getDatabase(app)
+        val session = db.sessionDao().getAllSessionsOnce().single()
+        assertEquals(listOf(20.0), SessionGap.decode(session.gaps).map { Math.round(it.millis / 1000.0).toDouble() })
+        assertEquals("It snores to the sound of rain", 57.0, db.snoreDao().getAllEvents().first().single().durationSeconds, 4.0)
     }
 
     /** Somebody only talks for 20 seconds. That counts as time without snoring, so it can be seen. */
@@ -386,8 +527,8 @@ class MonitoringNightTest {
         samples.fill(0, 100 * 16_000, 250 * 16_000) // as if another app had taken the microphone
         record(samples)
         val session = AppDatabase.getDatabase(app).sessionDao().getAllSessionsOnce().single()
-        assertEquals("Ten seconds pass until it is certain", 140 / 60.0, session.microphoneGapMinutes!!, 0.05)
-        assertEquals(160 / 60.0, session.monitoredMinutes, 0.05)
+        assertEquals(150 / 60.0, session.microphoneGapMinutes!!, 0.05)
+        assertEquals(150 / 60.0, session.monitoredMinutes, 0.05)
     }
 
     @Test

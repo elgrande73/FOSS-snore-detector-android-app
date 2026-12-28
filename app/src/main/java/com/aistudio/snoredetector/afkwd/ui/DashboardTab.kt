@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.IntensityGrade
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
@@ -70,12 +70,12 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /** Starts and stops monitoring. In between it shows what the app hears, and afterwards how the night was. */
 @Composable
 fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
+    val pausedFor by SnoreDetectionService.pausedFor.collectAsState()
     val error by SnoreDetectionService.serviceError.collectAsState()
     val reliability = rememberMonitoringReliabilityState()
     val context = LocalContext.current
@@ -96,9 +96,12 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
             item(key = "stop") {
                 BigButton(stringResource(R.string.stop_button), "dashboard_stop_button", MaterialTheme.colorScheme.error, viewModel::stopServiceDetection)
             }
-            item(key = "microphone_in_use") { MicrophoneInUse() }
-            item(key = "not_listening") { NotListening(viewModel) }
-            item(key = "live") { LiveSession(viewModel) }
+            val pause = pausedFor
+            if (pause != null) item(key = "pause") { PauseCard(pause, viewModel) } else {
+                item(key = "microphone_in_use") { MicrophoneInUse() }
+                item(key = "microphone_silent") { MicrophoneSilent() }
+                item(key = "live") { LiveSession(viewModel) }
+            }
         } else {
             if (reliability.hasBanner) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
             item(key = "start") { StartSection(viewModel) }
@@ -111,7 +114,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
 @Composable
 private fun DashboardHeader(isRunning: Boolean) {
     val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
-    val isPaused by SnoreDetectionService.isDetectionSuspendedForMedia.collectAsState()
+    val pausedFor by SnoreDetectionService.pausedFor.collectAsState()
     val isSilent by SnoreDetectionService.isMicrophoneSilent.collectAsState()
     val colors = MaterialTheme.colorScheme
     FlowRow(
@@ -124,7 +127,7 @@ private fun DashboardHeader(isRunning: Boolean) {
             val (label, background, foreground) = when {
                 isSilent -> Triple(R.string.status_no_sound, colors.error, colors.onError)
                 isSnoring -> Triple(R.string.status_snoring, colors.errorContainer, colors.onErrorContainer)
-                isPaused -> Triple(R.string.status_paused, colors.tertiaryContainer, colors.onTertiaryContainer)
+                pausedFor != null -> Triple(pausedFor!!.pausedText, colors.tertiaryContainer, colors.onTertiaryContainer)
                 else -> Triple(R.string.status_monitoring, colors.primaryContainer, colors.onPrimaryContainer)
             }
             Text(
@@ -159,6 +162,7 @@ private fun BigButton(text: String, testTag: String, color: Color, onClick: () -
 @Composable
 private fun DecibelDial() {
     val reading by SnoreDetectionService.liveReading.collectAsStateWithLifecycle()
+    val pausedFor by SnoreDetectionService.pausedFor.collectAsState()
     val isSnoring by SnoreDetectionService.isCurrentlySnoring.collectAsState()
     val colors = MaterialTheme.colorScheme
     // Smaller in landscape and on cover screens, so that the button below it stays in reach
@@ -194,7 +198,7 @@ private fun DecibelDial() {
                         color = colors.onSurface
                     )
                     Text(
-                        text = reading?.let { stringResource(R.string.dial_room, it.roomDb.roundToInt()) } ?: stringResource(R.string.starting),
+                        text = reading?.let { stringResource(R.string.dial_room, it.roomDb.roundToInt()) } ?: stringResource(if (pausedFor != null) R.string.microphone_off else R.string.starting),
                         fontSize = cappedSp(13f, maxScale = if (size < 200.dp) 1f else 1.3f),
                         color = colors.onSurfaceVariant
                     )
@@ -207,15 +211,9 @@ private fun DecibelDial() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SessionProgressRow() {
-    val start by SnoreDetectionService.sessionStartTime.collectAsState()
+    val seconds by SnoreDetectionService.monitoredSeconds.collectAsState()
     val snores by SnoreDetectionService.sessionSnoreCount.collectAsState()
     val episodes by SnoreDetectionService.sessionEventCount.collectAsState()
-    val seconds by produceState(0L, start) {
-        while (start > 0L) {
-            value = (System.currentTimeMillis() - start) / 1000
-            delay(1000)
-        }
-    }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -255,25 +253,27 @@ private fun MicrophoneInUse() {
     )
 }
 
-/** Explains why nothing is detected at the moment, if that is so. */
+/** Explains why nothing is measured at the moment, and what comes next. */
 @Composable
-private fun NotListening(viewModel: SnoreViewModel) {
+private fun PauseCard(reason: Gap, viewModel: SnoreViewModel) {
+    SettingCard("pause_card") {
+        SettingTitle(stringResource(reason.pausedText))
+        SettingText(stringResource(if (reason == Gap.CALL) R.string.paused_call_text else R.string.paused_media_text))
+        // During a call, the microphone is taken anyway
+        if (reason == Gap.MEDIA) TextButton(
+            onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) },
+            modifier = Modifier.testTag("keep_listening_button")
+        ) { Text(stringResource(R.string.listen_all_the_time)) }
+    }
+}
+
+/** Something is wrong with the microphone, if this appears. */
+@Composable
+private fun MicrophoneSilent() {
     val isSilent by SnoreDetectionService.isMicrophoneSilent.collectAsState()
-    val isPaused by SnoreDetectionService.isDetectionSuspendedForMedia.collectAsState()
-    if (isSilent) {
-        SettingCard("microphone_silent_card") {
-            SettingTitle(stringResource(R.string.microphone_silent_title))
-            SettingText(stringResource(R.string.microphone_silent_text))
-        }
-    } else if (isPaused) {
-        SettingCard("media_pause_card") {
-            SettingTitle(stringResource(R.string.media_pause_title))
-            SettingText(stringResource(R.string.media_pause_text))
-            TextButton(
-                onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) },
-                modifier = Modifier.testTag("keep_listening_button")
-            ) { Text(stringResource(R.string.listen_all_the_time)) }
-        }
+    if (isSilent) SettingCard("microphone_silent_card") {
+        SettingTitle(stringResource(R.string.microphone_silent_title))
+        SettingText(stringResource(R.string.microphone_silent_text))
     }
 }
 
@@ -293,7 +293,7 @@ private fun LiveChart(config: DetectionConfig) {
     val now = trace.levels.lastOrNull()?.timeMillis ?: return
     val minute = 60_000L
     val resources = currentResources()
-    val data = ChartData(trace.sounds, now - LiveTraceRecorder.SECONDS * 1000L..now, config)
+    val data = ChartData(trace.sounds, now - LiveTraceRecorder.SECONDS * 1000L..now, config, gaps = trace.gaps)
     SettingCard("live_chart") {
         SettingTitle(stringResource(R.string.last_two_minutes))
         LevelPanel(trace.levels, data, height = 96.dp)
@@ -354,10 +354,7 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         // Whoever got no sound from the microphone can't know whether there was snoring
         if (night.events.isNotEmpty()) SettingText(episodeCounts(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
         else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
-        // A night in which the app could not listen looks quieter than it was
-        gapNote(currentResources(), summary)?.let {
-            Text(it, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("gap_note"))
-        }
+        LongGaps(night)
         NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids ->
             { focus ->
                 viewModel.openAnalysis(ids, focus)
@@ -389,7 +386,8 @@ fun nightTimes(context: Context, start: Long, end: Long, breakMinutes: Double): 
     return listOf(start, end).map { time.format(Date(it)) }.distinct().joinToString(" – ").withBreak(context, breakMinutes)
 }
 
-private fun String.withBreak(context: Context, minutes: Double) = if (minutes < 1) this else "$this, ${context.getString(R.string.break_of, formatDuration(minutes * 60))}"
+/** @param minutes for how long monitoring was switched off in between */
+private fun String.withBreak(context: Context, minutes: Double) = if (minutes < 1) this else context.getString(R.string.switched_off_for, this, formatDuration(minutes * 60))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

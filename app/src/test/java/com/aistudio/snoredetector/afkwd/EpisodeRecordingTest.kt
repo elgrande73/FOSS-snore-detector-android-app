@@ -39,11 +39,11 @@ class EpisodeRecordingTest {
     }
 
     /** Checks every episode of a night. @return how many there are */
-    private fun check(name: String, samples: ShortArray, config: DetectionConfig = DetectionConfig(), isPaused: (Double) -> Boolean = { false }): Int {
+    private fun check(name: String, samples: ShortArray, config: DetectionConfig = DetectionConfig()): Int {
         val monitor = SnoreMonitor(config)
         val updates = ArrayList<EpisodeUpdate>()
         for (from in 0..samples.size - 1024 step 1024) {
-            monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L, isPaused(from / 16_000.0))
+            monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L)
             updates += monitor.takeEpisodes()
         }
         updates += monitor.takeEpisodes(all = true)
@@ -68,7 +68,6 @@ class EpisodeRecordingTest {
             assertEquals(night, 1, check(night, night(night)))
         }
         for (night in listOf("4s 45q 4s", "5s 50t 5s")) assertEquals(night, 2, check(night, night(night)))
-        assertEquals("Music covers the snores at 26 and 30 s", 1, check("10s", night("10s")) { it in 24.0..32.0 })
     }
 
     @Test

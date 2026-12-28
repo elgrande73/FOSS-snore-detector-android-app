@@ -33,7 +33,7 @@ graph TD
     App -->|Requests Audio Stream| OS
     OS -->|Captures PCM 16kHz Audio| Mic
     Speaker -.->|Emits Playback Status| OS
-    OS -.->|AudioPlaybackCallback| App
+    OS -.->|Media and calls| App
     App -->|Persists events & recordings| Storage
     App -->|Dispatches Snore Notifications| OS
     OS -.->|Mirrors Notifications| Companion
@@ -76,7 +76,7 @@ graph TB
     subgraph Service_Layer ["Core Service & Audio Capture Engine"]
         Service["SnoreDetectionService<br/>(Foreground Service + WakeLock)"]
         InputMgr["AudioInputManager<br/>(HAL Enumeration & SCO/USB Routing)"]
-        MediaDet["MediaPlaybackDetector<br/>(AudioPlaybackCallback Evaluator)"]
+        PauseDet["PauseDetector<br/>(Media and Calls)"]
     end
 
     subgraph DSP_Layer ["Digital Signal Processing (DSP) Engine"]
@@ -100,7 +100,7 @@ graph TB
     SnoreViewModel --> Repo
     SnoreViewModel -.->|Observes Singletons| Service
     Service --> InputMgr
-    Service --> MediaDet
+    Service --> PauseDet
     Service --> Analyzer
     Analyzer --> FFTEngine
     Service --> WavOut
@@ -119,7 +119,7 @@ graph TB
     
     class MainActivity,DashboardTab,HistoryTab,StatisticsTab,SettingsTab,GuideTab ui;
     class SnoreViewModel vm;
-    class Service,InputMgr,MediaDet srv;
+    class Service,InputMgr,PauseDet srv;
     class Analyzer,FFTEngine,WavOut dsp;
     class Repo,RoomDB,SnoreDao,ErrorLogDao,SessionDao,DiskFiles,ExportMgr data;
 ```
@@ -136,7 +136,7 @@ graph TB
 | **`ScheduleTime`** | Pure Kotlin | Calculates the next reminder and when a session has to stop, across midnight and daylight saving. | `nextStartMillis()`, `stopPlan()` |
 | **`MonitorControl`** / **`MonitorControlActivity`** | Activity / SharedPreferences | Builds the service start intent from saved settings for the UI and automation apps. The invisible exported activity accepts start and stop actions once the user opts in. | `ACTION_START_MONITORING`, `ACTION_STOP_MONITORING` |
 | **`AudioInputManager`** | Android HAL API | Probes physical microphone endpoints, initiates Bluetooth SCO / `setCommunicationDevice`, handles fallback to built-in mic. | `AudioManager.getDevices()`, `AudioDeviceInfo` |
-| **`MediaPlaybackDetector`**| Android Audio API | Identifies active music/podcast playback on `STREAM_MUSIC` to suspend triggers during sleep-listening. | `AudioPlaybackCallback`, `isMusicActive()` |
+| **`PauseDetector`** | Android Audio API | Says whether the app has to pause, and why: for a call (audio mode, also of other apps) or for media (`isMusicActive()` and the active players). The service asks it twice a second. It needs no permission. | `AudioManager.getMode()`, `activePlaybackConfigurations` |
 | **`SetupCheckController`** | Coroutines | Runs the 40-second setup test from Settings over its own short `AudioRecord` (same input routing and audio source as the service), never alongside monitoring, and releases the microphone on every exit path. | `start()`, `stopThen()`, `SetupCheckAudioSource` |
 | **`SetupCheckAccumulator`** | Pure Kotlin | Runs a setup check through `SnoreMonitor` and reports the level of the room, the values of the test sounds and, if one criterion stood in the way, settings that fit. | `add()`, `report(): SetupCheckReport` |
 | **`SnoreMonitor`** | Pure Kotlin | Listens to a running session: the sounds, their episodes, and the sound that an episode is recorded with, all of it piece by piece or only the seconds with the strongest snoring. | `process()`, `takeEpisodes()`, `takeSounds()` |
@@ -150,7 +150,7 @@ graph TB
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`SoundFile`** | MediaCodec | A recording that grows and can always be played, also after a crash: AAC at 32 kbit/s in ADTS blocks of 64 ms, which can be cut and joined anywhere. If Android takes the encoder away, it asks for another one. While there is none it writes WAV, and joining compresses that later. | `create()`, `write()`, `join()` |
 | **`AppDatabase` / `SnoreDao`** | Room / SQLite v9 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
-| **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, or every 5 s while History is on the screen. After an unclean end, the last heartbeat (every 30 s) tells how long it lasted. The tracker notes exactly when the app could not listen and why, measures the background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
+| **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, or every 5 s while History is on the screen. After an unclean end, the last heartbeat (every 30 s) tells how long it lasted. The tracker notes exactly when the app did not listen and why, measures the background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
 | **`NightEntry` / `HistoryNight` / `historyRows`** | Pure Kotlin | Divide a night into snoring, time without it and time in which the app did not listen, group sessions into nights, and turn them into the rows that History shows for a filter. See [Every second counts once](#every-second-counts-once). | `NightEntry.of()`, `History.of()` |
 | **`NightAnalysis` / `CriteriaChart`** | Compose | Every sound of a night with its values, in one panel per criterion, also used live on the dashboard. The values don't depend on the settings, so other settings can be tried on a stored night without its audio, each with a slider right below its panel. | `NightTrace.with()`, `CriterionPanel()` |
 | **`ChartSelection` / `SelectionBox`** | Compose | What is selected in a chart, always what the play line stands at: a section in the night chart, a sound in the analysis. There is no second state to keep in step. The box below the chart says what it is, plays it and leads to the next one. | `playOrPause()`, `skip()` |
@@ -252,7 +252,7 @@ From the start of a session to its end, every second belongs to exactly one entr
 
 - an episode, from its first snore to its last one,
 - time without snoring, which is whatever is left, or
-- time in which the app did not listen for a minute or more: because media was playing, because the microphone gave no sound, because the process was gone, or because monitoring was switched off (a break between two sessions of a night, of any length).
+- time in which the app did not listen for 5 seconds or more: during a pause for media or a call, because the microphone gave no sound, because the process was gone, or because monitoring was switched off (a break between two sessions of a night). Up to beta 17, less than a minute did not count, and calls were not known.
 
 Everything that shows a duration takes it from these entries: the dashboard and History show the same object (`HistoryNight`), and the columns of a session in the database, from which the statistics and the score come, are worked out from its entries whenever something changes. So the numbers can't disagree. Whoever deletes an episode says that it was no snoring: its time counts as time without snoring then, and the night stays complete. `CompleteHistoryTest` checks this with hundreds of random histories, `MonitoringNightTest` with the real service in all four recording modes.
 
@@ -405,8 +405,8 @@ stateDiagram-v2
         
         state ActiveRecording {
             [*] --> Monitoring_DSP : Audio Capture Running
-            Monitoring_DSP --> MediaStandby : isMusicActive == true
-            MediaStandby --> Monitoring_DSP : isMusicActive == false (Auto Resume)
+            Monitoring_DSP --> Paused : Media plays, or there is a call (microphone off)
+            Paused --> Monitoring_DSP : 5 s after its end
             Monitoring_DSP --> Snoring : First snores confirmed
             Snoring --> Monitoring_DSP : Pause of 10 s
             Monitoring_DSP --> MicrophoneLost : No audio for 10 s, or dead recorder
@@ -597,7 +597,7 @@ graph TD
     subgraph Failure_Scenarios ["Runtime Failure Scenarios"]
         Fail_Mic["Microphone Ingestion Fails<br/>(Device disconnected or hardware busy)"]
         Fail_Buffer["Audio Buffer Underflow / Zero-Frames<br/>(All samples read == 0)"]
-        Fail_Media["Media Playback Active<br/>(Podcast / Music playing on device)"]
+        Fail_Media["Media plays, or there is a call"]
         Fail_Time["12-Hour Session Exceeded<br/>(Limit Duration Guard)"]
         Fail_DB["Room Database Write Error<br/>(Storage full / SQLite locked)"]
     end
@@ -605,7 +605,7 @@ graph TD
     subgraph Recovery_Mechanisms ["Defensive Recovery & Resilience Paths"]
         Rec_Fallback["AudioInputManager Fallback:<br/>Reroutes automatically to Built-in Phone Mic"]
         Rec_Diag["Diagnostic Counter:<br/>Logs non-zero sample diagnostics to ErrorLogger"]
-        Rec_Standby["MediaPlaybackDetector:<br/>Transitions to MEDIA STANDBY without stopping AudioRecord"]
+        Rec_Standby["PauseDetector:<br/>Microphone off, goes on by itself 5 s after the end"]
         Rec_Shutdown["Graceful Auto-Stop:<br/>Flushes active incident, releases WakeLock, saves DB"]
         Rec_Logger["ErrorLogger Catch-All:<br/>Wraps DAO operations in CoroutineScope with fallback"]
     end
@@ -646,13 +646,13 @@ graph TD
 
 ### 5. Building Block View
 - **Presentation:** Compose UI (`MainActivity`, `DashboardTab`, `HistoryTab`, `SettingsTab`, `GuideTab`).
-- **Orchestration:** `SnoreViewModel`, `AudioInputManager`, `MediaPlaybackDetector`.
+- **Orchestration:** `SnoreViewModel`, `AudioInputManager`, `PauseDetector`.
 - **Processing:** `SnoreMonitor`, `findEpisodes`, `SeriesCounter`, `SoundSplitter`, `SpectrumAnalyzer`, `FFT`.
 - **Persistence:** `AppDatabase`, `SnoreDao`, `ErrorLogDao`, `AudioExportManager`.
 
 ### 6. Runtime View
 - **Lifecycle Guarantees:** Continuous overnight recording backed by foreground notification and 12-hour WakeLock safety limit.
-- **Coexistence Pipeline:** `MediaPlaybackDetector` registers system audio playback callbacks to suspend snoring evaluation while podcasts or music play, automatically resuming when media stops.
+- **Pauses:** While media plays or during a call, a capture pass ends and the microphone is off. The next pass starts 5 seconds after the end. There is only this one way, for every microphone and every recording mode. The rules are in [`CONCEPT.md`](CONCEPT.md#a-pause).
 
 ### 7. Deployment View
 - Single-module APK (`app`) compiled with Kotlin DSL, Android Gradle Plugin, and KSP for Room SQLite metadata generation.
@@ -673,7 +673,7 @@ graph TD
 ### 10. Quality Requirements Evaluation
 - **Battery & CPU Efficiency:** 16kHz mono sampling and 64ms frame processing keep CPU utilization minimal on modern ARM architectures.
 - **Reliability:** Audio routing automatically falls back to built-in mic if external USB or Bluetooth peripherals disconnect overnight.
-- **Testability:** Complete unit test suite (`MediaPlaybackDetectorTest`, `AudioInputManagerTest`, `SnoreDetectorTest`, `MonitoringNightTest`, `AudioExportManagerTest`, Robolectric CUJ tests).
+- **Testability:** Complete unit test suite (`PauseDetectorTest`, `AudioInputManagerTest`, `SnoreDetectorTest`, `MonitoringNightTest`, `AudioExportManagerTest`, Robolectric CUJ tests).
 
 ### 11. Risks and Technical Debt
 - **Risk 1 (Device-Specific Battery Optimization):** Aggressive OEM battery killers (e.g., Xiaomi MIUI, Huawei EMUI, Samsung OneUI) may kill background processes despite the Foreground Service and WakeLock if the user does not disable battery optimization for the app.
@@ -684,8 +684,9 @@ graph TD
 - **dB(A):** Sound level weighted by how well the ear hears each frequency.
 - **Episode:** Snores that follow each other without a pause of half a minute. One entry in History.
 - **Snoring time:** The length of all episodes, each from its first snore to its last one.
-- **Monitored time:** The time from start to stop without the times in which the app could not listen. It is the sum of the time with and without snoring.
-- **Gap:** Time in which a session was running but the app could not listen, because media was playing or the microphone delivered nothing.
+- **Monitored time:** The time from start to stop without the times in which the app did not listen. It is the sum of the time with and without snoring.
+- **Pause:** The app does not listen on purpose, because media plays or there is a call.
+- **Gap:** Time in which a session was running but the app did not listen: a pause, a microphone that gave no sound, or an app that was not running.
 - **FFT (Fast Fourier Transform):** An efficient algorithm to compute the Discrete Fourier Transform (DFT), converting time-domain PCM samples into frequency-domain spectral magnitude bins.
 - **SCO (Synchronous Connection-Oriented):** Bluetooth profile used for two-way voice communication and wireless microphone audio capture.
 - **SAF (Storage Access Framework):** Android platform file access mechanism allowing users to save and load files without broad storage permissions.

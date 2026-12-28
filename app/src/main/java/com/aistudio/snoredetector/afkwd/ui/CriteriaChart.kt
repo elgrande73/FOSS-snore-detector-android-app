@@ -205,6 +205,7 @@ fun LevelPanel(levels: List<LevelPoint>, data: ChartData, height: Dp, modifier: 
             if (levels.size < 2) return@Canvas
             val snores = data.sounds.filter { it.isSnore }
             clipRect(left = scale.left) {
+                for (gap in data.gaps) hatch(colors.outline.copy(alpha = 0.5f), scale.x(gap.first), scale.x(gap.last), size.height)
                 fun isInSnore(time: Long) = snores.any { time in it.startMillis..it.endMillis + 250 }
                 val width = (scale.x(levels[1].timeMillis) - scale.x(levels[0].timeMillis)).coerceIn(1f, 6.dp.toPx())
                 for (level in levels) {
@@ -217,7 +218,7 @@ fun LevelPanel(levels: List<LevelPoint>, data: ChartData, height: Dp, modifier: 
                 val needed = Path()
                 levels.forEachIndexed { index, level ->
                     val y = scale.y(level.roomDb + data.config.minLoudness)
-                    if (index == 0) needed.moveTo(scale.x(level.timeMillis), y) else needed.lineTo(scale.x(level.timeMillis), y)
+                    if (index == 0 || data.gaps.any { it.last == level.timeMillis }) needed.moveTo(scale.x(level.timeMillis), y) else needed.lineTo(scale.x(level.timeMillis), y)
                 }
                 drawPath(needed, colors.onSurface, style = Stroke(1.5.dp.toPx(), pathEffect = dashes()))
             }

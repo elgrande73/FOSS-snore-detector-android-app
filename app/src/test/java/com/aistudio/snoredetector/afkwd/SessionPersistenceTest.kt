@@ -103,6 +103,22 @@ class SessionPersistenceTest {
     }
 
     @Test
+    fun whatTheAppDidWhenItWasEndedWentOnUntilItsLastSignOfLife(): Unit = runBlocking {
+        val minute = 60_000L
+        for ((isPaused, monitored) in listOf(false to 60.5, true to 30.0)) {
+            val id = newSession()
+            val earlier = SessionGap(start + 5 * minute, start + 15 * minute, Gap.CALL)
+            val pause = SessionGap(start + 40 * minute, start + 70 * minute, Gap.MEDIA)
+            // Saved once a minute, while the last sign of life is newer
+            repository.updateSession(id, progress(70.0).copy(gaps = if (isPaused) listOf(earlier, pause) else listOf(earlier)))
+            repository.extendSession(id, start + 70 * minute + 30_000)
+            val session = repository.getSession(id)!!
+            assertEquals(if (isPaused) listOf(earlier, pause.copy(endMillis = start + 70 * minute + 30_000)) else listOf(earlier), SessionGap.decode(session.gaps))
+            assertEquals(monitored, session.monitoredMinutes, 0.0001)
+        }
+    }
+
+    @Test
     fun deletingAnEventRemovesItFromTheSummary(): Unit = runBlocking {
         val id = newSession()
         val keep = repository.addEvent(event(id, 1, 30.0, 60f))
@@ -175,16 +191,16 @@ class SessionPersistenceTest {
     @Test
     fun trackerExcludesPausedAudioFromMonitoredTime() {
         val tracker = SessionTracker()
-        for (frame in 1..400) tracker.onAudio(600.0, start + frame * 600, 40f, gap = Gap.MICROPHONE.takeIf { frame > 200 })
-        assertEquals(listOf(SessionGap(start + 120_000, start + 240_000, Gap.MICROPHONE)), tracker.gaps(start, start + 240_000))
+        for (frame in 1..400) tracker.onAudio(600.0, start + frame * 600, 40f, silentSince = (start + 120_000).takeIf { frame > 200 })
+        assertEquals(listOf(SessionGap(start + 120_000, start + 240_000, Gap.MICROPHONE)), tracker.gaps(start + 240_000))
     }
 
     @Test
     fun trackerBackgroundIsTheMedianWithoutPauses() {
         val tracker = SessionTracker()
-        repeat(60) { tracker.onAudio(64.0, start, 31f, gap = null) }
-        repeat(40) { tracker.onAudio(64.0, start, 45f, gap = null) } // The fan was on for a while
-        repeat(500) { tracker.onAudio(64.0, start, 60f, gap = Gap.MICROPHONE) } // Media playing
+        repeat(60) { tracker.onAudio(64.0, start, 31f) }
+        repeat(40) { tracker.onAudio(64.0, start, 45f) } // The fan was on for a while
+        repeat(500) { tracker.onAudio(64.0, start, 60f, silentSince = start) }
         assertEquals(31f, tracker.backgroundDb!!, 0.0001f)
     }
 

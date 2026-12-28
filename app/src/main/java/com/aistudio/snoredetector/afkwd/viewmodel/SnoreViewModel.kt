@@ -321,7 +321,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                 PackageManager.PERMISSION_GRANTED
         },
         openSource = {
-            AudioRecordSetupCheckSource.open(context, _selectedAudioInputId.value, _selectedAudioInputName.value)
+            AudioRecordSetupCheckSource.open(context, _selectedAudioInputId.value, _selectedAudioInputName.value, _detection.value.ignoreDuringMediaPlayback)
         }
     )
 
@@ -706,6 +706,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     /** @param focus what to look at first, otherwise everything */
     fun openAnalysis(sessionIds: List<Long>, focus: LongRange? = null) {
+        // What somebody wants to look at is also what is selected
+        if (focus != null && !_isPlaying.value && _playPosition.value?.let { it in focus } != true) _playPosition.value = focus.first
         _openedAnalysis.value = OpenedAnalysis(sessionIds, focus)
     }
 

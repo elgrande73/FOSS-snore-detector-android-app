@@ -21,6 +21,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Audio Input Selection** 
   Choose the microphone used for detection, including Bluetooth, USB, or the built-in mic, with automatic device discovery and fallback. Bluetooth input is designed to work alongside media playback and controls.
 
+* **Pauses by Itself**
+  While media plays, if you want that, and during calls, the microphone is off, and monitoring goes on by itself afterwards. The night says when, for how long and why, for example "Not monitored, 4 min (paused for a call)". That needs no permission.
+
 * **Screen-Free Start and Stop**
   An optional setting lets apps such as Tasker or MacroDroid start and stop monitoring, for example from a button, a timer, or a Bluetooth device. See [Automation](#-automation).
 
@@ -34,7 +37,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A night at a glance, from start to end, as if it were the waveform of a recording: the last one on the dashboard, and every night in History. Red is snoring, grey is no snoring, hatched is time that was not monitored. Tap a section or an episode to see what it was, listen to it, share it or delete it. This needs no recording: how loud every sound was is always stored.
 
 * **A Complete History**
-  Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app could not listen. The durations add up and match the dashboard and the statistics. A switch turns the charts into a list with the same entries, where you can show only the snoring or only the time without it, and select several. The dB follow human hearing and are corrected for how sensitive the microphone is.
+  Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app did not listen. The durations add up and match the dashboard and the statistics. A switch turns the charts into a list with the same entries, where you can show only the snoring or only the time without it, and select several. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
 * **Analysis**
   Shows why every sound of a night counted or not, with its values for the three criteria, for the whole night or a single minute. The slider below each chart tries another setting, and you see at once what it would have found in that night. That works without any recording. Nothing changes until you apply it.

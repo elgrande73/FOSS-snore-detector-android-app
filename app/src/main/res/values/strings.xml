@@ -52,7 +52,10 @@
     <string name="stop_button">STOP</string>
     <string name="status_no_sound">No sound</string>
     <string name="status_snoring">Snoring</string>
-    <string name="status_paused">Paused for media</string>
+    <!-- While music, a podcast or a video plays. Short, because it stands next to the name of the app -->
+    <string name="paused_media">Paused for media</string>
+    <!-- Short, because it stands next to the name of the app -->
+    <string name="paused_call">Paused for a call</string>
     <string name="status_monitoring">Monitoring</string>
     <string name="starting">Starting</string>
     <!-- Below the current level in the dial -->
@@ -64,8 +67,10 @@
     <string name="microphone_fallback">%1$s is not available. Recording with: %2$s</string>
     <string name="microphone_silent_title">The microphone delivers no sound</string>
     <string name="microphone_silent_text">Another app may be using it, or the microphone is blocked in Android\'s quick settings. The app keeps trying.</string>
-    <string name="media_pause_title">Paused while media plays</string>
-    <string name="media_pause_text">Detection goes on when the music or video ends. If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.</string>
+    <string name="paused_media_text">Nothing is measured or recorded until the music or video ends. Then monitoring goes on by itself. If you sleep with steady sounds such as rain, switch this pause off: the app gets used to them.</string>
+    <string name="paused_call_text">Nothing is measured or recorded until the call ends. Then monitoring goes on by itself.</string>
+    <!-- In the dial during a pause, where the level of the room is otherwise -->
+    <string name="microphone_off">microphone off</string>
     <string name="steady_sounds_hint">If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.</string>
     <string name="listen_all_the_time">Switch the pause off</string>
     <string name="last_two_minutes">Last two minutes</string>
@@ -83,9 +88,6 @@
     <string name="very_strong_count">%1$d very strong</string>
     <string name="strong_count">%1$d strong</string>
     <string name="loudest_snore">Loudest snore</string>
-    <string name="media_gap">Paused for %1$s while media was playing.</string>
-    <string name="microphone_gap">No sound from the microphone for %1$s.</string>
-    <string name="interrupted_gap">The app was not running for %1$s.</string>
 
     <!-- How a sound does on the criteria. After a colon, the first letter of limits and reasons is made lower case -->
     <string name="loudness">Loudness</string>
@@ -127,24 +129,18 @@
     <string name="episodes">Episodes</string>
     <string name="problems">Problems</string>
     <string name="nothing_recorded">Nothing recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, you find the night here.</string>
-    <!-- How long the app listened without hearing snoring -->
-    <string name="without_snoring">%1$s without snoring</string>
     <!-- How History shows the nights -->
     <string name="view_chart">Chart</string>
     <!-- How History shows the nights -->
     <string name="view_list">List</string>
     <string name="filter_all">All</string>
     <string name="filter_snoring">Snoring</string>
-    <string name="filter_quiet">No snoring</string>
     <!-- For example: 22:52 - 06:21, 7 h 29 min monitored -->
     <string name="span_monitored">%1$s, %2$s monitored</string>
     <!-- Two lengths of time that add up to the time that was monitored -->
     <string name="snoring_and_without">%1$s of snoring, %2$s without</string>
-    <!-- Monitoring was switched off for a while during the night -->
-    <string name="break_of">%1$s break</string>
-    <string name="not_monitored_media">%1$s not monitored, because media was playing</string>
-    <string name="not_monitored_microphone">%1$s not monitored, because the microphone gave no sound</string>
-    <string name="not_monitored_interrupted">%1$s not monitored, because the app was not running</string>
+    <!-- For example: 22:52 - 06:21, 35 min switched off. For so long, there was no monitoring in between -->
+    <string name="switched_off_for">%1$s, %2$s switched off</string>
     <string name="show_entries">Open this night</string>
     <string name="hide_entries">Close this night</string>
     <string name="show_in_analysis">Show in the analysis</string>
@@ -211,13 +207,17 @@
     <string name="night_chart">Chart of the night</string>
     <!-- What a part of the night was: the app listened, and there was no snoring -->
     <string name="section_quiet">No snoring</string>
-    <!-- After "Not monitored, 40 min, ": monitoring was switched off for a while -->
-    <string name="because_break">break</string>
-    <!-- After "Not monitored, 40 min, " -->
-    <string name="because_media">media was playing</string>
-    <!-- After "Not monitored, 40 min, " -->
+    <!-- For example: Not monitored, 40 min (paused for a call) -->
+    <string name="section_because">%1$s (%2$s)</string>
+    <!-- Why the app did not listen, in brackets after "Not monitored, 40 min" -->
+    <string name="because_media">paused for media</string>
+    <!-- In brackets after "Not monitored, 40 min" -->
+    <string name="because_call">paused for a call</string>
+    <!-- In brackets after "Not monitored, 40 min": there was no monitoring in between -->
+    <string name="because_switched_off">switched off</string>
+    <!-- In brackets after "Not monitored, 40 min" -->
     <string name="because_microphone">no sound from the microphone</string>
-    <!-- After "Not monitored, 40 min, " -->
+    <!-- In brackets after "Not monitored, 40 min" -->
     <string name="because_interrupted">the app was not running</string>
     <!-- Shows all of the night again after a part of it was enlarged -->
     <string name="whole_night">Whole night</string>
@@ -364,7 +364,8 @@
     <string name="test_not_detected_because">Your test sounds don\'t count as snores: %1$s.</string>
     <string name="test_nothing_heard">Nothing stood out from the room. Try again louder or closer to the microphone.</string>
     <string name="test_silence">The microphone only delivered silence. Check the selected microphone in Settings and that microphone access isn\'t turned off in the system privacy settings.</string>
-    <string name="test_media">Media was playing, which pauses detection just as it does during monitoring. Stop playback and test again, or play the test sound from another device.</string>
+    <string name="test_media">Media is playing. Monitoring pauses then, and so does this test. Stop playback and test again, or play the test sound from another device.</string>
+    <string name="test_call">There is a call. Monitoring pauses then, and so does this test. Test again when it is over.</string>
     <string name="test_fits">The settings now fit your test sounds.</string>
     <string name="test_suggestion">Only one thing was missing. These settings would count your test sounds, but also more sounds that aren\'t snores: %1$s.</string>
     <string name="test_needs_microphone">The test needs the microphone.</string>
@@ -413,7 +414,7 @@
     <string name="snore_alerts_warning">⚠ May disturb your sleep. Alerts can wake you or your partner. This is not a treatment for snoring.</string>
     <string name="alerts_need_permission">Alerts need the notification permission. You can allow it in Android\'s settings.</string>
     <string name="media_switch">Pause while media plays</string>
-    <string name="media_switch_text">Nothing counts as a snore while this phone plays music, a podcast or a video. Detection goes on by itself afterwards.</string>
+    <string name="media_switch_text">While this phone plays music, a podcast or a video, the microphone is off. Monitoring goes on by itself afterwards. During calls, it always pauses.</string>
     <string name="reminder_switch">Remind me to start monitoring</string>
     <string name="reminder_text">You get a notification at this time. Tap it and monitoring starts. Android doesn\'t let apps switch on the microphone by themselves.</string>
     <string name="reminder_time">Reminder time</string>
@@ -676,6 +677,7 @@
         - Test: In Settings, \"Test your setup\" tells you whether snores from your bed are recognized.\n
         - Evening: Tap START MONITORING. You can switch the screen off.\n
         - Morning: Tap STOP. The Dashboard shows how the night was, and in History you can listen to it.\n
+        - Media and calls: While music, a podcast or a video plays, and during calls, the app pauses. It goes on by itself afterwards.\n
         - Breaks: If you stop and go on later, everything still counts as one night.\n
         A single night says little. Leave the phone in the same place and compare several nights.
     </string>
@@ -700,6 +702,7 @@
         - Night chart: Shows a night from start to end, the last one on the dashboard and every one in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
         - History: The newest night is open, the others are small and open with a tap. \"List\" shows the same nights as rows, without a gap from start to stop. There you choose whether to see everything, only the snoring or only the time without it, play all episodes one after another, or select several to delete or export them.\n
         - Episodes: Snores without a pause of half a minute are one episode. It lasts from the first snore to the last one, like its recording.\n
+        - Not monitored: While media plays and during calls, the microphone is off, so nothing is measured or recorded. A tap says how long that was, and why. It doesn\'t count for the score. If the reason is red, something went wrong: the microphone gave no sound, or the app was not running.\n
         - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background. Tap a sound to see its values, or go from sound to sound with the arrows.\n
         - Trying other settings: The slider below each chart moves its dashed line, and you see at once what would have been found in that night. Nothing changes until you tap \"Apply\".\n
         - Looking closer: Choose how much of the night the analysis shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the charts to move through the night, or tap a place in the small chart above them.\n
@@ -713,7 +716,7 @@
         Under Settings, Recordings you choose what is recorded:\n
         - Whole episodes: From the first to the last snore, with everything in between.\n
         - Only the loudest part: The strongest 5 to 60 seconds of each episode. This takes the least storage.\n
-        - Whole nights: Everything from start to stop. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore. The analysis has a button that saves the part it shows as a file, or the whole night.\n
+        - Whole nights: Everything from start to stop, except for pauses. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore. The analysis has a button that saves the part it shows as a file, or the whole night.\n
         - Nothing: Only times and values are kept.\n
         You also choose for how long recordings are kept. The history always stays.
     </string>

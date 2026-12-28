@@ -27,10 +27,6 @@ data class NightSummary(
     val breakdown: ScoreBreakdown?,
     val sessionIds: List<Long> = emptyList(),
     val tags: Set<String> = emptySet(),
-    val mediaGapMinutes: Double = 0.0,
-    val microphoneGapMinutes: Double = 0.0,
-    /** The app was not running, although it should have been. */
-    val interruptedMinutes: Double = 0.0,
     /** Monitoring was switched off between two sessions. */
     val breakMinutes: Double = 0.0,
     /** False for a nap or a test during the day. */
@@ -195,17 +191,9 @@ object NightStats {
             },
             sessionIds = sessions.map { it.id },
             tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet(),
-            mediaGapMinutes = used.sumOf { it.mediaGapMinutes ?: 0.0 },
-            microphoneGapMinutes = used.sumOf { it.microphoneGapMinutes ?: 0.0 },
-            interruptedMinutes = measured.sumOf(::interruptedMinutes),
             breakMinutes = breakMillis(sessions) / 60_000.0,
             isAtNight = sessions.any { !isDaytime(it.startTime, timeZone) || !isDaytime(it.endTime, timeZone) }
         )
-    }
-
-    /** Whatever is left of a session. */
-    private fun interruptedMinutes(session: MonitoringSession): Double = with(session) {
-        ((endTime - startTime) / 60_000.0 - monitoredMinutes - (mediaGapMinutes ?: 0.0) - (microphoneGapMinutes ?: 0.0)).coerceAtLeast(0.0)
     }
 
     /** Nobody knows what happened between two sessions of version 1. */

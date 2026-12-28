@@ -11,13 +11,14 @@ import com.aistudio.snoredetector.afkwd.dsp.Sound
  * overnight), so this lives as long as the service rather than the recording loop.
  */
 class SessionTracker {
-    /** Oldest first, also those that are too short to matter: they can still grow. */
+    /** When the app did not listen, oldest first. */
     private val gaps = ArrayList<SessionGap>()
-    private var firstAudio = 0L
-    private var lastAudio = 0L
 
-    /** Why no audio comes, from the last one on. */
-    private var expected: Gap? = null
+    /** Until when it is known what happened. */
+    private var knownUntil = 0L
+
+    /** Why there is no audio after that, as far as that is known. At first, the microphone has to be opened. */
+    private var missing: Gap? = Gap.MICROPHONE
     private val roomLevels = IntArray(MAX_DB + 1)
 
     private var traceStart = 0L
@@ -28,48 +29,58 @@ class SessionTracker {
     private var config = DetectionConfig()
     private val roomDb = ArrayList<Float>()
 
+    /** The session begins at [millis], even if there is no audio for a while. */
+    @Synchronized
+    fun start(millis: Long) {
+        if (knownUntil == 0L) knownUntil = millis
+    }
+
     /**
      * @param roomDb level of the room without the sounds in it.
-     * @param gap why this did not count as listening, or null if it did.
+     * @param silentSince since when the microphone has given nothing but silence, or null if it works.
      */
     @Synchronized
-    fun onAudio(durationMs: Double, nowMillis: Long, roomDb: Float, gap: Gap?) {
+    fun onAudio(durationMs: Double, nowMillis: Long, roomDb: Float, silentSince: Long? = null) {
         val start = nowMillis - durationMs.toLong()
-        if (firstAudio == 0L) firstAudio = start
-        if (lastAudio > 0 && start - lastAudio > LONGEST_HOLE_MILLIS) addGap(lastAudio, start, expected ?: Gap.INTERRUPTED)
-        if (gap != null) addGap(start, nowMillis, gap)
-        lastAudio = maxOf(lastAudio, nowMillis)
-        expected = null
+        start(start)
+        if (start - knownUntil >= SessionGap.SHORTEST_MILLIS) gaps.extend(knownUntil, start, missing ?: Gap.INTERRUPTED)
+        if (silentSince != null) gaps.extend(silentSince, nowMillis, Gap.MICROPHONE)
+        knownUntil = maxOf(knownUntil, nowMillis)
+        missing = null
 
         if (traceStart == 0L) traceStart = nowMillis
         // Minutes without listening are filled, so that every entry stands for its minute
         val minute = ((nowMillis - traceStart) / Trace.ROOM_STEP_MILLIS).toInt()
-        while (this.roomDb.size < minute.coerceAtMost(MAX_MINUTES)) this.roomDb += Trace.gapValue(gaps.lastOrNull()?.reason ?: Gap.MICROPHONE)
-        if (gap != null) return
+        while (this.roomDb.size < minute.coerceAtMost(MAX_MINUTES)) {
+            val begin = traceStart + this.roomDb.size * Trace.ROOM_STEP_MILLIS
+            this.roomDb += Trace.gapValue(gaps.lastOrNull { it.startMillis <= begin }?.reason ?: Gap.MICROPHONE)
+        }
+        if (silentSince != null) return
         roomLevels[roomDb.toInt().coerceIn(0, MAX_DB)]++
         if (this.roomDb.size == minute && minute < MAX_MINUTES) this.roomDb += roomDb
     }
 
-    /** From now on no audio comes, until it does again. */
+    /** From now on there is no audio because of [reason], until it comes again or the reason changes. */
     @Synchronized
-    fun expectNoAudio(reason: Gap) {
-        expected = reason
+    fun expectNoAudio(reason: Gap, nowMillis: Long) {
+        if (reason != missing && nowMillis - knownUntil >= SessionGap.SHORTEST_MILLIS) {
+            gaps.extend(knownUntil, nowMillis, missing ?: Gap.MICROPHONE)
+            knownUntil = nowMillis
+        }
+        missing = reason
     }
 
-    /** Music has short pauses between two songs, and nobody listens to a room for that long. */
-    private fun addGap(from: Long, until: Long, reason: Gap) {
-        val last = gaps.lastOrNull()
-        if (last != null && last.reason == reason && from - last.endMillis < SessionGap.SHORTEST_MILLIS) gaps[gaps.lastIndex] = last.copy(endMillis = until)
-        else gaps += SessionGap(from, until, reason)
+    /** When the app did not listen from the start of the session until [until]. */
+    @Synchronized
+    fun gaps(until: Long): List<SessionGap> = ArrayList(gaps).apply {
+        if (until - knownUntil >= SessionGap.SHORTEST_MILLIS) extend(knownUntil, until, missing ?: Gap.MICROPHONE)
     }
 
-    /** When the app could not listen between [from] and [until], the start and the end of the session. */
-    @Synchronized
-    fun gaps(from: Long, until: Long): List<SessionGap> {
-        val missing = expected ?: Gap.MICROPHONE
-        if (lastAudio == 0L) return listOf(SessionGap(from, until, missing))
-        return (listOf(SessionGap(from, firstAudio, Gap.MICROPHONE)) + gaps + SessionGap(lastAudio, until, missing))
-            .filter { it.endMillis - it.startMillis >= SessionGap.SHORTEST_MILLIS }
+    /** Adds a gap, or makes the last one longer if there was nothing worth a section in between. */
+    private fun MutableList<SessionGap>.extend(from: Long, until: Long, reason: Gap) {
+        val last = lastOrNull()
+        if (last != null && last.reason == reason && from - last.endMillis < SessionGap.SHORTEST_MILLIS) this[lastIndex] = last.copy(endMillis = maxOf(last.endMillis, until))
+        else this += SessionGap(maxOf(from, last?.endMillis ?: from), until, reason)
     }
 
     @Synchronized
@@ -84,8 +95,8 @@ class SessionTracker {
     @Synchronized
     fun restore(session: MonitoringSession, trace: Trace?) {
         gaps += SessionGap.decode(session.gaps)
-        firstAudio = session.startTime
-        lastAudio = session.endTime
+        knownUntil = session.endTime
+        missing = Gap.INTERRUPTED
         // The levels are gone, so the stored median stands in for all of them
         session.backgroundDb?.let { roomLevels[it.toInt().coerceIn(0, MAX_DB)] += (session.monitoredMinutes * 60_000.0 / FRAME_MS).toInt() }
         if (trace != null && points.isEmpty()) {
@@ -116,9 +127,6 @@ class SessionTracker {
 
     private companion object {
         const val FRAME_MS = 64.0 // 1024 samples at 16 kHz
-
-        /** Longer than it takes to open the microphone again. */
-        const val LONGEST_HOLE_MILLIS = 5_000L
         const val MAX_DB = 120
         const val MAX_POINTS = 60_000
         const val MAX_MINUTES = 24 * 60

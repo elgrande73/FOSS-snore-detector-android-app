@@ -9,7 +9,9 @@ import android.content.Intent
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
 import com.aistudio.snoredetector.afkwd.service.RunningSession
@@ -377,6 +379,30 @@ class RunningSessionTest {
         assertEquals(startedAt, stored.startTime)
         assertTrue(stored.monitoredMinutes >= 120.0)
         assertTrue(stored.endTime > startedAt + 2 * hour)
+    }
+
+    @Test
+    fun whatHappenedUntilTheEndOfAProcessIsKeptEvenIfTheNextOneIsStoppedAtOnce() = runBlocking {
+        val sessions = AppDatabase.getDatabase(app).sessionDao()
+        sessions.deleteSessionsExcept(null)
+        val startedAt = System.currentTimeMillis() - 3 * hour
+        val saved = startedAt + 2 * hour
+        // It paused when Android ended it, half a minute after it had saved that
+        val pause = SessionGap(startedAt + hour, saved, Gap.MEDIA)
+        val row = sessions.insertSession(MonitoringSession(startTime = startedAt, endTime = saved, monitoredMinutes = 60.0, gaps = SessionGap.encode(listOf(pause))))
+        store.begin(startedAt)
+        store.linkRow(row)
+        store.heartbeat(saved + 30_000)
+
+        start(Service.START_FLAG_REDELIVERY)
+        controller?.destroy()
+        controller = null
+
+        waitFor { runBlocking { sessions.getSession(row)!!.endTime >= saved + 30_000 } }
+        val stored = sessions.getSession(row)!!
+        assertTrue(stored.endTime >= saved + 30_000)
+        assertEquals(pause.copy(endMillis = saved + 30_000), SessionGap.decode(stored.gaps).first())
+        assertEquals(60.0, stored.monitoredMinutes, 0.1)
     }
 
     @Test

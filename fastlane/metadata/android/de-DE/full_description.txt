@@ -13,7 +13,7 @@ Ein Geräusch zählt als Schnarchen, wenn es deutlich lauter als die Umgebung is
 <b>Gemacht für echte Nächte</b>
 * Startet mit einem Tippen, erinnert dich am Abend und beendet die Messung am Morgen automatisch
 * Läuft nach Unterbrechungen weiter und zeigt dir, wenn ein Teil der Nacht fehlt
-* Pausiert auf Wunsch, solange Musik oder Videos laufen
+* Pausiert bei Anrufen und auf Wunsch, solange Musik oder Videos laufen
 * Nimmt ganze Schnarchphasen auf, nur ihre lauteste Stelle oder die ganze Nacht. Du bestimmst, wie lange Aufnahmen aufbewahrt werden
 
 <b>Deine Daten gehören dir</b>

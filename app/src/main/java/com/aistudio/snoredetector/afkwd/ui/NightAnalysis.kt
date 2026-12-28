@@ -51,6 +51,7 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.TracePoint
@@ -146,7 +147,7 @@ private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorde
 
     val line = rememberPlayLine(viewModel, shown.sound, recorded.limits)
     val window = rememberChartWindow(visible, line)
-    val selection = remember(viewModel, night, line, window) { SoundSelection(viewModel, night, line, window) }
+    val selection = remember(viewModel, night, overview, line, window) { SoundSelection(viewModel, night, overview, line, window) }
     DisposableEffect(selection) {
         viewModel.nightPlayers += selection
         onDispose { viewModel.nightPlayers -= selection }
@@ -201,21 +202,30 @@ private val HEADER = 56.dp
 
 /** The sound at the play line, and the ways to another one. */
 @Stable
-private class SoundSelection(private val viewModel: SnoreViewModel, private val night: NightTrace, val line: PlayLine, val window: ChartWindow) : ChartSelection {
+private class SoundSelection(
+    private val viewModel: SnoreViewModel, private val night: NightTrace, private val shown: HistoryNight, val line: PlayLine, val window: ChartWindow
+) : ChartSelection {
     private val sounds get() = night.points
     val hasSounds: Boolean get() = sounds.isNotEmpty()
     override val hasLine: Boolean get() = line.hasLine
     override val isPlaying: Boolean get() = line.isPlaying
-    override val canPlay: Boolean get() = line.place?.let { line.sound?.covers(it) } == true
+    override val canPlay: Boolean get() = gap == null && line.place?.let { line.sound?.covers(it) } == true
 
     /** The first sound that begins after [millis]. */
     private fun after(millis: Long): Int = sounds.binarySearchBy(millis + 1) { it.startMillis }.let { if (it < 0) -it - 1 else it }
+
+    /** Set if the app did not listen where the line is. Then there is no sound to select. */
+    val gap: NightEntry.NotMonitored?
+        get() {
+            val at = (line.place?.takeIf { hasLine } ?: return null) + LEAD_MILLIS
+            return shown.entries.firstOrNull { it is NightEntry.NotMonitored && at >= it.startMillis && at < it.endMillis } as? NightEntry.NotMonitored
+        }
 
     /** While playing, the last one that began. Otherwise the one that is closest to the line. */
     val sound: TracePoint?
         get() {
             val at = (line.place ?: return null) + LEAD_MILLIS
-            if (!hasLine) return null
+            if (!hasLine || gap != null) return null
             val next = after(at + 50)
             val last = sounds.getOrNull(next - 1)
             if (line.isPlaying || last != null && at <= last.endMillis) return last
@@ -247,21 +257,27 @@ private class SoundSelection(private val viewModel: SnoreViewModel, private val 
     }
 }
 
-/** Whether the sound at the play line counted, and why. */
+/** Whether the sound at the play line counted and why, or why the app did not listen there. */
 @Composable
 private fun SelectedSound(selection: SoundSelection, sound: TracePoint?, config: DetectionConfig) {
     val line = selection.line
     val time = rememberTimeFormat(0)
     val second by remember(line) { derivedStateOf { line.place?.let { it / 1000 * 1000 } } }
     val canPlay by remember(selection) { derivedStateOf { selection.canPlay } }
+    val gap by remember(selection) { derivedStateOf { selection.gap } }
     val isOutside by remember(selection) { derivedStateOf { line.hasLine && line.place?.let { it in selection.window.visible.window } == false } }
     val title = if (sound != null) stringResource(R.string.sound_title, time(sound.startMillis), sound.seconds) else second?.let(time)
+    val pause = gap
     SelectionBox(
         selection, "sound",
-        title = if (title != null && !canPlay) stringResource(R.string.not_recorded_at, title) else title,
-        text = if (sound != null) verdict(currentResources(), sound, config) else stringResource(if (selection.hasSounds) R.string.analysis_hint else R.string.no_sounds),
-        color = sound?.let { if (it.isSnore) NightColor.SNORING else NightColor.QUIET },
-        arrows = R.string.previous_sound to R.string.next_sound
+        title = if (pause != null) sectionTimes(pause) else if (title != null && !canPlay) stringResource(R.string.not_recorded_at, title) else title,
+        text = when {
+            pause != null -> entryText(currentResources(), pause)
+            sound != null -> verdict(currentResources(), sound, config)
+            else -> stringResource(if (selection.hasSounds) R.string.analysis_hint else R.string.no_sounds)
+        },
+        color = pause?.let(NightColor::of) ?: sound?.let { if (it.isSnore) NightColor.SNORING else NightColor.QUIET },
+        arrows = R.string.previous_sound to R.string.next_sound, isProblem = pause?.isProblem == true
     ) {
         if (isOutside) SelectionAction(R.string.show_line, "show_line_button", selection.window::showLine)
     }

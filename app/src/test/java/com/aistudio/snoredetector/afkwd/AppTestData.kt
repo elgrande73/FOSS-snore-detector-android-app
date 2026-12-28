@@ -163,12 +163,14 @@ object AppTestData {
     private const val MINUTE = 60_000L
     private const val HOUR = 60 * MINUTE
 
+    /** Changes what the service says about itself. */
+    private fun <T> set(name: String, value: T) = ReflectionHelpers.getStaticField<MutableStateFlow<T>>(SnoreDetectionService::class.java, name).run { this.value = value }
+
     /**
      * Lets the dashboard show a session in progress, without a microphone.
      * @param isCounted whether the last sound counts as a snore, or needs more like it.
      */
     fun pretendMonitoring(isRunning: Boolean, now: Long = System.currentTimeMillis(), isCounted: Boolean = false) {
-        fun <T> set(name: String, value: T) = ReflectionHelpers.getStaticField<MutableStateFlow<T>>(SnoreDetectionService::class.java, name).run { this.value = value }
         val sounds = (0 until 28).map { i ->
             val start = now - 118_000 + i * 4_200L
             // The last one has not come back yet
@@ -192,9 +194,18 @@ object AppTestData {
         set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, sounds.last().second.also { if (isCounted) it.series = 8 }, isSnoring = true) else null)
         set("_isCurrentlySnoring", isRunning)
         set("_sessionStartTime", if (isRunning) now - 3_725_000 else 0L)
+        set("_monitoredSeconds", if (isRunning) 3_725L else 0L)
         set("_sessionEventCount", if (isRunning) 7 else 0)
+        set("_pausedFor", null)
         set("_sessionSnoreCount", if (isRunning) 143 else 0)
         set("_isServiceRunning", isRunning)
+    }
+
+    /** Lets the session that [pretendMonitoring] shows pause. */
+    fun pretendPause(reason: Gap) {
+        set("_liveReading", null)
+        set("_isCurrentlySnoring", false)
+        set("_pausedFor", reason)
     }
 
     /** Eight hours with snoring around the events, and other sounds in between. */
@@ -217,6 +228,8 @@ object AppTestData {
                 time += 2_000 + random.nextLong(24_000)
             }
         }
-        return Trace(start, points, List(480) { if (seed == NIGHTS - 1 && it in 300 until 395) Trace.gapValue(Gap.MEDIA) else 30f + it % 3 })
+        // Nobody listens during a pause
+        val pause = if (seed == NIGHTS - 1) 300 until 395 else IntRange.EMPTY
+        return Trace(start, points.filter { (it.startMillis - start) / MINUTE !in pause }, List(480) { if (it in pause) Trace.gapValue(Gap.MEDIA) else 30f + it % 3 })
     }
 }

@@ -63,10 +63,11 @@ interface SessionDao {
         updateSession(updated.withSummary(events))
     }
 
-    /** For a session whose process was ended: it had listened until [endTime], which it could not store any more. */
+    /** For a session whose process was ended: it had listened or paused until [endTime], which it could not store any more. */
     @Transaction
     suspend fun extendSession(id: Long, endTime: Long) {
         val session = getSession(id)?.takeIf { it.endTime < endTime } ?: return
-        updateSession(session.copy(endTime = endTime).withSummary(getEventsForSession(id)))
+        val gaps = SessionGap.decode(session.gaps).map { if (it.endMillis == session.endTime) it.copy(endMillis = endTime) else it }
+        updateSession(session.copy(endTime = endTime, gaps = SessionGap.encode(gaps)).withSummary(getEventsForSession(id)))
     }
 }

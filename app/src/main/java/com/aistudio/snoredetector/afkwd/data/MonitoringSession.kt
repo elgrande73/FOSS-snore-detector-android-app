@@ -32,9 +32,9 @@ data class MonitoringSession(
     val isBackfilled: Boolean = false,
     val tags: String? = null,                  // One per line, see NightTags
     val aboveRoomDb: Float? = null,            // How far the snores rose above the room on average, from 2.0 on
-    val mediaGapMinutes: Double? = null,       // Not listening, because media was playing
-    val microphoneGapMinutes: Double? = null,  // Not listening, because the microphone delivered nothing
-    val gaps: String? = null                   // When exactly the app was not listening, see SessionGap
+    val mediaGapMinutes: Double? = null,       // Paused for media. The app itself only reads gaps
+    val microphoneGapMinutes: Double? = null,  // No sound from the microphone. The app itself only reads gaps
+    val gaps: String? = null                   // When the app was not listening and why, see SessionGap
 )
 
 /** Values the service knows about a running session; event summaries come from the database. */

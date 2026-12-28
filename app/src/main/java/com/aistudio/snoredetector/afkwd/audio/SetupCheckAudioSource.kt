@@ -9,6 +9,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.util.Log
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 
@@ -16,7 +17,9 @@ import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 interface SetupCheckAudioSource {
     /** Blocking read, same contract as [AudioRecord.read]. */
     fun read(buffer: ShortArray): Int
-    fun isMediaPlaying(): Boolean
+
+    /** Why monitoring would pause at the moment, or null. */
+    fun pauseReason(): Gap?
     fun close()
 
     /** What is known about the microphone in use, and learns during the check. */
@@ -25,15 +28,16 @@ interface SetupCheckAudioSource {
 
 /**
  * Captures through the same path as SnoreDetectionService (input device, audio source, Bluetooth
- * routing, echo canceler, media detection), so that the check measures what monitoring would hear.
+ * routing, echo canceler, pauses), so that the check measures what monitoring would hear.
  */
 class AudioRecordSetupCheckSource private constructor(
     private val context: Context,
     internal val record: AudioRecord,
-    private val isBluetoothTarget: Boolean
+    private val isBluetoothTarget: Boolean,
+    private val pausesForMedia: Boolean
 ) : SetupCheckAudioSource {
 
-    private val mediaDetector = MediaPlaybackDetector(context)
+    private val pauses = PauseDetector(context)
     private var echoCanceler: AcousticEchoCanceler? = null
     private val microphone: AudioDeviceInfo? by lazy { record.routedDevice ?: record.preferredDevice }
     override val hiss: MicrophoneHiss by lazy { MicrophoneHiss(MicrophoneMemory.load(context, microphone)) }
@@ -47,20 +51,16 @@ class AudioRecordSetupCheckSource private constructor(
             Log.w(TAG, "Failed to initialize AcousticEchoCanceler: ${e.message}")
         }
         target?.let { record.setPreferredDevice(it) }
-        mediaDetector.startMonitoring()
         record.startRecording()
         check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone did not start recording" }
     }
 
     override fun read(buffer: ShortArray): Int = record.read(buffer, 0, buffer.size)
 
-    // Polling only while flagged mirrors the service: it catches a player's sleep timer running out.
-    override fun isMediaPlaying(): Boolean =
-        mediaDetector.isMediaPlaying.value && mediaDetector.checkCurrentPlaybackState().isMediaPlaying
+    override fun pauseReason(): Gap? = pauses.reason(pausesForMedia)
 
     override fun close() {
         MicrophoneMemory.save(context, microphone, hiss)
-        mediaDetector.stopMonitoring()
         try {
             echoCanceler?.release()
         } catch (e: Exception) {
@@ -92,7 +92,7 @@ class AudioRecordSetupCheckSource private constructor(
          * @return the running source, or null if the microphone can't be used.
          * @throws SecurityException if microphone access was refused.
          */
-        fun open(context: Context, inputId: Int, inputName: String): SetupCheckAudioSource? {
+        fun open(context: Context, inputId: Int, inputName: String, pausesForMedia: Boolean): SetupCheckAudioSource? {
             val appContext = context.applicationContext
             val target = AudioInputManager.findMatchingDeviceInfo(appContext, inputId, inputName)
                 ?: AudioInputManager.getBuiltInMicrophoneDeviceInfo(appContext)
@@ -106,7 +106,7 @@ class AudioRecordSetupCheckSource private constructor(
 
             var source: AudioRecordSetupCheckSource? = null
             try {
-                source = AudioRecordSetupCheckSource(appContext, createRecord(isBluetoothTarget), isBluetoothTarget)
+                source = AudioRecordSetupCheckSource(appContext, createRecord(isBluetoothTarget), isBluetoothTarget, pausesForMedia)
                 source.start(target)
                 return source
             } catch (e: Exception) {

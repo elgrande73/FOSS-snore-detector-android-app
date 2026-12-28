@@ -16,14 +16,13 @@ class SetupCheckAccumulatorTest {
     private fun check(
         samples: ShortArray,
         config: DetectionConfig = DetectionConfig(),
-        mediaPlaying: Boolean = false,
         inspect: (SetupCheckAccumulator) -> Unit = {}
     ): SetupCheckReport {
         val accumulator = SetupCheckAccumulator(config)
         val buffer = ShortArray(1024)
         for (from in 0..samples.size - 1024 step 1024) {
             samples.copyInto(buffer, 0, from, from + 1024)
-            accumulator.add(buffer, 1024, mediaPlaying)
+            accumulator.add(buffer, 1024)
         }
         inspect(accumulator)
         return accumulator.report()
@@ -81,15 +80,5 @@ class SetupCheckAccumulatorTest {
         val loud = DetectionConfig(minLoudness = 24f)
         val quietSnores = TestSounds(40.0).snoring(11.0, 32.0, period = 3.0, level = 40.0).samples()
         assertEquals(SetupVerdict.DETECTED, check(quietSnores, check(quietSnores, loud).suggestion!!).verdict)
-    }
-
-    @Test
-    fun mediaPlaybackPausesDetectionLikeDuringMonitoring() {
-        val report = check(snoring, mediaPlaying = true)
-        assertTrue(report.pausedForMedia)
-        assertEquals(SetupVerdict.NO_TEST_SOUND, report.verdict)
-        val ignored = check(snoring, DetectionConfig(ignoreDuringMediaPlayback = false), mediaPlaying = true)
-        assertFalse(ignored.pausedForMedia)
-        assertEquals(SetupVerdict.DETECTED, ignored.verdict)
     }
 }

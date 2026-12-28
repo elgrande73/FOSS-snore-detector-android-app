@@ -143,7 +143,7 @@ class HistoryScreenTest {
         for (text in listOf("${shown.monitored} monitored", "${shown.snoring} of snoring, ${shown.quiet} without", "8 episodes, 4 strong", "snore score ${night.summary!!.score}")) {
             assertTrue("$text in $history", history.contains(text))
         }
-        assertTrue("The reason why it is not eight hours", history.contains("Paused for 1 h 35 min while media was playing."))
+        assertTrue("The reason why it is not eight hours", history.contains("Not monitored, 1 h 35 min (paused for media)"))
         assertEquals(NightStats.summarize(runBlocking { AppDatabase.getDatabase(app).sessionDao().getAllSessionsOnce() }), nights.asReversed().map { it.summary })
         screenshot("all")
     }
@@ -192,12 +192,12 @@ class HistoryScreenTest {
             is NightEntry.Snoring -> scrollTo("snore_event_card_${entry.event.id}")
             is NightEntry.Quiet -> {
                 scrollTo("quiet_${entry.startMillis}")
-                assertTrue(texts("quiet_${entry.startMillis}").contains("without snoring"))
+                assertTrue(texts("quiet_${entry.startMillis}").contains("No snoring, "))
                 assertFalse("Only a whole night has a recording of it", exists("play_quiet_${entry.startMillis}"))
             }
             is NightEntry.NotMonitored -> {
                 scrollTo("not_monitored_${entry.startMillis}")
-                assertTrue(texts("not_monitored_${entry.startMillis}").contains("1 h 35 min not monitored, because media was playing"))
+                assertTrue(texts("not_monitored_${entry.startMillis}").contains("Not monitored, 1 h 35 min (paused for media)"))
             }
         }
         // The others are one tap away
@@ -278,10 +278,13 @@ class HistoryScreenTest {
         compose.onNodeWithTag("play_quiet_${quiet.startMillis}").performClick()
         compose.waitUntil(5_000) { !model.isPlaying.value }
 
-        // The break is a part of the night, and what was switched off has no plots
+        // The break is a part of the night, and leads to the analysis like everything else
         val pause = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
         scrollTo("not_monitored_${pause.startMillis}")
-        assertTrue(texts("not_monitored_${pause.startMillis}").contains("40 min break"))
+        assertTrue(texts("not_monitored_${pause.startMillis}").contains("Not monitored, 40 min (switched off)"))
+        tap("not_monitored_${pause.startMillis}")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("sound_text"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("And it is selected there", texts("selected_sound").contains("Not monitored, 40 min (switched off)"))
     }
 
     @Test

@@ -45,7 +45,8 @@
     <string name="stop_button">MESSUNG BEENDEN</string>
     <string name="status_no_sound">Kein Ton</string>
     <string name="status_snoring">Schnarchen erkannt</string>
-    <string name="status_paused">Pausiert</string>
+    <string name="paused_media">Pause: Medien</string>
+    <string name="paused_call">Pause: Anruf</string>
     <string name="status_monitoring">Messung läuft</string>
     <string name="starting">Startet …</string>
     <string name="dial_room">dB, Umgebung %1$d</string>
@@ -56,8 +57,9 @@
     <string name="microphone_fallback">%1$s ist nicht verfügbar. Stattdessen wird verwendet: %2$s</string>
     <string name="microphone_silent_title">Das Mikrofon liefert keinen Ton</string>
     <string name="microphone_silent_text">Möglicherweise wird es gerade von einer anderen App verwendet, oder der Mikrofonzugriff ist in den Schnelleinstellungen von Android gesperrt. Die App versucht es weiter.</string>
-    <string name="media_pause_title">Pausiert, solange Musik oder Videos laufen</string>
-    <string name="media_pause_text">Die Erkennung läuft weiter, sobald die Wiedergabe endet. Wenn du zum Einschlafen gleichmäßige Geräusche wie Regen hörst, schalte die Pause aus. Die App stellt sich auf solche Geräusche ein.</string>
+    <string name="paused_media_text">Solange Musik oder Videos laufen, wird nichts gemessen und nichts aufgenommen. Danach läuft die Messung automatisch weiter. Wenn du zum Einschlafen gleichmäßige Geräusche wie Regen hörst, schalte die Pause aus. Die App stellt sich auf solche Geräusche ein.</string>
+    <string name="paused_call_text">Während des Anrufs wird nichts gemessen und nichts aufgenommen. Danach läuft die Messung automatisch weiter.</string>
+    <string name="microphone_off">Mikrofon aus</string>
     <string name="steady_sounds_hint">Wenn du zum Einschlafen gleichmäßige Geräusche wie Regen hörst, schalte die Pause aus. Die App stellt sich auf solche Geräusche ein.</string>
     <string name="listen_all_the_time">Pause ausschalten</string>
     <string name="last_two_minutes">Die letzten zwei Minuten</string>
@@ -74,9 +76,6 @@
     <string name="very_strong_count">%1$d sehr stark</string>
     <string name="strong_count">%1$d stark</string>
     <string name="loudest_snore">Lauteste Stelle</string>
-    <string name="media_gap">%1$s lang pausiert, weil Musik oder Videos liefen.</string>
-    <string name="microphone_gap">Das Mikrofon lieferte %1$s lang keinen Ton.</string>
-    <string name="interrupted_gap">Die App lief %1$s lang nicht.</string>
 
     <!-- How a sound does on the criteria. After a colon, the first letter of limits and reasons is made lower case -->
     <string name="loudness">Lautstärke</string>
@@ -116,18 +115,13 @@
     <string name="episodes">Schnarchphasen</string>
     <string name="problems">Probleme</string>
     <string name="nothing_recorded">Noch keine Messung. Starte sie in der Übersicht, bevor du schlafen gehst. Am nächsten Morgen findest du hier die Nacht.</string>
-    <string name="without_snoring">%1$s ohne Schnarchen</string>
     <string name="view_chart">Diagramm</string>
     <string name="view_list">Liste</string>
     <string name="filter_all">Alle</string>
     <string name="filter_snoring">Schnarchen</string>
-    <string name="filter_quiet">Ohne Schnarchen</string>
     <string name="span_monitored">%1$s, %2$s gemessen</string>
     <string name="snoring_and_without">%1$s Schnarchen, %2$s ohne</string>
-    <string name="break_of">%1$s Pause</string>
-    <string name="not_monitored_media">%1$s nicht gemessen, weil Musik oder Videos liefen</string>
-    <string name="not_monitored_microphone">%1$s nicht gemessen, weil das Mikrofon keinen Ton lieferte</string>
-    <string name="not_monitored_interrupted">%1$s nicht gemessen, weil die App nicht lief</string>
+    <string name="switched_off_for">%1$s, %2$s ausgeschaltet</string>
     <string name="show_entries">Nacht öffnen</string>
     <string name="hide_entries">Nacht schließen</string>
     <string name="show_in_analysis">In der Analyse anzeigen</string>
@@ -187,10 +181,12 @@
     <string name="night_overview">Übersicht der ganzen Nacht</string>
     <string name="night_chart">Diagramm der Nacht</string>
     <string name="section_quiet">Kein Schnarchen</string>
-    <string name="because_break">Pause</string>
-    <string name="because_media">Musik oder Videos liefen</string>
+    <string name="section_because">%1$s (%2$s)</string>
+    <string name="because_media">Pause: Medien</string>
+    <string name="because_call">Pause: Anruf</string>
+    <string name="because_switched_off">ausgeschaltet</string>
     <string name="because_microphone">kein Ton vom Mikrofon</string>
-    <string name="because_interrupted">die App lief nicht</string>
+    <string name="because_interrupted">App lief nicht</string>
     <string name="whole_night">Ganze Nacht</string>
     <string name="delete_episode_question">Diese Schnarchphase löschen?</string>
     <string name="delete_episode_text">Ihre Zeit zählt danach als Zeit ohne Schnarchen. Das kann nicht rückgängig gemacht werden.</string>
@@ -329,7 +325,8 @@
     <string name="test_not_detected_because">Deine Testgeräusche zählen nicht als Schnarchen: %1$s.</string>
     <string name="test_nothing_heard">Kein Geräusch war deutlich lauter als die Umgebung. Versuche es noch einmal, etwas lauter oder näher am Mikrofon.</string>
     <string name="test_silence">Vom Mikrofon kam kein Ton. Prüfe, welches Mikrofon ausgewählt ist und ob der Mikrofonzugriff in den Datenschutzeinstellungen von Android erlaubt ist.</string>
-    <string name="test_media">Während des Tests lief Musik oder ein Video. Dann pausiert die Erkennung, genau wie bei einer Messung. Beende die Wiedergabe und wiederhole den Test, oder spiele das Testgeräusch auf einem anderen Gerät ab.</string>
+    <string name="test_media">Es läuft gerade Musik oder ein Video. Dabei pausiert die Messung, und auch dieser Test. Beende die Wiedergabe und starte den Test neu, oder spiele das Testgeräusch auf einem anderen Gerät ab.</string>
+    <string name="test_call">Es gibt gerade einen Anruf. Dabei pausiert die Messung, und auch dieser Test. Starte ihn neu, wenn der Anruf zu Ende ist.</string>
     <string name="test_fits">Die Einstellungen passen jetzt zu deinen Testgeräuschen.</string>
     <string name="test_suggestion">Es fehlte nur wenig. Mit diesen Einstellungen würden deine Testgeräusche zählen, aber auch mehr Geräusche, die kein Schnarchen sind: %1$s.</string>
     <string name="test_needs_microphone">Der Test braucht Zugriff auf das Mikrofon.</string>
@@ -377,8 +374,8 @@
     <string name="snore_alerts_text">Sendet eine Benachrichtigung, wenn du anfängst zu schnarchen, auch an eine verbundene Smartwatch. Sie kommt einige Atemzüge später, sobald genug ähnliche Geräusche aufeinander gefolgt sind.</string>
     <string name="snore_alerts_warning">⚠ Kann den Schlaf stören. Die Hinweise können dich oder andere im Raum wecken. Sie sind keine Behandlung gegen Schnarchen.</string>
     <string name="alerts_need_permission">Für die Hinweise müssen Benachrichtigungen erlaubt sein. Das kannst du in den Einstellungen von Android ändern.</string>
-    <string name="media_switch">Bei Musik und Videos pausieren</string>
-    <string name="media_switch_text">Solange dieses Smartphone Musik, einen Podcast oder ein Video abspielt, wird kein Schnarchen gezählt. Danach läuft die Erkennung automatisch weiter.</string>
+    <string name="media_switch">Bei Medienwiedergabe pausieren</string>
+    <string name="media_switch_text">Solange dieses Smartphone Musik, einen Podcast oder ein Video abspielt, ist das Mikrofon aus. Danach läuft die Messung automatisch weiter. Bei Anrufen pausiert sie immer.</string>
     <string name="reminder_switch">An die Messung erinnern</string>
     <string name="reminder_text">Zu dieser Uhrzeit bekommst du eine Benachrichtigung. Tippe darauf, um die Messung zu starten. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten.</string>
     <string name="reminder_time">Uhrzeit der Erinnerung</string>
@@ -640,7 +637,8 @@
         - Test: Der Funktionstest in den Einstellungen zeigt dir, ob Schnarchen von deinem Bett aus erkannt wird.\n
         - Abends: Tippe auf MESSUNG STARTEN. Den Bildschirm kannst du ausschalten.\n
         - Morgens: Tippe auf MESSUNG BEENDEN. Die Übersicht zeigt dir das Ergebnis der Nacht, und im Verlauf kannst du dir die Aufnahmen anhören.\n
-        - Pausen: Wenn du die Messung beendest und später weitermachst, zählt trotzdem alles als eine Nacht.\n
+        - Medien und Anrufe: Solange Musik, ein Podcast oder ein Video läuft und während eines Anrufs macht die App eine Pause. Danach misst sie automatisch weiter.\n
+        - Weitermachen: Wenn du die Messung beendest und später weitermachst, zählt trotzdem alles als eine Nacht.\n
         Eine einzelne Nacht sagt wenig aus. Lass das Smartphone immer am selben Platz liegen und vergleiche mehrere Nächte.
     </string>
     <string name="guide_recognition">So wird Schnarchen erkannt</string>
@@ -664,6 +662,7 @@
         - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende, in der Übersicht die letzte und im Verlauf jede. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächstgelegene Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
         - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
         - Schnarchphasen: Schnarchgeräusche ohne eine Pause von einer halben Minute bilden eine Schnarchphase. Sie dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme.\n
+        - Nicht gemessen: Während Medien laufen und bei Anrufen ist das Mikrofon aus. Dann wird nichts gemessen und nichts aufgenommen. Wenn du auf den Abschnitt tippst, siehst du, wie lange und warum. Für den Score zählt diese Zeit nicht. Ist der Grund rot, hat etwas nicht funktioniert: Das Mikrofon lieferte keinen Ton, oder die App lief nicht.\n
         - Analyse: Zeigt für jeden Teil einer Nacht, warum ein Geräusch zählt oder nicht, auch ohne Aufnahme. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist die Grenze. Rote Geräusche zählen als Schnarchen, und jede Schnarchphase ist rot hinterlegt. Tippe auf ein Geräusch, um seine Werte zu sehen, oder gehe mit den Pfeilen von Geräusch zu Geräusch.\n
         - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was in dieser Nacht erkannt worden wäre. Erst wenn du auf „Übernehmen“ tippst, ändert sich etwas.\n
         - Genauer hinsehen: Wähle, wie viel von der Nacht die Analyse zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe die Diagramme zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle im kleinen Diagramm darüber.\n
@@ -677,7 +676,7 @@
         In den Einstellungen legst du unter „Aufnahmen“ fest, was aufgenommen wird:\n
         - Ganze Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
         - Nur die lauteste Stelle: Die stärksten 5 bis 60 Sekunden jeder Schnarchphase. Das belegt am wenigsten Speicher.\n
-        - Ganze Nächte: Alles vom Start bis zum Ende. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. In der Analyse kannst du den angezeigten Ausschnitt oder die ganze Nacht als Datei speichern.\n
+        - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. In der Analyse kannst du den angezeigten Ausschnitt oder die ganze Nacht als Datei speichern.\n
         - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
         Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.
     </string>

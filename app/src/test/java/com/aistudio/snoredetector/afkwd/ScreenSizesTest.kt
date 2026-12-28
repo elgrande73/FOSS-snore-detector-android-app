@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.Hyphens
 import androidx.test.core.app.ActivityScenario
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.GUIDE
@@ -81,6 +82,11 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         AppTestData.pretendMonitoring(true)
         waitFor("live_chart")
         check("dashboard running")
+        for (reason in listOf(Gap.MEDIA, Gap.CALL)) {
+            AppTestData.pretendPause(reason)
+            waitFor("pause_card")
+            check("dashboard paused for $reason")
+        }
         AppTestData.pretendMonitoring(false)
 
         open(AppTab.HISTORY)

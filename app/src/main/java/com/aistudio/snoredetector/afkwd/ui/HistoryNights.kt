@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightTrace
@@ -96,9 +95,7 @@ fun NightHeader(
                 Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(historyTitle(context, night), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
-                    night.summary?.let { gapNote(resources, it) }?.let {
-                        Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.error)
-                    }
+                    LongGaps(night)
                 }
                 if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
                 IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {
@@ -150,11 +147,11 @@ fun episodeCounts(resources: Resources, night: HistoryNight, intensities: Map<In
     (listOf(resources.count(R.plurals.episode_count, events.size)) + strongCounts(resources, events.mapNotNull { intensities[it.id]?.grade })).joinToString(", ")
 }
 
-/** Time without snoring. It is less important than the episodes around it, so it takes less room. A tap leads to its sounds. */
+/** Time without snoring or without listening. It is less important than the episodes around it, so it takes less room. */
 @Composable
-fun QuietRow(
-    entry: NightEntry.Quiet,
-    /** Null if nobody knows what was heard then. */
+fun SectionRow(
+    entry: NightEntry,
+    /** Shows it in the analysis. Null if nobody knows what was heard in this night. */
     onOpen: (() -> Unit)?,
     isPlaying: Boolean = false,
     onPlay: () -> Unit = {},
@@ -164,7 +161,9 @@ fun QuietRow(
     onMove: (Long) -> Unit = {}
 ) {
     val time = entryTime(entry)
-    Column(Modifier.testTag("quiet_${entry.startMillis}")) {
+    val sound = (entry as? NightEntry.Quiet)?.sound
+    val color = if (entry.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.testTag((if (entry is NightEntry.Quiet) "quiet_" else "not_monitored_") + entry.startMillis)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -173,8 +172,8 @@ fun QuietRow(
                 .heightIn(min = 44.dp)
                 .padding(start = 20.dp, end = 4.dp)
         ) {
-            EntryTexts(time, stringResource(R.string.without_snoring, formatDuration(entry.seconds)), MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
-            if (entry.sound != null && onOpen != null) IconButton(onClick = onPlay, modifier = Modifier.testTag("play_quiet_${entry.startMillis}")) {
+            EntryTexts(time, entryText(currentResources(), entry), color, Modifier.weight(1f), swatch = NightColor.NOT_MONITORED.takeIf { entry is NightEntry.NotMonitored })
+            if (sound != null && onOpen != null) IconButton(onClick = onPlay, modifier = Modifier.testTag("play_quiet_${entry.startMillis}")) {
                 Icon(
                     if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.play_recording_of, time),
@@ -183,30 +182,10 @@ fun QuietRow(
             }
             if (onOpen != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
         }
-        if (entry.sound != null && playPosition != null) Column(Modifier.padding(start = 20.dp, end = 16.dp)) {
-            EntryPlayer(entry.sound.startMillis..entry.sound.endMillis, playPosition, isPlaying, onDrag, onMove)
+        if (sound != null && playPosition != null) Column(Modifier.padding(start = 20.dp, end = 16.dp)) {
+            EntryPlayer(sound.startMillis..sound.endMillis, playPosition, isPlaying, onDrag, onMove)
         }
     }
-}
-
-/** Time in which the app did not listen, and why. */
-@Composable
-fun NotMonitoredRow(entry: NightEntry.NotMonitored) {
-    val length = formatDuration(entry.seconds)
-    val text = when (entry.reason) {
-        null -> stringResource(R.string.break_of, length)
-        Gap.MEDIA -> stringResource(R.string.not_monitored_media, length)
-        Gap.MICROPHONE -> stringResource(R.string.not_monitored_microphone, length)
-        Gap.INTERRUPTED -> stringResource(R.string.not_monitored_interrupted, length)
-    }
-    val color = if (entry.reason == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .heightIn(min = 44.dp)
-            .padding(start = 20.dp, end = 16.dp)
-            .testTag("not_monitored_${entry.startMillis}")
-    ) { EntryTexts(entryTime(entry), text, color) }
 }
 
 @Composable
@@ -214,10 +193,14 @@ private fun entryTime(entry: NightEntry): String = android.text.format.DateForma
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryTexts(time: String, text: String, color: Color, modifier: Modifier = Modifier) {
+private fun EntryTexts(time: String, text: String, color: Color, modifier: Modifier = Modifier, swatch: NightColor? = null) {
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(time, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color, modifier = Modifier.align(Alignment.CenterVertically))
-        Text(text, fontSize = 13.sp, color = color, modifier = Modifier.align(Alignment.CenterVertically))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.align(Alignment.CenterVertically)) {
+            // As in the legend of the chart
+            if (swatch != null) NightSwatch(swatch, Modifier.padding(top = 4.dp))
+            Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = color)
+        }
     }
 }
 

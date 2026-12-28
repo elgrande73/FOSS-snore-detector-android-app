@@ -11,8 +11,8 @@ import java.util.IdentityHashMap
  * like any other time in which the app did not listen.
  */
 class NightTrace private constructor(
-    /** The sounds of each session. */
-    private val sessions: List<List<TracePoint>>,
+    /** The sounds of each stretch in which the app listened without a gap. No episode goes on after one. */
+    private val stretches: List<List<TracePoint>>,
     /** Every episode from its first to its last snore. */
     val episodes: List<LongRange>,
     /** From the start of the first session to the end of the last one. */
@@ -23,7 +23,7 @@ class NightTrace private constructor(
     val settings: List<Pair<LongRange, DetectionConfig>>
 ) {
     /** Every sound, oldest first. */
-    val points: List<TracePoint> = sessions.flatten().sortedBy { it.startMillis }
+    val points: List<TracePoint> = stretches.flatten().sortedBy { it.startMillis }
     val snoreCount: Int = points.count { it.isSnore }
 
     fun settingsAt(millis: Long): DetectionConfig? =
@@ -31,12 +31,12 @@ class NightTrace private constructor(
 
     /** The same night as if [config] had been in use. What was deleted stays that way. */
     fun with(config: DetectionConfig): NightTrace {
-        val found = sessions.flatMap { sounds ->
+        val found = stretches.flatMap { sounds ->
             sounds.findEpisodes(isLikeSnore = { it.rejection != Rejection.DELETED && it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
         }
         val snores = found.flatten().asSet()
         return NightTrace(
-            sessions.map { sounds -> sounds.map { if (it in snores) it.copy(rejection = null) else if (it.isSnore) it.copy(rejection = Rejection.NOT_REPEATED) else it } },
+            stretches.map { sounds -> sounds.map { if (it in snores) it.copy(rejection = null) else if (it.isSnore) it.copy(rejection = Rejection.NOT_REPEATED) else it } },
             found.map { it.first().startMillis..it.last().endMillis }, limits, gaps, listOf(limits to config)
         )
     }
@@ -50,15 +50,19 @@ class NightTrace private constructor(
             val ranges = recorded.zip(heard) { session, trace ->
                 minOf(session.startTime, trace?.startMillis ?: Long.MAX_VALUE)..maxOf(session.endTime, trace?.points?.lastOrNull()?.endMillis ?: 0)
             }
+            val gaps = recorded.map { SessionGap.decode(it.gaps) }
             val between = ranges.zipWithNext { before, after -> before.last..after.first }.filter { it.last > it.first }
             return NightTrace(
-                sessions = sorted.zip(heard) { session, trace -> trace?.points.orEmpty().withoutDeleted(session.events) },
+                stretches = sorted.indices.flatMap { index -> heard[index]?.points.orEmpty().splitAt(gaps[index]).map { it.withoutDeleted(sorted[index].events) } },
                 episodes = sorted.flatMap { it.events }.map { it.timestamp..it.endMillis }.sortedBy { it.first },
                 limits = ranges.first().first..ranges.maxOf { it.last },
-                gaps = (recorded.flatMap { session -> SessionGap.decode(session.gaps).map { it.startMillis..it.endMillis } } + between).sortedBy { it.first },
+                gaps = (gaps.flatten().map { it.startMillis..it.endMillis } + between).sortedBy { it.first },
                 settings = recorded.zip(ranges).mapNotNull { (session, range) -> parseDetectionSnapshot(session.detectionSettings)?.let { range to it } }
             )
         }
+
+        private fun List<TracePoint>.splitAt(gaps: List<SessionGap>): List<List<TracePoint>> =
+            (listOf(Long.MIN_VALUE) + gaps.map { it.startMillis } + Long.MAX_VALUE).zipWithNext { from, until -> filter { it.startMillis in from until until } }
 
         /** Whoever deletes an episode says that it was no snoring. */
         private fun List<TracePoint>.withoutDeleted(events: List<SnoreEvent>): List<TracePoint> {

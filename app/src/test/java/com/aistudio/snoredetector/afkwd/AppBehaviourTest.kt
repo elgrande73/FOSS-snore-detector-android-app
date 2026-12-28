@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
@@ -38,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
@@ -374,9 +376,35 @@ class AppBehaviourTest {
         list.performScrollToNode(hasTestTag("section_night"))
         compose.onNodeWithTag("section_night").performClick()
         list.performScrollToNode(hasTestTag("notify_on_snore_card"))
-        compose.onNodeWithTag("snore_alert_warning").assertIsDisplayed()
+        compose.onNodeWithTag("snore_alert_warning").performScrollTo().assertIsDisplayed()
         screenshot("notification_warning")
     }
+
+    @Test
+    fun aPauseSaysWhyAndNothingSeemsToBeMeasured() {
+        launch()
+        AppTestData.pretendMonitoring(true)
+        compose.waitForIdle()
+        try {
+            for ((reason, text) in listOf(Gap.MEDIA to "Paused for media", Gap.CALL to "Paused for a call")) {
+                AppTestData.pretendPause(reason)
+                compose.waitForIdle()
+                compose.onNodeWithTag("dashboard_status").assertTextEquals(text)
+                compose.onNodeWithTag("pause_card").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("microphone off").assertExists()
+                for (tag in listOf("live_chart", "dashboard_microphone", "last_sound_card")) assertFalse("$reason: $tag", exists(tag))
+                assertEquals("A call always pauses", reason == Gap.MEDIA, exists("keep_listening_button"))
+                screenshot("paused-$reason")
+            }
+            AppTestData.pretendPause(Gap.MEDIA)
+            compose.onNodeWithTag("keep_listening_button").performScrollTo().performClick()
+            scenario.onActivity { assertFalse(it.viewModels<SnoreViewModel>().value.detection.value.ignoreDuringMediaPlayback) }
+        } finally {
+            AppTestData.pretendMonitoring(false)
+        }
+    }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun theAnalysisShowsASoundAndTriesOtherSettingsOnThatNight() {

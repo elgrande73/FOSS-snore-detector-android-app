@@ -110,6 +110,7 @@ class QuietNightTest {
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(tag: String) = compose.waitUntil(15_000) { exists(tag) }
     private fun says(text: String) = compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    private fun count(text: String) = compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().size
     private val hint get() = compose.onNodeWithTag("no_snoring_text").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
     private fun screenshot(name: String) {
@@ -150,7 +151,7 @@ class QuietNightTest {
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("episode_list")
         assertTrue(says("No snoring was detected."))
-        assertEquals("As an entry, and not once more above it", 1, compose.onAllNodes(hasText("8 h without snoring", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("As an entry, and not once more above it", 1, compose.onAllNodes(hasText("No snoring, 8\u00A0h", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         screenshot("history")
     }
 
@@ -166,15 +167,13 @@ class QuietNightTest {
         }
         AppTestData.preferList()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("gap_note")
-        assertTrue(says("No sound from the microphone for 8 h."))
-        assertTrue("The chart says it too", says("Not monitored, 8\u00A0h, no sound from the microphone"))
+        waitFor("gap_microphone")
+        assertEquals("Above the chart and below it", 2, count("Not monitored, 8\u00A0h (no sound from the microphone)"))
         assertFalse(exists("no_snoring_text"))
         screenshot("dashboard-no-microphone")
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("episode_list")
-        assertTrue(says("No sound from the microphone for 8 h."))
-        assertTrue(says("8 h not monitored, because the microphone gave no sound"))
+        assertEquals("For the night, and as its entry", 2, count("Not monitored, 8\u00A0h (no sound from the microphone)"))
         assertFalse(says("No snoring was detected."))
         screenshot("history-no-microphone")
     }
@@ -199,7 +198,7 @@ class QuietNightTest {
         compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("episode_list")
-        assertTrue(says("20 s without snoring"))
+        assertTrue(says("No snoring, 20\u00A0s"))
     }
 
     @Test
