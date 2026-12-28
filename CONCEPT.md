@@ -23,6 +23,8 @@ An episode has one start and one end: the start of its first and the end of its 
 
 Whenever the app stops listening, the episode ends. No episode goes on after a pause.
 
+Whenever the app starts to listen, the first second only shows how the room sounds, and no sound begins in it. Many microphones start with silence, a click or by fading in. That is not a sound of the night and never counts as a snore.
+
 This is one function in the code (`findEpisodes`), for the night that is going on as well as for trying other settings on a night that is over.
 
 ## A pause

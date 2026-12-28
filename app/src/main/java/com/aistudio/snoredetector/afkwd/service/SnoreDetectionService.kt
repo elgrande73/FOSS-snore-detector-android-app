@@ -160,6 +160,9 @@ class SnoreDetectionService : Service() {
         // ~10 seconds of 64 ms frames. Real microphones are never digitally silent for this long.
         private const val SILENT_FRAME_LIMIT = 156
 
+        // A quarter of a second. Then Android knows whether it gives the microphone to another app
+        private const val SILENCED_FRAMES = 4
+
         private const val MAX_UNEXPECTED_ERRORS = 20
 
         /** After this long without any audio, the microphone is opened again. */
@@ -765,6 +768,7 @@ class SnoreDetectionService : Service() {
             var consecutiveZeroFrames = 0
             var silentSince = 0L
             var isSilent = false
+            var isSilenced = false
             lastAudioNanos = System.nanoTime()
             var lastAudioMillis = clock()
             var hasMicrophoneFailed = false
@@ -828,11 +832,14 @@ class SnoreDetectionService : Service() {
                     }
 
                     if (hasNonZeroAudio) {
+                        if (isSilent || isSilenced) monitor.restart()
+                        isSilenced = false
                         consecutiveZeroFrames = 0
                         awaitingAudioAfterRestart = false
                         isSilent = false
                     } else {
                         if (consecutiveZeroFrames++ == 0) silentSince = currentMillis - readResult * 1000L / sampleRate
+                        if (consecutiveZeroFrames == SILENCED_FRAMES) isSilenced = isSilencedByAndroid(record)
                         // Bluetooth headsets with noise reduction are digitally silent between sounds
                         if (consecutiveZeroFrames % SILENT_FRAME_LIMIT == 0) isSilent = !isBluetoothTarget || isSilencedByAndroid(record)
                         if (awaitingAudioAfterRestart && consecutiveZeroFrames >= SILENT_FRAME_LIMIT) {
@@ -894,6 +901,7 @@ class SnoreDetectionService : Service() {
                             MicrophoneMemory.save(applicationContext, microphone, hiss)
                             microphone = routed
                             hiss.switchTo(MicrophoneMemory.load(applicationContext, routed))
+                            monitor.restart()
                         }
                         val routedName = routed?.productName?.takeIf { it.isNotBlank() }?.toString()
                             ?: routed?.let { AudioInputManager.getDeviceTypeName(it.type) }

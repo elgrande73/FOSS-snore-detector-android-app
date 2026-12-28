@@ -42,18 +42,18 @@ class MicrophoneHiss(known: Float? = null) {
         return sum / (bands.last - bands.first + 1) + LevelScale.FULL_SCALE_DB
     }
 
-    private companion object {
-        /** 2.4 to 3.5 kHz and 4.3 to 6.6 kHz. */
-        val LOWER_BANDS = 14..15
-        val UPPER_BANDS = 17..18
-
-        /** Hiss of 30 dB(A) as [RoomBackground] sees it. */
-        const val TYPICAL = 31.3f
-        const val MAX_DIFFERENCE = 3f
-
+    companion object {
         /** Below this it is not hiss but the rounding of the samples, for example after noise suppression. */
         const val DIGITAL_SILENCE = 18f
-        const val MAX_REDUCTION = 20f
-        const val MAX_INCREASE = 8f
+
+        /** 2.4 to 3.5 kHz and 4.3 to 6.6 kHz. */
+        private val LOWER_BANDS = 14..15
+        private val UPPER_BANDS = 17..18
+
+        /** Hiss of 30 dB(A) as [RoomBackground] sees it. */
+        private const val TYPICAL = 31.3f
+        private const val MAX_DIFFERENCE = 3f
+        private const val MAX_REDUCTION = 20f
+        private const val MAX_INCREASE = 8f
     }
 }

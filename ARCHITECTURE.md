@@ -205,6 +205,7 @@ flowchart LR
 | Bands | 1024-point FFT every 512 samples, summed into 19 bands (`Bands`) | About as finely divided as the ear hears. Rumble below 60 Hz is left out. |
 | Level | Bands weighted like hearing (A-weighting), then dB | A quiet bedroom is full of rumble that nobody hears. Without the weighting it read 50 to 60 dB. |
 | Room | Per band: quietest moment of every half second, nearly the lowest of the last 25 s (`RoomBackground`) | A fan becomes part of the room. Snoring doesn't, because it is quiet between breaths. |
+| Start | The first second of real sound after every start of the microphone is skipped, and up to 5 s of silence before it (`SoundSplitter.restart`) | Many microphones begin with silence, a click or by fading in. Taken for the room, that would make the room itself look like a sound. |
 | Sounds | Start at 6 dB above the room, end when back at the room or 14 dB below their own loudest moment for 0.25 s (`SoundSplitter`) | One snore, one word, one creak at a time. |
 
 ### Episodes

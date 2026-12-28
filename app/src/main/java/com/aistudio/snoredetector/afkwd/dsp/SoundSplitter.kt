@@ -7,10 +7,13 @@ import kotlin.math.abs
  *
  * A sound starts when it rises [START_DB] above the background and ends when it has fallen back or
  * dropped far below its own loudest moment for a quarter of a second.
+ *
+ * None starts in the first second. Many microphones begin with silence, a click or by fading in. If that
+ * was taken for the room, the room itself would sound like something that begins.
  */
 class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Sound) -> Unit) {
     private val spectrum = SpectrumAnalyzer()
-    private val background = RoomBackground()
+    private var background = RoomBackground()
     private val window = FloatArray(SpectrumAnalyzer.WINDOW)
     private var windowFill = 0
 
@@ -29,6 +32,10 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
     private var loudest = 0f
     private var quietest = Float.MAX_VALUE
 
+    /** How long it takes until the microphone has settled, and for how much silence to wait before that. In steps. */
+    private var settling = SETTLING_STEPS
+    private var patience = LONGEST_SILENCE_STEPS
+
     /** Level of the last step and of the background, in dB relative to full scale. */
     var level = MIN_LEVEL
         private set
@@ -36,7 +43,7 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
         private set
 
     /** How far the last step was above the background, in dB. */
-    val aboveRoom: Float get() = if (step == 0L) 0f else above[index(step - 1)]
+    val aboveRoom: Float get() = if (settling > 0 || step == 0L) 0f else above[index(step - 1)]
 
     /**
      * Takes in the next [count] samples.
@@ -53,8 +60,26 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
         }
     }
 
+    /** The microphone starts again, or another one does. What was going on is over, and the room has to be found again. */
+    fun restart() {
+        background = RoomBackground()
+        settling = SETTLING_STEPS
+        patience = LONGEST_SILENCE_STEPS
+        isInSound = false
+        quietest = Float.MAX_VALUE
+        previousEnd = step
+    }
+
     private fun analyzeStep(endMillis: Long) {
         spectrum.analyze(window)
+        val soundPower = Bands.loudness(spectrum.bands, 0)
+        level = decibels(soundPower)
+        if (settling > 0) {
+            // Headsets that suppress noise are silent between two sounds. So after a while, silence is the room
+            if (level < SILENCE && patience > 0) patience-- else settling--
+            roomLevel = maxOf(level, decibels(Bands.loudness(Bands.QUIETEST, 0)))
+            return
+        }
         background.update(spectrum.bands, hiss)
         val now = index(step)
         val offset = now * Bands.COUNT
@@ -63,9 +88,7 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
             excess[offset + band] = rest
             share[band] = if (rest > 0f) rest / spectrum.bands[band] else 0f
         }
-        val soundPower = Bands.loudness(spectrum.bands, 0)
         val roomPower = Bands.loudness(background.bands, 0)
-        level = decibels(soundPower)
         roomLevel = decibels(roomPower)
         room[now] = roomPower
         above[now] = decibels(soundPower / roomPower)
@@ -169,6 +192,10 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
 
         /** No sound is longer, together with the moment until it is certain that it is over. */
         const val LONGEST_MILLIS = 11_000L
+
+        private const val SETTLING_STEPS = 31           // 1 s
+        private const val LONGEST_SILENCE_STEPS = 156   // 5 s
+        private const val SILENCE = MicrophoneHiss.DIGITAL_SILENCE - LevelScale.FULL_SCALE_DB
 
         private const val MIN_LEVEL = -100f
         private const val END_DB = 3f

@@ -17,6 +17,10 @@ import com.aistudio.snoredetector.afkwd.dsp.rejection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.roundToInt
 
 /** From sound to snores, with artificial sounds. */
 class SnoreDetectionTest {
@@ -73,6 +77,59 @@ class SnoreDetectionTest {
         assertEquals(30f, detect(TestSounds(40.0).samples()).roomDb, 1.5f)
         assertEquals(30f, detect(TestSounds(40.0).rumble(55.0).samples()).roomDb, 2f)
         assertEquals("After noise suppression", 28f, detect(ShortArray(16000 * 40)).roomDb, 0f)
+    }
+
+    /** What a microphone gives before it gives the room: nothing at first, then it fades in, maybe with a click. */
+    private class Start(val silence: Double, val fade: Double = 0.0, val click: Double = 0.0) {
+        fun of(samples: ShortArray) = ShortArray(samples.size) { i ->
+            val passed = i.toDouble() / TestSounds.RATE - silence
+            if (passed < 0) 0
+            else (samples[i] * minOf(1.0, if (fade > 0) passed / fade else 1.0) + click * exp(-passed / 0.03) * cos(2 * PI * 90 * passed)).roundToInt().coerceIn(-32768, 32767).toShort()
+        }
+
+        override fun toString() = "$silence s of silence, faded in for $fade s, click $click"
+    }
+
+    private val starts = listOf(
+        Start(0.0), Start(0.1), Start(0.1, fade = 0.05), Start(0.03, fade = 0.3), Start(0.4, fade = 0.2), Start(0.05, click = 3000.0), Start(0.3, fade = 0.1, click = 800.0),
+        Start(2.0), Start(3.5, fade = 0.2) // Bluetooth
+    )
+
+    @Test
+    fun theMicrophoneStartsWithoutASound() {
+        for (level in listOf(30.0, 36.0, 42.0, 50.0)) {
+            val room = TestSounds(40.0, level).samples()
+            for (start in starts) {
+                val result = detect(start.of(room))
+                assertEquals("$level dB, $start", emptyList<Long>(), result.sounds.map { it.startMillis })
+                assertEquals("$level dB, $start", detect(room).roomDb, result.roomDb, 0.5f)
+            }
+        }
+    }
+
+    /** For example while another app has the microphone. */
+    @Test
+    fun aMicrophoneThatStartsAgainHasNoSoundEither() {
+        val samples = TestSounds(60.0, room = 40.0).snore(39.0, level = 60.0).samples()
+        samples.fill(0, 20 * 16_000, 23 * 16_000)
+        fun sounds(restarts: Boolean): List<Long> {
+            val monitor = SnoreMonitor(config, recordedSeconds = 0)
+            for (from in 0..samples.size - 1024 step 1024) {
+                if (restarts && from >= 23 * 16_000 && from < 23 * 16_000 + 1024) monitor.restart()
+                monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) * 1000L / TestSounds.RATE)
+            }
+            return monitor.takeSounds().map { it.startMillis / 1000 }
+        }
+        assertEquals("Only the snore", listOf(39L), sounds(restarts = true))
+        assertTrue("What would be heard otherwise", sounds(restarts = false).first() in 20..24)
+    }
+
+    @Test
+    fun whateverTheStartTheFirstSnoreIsTheFirstRealOne() {
+        val snoring = TestSounds(60.0, room = 36.0).snoring(6.0, 58.0, level = 56.0).samples()
+        val expected = detect(snoring).snores.map { it.startMillis }
+        assertEquals(6_000.0, expected.first().toDouble(), 300.0)
+        for (start in starts) assertEquals("$start", expected, detect(start.of(snoring)).snores.map { it.startMillis })
     }
 
     @Test

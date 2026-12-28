@@ -143,6 +143,9 @@ class SnoreMonitor(
         return judge()
     }
 
+    /** The microphone gives sound again after it was silenced, or another one took over. A new monitor begins like this. */
+    fun restart() = splitter.restart()
+
     private fun onSound(sound: Sound) {
         series.add(sound)
         sounds += sound

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.media.AudioRecord
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.audio.MicrophoneMemory
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.Gap
@@ -22,6 +23,7 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
@@ -149,10 +151,11 @@ class MonitoringNightTest {
                 // The first one began at its time, see above
                 if (pause !== first) say(pause.reason)
                 waitFor { SnoreDetectionService.pausedFor.value == pause.reason }
-                pausedText = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(SnoreDetectionService.NOTIFICATION_ID).extras.getString("android.text").orEmpty()
                 monitoredBefore = SnoreDetectionService.monitoredSeconds.value
                 position += pause.seconds * 16_000
                 Thread.sleep(3 * SnoreDetectionService.pauseCheckMillis)
+                // It follows a moment later
+                pausedText = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(SnoreDetectionService.NOTIFICATION_ID).extras.getString("android.text").orEmpty()
                 assertEquals("The time stands still", monitoredBefore, SnoreDetectionService.monitoredSeconds.value)
             }
             val end = System.currentTimeMillis()
@@ -529,6 +532,20 @@ class MonitoringNightTest {
         val session = AppDatabase.getDatabase(app).sessionDao().getAllSessionsOnce().single()
         assertEquals(150 / 60.0, session.microphoneGapMinutes!!, 0.05)
         assertEquals(150 / 60.0, session.monitoredMinutes, 0.05)
+    }
+
+    /** At first, after a pause, and when another app gives the microphone back. */
+    @Test
+    fun noStartOfTheMicrophoneIsASound(): Unit = runBlocking {
+        // The app knows the hiss of the microphone from earlier nights. So it takes the noise for the room
+        MicrophoneMemory.save(app, null, MicrophoneHiss(31.3f))
+        val samples = TestSounds(120.0, room = 40.0).samples()
+        for ((from, until) in listOf(0.0 to 0.2, 50.0 to 51.5, 70.0 to 90.0)) samples.fill(0, (from * 16_000).toInt(), (until * 16_000).toInt())
+        record(samples, pauses = listOf(Pause(at = 20, seconds = 30, Gap.MEDIA)))
+        val db = AppDatabase.getDatabase(app)
+        val session = db.sessionDao().getAllSessionsOnce().single()
+        assertEquals(listOf(Gap.MEDIA, Gap.MICROPHONE), SessionGap.decode(session.gaps).map { it.reason })
+        assertEquals(emptyList<Double>(), TraceCodec.decode(db.traceDao().get(session.id)!!.data)!!.points.map { (it.startMillis - session.startTime) / 1000.0 })
     }
 
     @Test
