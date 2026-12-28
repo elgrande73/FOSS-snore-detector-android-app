@@ -2,11 +2,7 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +41,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,7 +59,6 @@ import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.viewmodel.NightPlayerKeys
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
-import kotlin.math.abs
 
 /** What is closer to a finger than this was meant by it. */
 val REACH: Dp = 24.dp
@@ -96,16 +90,18 @@ class PlayLine(
     val isSet: Boolean get() = position.value?.let { it in limits } == true
     val isPlaying: Boolean get() = isPlayingAnything.value && isSet
 
-    /** Where it was put, or the first snoring. Null if that is not on the screen. */
-    val anchor: Long? get() = own?.takeIf { it in window }
-    private val own: Long? get() = position.value?.takeIf { it in limits } ?: sound?.start
+    /** Where it was put, or at first the first snoring. Null if nothing was recorded and nobody put it anywhere. */
+    val place: Long? get() = position.value?.takeIf { it in limits } ?: sound?.start
+
+    /** Null if [place] is not on the screen. */
+    val anchor: Long? get() = place?.takeIf { it in window }
 
     /**
      * What is heard, or will be. While nothing is playing, that is always on the screen: if the line was
      * left behind somewhere else, it waits at the left edge. Changes many times per second while playing,
      * so this is for drawing and for derived state.
      */
-    val millis: Long? get() = if (isPlaying) own else anchor ?: window.first.takeIf { sound != null }
+    val millis: Long? get() = if (isPlaying) place else anchor ?: window.first.takeIf { sound != null }
 
     fun drag(to: Long) = viewModel.dragPlayLine(to)
 
@@ -125,8 +121,11 @@ class PlayLine(
         if (isPlaying) viewModel.stopAudio() else sound?.let { viewModel.playNight(it, millis ?: it.start) }
     }
 
+    /** What is playing goes on there. Otherwise, only the line moves. */
     override fun skip(step: Int) {
-        sound?.let { night -> night.neighbour(millis ?: night.start, step)?.let { viewModel.playNight(night, it) } }
+        val to = sound?.neighbour(millis ?: sound.start, step) ?: return
+        viewModel.movePlayLine(to, sound)
+        if (to !in window) visible?.center(to)
     }
 }
 
@@ -135,35 +134,6 @@ fun rememberPlayLine(viewModel: SnoreViewModel, sound: NightSound?, limits: Long
     val position = viewModel.playPosition.collectAsState()
     val isPlaying = viewModel.isPlaying.collectAsState()
     return remember(viewModel, sound, limits, showsValues, visible) { PlayLine(viewModel, sound, limits, showsValues, position, isPlaying, visible) }
-}
-
-/**
- * Dragging sideways on a chart moves the line.
- * @param onlyAtLine whether the finger has to start at the line, for a chart that is moved everywhere else
- */
-@Composable
-fun Modifier.movesPlayLine(line: PlayLine, window: LongRange, onlyAtLine: Boolean = false): Modifier {
-    val inset = chartInset().toFloat()
-    val currentLine by rememberUpdatedState(line)
-    val currentWindow by rememberUpdatedState(window)
-    val needsLine by rememberUpdatedState(onlyAtLine)
-    return pointerInput(inset) {
-        fun scale() = TimeScale(currentWindow, inset, size.width.toFloat())
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val distance = currentLine.millis?.let { abs(scale().x(it) - down.position.x) }
-            if (needsLine && (distance == null || distance > 1.5f * REACH.toPx())) return@awaitEachGesture
-            var at = scale().millis(down.position.x)
-            fun follow(change: PointerInputChange) {
-                change.consume()
-                at = scale().millis(change.position.x)
-                currentLine.drag(at)
-            }
-            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> follow(change) } ?: return@awaitEachGesture
-            horizontalDrag(drag.id, ::follow)
-            currentLine.release(at, scale().millisIn(REACH.toPx()))
-        }
-    }
 }
 
 /**

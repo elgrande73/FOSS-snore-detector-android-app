@@ -1,0 +1,263 @@
+package com.aistudio.snoredetector.afkwd
+
+import android.app.Application
+import android.view.KeyEvent
+import androidx.activity.viewModels
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowMediaPlayer
+
+/** One night, one chart: whatever is in it can be selected, and what can be done with it is right below. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
+class NightChartTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    @Before
+    fun launch() {
+        clear()
+        AppTestData.grantPermissions()
+        AppTestData.seed()
+        // Nothing ends by itself
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
+    }
+
+    @After
+    fun close() {
+        scenario.close()
+        clear()
+    }
+
+    private fun clear() {
+        AppTestData.resetDatabase()
+        SessionRecordingStore.deleteAll(SessionRecordingStore.directory(app))
+    }
+
+    private fun open() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("play_loudest_button")
+    }
+
+    private fun waitFor(tag: String) = compose.waitUntil(15_000) { exists(tag) }
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private val model: SnoreViewModel
+        get() {
+            lateinit var model: SnoreViewModel
+            scenario.onActivity { model = it.viewModels<SnoreViewModel>().value }
+            return model
+        }
+    private val night: HistoryNight get() = model.history.value!!.nights.first()
+    private val episodes get() = night.entries.filterIsInstance<NightEntry.Snoring>()
+    private val start get() = night.entries.first().startMillis
+    private val length get() = night.entries.last().endMillis - start
+
+    private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace(Regex("[\u202f\u00a0]"), " ")
+    private val section get() = text("section_text")
+
+    private fun press(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    /** With a finger that is [off] dp beside [millis]. */
+    private fun tap(millis: Long, off: Float = 0f) {
+        compose.onNodeWithTag("night_chart").performScrollTo().performTouchInput { click(Offset((width * ((millis - start).toFloat() / length) + off * density).coerceIn(0f, width - 1f), centerY)) }
+        compose.waitForIdle()
+    }
+
+    private fun listen(seconds: Long) {
+        ShadowLooper.idleMainLooper(seconds, TimeUnit.SECONDS)
+        compose.waitForIdle()
+    }
+
+    private fun screenshot(name: String) {
+        System.getenv("SCREENSHOTS")?.let { compose.onAllNodes(isRoot())[0].captureRoboImage("$it/chart-$name.png") }
+    }
+
+    @Test
+    fun aTapSelectsTheEpisodeNextToItOrWhatIsThere() {
+        open()
+        assertTrue("At first the first snoring: $section", section.startsWith("Snoring, ") && section.endsWith(", 2 min 4 s"))
+        // Episodes are thinner than a dp here
+        tap(episodes[3].startMillis, off = 8f)
+        assertTrue(section, section.startsWith("Snoring, ") && section.endsWith(", 4 s"))
+        compose.onNodeWithTag("play_night_button").assertIsEnabled()
+
+        // Where there is room, what was tapped is meant
+        tap(episodes.last().endMillis + 20 * 60_000)
+        assertEquals("No snoring, 1 h, not recorded", section)
+        compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
+        assertFalse("There is nothing to delete", exists("delete_section_button"))
+        screenshot("no-snoring")
+
+        val gap = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
+        tap((gap.startMillis + gap.endMillis) / 2)
+        assertEquals("Not monitored, 1 h 35 min, media was playing", section)
+        screenshot("not-monitored")
+        press("keep_listening_button")
+        assertFalse(model.detection.value.ignoreDuringMediaPlayback)
+
+        // The third one has no recording
+        tap(episodes[2].startMillis)
+        assertTrue(section, section.startsWith("Snoring, ") && section.endsWith(", 44 s, not recorded"))
+        assertFalse(exists("share_section_button"))
+        assertTrue(exists("delete_section_button"))
+        assertFalse("Selecting is not playing", model.isPlaying.value)
+    }
+
+    @Test
+    fun theArrowsLeadToEveryEpisodeAndTheKeysToEverySection() {
+        open()
+        compose.onNodeWithTag("previous_episode_button").assertIsNotEnabled()
+        for (episode in episodes.drop(1)) {
+            press("next_episode_button")
+            assertEquals(episode, night.entryAt(model.playPosition.value!!))
+        }
+        compose.onNodeWithTag("next_episode_button").assertIsNotEnabled()
+        press("previous_episode_button")
+        assertEquals(episodes[6], night.entryAt(model.playPosition.value!!))
+
+        compose.onNodeWithTag("night_chart").performScrollTo().requestFocus()
+        val from = night.entries.indexOf(episodes[6])
+        for (step in 1..3) {
+            compose.onNodeWithTag("night_chart").performKeyInput { pressKey(Key.DirectionRight) }
+            compose.waitForIdle()
+            assertEquals(night.entries[from + step], night.entryAt(model.playPosition.value!!))
+        }
+        screenshot("focus")
+        compose.onNodeWithTag("night_chart").performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.waitForIdle()
+        assertEquals(night.entries[from + 2], night.entryAt(model.playPosition.value!!))
+        val chart = compose.onNodeWithTag("night_chart").fetchSemanticsNode().config
+        assertEquals("What a screen reader says", listOf("Chart of the night"), chart[SemanticsProperties.ContentDescription])
+        assertTrue(chart[SemanticsProperties.StateDescription], "Snoring, " in chart[SemanticsProperties.StateDescription])
+    }
+
+    @Test
+    fun theSelectedEpisodeIsHeardAndThenTheNextOne() {
+        open()
+        tap(episodes[4].startMillis)
+        press("play_night_button")
+        listen(10)
+        assertTrue("$section, not ${model.playPosition.value}", section.endsWith(", 0:09 of 2:04") || section.endsWith(", 0:08 of 2:04"))
+        screenshot("playing")
+        // Only recorded ones, as long as something is playing
+        press("next_episode_button")
+        assertEquals(episodes[6], night.entryAt(model.playPosition.value!!))
+        assertTrue(model.isPlaying.value)
+        // Nothing can be heard there, so it is silent
+        tap(night.entries.last().endMillis - 30 * 60_000)
+        assertTrue(section, section.startsWith("No snoring"))
+        assertFalse(model.isPlaying.value)
+        // At its end, an episode starts again
+        scenario.onActivity { model.movePlayLine(episodes[0].event.endMillis + 1_000) }
+        press("play_night_button")
+        assertTrue(abs(model.playPosition.value!! - episodes[0].startMillis) < 2_500)
+        scenario.onActivity { for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) it.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_SPACE)) }
+        assertFalse(model.isPlaying.value)
+    }
+
+    @Test
+    fun withAWholeNightTheTimeWithoutSnoringIsHeardToo() {
+        val start = 1_790_000_000_000L - 24 * HOUR
+        val folder = SessionRecordingStore.directory(app)
+        for (part in start until start + 8 * HOUR step 1_200_000L) PcmFile(SessionRecordingStore.newRecording(folder, start), "$part-1200000").write(ShortArray(1600))
+        open()
+        val quiet = night.entries.last()
+        val at = (quiet.startMillis + quiet.endMillis) / 2
+        tap(at)
+        assertTrue(section, section.startsWith("No snoring, 4") && section.endsWith(" of 1:25:00"))
+        press("play_night_button")
+        assertTrue(abs(model.playPosition.value!! - at) < 3 * 60_000)
+        assertTrue(model.isPlaying.value)
+        repeat(2) { press("previous_episode_button") }
+        assertEquals("Back to the last but one", episodes[6], night.entryAt(model.playPosition.value!!))
+        listen(60)
+        assertTrue("It goes on after the episode", night.entryAt(model.playPosition.value!!) is NightEntry.Quiet)
+        assertTrue(model.isPlaying.value)
+    }
+
+    @Test
+    fun aDeletedEpisodeBecomesTimeWithoutSnoring() {
+        open()
+        tap(episodes[1].startMillis)
+        val before = night.monitoredSeconds
+        press("delete_section_button")
+        screenshot("delete")
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.waitUntil(10_000) { night.events.size == 7 }
+        compose.waitForIdle()
+        assertEquals("No snoring, 58 min, not recorded", section)
+        assertEquals("The night is as long as before", before, night.monitoredSeconds, 0.0)
+    }
+
+    @Test
+    fun aDoubleTapLooksCloserAndTheTimelineShowsTheSelectedSection() {
+        open()
+        fun shown() = compose.onNodeWithTag("night_chart").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
+        assertFalse(exists("whole_night_button"))
+        compose.onNodeWithTag("night_chart").performScrollTo().performTouchInput { doubleClick(Offset(width * 0.25f, centerY)) }
+        compose.waitForIdle()
+        assertEquals(HOUR, shown())
+        screenshot("closer")
+        // The arrows bring what they lead to into the picture
+        repeat(3) { press("next_episode_button") }
+        assertEquals(HOUR, shown())
+        assertTrue(compose.onNodeWithTag("night_chart").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current in 1f..HOUR - 1f)
+        press("whole_night_button")
+        assertEquals(length, shown())
+
+        press("analyse_section_button")
+        waitFor("chart_likeness")
+        val focus = model.openedTimeline.value!!.focus!!
+        assertEquals(night.entryAt(model.playPosition.value!!).let { it.startMillis..it.endMillis }, focus)
+    }
+
+    private companion object {
+        const val HOUR = 3_600_000L
+    }
+}

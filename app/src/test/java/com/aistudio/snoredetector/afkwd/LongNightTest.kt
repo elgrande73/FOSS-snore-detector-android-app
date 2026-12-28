@@ -81,7 +81,7 @@ class LongNightTest {
         ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000_000_000, 0) }
         sessions = AppTestData.seedLongNight(start)
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("play_track")
+        waitFor("night_chart")
     }
 
     @After
@@ -108,7 +108,9 @@ class LongNightTest {
     private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
     private fun openTimeline() {
-        tap("open_last_timeline_button")
+        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
+        waitFor("open_timeline_${sessions[1]}")
+        tap("open_timeline_${sessions[1]}")
         waitFor("chart_likeness")
         waitFor("play_track")
     }
@@ -129,17 +131,11 @@ class LongNightTest {
     fun theLastNightHasBothSessions() {
         screenshot("dashboard")
         assertTrue(text("night_span"), text("night_span").endsWith(", 40 min break") && "9:30" in text("night_span"))
-        assertEquals("From the start of the first one to the end of the last one", end - start, shownMillis)
+        val chart = compose.onNodeWithTag("night_chart").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive.toLong()
+        assertEquals("From the start of the first one to the end of the last one", end - start, chart)
         openTimeline()
         assertEquals(end - start, shownMillis)
         screenshot("timeline")
-
-        // It is the same night in the list
-        tap("timeline_back_button")
-        waitFor("open_timeline_${sessions[1]}")
-        tap("open_timeline_${sessions[1]}")
-        waitFor("play_track")
-        assertEquals(end - start, shownMillis)
     }
 
     @Test
@@ -262,7 +258,7 @@ class LongNightTest {
 
     @Test
     fun theEntriesOfTheListAreHeardFromTheWholeNight() {
-        tap("open_history_button")
+        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("autoplay_button")
         val events = model.hLogs.value
         assertTrue("None has a recording of its own", events.size > 5 && events.all { it.audioFilePath == null })

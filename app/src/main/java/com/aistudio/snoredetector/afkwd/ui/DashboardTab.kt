@@ -357,37 +357,30 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         SettingTitle(nightTitle(currentResources(), summary))
         SettingText(nightSpan(LocalContext.current, summary), Modifier.testTag("night_span"))
         NightFigures(night)
-        val loaded = loadNight(viewModel, night.sessions)
+        val trace = loadTrace(viewModel, night.sessions)
         // Whoever got no sound from the microphone can't know whether there was snoring
         if (night.events.isNotEmpty()) SettingText(episodeCounts(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
-        else if (night.monitoredSeconds > 0) NoSnoring(loaded, viewModel)
-        GapNote(summary, viewModel)
-        // The plots need no recording: every sound is noted with its values
-        val trace = loaded?.trace
-        var tried by remember(night.key) { mutableStateOf<DetectionConfig?>(null) }
-        if (trace != null) {
-            val config = tried
-            if (config == null) NightChart(viewModel, trace, loaded.sound) else LastNightTryOut(viewModel, night.key, trace, loaded.sound, config, onTry = { tried = it })
+        else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
+        // A night in which the app could not listen looks quieter than it was
+        gapNote(currentResources(), summary)?.let {
+            Text(it, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("gap_note"))
         }
-        FlowRow {
-            TextButton(
-                onClick = {
-                    viewModel.closeTimeline()
-                    onOpenHistory()
-                },
-                modifier = Modifier.testTag("open_history_button")
-            ) { Text(stringResource(R.string.tab_history)) }
-            if (trace != null) {
-                TextButton(
-                    onClick = {
-                        viewModel.openTimeline(summary.sessionIds)
-                        onOpenHistory()
-                    },
-                    modifier = Modifier.testTag("open_last_timeline_button")
-                ) { Text(stringResource(R.string.timeline)) }
-                val current by viewModel.detection.collectAsState()
-                if (tried == null) TextButton(onClick = { tried = current }, modifier = Modifier.testTag("try_on_dashboard_button")) { Text(stringResource(R.string.try_button)) }
+        var tried by remember(night.key) { mutableStateOf<DetectionConfig?>(null) }
+        val config = tried
+        if (trace != null && config != null) {
+            LastNightTryOut(viewModel, night.key, trace, night.sound, config, onTry = { tried = it })
+            return@SettingCard
+        }
+        val analyse: ((LongRange) -> Unit)? = night.tracedSessions.ifEmpty { null }?.let { ids ->
+            { section ->
+                viewModel.openTimeline(ids, section)
+                onOpenHistory()
             }
+        }
+        NightDetails(viewModel, history, night, trace, analyse) {
+            night.sound?.let { LoudestSnoreButton(viewModel, it, trace?.points.orEmpty()) }
+            val current by viewModel.detection.collectAsState()
+            if (trace != null) TextButton(onClick = { tried = current }, modifier = Modifier.testTag("try_on_dashboard_button")) { Text(stringResource(R.string.try_button)) }
         }
     }
 }
@@ -400,36 +393,6 @@ private fun ColumnScope.LastNightTryOut(viewModel: SnoreViewModel, key: String, 
     val line = rememberPlayLine(viewModel, sound, night.limits, showsValues = true, visible)
     val selected by remember(line, night) { derivedStateOf { line.soundIn(night.points) } }
     TryOut(viewModel, line, night, visible, selected, tried, current, isWide = false, panelHeight = 72.dp, onTry)
-}
-
-/** A night in which the app could not listen looks quieter than it was. */
-@Composable
-private fun GapNote(night: NightSummary, viewModel: SnoreViewModel) {
-    val note = gapNote(currentResources(), night) ?: return
-    val pausesForMedia = viewModel.detection.collectAsState().value.ignoreDuringMediaPlayback
-    Text(note, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("gap_note"))
-    if (night.mediaGapMinutes >= MIN_GAP_MINUTES && pausesForMedia) {
-        SettingText(stringResource(R.string.steady_sounds_hint))
-        TextButton(onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) }) { Text(stringResource(R.string.listen_all_the_time)) }
-    }
-}
-
-/** When it was loud during the night, and what can be heard of it. The timeline in History shows the rest. */
-@Composable
-private fun NightChart(viewModel: SnoreViewModel, night: NightTrace, sound: NightSound?) {
-    val config = night.settings.lastOrNull()?.second ?: return
-    val line = rememberPlayLine(viewModel, sound, night.limits, showsValues = false)
-    CriterionPanel(
-        Criterion.LOUDNESS, ChartData(night.points, night.limits, config, gaps = night.gaps, settings = night.settings, episodes = night.episodes), height = 72.dp,
-        modifier = if (sound == null) Modifier else Modifier.movesPlayLine(line, night.limits),
-        title = stringResource(R.string.sounds_above_room),
-        line = line.takeIf { sound != null }
-    )
-    NightPlayer(
-        viewModel, line, night.limits, rememberTimeFormat(0),
-        axis = { TimeAxis(night.limits, rememberTimeFormat(night.limits.length)) }
-    ) { sound?.let { LoudestSnoreButton(viewModel, it, night.points) } }
-    ChartLegend(hasGaps = night.gaps.isNotEmpty(), hasRecordings = sound != null)
 }
 
 /** Leads to the moment that says most about the night. */
@@ -459,7 +422,8 @@ fun nightSpan(context: Context, night: NightSummary): String =
         .withBreak(context, night.breakMinutes)
 
 fun nightTimes(context: Context, start: Long, end: Long, breakMinutes: Double): String {
-    val time = DateFormat.getTimeInstance(DateFormat.SHORT)
+    // Follows the choice between 12 and 24 hours in Android
+    val time = android.text.format.DateFormat.getTimeFormat(context)
     return listOf(start, end).map { time.format(Date(it)) }.distinct().joinToString(" – ").withBreak(context, breakMinutes)
 }
 
@@ -482,12 +446,12 @@ private fun NightFigures(night: HistoryNight) {
 
 /** Says that nothing was found, and how to find out whether that is right. */
 @Composable
-private fun NoSnoring(night: LoadedNight?, viewModel: SnoreViewModel) {
+private fun NoSnoring(night: HistoryNight, trace: NightTrace?, viewModel: SnoreViewModel) {
     val recording by viewModel.recording.collectAsState()
     val texts = ArrayList<Int>()
     texts += R.string.no_snoring_detected
-    if (night?.trace != null) {
-        texts += if (night.hasSounds) R.string.no_snoring_timeline else R.string.no_sounds
+    if (trace != null) {
+        texts += if (trace.points.isNotEmpty()) R.string.no_snoring_timeline else R.string.no_sounds
         if (recording.mode != RecordingMode.NIGHTS && night.sound?.isWholeNight != true) texts += R.string.no_snoring_record
     }
     SettingText(texts.map { stringResource(it) }.joinToString(" "), Modifier.testTag("no_snoring_text"))

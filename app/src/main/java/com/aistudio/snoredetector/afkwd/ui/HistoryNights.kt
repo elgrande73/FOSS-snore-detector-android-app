@@ -250,7 +250,7 @@ private fun EntryTexts(time: String, text: String, color: Color, modifier: Modif
 /** While entries are being selected, for one session of a night with a break. */
 @Composable
 fun SessionRow(session: SnoreSession, isSelected: Boolean, isRunning: Boolean, onSelect: () -> Unit) {
-    val time = DateFormat.getTimeInstance(DateFormat.SHORT)
+    val time = android.text.format.DateFormat.getTimeFormat(LocalContext.current)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

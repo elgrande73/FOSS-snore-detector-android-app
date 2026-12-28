@@ -1,6 +1,5 @@
 package com.aistudio.snoredetector.afkwd.ui
 
-import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +32,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -222,17 +220,19 @@ fun LevelPanel(levels: List<LevelPoint>, data: ChartData, height: Dp, modifier: 
     }
 }
 
-/** The time axis below the panels. */
+/**
+ * The time axis below a chart.
+ * @param inset what the chart leaves free at its left side
+ */
 @Composable
-fun TimeAxis(window: LongRange, format: (Long) -> String, ticks: ((most: Int) -> List<Long>)? = null) {
+fun TimeAxis(window: LongRange, format: (Long) -> String, inset: Int = chartInset(), ticks: ((most: Int) -> List<Long>)? = null) {
     val style = axisStyle()
     val measurer = rememberTextMeasurer()
-    val gutter = rememberAxisLabels(emptyList()).width
     val widest = remember(window, style) { maxOf(measurer.measure(format(window.first), style).size.width, 1) }
     val height = with(LocalDensity.current) { measurer.measure("0", style).size.height.toDp() }
     Canvas(modifier = Modifier.fillMaxWidth().height(height)) {
-        val scale = Scale(size, gutter.toFloat(), window, 1f)
-        val most = ((size.width - gutter) / (widest * 1.4f)).toInt().coerceAtLeast(1)
+        val scale = Scale(size, inset.toFloat(), window, 1f)
+        val most = ((size.width - inset) / (widest * 1.4f)).toInt().coerceAtLeast(1)
         for (time in ticks?.invoke(most) ?: window.ticks(most)) {
             val label = measurer.measure(format(time), style)
             val x = (scale.x(time) - label.size.width / 2f).coerceIn(0f, maxOf(0f, size.width - label.size.width))
@@ -265,25 +265,6 @@ fun ChartLegend(modifier: Modifier = Modifier, hasGaps: Boolean = false, hasReco
                 }
                 Text(stringResource(R.string.legend_recorded), fontSize = 13.sp, color = colors.onSurfaceVariant)
             }
-        }
-    }
-}
-
-/**
- * Notices the second of two taps at the same place. The first one has its effect at once, instead of
- * waiting whether there will be another.
- */
-@Composable
-private fun rememberDoubleTap(): (Offset, () -> Unit) -> Unit {
-    val viewConfiguration = LocalViewConfiguration.current
-    val reach = with(LocalDensity.current) { REACH.toPx() }
-    return remember(viewConfiguration, reach) {
-        var last: Pair<Long, Offset>? = null
-        { at: Offset, onSecond: () -> Unit ->
-            val now = SystemClock.uptimeMillis()
-            val isSecond = last?.let { (time, place) -> now - time < viewConfiguration.doubleTapTimeoutMillis && (place - at).getDistance() < reach } == true
-            last = if (isSecond) null else now to at
-            if (isSecond) onSecond()
         }
     }
 }

@@ -83,7 +83,6 @@
     <string name="strong_count">%1$d strong</string>
     <string name="timeline">Timeline</string>
     <string name="loudest_snore">Loudest snore</string>
-    <string name="sounds_above_room">Sounds, in dB above the room</string>
     <string name="media_gap">Paused for %1$s while media was playing.</string>
     <string name="microphone_gap">No sound from the microphone for %1$s.</string>
     <string name="interrupted_gap">The app was not running for %1$s.</string>
@@ -202,6 +201,22 @@
     <!-- Next to a time that lies outside of the chart. Moves the chart there -->
     <string name="show_line">Show</string>
     <string name="night_overview">Overview of the whole night</string>
+    <string name="night_chart">Chart of the night</string>
+    <!-- What a part of the night was: the app listened, and there was no snoring -->
+    <string name="section_quiet">No snoring</string>
+    <!-- After "Not monitored, 40 min, ": monitoring was switched off for a while -->
+    <string name="because_break">break</string>
+    <!-- After "Not monitored, 40 min, " -->
+    <string name="because_media">media was playing</string>
+    <!-- After "Not monitored, 40 min, " -->
+    <string name="because_microphone">no sound from the microphone</string>
+    <!-- After "Not monitored, 40 min, " -->
+    <string name="because_interrupted">the app was not running</string>
+    <!-- Shows all of the night again after a part of it was enlarged -->
+    <string name="whole_night">Whole night</string>
+    <string name="delete_episode_question">Delete this episode?</string>
+    <string name="delete_episode_text">Its time then counts as time without snoring. This can\'t be undone.</string>
+    <string name="delete_episode_with_recording">This deletes its recording too, and its time then counts as time without snoring. This can\'t be undone.</string>
     <string name="save_recording">Save the recording</string>
     <string name="save_visible_part">Save this part</string>
     <!-- Time and length of a sound -->
@@ -510,7 +525,7 @@
     <string name="this_list">This list</string>
     <string name="play_or_pause">Play or pause</string>
     <string name="keys_left_right">Left, right</string>
-    <string name="move_play_line">Move the play line by 5 seconds</string>
+    <string name="move_play_line">In the night chart: next section. On the play line: 5 seconds</string>
     <string name="next_recording">Next episode</string>
     <string name="previous_recording">Previous episode</string>
     <string name="autoplay_on_off">Autoplay on or off in History</string>
@@ -677,6 +692,7 @@
     </string>
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
+        - Night chart: The dashboard shows the last night as one chart. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
         - History: Shows each night from start to stop without a gap, with the snoring, the time without it, and the time in which the app could not listen. The newest night is open, the others open with a tap. Above the list you choose whether to see everything, only the snoring or only the time without it.\n
         - Episodes: Snores without a pause of half a minute are one episode. It lasts from the first snore to the last one, like its recording.\n
         - Time without snoring: A tap shows in the timeline what was heard instead. There you can try whether other settings would find more, also without a recording.\n

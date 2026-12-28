@@ -86,7 +86,7 @@ class PlayLineTest {
             nightStart = db.sessionDao().getSession(NIGHT)!!.startTime
         }
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("play_track")
+        waitFor("night_chart")
     }
 
     @After
@@ -148,6 +148,9 @@ class PlayLineTest {
             val start = nightStart + n * 1_200_000L
             PcmFile(SessionRecordingStore.newRecording(recordings, nightStart), "$start-1200000").write(ShortArray(1600))
         }
+        // Any change of the night makes the app look for recordings again
+        runBlocking { AppDatabase.getDatabase(app).run { sessionDao().updateSession(sessionDao().getSession(NIGHT)!!.copy(tags = "Whole night")) } }
+        compose.waitUntil(10_000) { model.history.value?.nights?.first()?.sound?.isWholeNight == true }
     }
 
     private fun screenshot(name: String) {
@@ -228,7 +231,8 @@ class PlayLineTest {
         openTimeline()
         tap("next_episode_button")
         assertLineAt(episodes[1].recordingStart!!)
-        assertTrue(isPlaying)
+        assertFalse("Nobody asked to play yet", isPlaying)
+        tap("play_night_button")
         listen(20)
         tap("previous_episode_button")
         assertLineAt(episodes[1].recordingStart!!)
@@ -358,22 +362,13 @@ class PlayLineTest {
         assertTrue(isPlaying)
         screenshot("dashboard-playing")
         listen(3)
-        tap("open_last_timeline_button")
+        tap("analyse_section_button")
         waitFor("chart_likeness")
         waitFor("play_track")
         assertTrue("Changing the screen doesn't stop it", isPlaying)
         assertLineAt(loudest.startMillis + 1_000)
         compose.onNode(hasContentDescription("Pause")).assertExists()
         compose.onNodeWithTag("selected_sound_card").assertExists()
-    }
-
-    @Test
-    fun aTapOnTheDashboardFindsTheNextRecording() {
-        compose.onNodeWithTag("chart_loudness").performScrollTo().performTouchInput { click(Offset(width * 0.3f, centerY)) }
-        compose.waitForIdle()
-        assertTrue("$line", episodes.any { it.recordingStart != null && line!! - it.recordingStart!! in 0..(it.recordingSeconds!! * 1000).toLong() })
-        assertFalse(timeText(), "not recorded" in timeText())
-        assertFalse(isPlaying)
     }
 
     @Test
@@ -440,6 +435,9 @@ class PlayLineTest {
         assertLineAt(episodes[0].recordingStart!!)
         press(KeyEvent.KEYCODE_SPACE)
         assertFalse(isPlaying)
+        press(KeyEvent.KEYCODE_N)
+        assertLineAt(episodes[1].recordingStart!!)
+        press(KeyEvent.KEYCODE_P)
         openTimeline()
         press(KeyEvent.KEYCODE_SPACE)
         assertTrue(isPlaying)

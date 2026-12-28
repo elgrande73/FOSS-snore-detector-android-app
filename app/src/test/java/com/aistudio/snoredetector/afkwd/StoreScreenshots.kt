@@ -78,7 +78,7 @@ class StoreScreenshots(private val language: String) {
         AppTestData.grantPermissions()
         seed()
 
-        inApp("1_last_night") { waitFor("play_track") }
+        inApp("1_last_night") { waitFor("play_loudest_button") }
         inApp("2_monitoring", isDark = true) {
             AppTestData.pretendMonitoring(true, isCounted = true)
             waitFor("live_chart")

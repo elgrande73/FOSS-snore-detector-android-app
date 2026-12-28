@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.activity.viewModels
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -115,7 +116,7 @@ class QuietNightTest {
     }
 
     private fun openTimeline() {
-        compose.onNodeWithTag("open_last_timeline_button").performScrollTo().performClick()
+        compose.onNodeWithTag("analyse_section_button").performScrollTo().performClick()
         waitFor("session_timeline")
         compose.waitForIdle()
     }
@@ -135,7 +136,8 @@ class QuietNightTest {
         measure(8 * HOUR, sounds = 300)
         launch()
         waitForHint(whatToDo + toHear)
-        assertFalse("There is nothing to play", exists("play_night_button"))
+        compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
+        assertEquals("No snoring, 8 h, not recorded", compose.onNodeWithTag("section_text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace('\u00A0', ' '))
         screenshot("dashboard")
         // To tune it at once, without any recording
         compose.onNodeWithTag("try_on_dashboard_button").performScrollTo().performClick()
@@ -192,7 +194,7 @@ class QuietNightTest {
         launch()
         waitForHint(nothingFound + toHear)
         screenshot("dashboard-seconds")
-        assertTrue("The plots are there without a recording", exists("chart_loudness"))
+        assertTrue("The chart is there without a recording", exists("night_chart"))
         openTimeline()
         waitFor("chart_likeness")
         assertTrue(says(nothing))

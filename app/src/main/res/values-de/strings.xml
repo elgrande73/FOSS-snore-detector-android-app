@@ -74,7 +74,6 @@
     <string name="strong_count">%1$d stark</string>
     <string name="timeline">Zeitleiste</string>
     <string name="loudest_snore">Lauteste Stelle</string>
-    <string name="sounds_above_room">Geräusche, in dB über der Umgebung</string>
     <string name="media_gap">%1$s lang pausiert, weil Musik oder Videos liefen.</string>
     <string name="microphone_gap">Das Mikrofon lieferte %1$s lang keinen Ton.</string>
     <string name="interrupted_gap">Die App lief %1$s lang nicht.</string>
@@ -184,6 +183,16 @@
     <string name="zoom_all">Alles</string>
     <string name="show_line">Anzeigen</string>
     <string name="night_overview">Übersicht der ganzen Nacht</string>
+    <string name="night_chart">Diagramm der Nacht</string>
+    <string name="section_quiet">Kein Schnarchen</string>
+    <string name="because_break">Pause</string>
+    <string name="because_media">Musik oder Videos liefen</string>
+    <string name="because_microphone">kein Ton vom Mikrofon</string>
+    <string name="because_interrupted">die App lief nicht</string>
+    <string name="whole_night">Ganze Nacht</string>
+    <string name="delete_episode_question">Diese Schnarchphase löschen?</string>
+    <string name="delete_episode_text">Ihre Zeit zählt danach als Zeit ohne Schnarchen. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="delete_episode_with_recording">Dabei wird auch die Aufnahme gelöscht, und ihre Zeit zählt danach als Zeit ohne Schnarchen. Das kann nicht rückgängig gemacht werden.</string>
     <string name="save_recording">Aufnahme speichern</string>
     <string name="save_visible_part">Ausschnitt speichern</string>
     <string name="sound_title">%1$s: %2$.1f s</string>
@@ -485,7 +494,7 @@
     <string name="this_list">Diese Liste</string>
     <string name="play_or_pause">Wiedergabe starten oder pausieren</string>
     <string name="keys_left_right">Links, rechts</string>
-    <string name="move_play_line">Wiedergabelinie um 5 Sekunden verschieben</string>
+    <string name="move_play_line">Im Diagramm der Nacht: nächster Abschnitt. Auf der Wiedergabelinie: 5 Sekunden</string>
     <string name="next_recording">Nächste Schnarchphase</string>
     <string name="previous_recording">Vorherige Schnarchphase</string>
     <string name="autoplay_on_off">„Alle abspielen“ im Verlauf ein- oder ausschalten</string>
@@ -652,6 +661,7 @@
     </string>
     <string name="guide_results">Die Ergebnisse verstehen</string>
     <string name="guide_results_text">
+        - Diagramm der Nacht: Die Übersicht zeigt die letzte Nacht als ein Diagramm. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächste Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
         - Verlauf: Zeigt jede Nacht lückenlos vom Start bis zum Ende, mit dem Schnarchen, der Zeit ohne Schnarchen und der Zeit, in der die App nicht messen konnte. Die neueste Nacht ist aufgeklappt, die anderen öffnest du durch Antippen. Über der Liste wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest.\n
         - Schnarchphasen: Schnarchgeräusche ohne eine Pause von einer halben Minute bilden eine Schnarchphase. Sie dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme.\n
         - Zeit ohne Schnarchen: Wenn du sie antippst, siehst du in der Zeitleiste, was stattdessen zu hören war. Dort kannst du testen, ob andere Einstellungen mehr erkennen würden, auch ohne Aufnahme.\n

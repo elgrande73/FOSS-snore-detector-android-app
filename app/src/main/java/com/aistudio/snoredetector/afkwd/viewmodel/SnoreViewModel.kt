@@ -527,13 +527,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         else NightTrace.of(sessions, recorded.mapNotNull { session -> repository.getTrace(session.id)?.let { session.id to it } }.toMap())
     }
 
-    /** Everything that can be heard of [sessions], or null if nothing was recorded. */
-    suspend fun loadSound(sessions: List<SnoreSession>): NightSound? = load {
-        val recorded = sessions.mapNotNull { it.recorded }
-        val nights = SessionRecordingStore.list(nightRecordings).filter { recording -> recorded.any { SessionRecordingStore.isOf(it, recording) } }
-        NightSound.of(nights.flatMap { it.parts }, sessions.flatMap { it.events })
-    }
-
     /** Plays a night from [line] on. What was not recorded is skipped. */
     fun playNight(night: NightSound, line: Long) {
         _isAutoplaying.value = false
@@ -546,18 +539,19 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         _playPosition.value = to
     }
 
-    /** Moves the play line, in [night] or in what is being played. Playback goes on from there if there is something to hear. */
-    fun movePlayLine(to: Long, night: NightSound? = null) {
-        val playback = played
-        when {
-            !_isPlaying.value || playback == null -> _playPosition.value = to
-            night == null -> play(playback, minOf(to, playback.end - 1))
-            night.covers(to) -> playNight(night, to)
-            else -> {
-                stopAudio()
-                _playPosition.value = to
-            }
+    /** Moves the play line in what is being played, which goes on from there. */
+    fun movePlayLine(to: Long) {
+        val playback = played.takeIf { _isPlaying.value }
+        if (playback != null) play(playback, minOf(to, playback.end - 1)) else _playPosition.value = to
+    }
+
+    /** Moves the play line in [night], which is null if nothing was recorded. Playback goes on from there if there is something to hear. */
+    fun movePlayLine(to: Long, night: NightSound?) {
+        if (_isPlaying.value) {
+            if (night?.covers(to) == true) return playNight(night, to)
+            stopAudio()
         }
+        _playPosition.value = to
     }
 
     private fun play(playback: Playback, fromMillis: Long) {

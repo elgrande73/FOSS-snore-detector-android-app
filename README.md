@@ -30,6 +30,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Simple Settings**
   Choose "Sensitive", "Balanced" or "Loud only", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
+* **One Night, One Chart**
+  The last night at a glance, from start to end, as if it were the waveform of a recording. Red is snoring, grey is no snoring, hatched is time that was not monitored. Tap a section or an episode to see what it was, listen to it, share it or delete it. This needs no recording: how loud every sound was is always stored.
+
 * **A Complete History**
   Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app could not listen. The durations add up and match the dashboard and the statistics. Show everything, only the snoring or only the time without it. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
@@ -46,7 +49,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Whole episodes from the first to the last snore, whatever interrupts them (about 15 MB per hour), only the loudest 5 to 60 seconds of each, whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment and save any part as `.aac`.
 
 * **Play Line**
-  A line in the charts shows which moment of the night you hear. Drag it, or tap a sound, to listen from there: on the dashboard, in the timeline and in the list.
+  A line in the charts shows which moment of the night you hear. Drag it, or tap somewhere, to listen from there: on the dashboard, in the timeline and in the list.
 
 * **Start With One Tap**
   A tile in Android's quick settings and a shortcut on the app icon start monitoring without opening the app. If it stops by itself in the morning, a silent notification tells how the night was.
@@ -79,7 +82,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
 | `Ctrl+1` … `Ctrl+5` | Dashboard, History, Stats, Settings, Guide |
 | `Space` | Play or pause: the last night, a timeline or the list in History |
 | `N` / `P` | Next or previous episode |
-| `←` / `→` | On the handle of the play line: 5 seconds back or forward |
+| `←` / `→` | In the night chart: previous or next section. On the handle of the play line: 5 seconds back or forward |
 | `A` | History: autoplay on or off |
 | `Tab`, arrows, `Enter` | Move to a control and press it |
 | `?` | List the shortcuts |

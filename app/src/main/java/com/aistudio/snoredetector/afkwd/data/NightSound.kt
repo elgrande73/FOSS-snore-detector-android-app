@@ -84,18 +84,25 @@ class NightSound private constructor(
     fun neighbour(line: Long, step: Int): Long? =
         if (step > 0) episodeStarts.firstOrNull { it > line } else episodeStarts.lastOrNull { it < line - BACK_TO_START_MILLIS } ?: start
 
-    /** [millis], or the closest moment that was recorded if that is not further than [reachMillis] away. */
-    fun snap(millis: Long, reachMillis: Long): Long =
-        ranges.map { millis.coerceIn(it) }.minBy { abs(it - millis) }.takeIf { abs(it - millis) <= reachMillis } ?: millis
+    /** [millis] if that can be heard, or the start of a recording that is not further than [reachMillis] away. */
+    fun snap(millis: Long, reachMillis: Long): Long {
+        fun distance(range: LongRange) = abs(millis.coerceIn(range) - millis)
+        val closest = ranges.minBy(::distance)
+        return if (distance(closest) in 1..reachMillis) closest.first else millis
+    }
 
     companion object {
         private const val ALMOST_OVER_MILLIS = 300L
         private const val SAME_RANGE_MILLIS = 1_000L
         private const val BACK_TO_START_MILLIS = 2_000L
 
-        /** @return null if nothing was recorded */
-        fun of(night: List<SoundPart>, episodes: List<SnoreEvent>): NightSound? {
-            val own = episodes.mapNotNull { event -> event.sound()?.takeIf { it.file.length() > 0 } }
+        /**
+         * @param night the recording of the whole night, if there is one
+         * @param ownSound the recording of an episode itself, if that still exists
+         * @return null if nothing was recorded
+         */
+        fun of(night: List<SoundPart>, episodes: List<SnoreEvent>, ownSound: (SnoreEvent) -> SoundPart? = { event -> event.sound()?.takeIf { it.file.length() > 0 } }): NightSound? {
+            val own = episodes.mapNotNull(ownSound)
             // Whole nights can be switched on and off while monitoring
             fun isInNight(millis: Long) = night.any { millis in it.startMillis..it.endMillis }
             val parts = (night + own.filter { !isInNight(it.startMillis) || !isInNight(it.endMillis) }).sortedBy { it.startMillis }

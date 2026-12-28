@@ -110,7 +110,7 @@ class NightSoundTest {
     fun aFingerFindsTheNextRecording() {
         val night = NightSound.of(emptyList(), listOf(episode(1, 10_000, 30_000), episode(2, 50_000, 60_000)))!!
         assertEquals(20_000L, night.snap(20_000, 5_000))
-        assertEquals(30_000L, night.snap(34_000, 5_000))
+        assertEquals("Behind its end, there would be nothing to hear of it", 10_000L, night.snap(34_000, 5_000))
         assertEquals("Too far away", 40_000L, night.snap(40_000, 5_000))
         assertEquals(50_000L, night.snap(46_000, 5_000))
     }

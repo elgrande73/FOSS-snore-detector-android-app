@@ -5,14 +5,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.PluralsRes
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,20 +28,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -75,7 +63,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** Side by side with the charts there is no need to scroll between them and what they are about. */
@@ -93,7 +80,7 @@ private val LOWEST_PANEL = 48.dp
 fun SessionTimeline(viewModel: SnoreViewModel, shown: HistoryNight, history: History, focus: LongRange?, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val sessions = shown.sessions
     val ids = sessions.mapNotNull { it.recorded?.id }
-    val loaded = loadNight(viewModel, sessions)
+    val trace = loadTrace(viewModel, sessions)
     val runningId by SnoreDetectionService.activeSessionId.collectAsState()
     BackHandler(onBack = onBack)
 
@@ -118,11 +105,11 @@ fun SessionTimeline(viewModel: SnoreViewModel, shown: HistoryNight, history: His
                 }
             }
             shown.summary?.let { gapNote(currentResources(), it) }?.let { SettingText(it) }
-            val visible = loaded?.trace?.let { rememberVisiblePart(ids, it.limits, focus) }
-            if (loaded?.hasSounds == false) SettingText(stringResource(R.string.no_sounds))
-            if (visible != null) Timeline(viewModel, loaded.trace, loaded.sound, visible, isWide, viewport, onTry = scroll::animateScrollTo)
+            val visible = trace?.let { rememberVisiblePart(ids, it.limits, focus) }
+            if (trace?.points?.isEmpty() == true) SettingText(stringResource(R.string.no_sounds))
+            if (visible != null) Timeline(viewModel, trace, shown.sound, visible, isWide, viewport, onTry = scroll::animateScrollTo)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                loaded?.sound?.takeIf { it.isWholeNight }?.let { SaveButton(viewModel, it, visible) }
+                shown.sound?.takeIf { it.isWholeNight }?.let { SaveButton(viewModel, it, visible) }
                 // What is still being recorded would lose its session
                 if (runningId !in ids) DeleteButton {
                     onBack()
@@ -189,43 +176,6 @@ private fun Timeline(
         details()
     }
 }
-
-/** Moves the charts, and lets them go along with the line while it plays. Whoever looks at something else is left alone. */
-@Stable
-private class TimelineView(val visible: VisiblePart, val line: PlayLine) {
-    private var follows by mutableStateOf(true)
-
-    /** While something is playing. Otherwise the line is always there. */
-    val isLineOutside get() = line.isPlaying && line.anchor == null
-
-    fun change(action: VisiblePart.() -> Unit) {
-        visible.action()
-        follows = line.anchor != null
-    }
-
-    fun showLine() = change { line.millis?.let(::center) }
-
-    suspend fun follow() = coroutineScope {
-        launch { snapshotFlow { line.isPlaying }.collect { if (it) follows = true } }
-        snapshotFlow { line.millis.takeIf { line.isPlaying && follows } }.collect { at ->
-            if (at != null && at !in visible.window) visible.move(at - visible.window.first - visible.window.length / 10)
-        }
-    }
-}
-
-@Composable
-private fun rememberTimelineView(visible: VisiblePart, line: PlayLine): TimelineView {
-    val view = remember(visible, line) { TimelineView(visible, line) }
-    LaunchedEffect(view) { view.follow() }
-    return view
-}
-
-/** For everything that shows the time from left to right: one finger moves the line or the window, two fingers zoom. */
-@Composable
-private fun Modifier.movesTimeline(view: TimelineView): Modifier = this
-    .movesWindow(view.visible, onMove = { view.change { move(it) } })
-    .movesPlayLine(view.line, view.visible.window, onlyAtLine = !view.visible.isAll)
-    .zoomsWindow(view.visible) { factor, at, by -> view.change { zoom(factor, at); move(by) } }
 
 @Composable
 private fun TimelineCard(
@@ -354,40 +304,6 @@ private fun ZoomLevels(visible: VisiblePart, onChoose: (Long?) -> Unit) {
                 label = { Text(formatDuration(level / 1000.0)) },
                 modifier = Modifier.testTag("zoom_${level / 60_000}")
             )
-        }
-    }
-}
-
-/** One finger moves the charts sideways, and they glide on when it lets go. Up and down still scrolls the page. */
-@Composable
-private fun Modifier.movesWindow(visible: VisiblePart, onMove: (Long) -> Unit): Modifier {
-    val inset = chartInset().toFloat()
-    val move by rememberUpdatedState(onMove)
-    var width by remember { mutableIntStateOf(0) }
-    val state = rememberScrollableState { delta ->
-        val before = visible.window.first
-        move(-TimeScale(visible.window, inset, width.toFloat()).millisIn(delta))
-        if (visible.window.first == before) 0f else delta
-    }
-    return onSizeChanged { width = it.width }.scrollable(state, Orientation.Horizontal, enabled = !visible.isAll)
-}
-
-/** Two fingers zoom and move the charts at the same time. */
-@Composable
-private fun Modifier.zoomsWindow(visible: VisiblePart, onZoom: (factor: Float, at: Long, by: Long) -> Unit): Modifier {
-    val inset = chartInset().toFloat()
-    val zoom by rememberUpdatedState(onZoom)
-    return pointerInput(visible, inset) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false)
-            do {
-                val event = awaitPointerEvent()
-                if (event.changes.count { it.pressed } < 2) continue
-                val scale = TimeScale(visible.window, inset, size.width.toFloat())
-                val factor = event.calculateZoom()
-                zoom(factor, scale.millis(event.calculateCentroid(useCurrent = false).x), (-scale.millisIn(event.calculatePan().x) / factor).toLong())
-                event.changes.forEach { it.consume() }
-            } while (event.changes.any { it.pressed })
         }
     }
 }

@@ -51,15 +51,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
-import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
-import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
@@ -170,7 +167,6 @@ private fun Nights(viewModel: SnoreViewModel, events: List<SnoreEvent>, history:
     val isAutoplaying by viewModel.isAutoplaying.collectAsState()
     val selection by viewModel.selection.collectAsState()
     val runningId by SnoreDetectionService.activeSessionId.collectAsState()
-    val context = LocalContext.current
 
     val openNights by viewModel.openNights.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
@@ -182,16 +178,7 @@ private fun Nights(viewModel: SnoreViewModel, events: List<SnoreEvent>, history:
     var asksToDelete by remember { mutableStateOf(false) }
     var asksToDeleteSelected by remember { mutableStateOf(false) }
     var asksForExport by remember { mutableStateOf(false) }
-    var eventToSave by remember { mutableStateOf<SnoreEvent?>(null) }
-    val saveLauncher = rememberLauncherForActivityResult(CreateRecording()) { uri ->
-        val event = eventToSave
-        if (uri != null && event != null) {
-            viewModel.exportRecording(event, uri) { saved ->
-                Toast.makeText(context, context.getString(if (saved) R.string.recording_saved else R.string.recording_not_saved), Toast.LENGTH_SHORT).show()
-            }
-        }
-        eventToSave = null
-    }
+    val actions = rememberEpisodeActions(viewModel)
 
     DisposableEffect(Unit) {
         viewModel.isEpisodeListOpen = true
@@ -244,17 +231,9 @@ private fun Nights(viewModel: SnoreViewModel, events: List<SnoreEvent>, history:
             playPosition = if (playedQuiet == null) playPosition else nowhere,
             onDrag = viewModel::dragPlayLine,
             onMove = viewModel::movePlayLine,
-            onShare = {
-                viewModel.shareRecording(event) { intent ->
-                    if (intent != null) context.startActivity(intent)
-                    else Toast.makeText(context, R.string.recording_gone, Toast.LENGTH_SHORT).show()
-                }
-            },
-            onSave = {
-                eventToSave = event
-                viewModel.recordingName(event)?.let(saveLauncher::launch)
-            },
-            onDelete = { viewModel.deleteEvent(event) },
+            onShare = { actions.share(event) },
+            onSave = { actions.save(event) },
+            onDelete = { actions.delete(event) },
             onOpenTimeline = onOpenTimeline,
             isSelected = selected?.let { event.id in it.events },
             onSelect = { viewModel.toggleSelected(event) },
@@ -275,7 +254,7 @@ private fun Nights(viewModel: SnoreViewModel, events: List<SnoreEvent>, history:
                         row.night, row.isOpen, showDivider = index > 0, intensities,
                         isRunning = row.night.sessions.any { it.recorded != null && it.recorded.id == runningId },
                         onToggle = { viewModel.toggleNight(row.night) },
-                        onOpenTimeline = timelineOf(row.night)?.let { ids -> { viewModel.openTimeline(ids) } },
+                        onOpenTimeline = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openTimeline(ids) } },
                         isSelected = selected?.contains(row.night, runningId),
                         canBeSelected = row.night.sessions.any { it.recorded?.id != runningId },
                         onSelect = { viewModel.toggleSelected(row.night) },
@@ -284,7 +263,7 @@ private fun Nights(viewModel: SnoreViewModel, events: List<SnoreEvent>, history:
                     is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.session) == true, isRunning = row.session.recorded?.id == runningId) { viewModel.toggleSelected(row.session) }
                     is HistoryRow.Entry -> {
                         // Whoever is ticking entries doesn't want to go anywhere else
-                        val ids = if (selected == null) timelineOf(row.night) else null
+                        val ids = if (selected == null) row.night.tracedSessions.ifEmpty { null } else null
                         val entry = row.entry
                         val onOpenTimeline = ids?.let { { viewModel.openTimeline(it, entry.startMillis..entry.endMillis) } }
                         when (entry) {
@@ -417,9 +396,6 @@ private fun SelectionBar(
         }
     }
 }
-
-/** The sessions of a night whose sounds are known, or null if there are none. */
-private fun timelineOf(night: HistoryNight): List<Long>? = night.sessions.mapNotNull { it.recorded }.filter { it.usesHearingScale }.map { it.id }.ifEmpty { null }
 
 /** What will be gone, for example "3 episodes and 1 session with all its episodes". */
 private fun deletionText(resources: Resources, selection: Selection, events: List<SnoreEvent>): String {

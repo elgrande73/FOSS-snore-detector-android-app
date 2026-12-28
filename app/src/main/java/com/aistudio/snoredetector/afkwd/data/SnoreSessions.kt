@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.data
 
+import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import kotlin.math.abs
 
 /**
@@ -61,7 +62,9 @@ class HistoryNight(
     /** Oldest first. */
     val sessions: List<SnoreSession>,
     /** From the start of the night to its end, see [NightEntry]. */
-    val entries: List<NightEntry>
+    val entries: List<NightEntry>,
+    /** Null if nothing was recorded. */
+    val sound: NightSound? = null
 ) {
     val key: String = sessions.first().key
 
@@ -73,11 +76,33 @@ class HistoryNight(
     val snoringSeconds: Double = entries.snoringSeconds
     val monitoredSeconds: Double = entries.monitoredSeconds
 
+    /** The sessions of which every sound is known. Older versions did not note them. */
+    val tracedSessions: List<Long> get() = sessions.mapNotNull { it.recorded }.filter { it.usesHearingScale }.map { it.id }
+
     val events: List<SnoreEvent> get() = entries.mapNotNull { (it as? NightEntry.Snoring)?.event }
 
+    /**
+     * What the night was at [millis]. The recording of an episode begins a second before it and ends a
+     * second after it, and the times of entries are rounded, so what is that close belongs to the episode.
+     */
+    fun entryAt(millis: Long): NightEntry =
+        entries.firstOrNull { it is NightEntry.Snoring && millis in it.startMillis - CLOSE_MILLIS..it.endMillis + CLOSE_MILLIS }
+            ?: entries.lastOrNull { it.startMillis <= millis } ?: entries.first()
+
+    /** The episode that is closest to [millis], if that is not further than [reachMillis] away. */
+    fun episodeNear(millis: Long, reachMillis: Long): NightEntry.Snoring? {
+        fun distance(entry: NightEntry) = maxOf(entry.startMillis - millis, millis - entry.endMillis, 0)
+        return entries.filterIsInstance<NightEntry.Snoring>().minByOrNull(::distance)?.takeIf { distance(it) <= reachMillis }
+    }
+
     companion object {
-        /** @param recordings of whole nights, for the time without snoring */
-        fun of(sessions: List<SnoreSession>, recordings: List<SessionRecording>): HistoryNight {
+        private const val CLOSE_MILLIS = SnoreMonitor.MARGIN_MILLIS + 500
+
+        /**
+         * @param recordings of whole nights
+         * @param sounds what can be heard of the episodes, by their IDs
+         */
+        fun of(sessions: List<SnoreSession>, recordings: List<SessionRecording>, sounds: Map<Int, EntrySound>): HistoryNight {
             val entries = ArrayList<NightEntry>()
             for (session in sessions) {
                 val own = NightEntry.of(session.recorded, session.events)
@@ -87,7 +112,10 @@ class HistoryNight(
                 if (end != null && start != null && start > end && session.recorded?.isBackfilled == false) entries += NightEntry.NotMonitored(end, start, null)
                 own.mapTo(entries) { if (it is NightEntry.Quiet) it.copy(sound = recordings.soundBetween(it.startMillis, it.endMillis)) else it }
             }
-            return HistoryNight(sessions, entries)
+            val nightParts = recordings.filter { recording -> sessions.any { it.recorded != null && SessionRecordingStore.isOf(it.recorded, recording) } }.flatMap { it.parts }
+            // The part of a whole night belongs to no episode
+            val sound = NightSound.of(nightParts, sessions.flatMap { it.events }) { event -> sounds[event.id]?.parts?.firstOrNull { it.eventId == event.id } }
+            return HistoryNight(sessions, entries, sound)
         }
     }
 }
@@ -111,10 +139,12 @@ class History(
         /** @param recordings of whole nights */
         fun of(events: List<SnoreEvent>, recorded: List<MonitoringSession>, recordings: List<SessionRecording> = emptyList()): History {
             val sessions = allSessions(events, recorded)
-            val nights = NightStats.groupIntoNights(sessions, { it.recorded?.startTime ?: it.startMillis }, { it.recorded?.endTime ?: it.endMillis })
-                .map { HistoryNight.of(it, recordings) }.asReversed()
             val sounds = HashMap<Int, EntrySound>()
             for (event in events) event.soundIn(recordings)?.takeIf { it.file.length() > 0 }?.let { sounds[event.id] = it }
+            val nights = NightStats.groupIntoNights(sessions, { it.recorded?.startTime ?: it.startMillis }, { it.recorded?.endTime ?: it.endMillis })
+                .map { HistoryNight.of(it, recordings, sounds) }
+                // Who stops within a second leaves nothing to show
+                .filter { it.entries.isNotEmpty() }.asReversed()
             return History(nights, IntensityGrader.grade(sessions), sounds)
         }
     }

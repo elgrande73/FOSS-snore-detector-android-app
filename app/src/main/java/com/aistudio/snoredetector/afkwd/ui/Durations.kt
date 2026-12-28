@@ -41,7 +41,7 @@ fun formatClock(seconds: Long): String =
         ":" + (seconds % 60).toString().padStart(2, '0')
 
 /** Shorter gaps, for example a phone call, don't change the picture of a night. */
-const val MIN_GAP_MINUTES = 5.0
+private const val MIN_GAP_MINUTES = 5.0
 
 /** For how long the app could not listen and why, or null if that is not worth a mention. */
 fun gapNote(resources: Resources, night: NightSummary): String? =
