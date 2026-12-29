@@ -68,6 +68,7 @@
 - Less sound can get lost while the phone is busy with something else: reading the microphone goes first, and Android holds back four seconds for it.
 - If the microphone was refused twice, Android no longer asks. The app now offers the way to its settings instead of a button that does nothing.
 - Sharing the table of a long history no longer ends the app.
+- If two parts of the app opened the history at the same moment, a screen could miss what was stored after that.
 - An export says so if the file could not be written, and leaves nothing of an older, longer file behind.
 
 ## 1.1.1

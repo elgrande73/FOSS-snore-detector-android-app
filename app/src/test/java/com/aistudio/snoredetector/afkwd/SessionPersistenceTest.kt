@@ -17,6 +17,9 @@ import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import java.util.TimeZone
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -69,6 +72,25 @@ class SessionPersistenceTest {
     private suspend fun newSession(): Long = repository.startSession(
         MonitoringSession(startTime = start, endTime = start, monitoredMinutes = 0.0, appVersion = "1.2.0", detectionSettings = "a")
     )!!
+
+    /** With two of them, a screen would not notice what the service stores. */
+    @Test
+    fun everybodyGetsTheSameDatabase() {
+        val threads = Executors.newFixedThreadPool(8)
+        repeat(20) {
+            AppTestData.resetDatabase()
+            val start = CyclicBarrier(8)
+            val found = List(8) {
+                threads.submit(Callable {
+                    start.await()
+                    AppDatabase.getDatabase(ApplicationProvider.getApplicationContext())
+                })
+            }.map { it.get() }
+            assertEquals(1, found.distinct().size)
+        }
+        threads.shutdown()
+        AppTestData.resetDatabase()
+    }
 
     @Test
     fun sessionSummaryIsWorkedOutFromItsOwnEvents(): Unit = runBlocking {
