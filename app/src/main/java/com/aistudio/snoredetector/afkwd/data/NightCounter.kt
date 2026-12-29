@@ -78,7 +78,7 @@ class NightCounter(private val context: Context, private val database: AppDataba
         for (part in rest.chunked(500)) database.snoreDao().deleteEvents(part.map { it.id })
         database.snoreDao().insertEvents(events - before.toSet())
         database.sessionDao().updateSession(
-            session.copy(detectionSettings = markOf(config), isHeardByNetwork = night.isHeardByNetwork).withSummary(events)
+            session.copy(detectionSettings = markOf(config), isHeardByNetwork = night.isHeardByNetwork, soundCount = night.points.size).withSummary(events)
         )
         database.traceDao().save(SessionTrace(id, TraceCodec.encode(Trace(trace.startMillis, night.points, trace.roomDb))))
         return true
@@ -113,8 +113,8 @@ class NightCounter(private val context: Context, private val database: AppDataba
     }
 
     companion object {
-        /** Raise it when [findEpisodes] finds something else in the same sounds, or if other values of an episode are stored. */
-        private const val RULE = 1
+        /** Raise it when [findEpisodes] finds something else in the same sounds, or if other values of an episode or a session are stored. */
+        private const val RULE = 2
         private const val AT_ONCE = 40
         private val mutex = Mutex()
 

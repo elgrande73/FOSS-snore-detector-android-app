@@ -59,7 +59,7 @@ fun NightOrigin(night: HistoryNight, ear: EarController, isOpen: Boolean) {
     val resources = currentResources()
     val parts = night.parts
     // Without the AI, it was always Classic
-    val namesJudge = parts.isNotEmpty() && (state is EarState.Ready || parts.any { it.lacksNetwork || it.judge?.usesNetwork == true })
+    val namesJudge = parts.any { it.hasSounds } && (state is EarState.Ready || parts.any { it.lacksNetwork || it.judge?.usesNetwork == true })
     SettingText(originOf(resources, night, namesJudge), Modifier.testTag("night_origin"))
     if (!isOpen) return
     val time = rememberTimeFormat(Long.MAX_VALUE)

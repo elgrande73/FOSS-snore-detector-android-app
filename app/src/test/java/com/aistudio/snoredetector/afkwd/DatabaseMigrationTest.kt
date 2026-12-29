@@ -283,6 +283,21 @@ class DatabaseMigrationTest {
         }
     }
 
+    /** Beta 25 did not count the sounds. The next count of the nights does. */
+    @Test
+    fun migrate10To11_keepsTheNights(): Unit = runBlocking {
+        createDatabase(10) { db ->
+            db.execSQL("INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled, detectionSettings, isHeardByNetwork) VALUES (5, 1000, 90000, 1.5, 2, 0.5, 20, 0, 'minLoudness=7.0', 1)")
+        }
+        val db = openDatabase()
+        try {
+            val expected = MonitoringSession(5, 1_000, 90_000, 1.5, 2, 0.5, 20.0, detectionSettings = "minLoudness=7.0", isHeardByNetwork = true, soundCount = null)
+            assertEquals(expected, db.sessionDao().getAllSessionsOnce().single())
+        } finally {
+            db.close()
+        }
+    }
+
     /** Beta 24 knew nothing of the network, so it has heard none of its nights. */
     @Test
     fun migrate9To10_keepsTheNights(): Unit = runBlocking {

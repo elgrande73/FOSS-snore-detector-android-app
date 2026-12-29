@@ -10,9 +10,10 @@ enum class Recorded { EVERYTHING, EPISODES, PARTLY, NOTHING }
  *
  * @property judge null for those of versions before 2.0, which had other rules
  * @property lacksNetwork whether Classic had to judge it, because the network has not heard it
+ * @property hasSounds without a single sound, there was nothing to judge
  */
 data class NightPart(
-    val sessionId: Long, val startMillis: Long, val endMillis: Long, val judge: Listener?, val lacksNetwork: Boolean, val recording: Recorded
+    val sessionId: Long, val startMillis: Long, val endMillis: Long, val judge: Listener?, val lacksNetwork: Boolean, val hasSounds: Boolean, val recording: Recorded
 )
 
 /** Who judged this session. Null for those of versions before 2.0, which had other rules. */
@@ -23,9 +24,8 @@ val MonitoringSession.judge: Listener?
 val MonitoringSession.lacksNetwork: Boolean
     get() = !isHeardByNetwork && parseDetectionSnapshot(detectionSettings)?.listener?.usesNetwork == true
 
-/** The sessions that had something to judge. In less than a minute without snoring, it doesn't matter who listened. */
-fun List<MonitoringSession>.worthJudging(): List<MonitoringSession> =
-    filter { it.snoreEventCount > 0 || it.monitoredMinutes >= 1 }.ifEmpty { this }
+/** Without a single sound, there was nothing to judge. That can happen in a short test. */
+val MonitoringSession.hasSounds: Boolean get() = soundCount != 0
 
 /** What [sound], the recording of a night, has of the session [session]. */
 internal fun recordingOf(session: SnoreSession, sound: NightSound?): Recorded {

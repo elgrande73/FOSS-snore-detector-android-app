@@ -25,6 +25,7 @@ import java.util.TimeZone
  * - v8: + when exactly a session could not listen, in monitoring_sessions
  * - v9: - snore_events.snoringSeconds, because an episode is snoring from its start to its end
  * - v10: + whether the network has heard a session, in monitoring_sessions
+ * - v11: + how many sounds a session had, in monitoring_sessions
  *
  * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS], or an [AutoMigration].
  * There is deliberately no destructive fallback: a missing migration fails loudly
@@ -32,9 +33,9 @@ import java.util.TimeZone
  */
 @Database(
     entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, SessionTrace::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 8, to = 9, spec = AppDatabase.WithoutSnoringSeconds::class), AutoMigration(from = 9, to = 10)]
+    autoMigrations = [AutoMigration(from = 8, to = 9, spec = AppDatabase.WithoutSnoringSeconds::class), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)]
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun snoreDao(): SnoreDao

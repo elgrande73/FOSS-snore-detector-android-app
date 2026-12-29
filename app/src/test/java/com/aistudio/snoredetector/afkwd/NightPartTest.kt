@@ -22,11 +22,11 @@ class NightPartTest {
     private val minute = 60_000L
 
     /** @param from in minutes from the start of the night on */
-    private fun session(id: Long, from: Int, until: Int, listener: Listener? = Listener.TOGETHER, isHeard: Boolean = true, episodes: Int = 1, monitored: Double = (until - from).toDouble()) = SnoreSession(
+    private fun session(id: Long, from: Int, until: Int, listener: Listener? = Listener.TOGETHER, isHeard: Boolean = true, episodes: Int = 1, monitored: Double = (until - from).toDouble(), sounds: Int? = 90) = SnoreSession(
         List(episodes) { SnoreEvent(id = (id * 100 + it).toInt(), timestamp = start + from * minute + 5_000, durationSeconds = 10.0, maxDb = 40f, sessionId = id) },
         MonitoringSession(
             id, start + from * minute, start + until * minute, monitored, snoreEventCount = episodes,
-            detectionSettings = listener?.let { DetectionConfig(listener = it).toSnapshot() } ?: "minVolumeDb=45", isHeardByNetwork = isHeard
+            detectionSettings = listener?.let { DetectionConfig(listener = it).toSnapshot() } ?: "minVolumeDb=45", isHeardByNetwork = isHeard, soundCount = sounds
         )
     )
 
@@ -48,13 +48,22 @@ class NightPartTest {
         assertEquals(listOf(Listener.CLASSIC, Listener.TOGETHER), judges(session(1, 0, 3, isHeard = false), session(2, 20, 480)))
     }
 
-    /** Whoever starts and stops at once would otherwise find a second judge in that night. */
+    /** A short test in a quiet room would otherwise name a judge who was not there. */
     @Test
-    fun aMomentWithoutSnoringHasNothingToJudge() {
-        val moment = session(1, 0, 1, isHeard = false, episodes = 0, monitored = 0.4)
-        assertEquals(listOf(Listener.TOGETHER), judges(moment, session(2, 20, 480)))
-        assertEquals("With snoring, it matters", listOf(Listener.CLASSIC, Listener.TOGETHER), judges(session(1, 0, 1, isHeard = false, monitored = 0.4), session(2, 20, 480)))
-        assertEquals("If there is nothing else, it is all there is", listOf(Listener.CLASSIC), judges(moment))
+    fun aSessionWithoutSoundsHasNothingToJudge() {
+        // Nobody has missed anything in it, so it counts as heard
+        val quiet = session(1, 0, 5, isHeard = true, episodes = 0, sounds = 0)
+        val unheard = session(2, 20, 480, isHeard = false)
+        assertEquals(listOf(Listener.CLASSIC), judges(quiet, unheard))
+        val summary = NightStats.summarizeNight(listOf(quiet, unheard).map { it.recorded!! })
+        assertEquals(setOf(Listener.CLASSIC) to true, summary.judges to summary.isLeftToClassic)
+        assertEquals("A few sounds are enough", 2, judges(session(1, 0, 5, episodes = 0, sounds = 3), unheard).size)
+        assertEquals("Nobody noted the sounds of this one", 2, judges(session(1, 0, 5, sounds = null), unheard).size)
+
+        val alone = night(quiet, recordings = listOf(recording(true, 0 to 300)))
+        assertEquals(listOf(false), alone.parts.map { it.hasSounds })
+        assertEquals("What was recorded is still true", Recorded.EVERYTHING, alone.recording)
+        assertEquals(emptySet<Listener>(), alone.summary!!.judges)
     }
 
     @Test

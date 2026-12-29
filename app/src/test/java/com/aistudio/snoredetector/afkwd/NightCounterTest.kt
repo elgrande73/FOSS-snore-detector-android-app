@@ -176,6 +176,7 @@ class NightCounterTest {
         val without = session(emptyList())
         use(DetectionConfig(listener = Listener.TOGETHER))
         assertEquals(listOf(false, false, true, true), listOf(silent, half, most, without).map { db.sessionDao().getSession(it)!!.isHeardByNetwork })
+        assertEquals("There was nothing to hear in the last one", listOf(sounds.size, sounds.size, sounds.size, 0), listOf(silent, half, most, without).map { db.sessionDao().getSession(it)!!.soundCount })
         for (id in listOf(silent, half)) assertEquals(listOf(100L to 129L, 300L to 329L), events(id).seconds())
         assertEquals("Why it didn't count is what Classic says", 5, trace(half).points.count { it.rejection == Rejection.VOICE })
         assertEquals("What the network said is not lost", 11, trace(half).points.count { it.hearing != null })

@@ -83,8 +83,8 @@ class OldNights(
         val sessions = sessions()
         val audible = find(sessions)
         val ids = audible.map { it.session.id }.toSet()
-        val (waiting, others) = NightStats.groupIntoNights(sessions.filter { it.hasResult }, { it.startTime }, { it.endTime }).partition { night -> night.any { it.id in ids } }
-        val heard = others.count { night -> night.worthJudging().any { it.isHeardByNetwork } }
+        val (waiting, others) = NightStats.groupIntoNights(sessions.filter { it.hasResult && it.hasSounds }, { it.startTime }, { it.endTime }).partition { night -> night.any { it.id in ids } }
+        val heard = others.count { night -> night.any { it.isHeardByNetwork } }
         return NightsSoFar(audible, waiting.size, heard, others.size - heard)
     }
 

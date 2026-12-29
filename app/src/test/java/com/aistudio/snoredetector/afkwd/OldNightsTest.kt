@@ -292,6 +292,9 @@ class OldNightsTest {
         assertEquals("It has heard a part of that night", listOf(1, 1, 2), survey())
         nights.listenTo(nights.find().single(), FakeNetwork()) {}
         assertEquals(listOf(2, 0, 2), survey())
+        // Whoever only tried it in a quiet room has no night to judge
+        db.sessionDao().insertSession(session(whole).copy(id = 0, startTime = start + 9 * day, endTime = start + 9 * day + 120_000, soundCount = 0))
+        assertEquals(listOf(2, 0, 2), survey())
         // One that is still going on is no night so far
         active.value = whole
         assertEquals(listOf(1, 0, 2), survey())

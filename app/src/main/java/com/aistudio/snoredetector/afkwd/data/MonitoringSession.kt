@@ -37,7 +37,8 @@ data class MonitoringSession(
     val mediaGapMinutes: Double? = null,       // Paused for media. The app itself only reads gaps
     val microphoneGapMinutes: Double? = null,  // No sound from the microphone. The app itself only reads gaps
     val gaps: String? = null,                  // When the app was not listening and why, see SessionGap
-    @ColumnInfo(defaultValue = "0") val isHeardByNetwork: Boolean = false // Otherwise Classic judges it, see "Who listens" in CONCEPT.md
+    @ColumnInfo(defaultValue = "0") val isHeardByNetwork: Boolean = false, // Otherwise Classic judges it, see "Who listens" in CONCEPT.md
+    val soundCount: Int? = null                // Whatever stood out from the room, snoring or not. Null if nobody noted the sounds
 )
 
 /** Values the service knows about a running session; event summaries come from the database. */

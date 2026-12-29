@@ -87,12 +87,12 @@ class HistoryNight(
 
     val events: List<SnoreEvent> get() = entries.mapNotNull { (it as? NightEntry.Snoring)?.event }
 
-    /** Its sessions, with who judged them and what was recorded of them, as far as there was something to judge. */
+    /** Its sessions, with who judged them and what was recorded of them. Those without a sound only if there are no others. */
     val parts: List<NightPart> by lazy {
-        val worth = sessions.mapNotNull { it.recorded }.worthJudging().toSet()
-        sessions.mapNotNull { session ->
-            session.recorded?.takeIf { it in worth }?.let { NightPart(it.id, session.startMillis, session.endMillis, it.judge, it.lacksNetwork, recordingOf(session, sound)) }
+        val all = sessions.mapNotNull { session ->
+            session.recorded?.let { NightPart(it.id, session.startMillis, session.endMillis, it.judge, it.lacksNetwork, it.hasSounds, recordingOf(session, sound)) }
         }
+        all.filter { it.hasSounds }.ifEmpty { all }
     }
 
     /** What was recorded of all of it. */

@@ -155,6 +155,7 @@ object NightStats {
         // another session's hours would inflate the rates, so it only stands in when alone.
         val measured = sessions.filterNot { it.isBackfilled }
         val used = measured.ifEmpty { sessions }
+        val judged = used.filter { it.hasSounds }
 
         val monitoredMinutes = used.sumOf { it.monitoredMinutes }
         val eventCount = used.sumOf { it.snoreEventCount }
@@ -194,8 +195,8 @@ object NightStats {
             tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet(),
             breakMinutes = breakMillis(sessions) / 60_000.0,
             isAtNight = sessions.any { !isDaytime(it.startTime, timeZone) || !isDaytime(it.endTime, timeZone) },
-            judges = used.worthJudging().mapNotNull { it.judge }.toSet(),
-            isLeftToClassic = used.worthJudging().all { it.lacksNetwork }
+            judges = judged.mapNotNull { it.judge }.toSet(),
+            isLeftToClassic = judged.isNotEmpty() && judged.all { it.lacksNetwork }
         )
     }
 
