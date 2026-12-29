@@ -29,6 +29,7 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EarState
+import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
@@ -90,7 +91,9 @@ class ListenerScreensTest {
         DetectionSettings.save(prefs, DetectionConfig(listener = listener))
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("last_night_card")
-        compose.waitUntil(20_000) { model.history.value != null && !model.isCounting.value }
+        // First of all, the app counts the nights with the settings in use
+        val mark = NightCounter.markOf(DetectionConfig(listener = listener))
+        compose.waitUntil(20_000) { model.history.value?.nights?.all { night -> night.sessions.all { it.recorded?.detectionSettings == mark } } == true }
         compose.waitForIdle()
     }
 
@@ -339,7 +342,7 @@ class ListenerScreensTest {
         FakeNetwork.install(app)
         hear(2)
         launch(Listener.TOGETHER)
-        assertTrue("The last night was judged by Classic", exists("night_by_classic"))
+        waitFor("night_by_classic")
         openAnalysis()
         waitFor("night_not_heard")
         assertEquals("The AI has not heard this night, so Classic judges it.", text("night_not_heard"))

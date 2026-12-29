@@ -70,7 +70,7 @@ Some nights the network has not heard: those from before the model was there, an
 
 1. Classic judges them, and they say so. A session counts as heard if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise it judges all of them, so that no night is measured in two ways.
 2. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
-3. The network can still listen to a night that was recorded as a whole. After that it is a night like any other. This goes on while the phone is charging, and can be stopped. What is done stays done.
+3. The network can still listen to a night that was recorded as a whole. After that it is a night like any other. The analysis of such a night offers it, and so does the window about the model. It goes on while the phone is charging, and can be stopped. What is done stays done.
 4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed.
 
 The model is one file, and it is always the same one, because other networks need the sound prepared in other ways.
