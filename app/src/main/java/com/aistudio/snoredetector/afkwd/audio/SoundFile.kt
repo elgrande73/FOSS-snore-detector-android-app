@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.util.Log
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.dsp.SpectrumAnalyzer.Companion.SAMPLE_RATE
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
@@ -55,6 +56,12 @@ interface SoundFile {
 
         /** The type of the file that [join] makes of [parts]. */
         fun typeOf(parts: List<SoundPart>): String = if (parts.any { it.file.extension == AAC }) AAC else WAV
+
+        /** About how large that file gets. */
+        fun sizeOf(parts: List<SoundPart>): Long {
+            val millis = parts.sumOf { it.endMillis - it.startMillis }
+            return if (typeOf(parts) == WAV) bytes(millis) else millis * SessionRecordingStore.BYTES_PER_HOUR / 3_600_000
+        }
 
         /**
          * Writes what [parts] have between two moments as one file. Silence fills what is missing between

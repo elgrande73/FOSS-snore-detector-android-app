@@ -1,6 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.SESSION_GAP_MILLIS
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -80,7 +81,7 @@ class SnoreSessionsTest {
     }
 
     @Test
-    fun csvRowsCarryTheStartOfTheirSessionAndKeepTheirOrder() {
+    fun csvRowsCarryTheStartOfTheirSessionAndHaveTheOrderOfTheList() {
         val nextNight = night + 24 * hour
         val events = listOf(
             event(3, nextNight + hour),
@@ -92,11 +93,12 @@ class SnoreSessionsTest {
         val firstNight = "\"${sdf.format(Date(night))}\""
         val secondNight = "\"${sdf.format(Date(nextNight))}\""
 
-        val lines = AudioExportManager.generateCsvContent(events).trim().lines()
+        val lines = AudioExportManager.generateCsvContent(History.of(events, emptyList()).toExport(null).entries).trim().lines()
 
         assertTrue(lines[0].endsWith(",AudioClip,Session_Start"))
         assertEquals(4, lines.size)
-        assertEquals(events.map { it.timestamp.toString() }, lines.drop(1).map { it.substringBefore(",") })
+        // As in the list: the newest night first, and each night from its start on
+        assertEquals(listOf(nextNight, nextNight + hour, night).map { "$it" }, lines.drop(1).map { it.substringBefore(",") })
         assertEquals(
             listOf(secondNight, secondNight, firstNight),
             lines.drop(1).map { it.substringAfterLast(",") }

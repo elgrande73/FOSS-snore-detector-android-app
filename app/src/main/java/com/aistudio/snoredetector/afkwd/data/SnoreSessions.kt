@@ -95,6 +95,9 @@ class HistoryNight(
         entries.firstOrNull { it is NightEntry.Snoring && millis in it.startMillis - CLOSE_MILLIS..it.endMillis + CLOSE_MILLIS }
             ?: entries.lastOrNull { it.startMillis <= millis } ?: entries.first()
 
+    /** The session that was going on at [millis], or the one before it. Entries begin at whole seconds, sessions don't. */
+    fun sessionAt(millis: Long): SnoreSession = sessions.lastOrNull { it.startMillis - 500 <= millis } ?: sessions.first()
+
     /** The episode that is closest to [millis], if that is not further than [reachMillis] away. */
     fun episodeNear(millis: Long, reachMillis: Long): NightEntry.Snoring? {
         fun distance(entry: NightEntry) = maxOf(entry.startMillis - millis, millis - entry.endMillis, 0)
@@ -154,6 +157,23 @@ class History(
 
     /** All episodes as they follow each other on the screen: the newest night first, and each night from its start on. */
     val events: List<SnoreEvent> = nights.flatMap { it.events }
+
+    /**
+     * What an export has: the ticked entries and the nights of everything that is ticked. If nothing is being selected,
+     * it is every episode and every night.
+     */
+    fun toExport(selection: Selection?): HistoryExport {
+        val entries = nights.flatMap { night ->
+            night.entries.filter { selection?.contains(it) ?: (it is NightEntry.Snoring) }.map { entry ->
+                val event = (entry as? NightEntry.Snoring)?.event
+                // The clock of the phone can be corrected in a night. An episode knows its session nevertheless
+                val session = night.sessions.firstOrNull { event?.sessionId != null && it.recorded?.id == event.sessionId } ?: night.sessionAt(entry.startMillis)
+                ExportedEntry(entry, session.startMillis, intensities[event?.id]?.grade, if (event != null) sounds[event.id] else (entry as? NightEntry.Quiet)?.sound)
+            }
+        }
+        val chosen = if (selection == null) nights else nights.filter { night -> night.entries.any(selection::contains) || night.sessions.any(selection::contains) }
+        return HistoryExport(entries, chosen.mapNotNull { it.summary }.asReversed())
+    }
 
     /** Whether the entries of [night] are shown. At first only those of the newest one are. [chosen] has the nights that somebody has opened or closed, by their keys. */
     fun isOpen(night: HistoryNight, chosen: Map<String, Boolean>): Boolean = chosen[night.key] ?: (night.key == nights.firstOrNull()?.key)

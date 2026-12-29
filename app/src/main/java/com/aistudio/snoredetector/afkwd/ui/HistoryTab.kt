@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.HistoryExport
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -178,12 +179,9 @@ fun HistoryTab(viewModel: SnoreViewModel) {
         onConfirm = viewModel::deleteSelected,
         onDismiss = { asksToDeleteSelected = false }
     )
-    ExportFlow(
-        viewModel = viewModel,
-        events = if (selected != null && selected.events.isNotEmpty()) events.filter { it.id in selected.events } else events,
-        isOpen = asksForExport,
-        onClose = { asksForExport = false }
-    )
+    // Worked out only if somebody wants to export, because a year has thousands of entries
+    val export = remember(history, selection) { lazy { history?.toExport(selection) ?: HistoryExport() } }
+    ExportFlow(viewModel, export, isOpen = asksForExport, onClose = { asksForExport = false })
 }
 
 /** How to look at the nights, and what can be done with all of them. */
@@ -260,35 +258,36 @@ private fun deletionText(resources: Resources, selection: Selection, events: Lis
 
 /** Asks what to export and where to, shows the progress and says how it went. */
 @Composable
-private fun ExportFlow(viewModel: SnoreViewModel, events: List<SnoreEvent>, isOpen: Boolean, onClose: () -> Unit) {
+private fun ExportFlow(viewModel: SnoreViewModel, chosen: Lazy<HistoryExport>, isOpen: Boolean, onClose: () -> Unit) {
+    val export by chosen
     val context = LocalContext.current
     val isExporting by viewModel.exportInProgress.collectAsState()
     val progress by viewModel.exportProgressText.collectAsState()
     val summary by viewModel.exportSummary.collectAsState()
 
     val tableLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) viewModel.exportCsv(events, uri) { saved ->
+        if (uri != null) viewModel.exportCsv(export, uri) { saved ->
             Toast.makeText(context, context.getString(if (saved) R.string.table_saved else R.string.table_not_saved), Toast.LENGTH_SHORT).show()
         }
     }
     val everythingLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) viewModel.exportZipBundle(events, uri, includeCsv = true, includeAudio = true, onComplete = {})
+        if (uri != null) viewModel.exportZipBundle(export, uri, includeTables = true)
     }
     val recordingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) viewModel.exportZipBundle(events, uri, includeCsv = false, includeAudio = true, onComplete = {})
+        if (uri != null) viewModel.exportZipBundle(export, uri, includeTables = false)
     }
 
     if (isOpen) {
         ExportDialog(
-            entries = events.size,
+            export = export,
             onChoose = { kind ->
                 onClose()
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 when (kind) {
                     ExportKind.EVERYTHING -> everythingLauncher.launch("SnoreDetector_Export_$date.zip")
                     ExportKind.RECORDINGS -> recordingsLauncher.launch("SnoreDetector_Audio_$date.zip")
-                    ExportKind.TABLE -> tableLauncher.launch("SnoreDetector_Episodes_$date.csv")
-                    ExportKind.SHARE_TABLE -> viewModel.shareTable(events) { intent ->
+                    ExportKind.TABLE -> tableLauncher.launch("SnoreDetector_History_$date.csv")
+                    ExportKind.SHARE_TABLE -> viewModel.shareTable(export) { intent ->
                         if (intent != null) context.startActivity(intent)
                         else Toast.makeText(context, R.string.table_not_saved, Toast.LENGTH_SHORT).show()
                     }

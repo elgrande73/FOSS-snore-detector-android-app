@@ -45,6 +45,9 @@ sealed interface NightEntry {
     val endMillis: Long
     val seconds: Double get() = (endMillis - startMillis) / 1000.0
 
+    /** Whether it can be ticked in History: there is something to export then. */
+    val canBeSelected: Boolean get() = this is Snoring || this is Quiet && sound != null
+
     /** An episode, from its first snore to its last one. */
     data class Snoring(override val startMillis: Long, override val endMillis: Long, val event: SnoreEvent) : NightEntry
 

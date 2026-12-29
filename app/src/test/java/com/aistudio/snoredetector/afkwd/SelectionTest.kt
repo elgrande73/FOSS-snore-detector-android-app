@@ -20,18 +20,23 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.HistoryFilter
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.Selection
+import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
+import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.data.soundBetween
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -152,7 +157,8 @@ class SelectionTest {
     fun aWholeSessionGoesWithEverythingThatBelongsToIt() {
         startSelecting()
         tap(night(3))
-        compose.onNode(hasText("8 selected")).assertExists()
+        // The first half hour of a night was recorded, so it can be exported too
+        compose.onNode(hasText("9 selected")).assertExists()
         tap("toggle_night_${sessions().first { it.id == 2L }.startTime}")
         tap("event_checkbox_16")
         screenshot("session")
@@ -168,7 +174,7 @@ class SelectionTest {
     fun everythingCanBeSelectedAndUnselected() {
         startSelecting()
         tap("select_all_button")
-        compose.onNode(hasText("24 selected")).assertExists()
+        compose.onNode(hasText("27 selected")).assertExists()
         tap("select_all_button")
         compose.onNode(hasText("0 selected")).assertExists()
         tap("select_all_button")
@@ -241,16 +247,47 @@ class SelectionTest {
         return model
     }
 
+    /** A minute with two episodes, and with a recording if [isRecorded]. */
+    private fun minute(isRecorded: Boolean): HistoryNight {
+        fun event(id: Int) = SnoreEvent(id = id, timestamp = id * 20_000L, durationSeconds = 5.0, maxDb = 40f, sessionId = 1)
+        val session = MonitoringSession(id = 1, startTime = 0, endTime = 60_000, monitoredMinutes = 1.0)
+        val recording = SessionRecording(0, listOf(SoundPart(File("0-60000.aac"), 0, 60_000, isOfWholeNight = true)))
+        return HistoryNight.of(listOf(SnoreSession(listOf(event(1), event(2)), session)), listOfNotNull(recording.takeIf { isRecorded }))
+    }
+
     @Test
-    fun aSessionIsTickedWithItsEpisodesButNotTheOtherWayRound() {
-        fun event(id: Int) = SnoreEvent(id = id, timestamp = id * 1000L, durationSeconds = 5.0, maxDb = 40f, sessionId = 1)
-        val session = SnoreSession(listOf(event(1), event(2)), MonitoringSession(id = 1, startTime = 0, endTime = 10_000, monitoredMinutes = 1.0))
-        val whole = Selection().toggle(session)
-        assertEquals(Selection(setOf(1, 2), setOf(1)), whole)
-        assertEquals("Not whole any more", Selection(setOf(2), emptySet()), whole.toggle(event(1)))
-        assertEquals(Selection(), whole.toggle(session))
-        val both = Selection().toggle(event(1)).toggle(event(2))
-        assertFalse("The night stays, now without snoring", both.contains(session))
-        assertEquals(whole, both.toggle(session))
+    fun aSessionIsTickedWithItsEntriesButNotTheOtherWayRound() {
+        val night = minute(isRecorded = true)
+        val session = night.sessions.single()
+        val (quiet, episode) = night.entries
+        val times = setOf(0L, 25_000L, 45_000L)
+        val whole = Selection().toggle(night, session)
+        assertEquals(Selection(setOf(1, 2), setOf(1), times), whole)
+        assertEquals("Not whole any more", Selection(setOf(2), emptySet(), times), whole.toggle(night, episode))
+        assertEquals("Without one of the others neither", Selection(setOf(1, 2), emptySet(), times - 0), whole.toggle(night, quiet))
+        assertEquals(Selection(), whole.toggle(night, session))
+        val each = night.entries.fold(Selection()) { all, entry -> all.toggle(night, entry) }
+        assertFalse("The night stays, now without snoring", each.contains(session))
+        assertEquals(whole, each.toggle(night, session))
+        assertEquals(5, whole.count(listOf(night)))
+        // Only what is on the screen
+        assertEquals(Selection(emptySet(), setOf(1), times), Selection().toggle(night, null, HistoryFilter.QUIET))
+        assertEquals(Selection(setOf(1, 2), setOf(1)), Selection().toggle(night, null, HistoryFilter.SNORING))
+    }
+
+    @Test
+    fun timeWithoutSnoringCanOnlyBeExportedAndOnlyIfItCanBeHeard() {
+        val quiet = Selection.all(listOf(minute(isRecorded = true)), running = null, HistoryFilter.QUIET)
+        assertEquals(Selection(quiet = setOf(0L, 25_000L, 45_000L)), quiet)
+        assertTrue(quiet.canExport)
+        assertFalse(quiet.canDelete)
+
+        val silent = minute(isRecorded = false)
+        assertEquals(Selection(), Selection.all(listOf(silent), running = null, HistoryFilter.QUIET))
+        assertEquals(Selection(setOf(1, 2), setOf(1)), Selection().toggle(silent, running = null))
+        val session = Selection().toggle(silent, null, HistoryFilter.QUIET)
+        assertEquals("It is one entry then", 1, session.count(listOf(silent)))
+        assertFalse(session.canExport)
+        assertTrue(session.canDelete)
     }
 }

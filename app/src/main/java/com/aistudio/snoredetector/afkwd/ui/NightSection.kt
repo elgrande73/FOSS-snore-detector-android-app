@@ -74,7 +74,7 @@ fun loadTrace(viewModel: SnoreViewModel, sessions: List<SnoreSession>): NightTra
 /** What the selected section was, and everything that can be done with it. The arrows lead from episode to episode. */
 @Composable
 private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, section: NightEntry, text: String, onAnalyse: ((LongRange) -> Unit)?) {
-    val actions = rememberEpisodeActions(viewModel)
+    val actions = rememberSectionActions(viewModel)
     val pausesForMedia by viewModel.pausesForMedia.collectAsState()
     val event = (section as? NightEntry.Snoring)?.event
     val isPause = pausesForMedia && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
@@ -84,9 +84,9 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
         note = if (isPause) stringResource(R.string.steady_sounds_hint) else null
     ) {
         if (onAnalyse != null) SelectionAction(R.string.analysis, "analyse_section_button") { onAnalyse(section.startMillis..section.endMillis) }
-        if (event != null && view.canPlay(section)) {
-            SelectionAction(R.string.share, "share_section_button") { actions.share(event) }
-            SelectionAction(R.string.save, "save_section_button") { actions.save(event) }
+        if (view.canPlay(section)) {
+            SelectionAction(R.string.share, "share_section_button") { actions.share(section) }
+            SelectionAction(R.string.save, "save_section_button") { actions.save(section) }
         }
         if (event != null) SelectionAction(R.string.delete, "delete_section_button") { actions.delete(event) }
         if (isPause) SelectionAction(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updatePausesForMedia(false) }
@@ -125,19 +125,19 @@ private fun sectionText(view: NightChartState, entry: NightEntry): String {
     return if (canPlay || entry is NightEntry.NotMonitored) text else resources.getString(R.string.not_recorded_at, text)
 }
 
-/** What can be done with an episode, in the list as well as below the chart. */
-class EpisodeActions(val share: (SnoreEvent) -> Unit, val save: (SnoreEvent) -> Unit, val delete: (SnoreEvent) -> Unit)
+/** What can be done with an entry, in the list as well as below the chart. Only an episode can be deleted. */
+class SectionActions(val share: (NightEntry) -> Unit, val save: (NightEntry) -> Unit, val delete: (SnoreEvent) -> Unit)
 
 /** Asks where to save, and whether to delete. */
 @Composable
-fun rememberEpisodeActions(viewModel: SnoreViewModel): EpisodeActions {
+fun rememberSectionActions(viewModel: SnoreViewModel): SectionActions {
     val context = LocalContext.current
     fun say(@StringRes text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-    var toSave by remember { mutableStateOf<SnoreEvent?>(null) }
+    var toSave by remember { mutableStateOf<NightEntry?>(null) }
     var toDelete by remember { mutableStateOf<SnoreEvent?>(null) }
     val launcher = rememberLauncherForActivityResult(CreateRecording()) { uri ->
-        val event = toSave
-        if (uri != null && event != null) viewModel.exportRecording(event, uri) { isSaved -> say(if (isSaved) R.string.recording_saved else R.string.recording_not_saved) }
+        val entry = toSave
+        if (uri != null && entry != null) viewModel.exportRecording(entry, uri) { isSaved -> say(if (isSaved) R.string.recording_saved else R.string.recording_not_saved) }
         toSave = null
     }
     toDelete?.let { event ->
@@ -148,11 +148,11 @@ fun rememberEpisodeActions(viewModel: SnoreViewModel): EpisodeActions {
             onDismiss = { toDelete = null }
         )
     }
-    return EpisodeActions(
-        share = { event -> viewModel.shareRecording(event) { intent -> if (intent != null) context.startActivity(intent) else say(R.string.recording_gone) } },
-        save = { event ->
-            toSave = event
-            viewModel.recordingName(event)?.let(launcher::launch)
+    return SectionActions(
+        share = { entry -> viewModel.shareRecording(entry) { intent -> if (intent != null) context.startActivity(intent) else say(R.string.recording_gone) } },
+        save = { entry ->
+            toSave = entry
+            viewModel.recordingName(entry)?.let(launcher::launch)
         },
         delete = { toDelete = it }
     )

@@ -9,11 +9,23 @@ import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.EntrySound
+import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.History
+import com.aistudio.snoredetector.afkwd.data.HistoryFilter
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.Selection
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SoundPart
+import com.aistudio.snoredetector.afkwd.data.withSummary
 import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.zip.ZipFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,10 +48,59 @@ class AudioExportManagerTest {
     fun testAudioFileNameGeneration() {
         val timestamp = 1771372800000L // Specific epoch millis
         val event = SnoreEvent(id = 42, timestamp = timestamp, durationSeconds = 2.0, maxDb = 50f)
-        fun sound(file: String) = EntrySound(listOf(SoundPart(File(file), timestamp, timestamp + 2_000)))
-        assertTrue(AudioExportManager.formatAudioFileName(event, sound("/clips/snore_1.aac")).matches(Regex("SnoreDetector_2026-02-1\\d_\\d\\d-\\d\\d-\\d\\d\\.aac")))
-        assertTrue("Several of the same second", AudioExportManager.formatAudioFileName(event, sound("/clips/snore_1.aac"), 2).endsWith("_2.aac"))
-        assertTrue("Older recordings", AudioExportManager.formatAudioFileName(event, sound("/clips/snore_1.wav")).endsWith(".wav"))
+        fun sound(file: String) = EntrySound(listOf(SoundPart(File(file), timestamp - 1_000, timestamp + 2_000)))
+        val episode = NightEntry.Snoring(timestamp, timestamp + 2_000, event)
+        val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
+        assertEquals("SnoreDetector_${time.format(Date(timestamp))}.aac", AudioExportManager.formatAudioFileName(episode, sound("/clips/snore_1.aac")))
+        assertTrue("Several of the same second", AudioExportManager.formatAudioFileName(episode, sound("/clips/snore_1.aac"), 2).endsWith("_2.aac"))
+        assertTrue("Older recordings", AudioExportManager.formatAudioFileName(episode, sound("/clips/snore_1.wav")).endsWith(".wav"))
+        // The name tells when the sound begins, also if only a part of that time was recorded
+        val quiet = NightEntry.Quiet(timestamp - 600_000, timestamp + 60_000, sound("/clips/1.aac"))
+        assertEquals("SnoreDetector_${time.format(Date(timestamp - 1_000))}_NoSnoring.aac", AudioExportManager.formatAudioFileName(quiet, quiet.sound!!))
+    }
+
+    /** What an export of all episodes has. */
+    private fun exported(events: List<SnoreEvent>) = History.of(events, emptyList()).toExport(null).entries
+
+    /** One minute of a night: 20 s without snoring, an episode of 10 s, and 30 s without snoring. */
+    @Test
+    fun timeWithoutSnoringIsExportedLikeAnEpisode() {
+        val app = RuntimeEnvironment.getApplication()
+        val start = 1_790_000_000_000L
+        val night = ShortArray(60 * 16_000) { (it / 37 % 30_000).toShort() }
+        val recordings = SessionRecordingStore.directory(app).also { it.deleteRecursively() }
+        PcmFile(SessionRecordingStore.newRecording(recordings, start), "$start-60000").write(night)
+        val episode = SnoreEvent(1, start + 20_000, 10.0, 50f, sessionId = 1, snoreCount = 4)
+        fun session(id: Long, at: Long, events: List<SnoreEvent>) = MonitoringSession(id, at, at + 60_000, 0.0, detectionSettings = "minLoudness=7.0").withSummary(events)
+        val history = History.of(listOf(episode), listOf(session(2, start + 86_400_000, emptyList()), session(1, start, listOf(episode))), SessionRecordingStore.list(recordings))
+        assertEquals("The night without a recording has nothing to export", listOf(1L), Selection.all(history.nights, null).let { history.toExport(it.copy(sessions = emptySet())) }.nights.flatMap { it.sessionIds })
+
+        val export = history.toExport(Selection.all(history.nights.takeLast(1), null))
+        assertEquals("A minute without compression. The episode has a second more on both sides", 62 * 32_000L, export.bytes)
+        val file = File(app.cacheDir, "export.zip")
+        assertEquals(ExportSummary(true, exportedAudioCount = 3, missingAudioCount = 0), AudioExportManager.exportZipArchiveToUri(app, export, Uri.fromFile(file)))
+        val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
+        val names = listOf("${time.format(Date(start))}_NoSnoring", time.format(Date(start + 20_000)), "${time.format(Date(start + 30_000))}_NoSnoring").map { "SnoreDetector_$it.wav" }
+        ZipFile(file).use { zip ->
+            assertEquals(listOf("snoring_events.csv", "nightly_summaries.csv") + names.map { "audio/$it" }, zip.entries().asSequence().map { it.name }.toList())
+            fun samples(name: String) = File(folder.root, name).apply { outputStream().use { zip.getInputStream(zip.getEntry("audio/$name")).copyTo(it) } }.samples()
+            assertArrayEquals(night.copyOfRange(0, 20 * 16_000), samples(names[0]))
+            assertArrayEquals("With a second before and after it", night.copyOfRange(19 * 16_000, 31 * 16_000), samples(names[1]))
+            assertArrayEquals(night.copyOfRange(30 * 16_000, 60 * 16_000), samples(names[2]))
+            val rows = zip.getInputStream(zip.getEntry("snoring_events.csv")).bufferedReader().readLines().drop(1).map { it.split(',') }
+            assertEquals("Every file has its row", names.map { "\"$it\"" }, rows.map { it[9] })
+            assertEquals(listOf("$start", "20.0", "", "", "", "", "0", "No snoring"), rows[0].filterIndexed { index, _ -> index in listOf(0, 2, 3, 4, 5, 6, 7, 8) })
+            assertEquals("4", rows[1][7])
+            assertEquals("Every row says when its session began", 1, rows.map { it[10] }.toSet().size)
+            assertEquals("And only the night of these entries", 2, zip.getInputStream(zip.getEntry("nightly_summaries.csv")).bufferedReader().readLines().size)
+        }
+
+        // Only what is ticked, and without the tables
+        val onlyQuiet = history.toExport(Selection.all(history.nights.takeLast(1), null, HistoryFilter.QUIET))
+        assertEquals(2, AudioExportManager.exportZipArchiveToUri(app, onlyQuiet, Uri.fromFile(file), includeTables = false).exportedAudioCount)
+        ZipFile(file).use { zip -> assertEquals(listOf(names[0], names[2]), zip.entries().asSequence().map { it.name }.toList()) }
+        assertEquals("Without a selection, all episodes", listOf(episode), history.toExport(null).entries.map { (it.entry as NightEntry.Snoring).event })
+        recordings.deleteRecursively()
     }
 
     /** Android can take the encoder away for a while. The night goes on without compression then. */
@@ -84,7 +145,7 @@ class AudioExportManagerTest {
             SnoreEvent(id = 2, timestamp = 1771372860000L, durationSeconds = 1.8, maxDb = 62.0f, maxRms = 0.032f)
         )
 
-        val lines = AudioExportManager.generateCsvContent(testEvents).trim().lines()
+        val lines = AudioExportManager.generateCsvContent(exported(testEvents)).trim().lines()
         assertEquals(
             "Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start",
             lines[0]
@@ -97,12 +158,23 @@ class AudioExportManagerTest {
         assertTrue(old, old.contains(",1.8,62.0,90.1,,,,"))
     }
 
+    /** How intense an episode was also depends on the others of its night, whether they are exported or not. */
+    @Test
+    fun aSelectedEpisodeIsAsIntenseAsInTheApp() {
+        val events = List(8) { SnoreEvent(id = it + 1, timestamp = 1771372800000L + it * 600_000, durationSeconds = 30.0, maxDb = 50f, aboveRoomDb = if (it == 0) 30f else 10f) }
+        val history = History.of(events, emptyList())
+        for ((night, entry) in history.nights.flatMap { night -> night.entries.map { night to it } }) {
+            val row = AudioExportManager.generateCsvContent(history.toExport(Selection().toggle(night, entry)).entries).trim().lines().single { "Timestamp" !in it }
+            assertEquals(history.intensities.getValue((entry as NightEntry.Snoring).event.id).grade.label, row.split(',')[8])
+        }
+    }
+
     /** Android ends an app that puts more than about a megabyte into an intent. */
     @Test
     fun aLongHistoryIsSharedAsAFile() {
         val app = RuntimeEnvironment.getApplication()
         val year = List(20_000) { SnoreEvent(id = it, timestamp = it * 1_000_000L, durationSeconds = 24.5, maxDb = 48.5f) }
-        val chooser = AudioExportManager.createShareTableIntent(app, year, emptyList()) { null }!!
+        val chooser = AudioExportManager.createShareTableIntent(app, exported(year))!!
         val parcel = Parcel.obtain().also { chooser.writeToParcel(it, 0) }
         assertTrue("${parcel.dataSize()} bytes", parcel.dataSize() < 10_000)
         parcel.recycle()

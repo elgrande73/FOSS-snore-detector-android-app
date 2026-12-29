@@ -168,6 +168,7 @@
     <string name="recording_gone">Die Aufnahme ist nicht mehr vorhanden</string>
     <string name="share_recording">Aufnahme teilen</string>
     <string name="share_text">Schnarchen vom %1$s, bis zu %2$d dB, aufgenommen mit Snore Detector.</string>
+    <string name="share_text_quiet">Zeit ohne Schnarchen vom %1$s, aufgenommen mit Snore Detector.</string>
     <string name="light">Leicht</string>
     <string name="moderate">Mittel</string>
     <string name="strong">Stark</string>
@@ -235,11 +236,11 @@
 
     <!-- Export -->
     <string name="export_everything">Alles (.zip)</string>
-    <string name="export_everything_text">Tabellen mit allen Schnarchphasen und Nächten sowie alle Aufnahmen</string>
+    <string name="export_everything_text">Tabellen mit den Einträgen und ihren Nächten sowie die Aufnahmen (%1$s)</string>
     <string name="export_recordings">Aufnahmen (.zip)</string>
-    <string name="export_recordings_text">Nur die Audiodateien</string>
+    <string name="export_recordings_text">Nur die Audiodateien (%1$s)</string>
     <string name="export_table">Tabelle (.csv)</string>
-    <string name="export_table_text">Alle Schnarchphasen mit ihren Werten, zum Beispiel für Excel oder LibreOffice</string>
+    <string name="export_table_text">Die Einträge mit ihren Werten, zum Beispiel für Excel oder LibreOffice</string>
     <string name="share_table">Tabelle teilen</string>
     <string name="share_table_text">Sendet die Tabelle über eine andere App</string>
     <string name="export_privacy">Du bestimmst, wo die Dateien gespeichert werden. Die App selbst überträgt keine Daten.</string>
@@ -623,6 +624,10 @@
         <item quantity="one">%1$d Schnarchphase exportieren</item>
         <item quantity="other">%1$d Schnarchphasen exportieren</item>
     </plurals>
+    <plurals name="export_entries_question">
+        <item quantity="one">%1$d Eintrag exportieren</item>
+        <item quantity="other">%1$d Einträge exportieren</item>
+    </plurals>
     <plurals name="exported_recordings">
         <item quantity="one">%1$d Aufnahme exportiert.</item>
         <item quantity="other">%1$d Aufnahmen exportiert.</item>
@@ -786,6 +791,7 @@
     <string name="guide_features_text">
         - Alle abspielen: Spielt die Aufnahmen im Verlauf nacheinander ab.\n
         - Löschen: Was du löschst, bleibt gelöscht, auch mit anderen Einstellungen. Halte im Verlauf einen Eintrag gedrückt oder wähle im Menü „Einträge auswählen“. Dann markierst du, was gelöscht werden soll: einzelne Schnarchphasen oder ganze Nächte.\n
+        - Exportieren: Wähle im Menü des Verlaufs „Exportieren“ für alle Schnarchphasen, oder markiere vorher einzelne Einträge. Du bekommst eine Tabelle, die Aufnahmen oder beides. Auch Zeit ohne Schnarchen kannst du markieren, wenn sie aufgenommen wurde, zum Beispiel mit „Ganze Nächte“.\n
         - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen automatisch. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten. Deshalb musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
         - Hinweise: Eine Benachrichtigung oder deine Smartwatch kann dir melden, dass du schnarchst. Das kann dich wecken und ist deshalb zunächst ausgeschaltet.\n

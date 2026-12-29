@@ -1,13 +1,20 @@
 package com.aistudio.snoredetector.afkwd
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.viewModels
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -25,6 +32,7 @@ import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightStats
+import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -36,9 +44,14 @@ import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.NightDurations
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -51,6 +64,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -324,6 +338,51 @@ class HistoryScreenTest {
         tap("not_monitored_${pause.startMillis}")
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("sound_text"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("And it is selected there", texts("selected_sound").contains("Not monitored, 40 min (switched off)"))
+    }
+
+    @Test
+    fun timeWithoutSnoringCanBeExportedIfItWasRecorded() {
+        val start = Calendar.getInstance().apply { add(Calendar.DATE, -1); set(Calendar.HOUR_OF_DAY, 21); set(Calendar.MINUTE, 30) }.timeInMillis
+        AppTestData.seedLongNight(start)
+        launch()
+        openHistory()
+        val night = nights.single()
+        val (first, second) = night.entries.filterIsInstance<NightEntry.Quiet>().sortedBy { it.seconds }.take(2).sortedBy { it.startMillis }
+        val pause = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
+        // A long press starts with it, as with an episode
+        scrollTo("quiet_${first.startMillis}")
+        compose.onNodeWithTag("quiet_${first.startMillis}").performTouchInput { longClick(centerLeft.copy(x = 60f)) }
+        compose.waitForIdle()
+        assertEquals(Selection(quiet = setOf(first.startMillis)), model.selection.value)
+        compose.onNodeWithTag("export_selected_button").assertIsEnabled()
+        compose.onNodeWithTag("delete_selected_button").assertIsNotEnabled()
+        scrollTo("not_monitored_${pause.startMillis}")
+        assertFalse("There is nothing to export", exists("select_quiet_${pause.startMillis}"))
+        tap("select_quiet_${second.startMillis}")
+        compose.onNodeWithTag("select_quiet_${second.startMillis}").assertIsOn()
+        assertTrue(shows("2 selected"))
+        screenshot("selecting-quiet")
+
+        tap("export_selected_button")
+        assertTrue(shows("Export 2 entries"))
+        assertTrue("How large it gets", shows("Only the sound files (${SessionRecordingStore.formatSize(((first.seconds + second.seconds) * 32_000).toLong())})"))
+        System.getenv("SCREENSHOTS")?.let { compose.onNode(isDialog()).captureRoboImage("$it/nights-export-quiet.png") }
+        compose.onNodeWithTag("export_audio_only_option").performClick()
+        val file = File(app.cacheDir, "quiet.zip")
+        scenario.onActivity { activity ->
+            val request = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, request.intent.action)
+            shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+        }
+        compose.waitUntil(30_000) { model.exportSummary.value != null }
+        assertTrue(shows("2 recordings exported."))
+        val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
+        ZipFile(file).use { zip ->
+            // The times of a row are rounded, those of its sound are not
+            val expected = listOf(first.sound!!, second.sound!!).associate { "SnoreDetector_${time.format(Date(it.startMillis))}_NoSnoring.wav" to 44 + (it.endMillis - it.startMillis) * 32 }
+            assertEquals(expected, zip.entries().asSequence().associate { it.name to it.size })
+        }
+        file.delete()
     }
 
     @Test

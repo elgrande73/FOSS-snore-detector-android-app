@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -179,6 +179,7 @@ private fun snoringShare(resources: Resources, night: HistoryNight): String {
 }
 
 /** Time without snoring or without listening. It is less important than the episodes around it, so it takes less room. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SectionRow(
     entry: NightEntry,
@@ -189,7 +190,11 @@ fun SectionRow(
     /** Null unless this was played last. */
     playPosition: State<Long?>? = null,
     onDrag: (Long) -> Unit = {},
-    onMove: (Long) -> Unit = {}
+    onMove: (Long) -> Unit = {},
+    /** Null unless entries are being selected. */
+    isSelected: Boolean? = null,
+    onSelect: () -> Unit = {},
+    onStartSelecting: () -> Unit = {}
 ) {
     val time = entryTime(entry)
     val sound = (entry as? NightEntry.Quiet)?.sound
@@ -199,7 +204,14 @@ fun SectionRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(enabled = onOpen != null, onClickLabel = stringResource(R.string.show_in_analysis)) { onOpen?.invoke() }
+                .background(if (isSelected == true) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                .then(
+                    if (isSelected != null && entry.canBeSelected) Modifier.toggleable(isSelected, role = Role.Checkbox) { onSelect() }.testTag("select_quiet_${entry.startMillis}")
+                    else Modifier.combinedClickable(
+                        enabled = onOpen != null, onClickLabel = stringResource(R.string.show_in_analysis),
+                        onLongClick = onStartSelecting.takeIf { entry.canBeSelected }, onLongClickLabel = stringResource(R.string.select)
+                    ) { onOpen?.invoke() }
+                )
                 .heightIn(min = 44.dp)
                 .padding(start = 20.dp, end = 4.dp)
         ) {
@@ -212,6 +224,8 @@ fun SectionRow(
                 )
             }
             if (onOpen != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+            // Below those of the episodes
+            if (isSelected != null && entry.canBeSelected) Checkbox(checked = isSelected, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp, end = 60.dp))
         }
         if (sound != null && playPosition != null) Column(Modifier.padding(start = 20.dp, end = 16.dp)) {
             EntryPlayer(sound.startMillis..sound.endMillis, playPosition, isPlaying, onDrag, onMove)

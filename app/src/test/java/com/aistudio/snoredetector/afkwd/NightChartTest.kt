@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.activity.viewModels
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -145,6 +147,7 @@ class NightChartTest {
         assertEquals("No snoring, 1 h, not recorded", section)
         compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
         assertFalse("There is nothing to delete", exists("delete_section_button"))
+        assertFalse("Or to save", exists("save_section_button"))
         screenshot("no-snoring")
 
         val gap = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
@@ -224,6 +227,15 @@ class NightChartTest {
         val at = (quiet.startMillis + quiet.endMillis) / 2
         tap(at)
         assertTrue(section, section.startsWith("No snoring, 4") && section.endsWith(" of 1:25:00"))
+        // It can be shared and saved like an episode, but not deleted
+        assertTrue(exists("share_section_button"))
+        assertFalse(exists("delete_section_button"))
+        screenshot("whole-night-quiet")
+        press("save_section_button")
+        scenario.onActivity { activity ->
+            val name = shadowOf(activity).nextStartedActivityForResult.intent.getStringExtra(Intent.EXTRA_TITLE)!!
+            assertTrue(name, name.endsWith("_NoSnoring.wav"))
+        }
         press("play_night_button")
         assertTrue(abs(model.playPosition.value!! - at) < 3 * 60_000)
         assertTrue(model.isPlaying.value)

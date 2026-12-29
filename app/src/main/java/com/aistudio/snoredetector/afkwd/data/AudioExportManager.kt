@@ -26,9 +26,27 @@ data class ExportSummary(
     val success: Boolean,
     val exportedAudioCount: Int,
     val missingAudioCount: Int,
-    val totalEventsCount: Int,
     val errorMessage: String? = null
 )
+
+/** An entry of a night as it is exported: a row in the table, and a file of what was recorded. */
+data class ExportedEntry(
+    val entry: NightEntry,
+    val sessionStart: Long,
+    /** Null for time without snoring. */
+    val grade: IntensityGrade?,
+    val sound: EntrySound?
+)
+
+/** See [History.toExport]. */
+class HistoryExport(
+    val entries: List<ExportedEntry> = emptyList(),
+    /** Oldest first. */
+    val nights: List<NightSummary> = emptyList()
+) {
+    /** What the recordings take, about. */
+    val bytes: Long get() = entries.sumOf { exported -> exported.sound?.let { SoundFile.sizeOf(it.parts) } ?: 0 }
+}
 
 /** Asks where to save a recording. The ending of the suggested name tells its type. */
 class CreateRecording : ActivityResultContracts.CreateDocument("audio/aac") {
@@ -45,28 +63,28 @@ object AudioExportManager {
     private const val TAG = "AudioExportManager"
 
     /**
-     * A name that tells when the recording was made and works on every system, for example
-     * SnoreDetector_2026-08-18_23-41-12.aac.
+     * A name that tells when it was and whether it was snoring, and works on every system, for example
+     * SnoreDetector_2026-08-18_23-41-12.aac or SnoreDetector_2026-08-18_23-43-58_NoSnoring.aac.
      * @param number tells recordings of the same second apart.
      */
-    fun formatAudioFileName(event: SnoreEvent, sound: EntrySound, number: Int = 0): String {
-        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(event.timestamp))
+    fun formatAudioFileName(entry: NightEntry, sound: EntrySound, number: Int = 0): String {
+        val event = (entry as? NightEntry.Snoring)?.event
+        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(event?.timestamp ?: sound.startMillis))
+        val kind = if (event == null) "_NoSnoring" else ""
         val suffix = if (number > 0) "_$number" else ""
-        return "SnoreDetector_$date$suffix.${SoundFile.typeOf(sound.parts)}"
+        return "SnoreDetector_$date$kind$suffix.${SoundFile.typeOf(sound.parts)}"
     }
 
-    /** One name for each entry that can be heard, in the order of [events]. */
-    private fun fileNames(events: List<SnoreEvent>, soundOf: (SnoreEvent) -> EntrySound?): Map<Int, String> {
+    /** A name for each of [entries], or null if there is nothing to hear. */
+    private fun fileNames(entries: List<ExportedEntry>): List<String?> {
         val used = HashMap<String, Int>()
-        val names = HashMap<Int, String>()
-        for (event in events) {
-            val sound = soundOf(event)?.takeIf { it.file.length() > 0 } ?: continue
-            val name = formatAudioFileName(event, sound)
+        return entries.map { exported ->
+            val sound = exported.sound?.takeIf { sound -> sound.parts.all { it.file.length() > 0 } } ?: return@map null
+            val name = formatAudioFileName(exported.entry, sound)
             val number = used.getOrDefault(name, 0)
             used[name] = number + 1
-            names[event.id] = if (number == 0) name else formatAudioFileName(event, sound, number)
+            if (number == 0) name else formatAudioFileName(exported.entry, sound, number)
         }
-        return names
     }
 
     /** Copies a recording of its own, and cuts out a piece of a whole night. */
@@ -74,39 +92,29 @@ object AudioExportManager {
         SoundFile.join(sound.parts, output)
 
     /**
-     * Generates standard CSV text for a list of snore events.
+     * Generates standard CSV text for entries of the history.
      * References the deterministic audio filename in the AudioClip column.
-     * Session_Start holds the start of the event's session: comment lines are not part of the
+     * Session_Start holds the start of the entry's session: comment lines are not part of the
      * CSV format and break many parsers, while a column lets tools filter or group by session.
+     * Time without snoring has no snores, and "No snoring" as its intensity.
      */
-    fun generateCsvContent(
-        events: List<SnoreEvent>,
-        sessions: List<MonitoringSession> = emptyList(),
-        soundOf: (SnoreEvent) -> EntrySound? = { it.soundIn(emptyList()) }
-    ): String {
+    fun generateCsvContent(entries: List<ExportedEntry>): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
         csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
 
-        val names = fileNames(events, soundOf)
-
         fun decimal(value: Float?) = value?.let { String.format(Locale.US, "%.1f", it) } ?: ""
 
-        val nights = groupEventsIntoSessions(events, sessions)
-        val intensities = IntensityGrader.grade(nights)
-        for (session in nights) {
-            val sessionStart = sdf.format(Date(session.startMillis))
-            for (e in session.events) {
-                val formattedDate = sdf.format(Date(e.timestamp))
-                val clipName = names[e.id] ?: "None"
-                csvBuilder.append(
-                    listOf(
-                        e.timestamp, "\"$formattedDate\"", e.durationSeconds, decimal(e.maxDb), decimal(e.loudestDb),
-                        decimal(e.aboveRoomDb), decimal(e.likeness), e.snoreCount ?: "",
-                        intensities[e.id]?.grade?.label ?: "", "\"$clipName\"", "\"$sessionStart\""
-                    ).joinToString(",")
-                ).append('\n')
-            }
+        for ((exported, name) in entries zip fileNames(entries)) {
+            val event = (exported.entry as? NightEntry.Snoring)?.event
+            val start = event?.timestamp ?: exported.entry.startMillis
+            csvBuilder.append(
+                listOf(
+                    start, "\"${sdf.format(Date(start))}\"", event?.durationSeconds ?: exported.entry.seconds, decimal(event?.maxDb), decimal(event?.loudestDb),
+                    decimal(event?.aboveRoomDb), decimal(event?.likeness), if (event == null) 0 else event.snoreCount ?: "",
+                    if (event == null) "No snoring" else exported.grade?.label ?: "", "\"${name ?: "None"}\"", "\"${sdf.format(Date(exported.sessionStart))}\""
+                ).joinToString(",")
+            ).append('\n')
         }
         return csvBuilder.toString()
     }
@@ -152,17 +160,18 @@ object AudioExportManager {
     }
 
     /** For sharing the recording of an entry with another app. Null if it is not there any more. */
-    fun createShareAudioIntent(context: Context, event: SnoreEvent, sound: EntrySound): Intent? = try {
+    fun createShareAudioIntent(context: Context, entry: NightEntry, sound: EntrySound): Intent? = try {
         if (sound.file.length() == 0L) null else {
-            val file = exportFile(context, formatAudioFileName(event, sound)).also { file ->
+            val file = exportFile(context, formatAudioFileName(entry, sound)).also { file ->
                 file.outputStream().buffered().use { write(sound, it) }
             }
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "audio/*"
                 putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
                 putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
-                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(event.timestamp))
-                putExtra(Intent.EXTRA_TEXT, context.getString(R.string.share_text, time, event.loudestDb.roundToInt()))
+                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.startMillis))
+                val event = (entry as? NightEntry.Snoring)?.event
+                putExtra(Intent.EXTRA_TEXT, if (event == null) context.getString(R.string.share_text_quiet, time) else context.getString(R.string.share_text, time, event.loudestDb.roundToInt()))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             Intent.createChooser(shareIntent, context.getString(R.string.share_recording))
@@ -183,9 +192,9 @@ object AudioExportManager {
      * Shares the table as a file. Android refuses to pass on texts of more than about half a megabyte,
      * and some months of snoring are longer than that.
      */
-    fun createShareTableIntent(context: Context, events: List<SnoreEvent>, sessions: List<MonitoringSession>, soundOf: (SnoreEvent) -> EntrySound?): Intent? = try {
-        val file = exportFile(context, "SnoreDetector_Episodes.csv")
-        file.writeText(generateCsvContent(events, sessions, soundOf))
+    fun createShareTableIntent(context: Context, entries: List<ExportedEntry>): Intent? = try {
+        val file = exportFile(context, "SnoreDetector_History.csv")
+        file.writeText(generateCsvContent(entries))
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"
             putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
@@ -227,89 +236,60 @@ object AudioExportManager {
         return "SnoreDetector_Night_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(start))}.${SoundFile.typeOf(parts)}"
     }
 
-    fun exportCsvToUri(
-        context: Context,
-        events: List<SnoreEvent>,
-        destinationUri: Uri,
-        sessions: List<MonitoringSession> = emptyList(),
-        soundOf: (SnoreEvent) -> EntrySound? = { it.soundIn(emptyList()) }
-    ): Boolean = write(context, destinationUri) { it.write(generateCsvContent(events, sessions, soundOf).toByteArray()) }
+    fun exportCsvToUri(context: Context, entries: List<ExportedEntry>, destinationUri: Uri): Boolean =
+        write(context, destinationUri) { it.write(generateCsvContent(entries).toByteArray()) }
 
     fun exportNightCsvToUri(context: Context, nights: List<NightSummary>, destinationUri: Uri): Boolean =
         write(context, destinationUri) { it.write(generateNightCsv(nights).toByteArray()) }
 
     /**
-     * Exports audio recordings into a ZIP package written to a Document Uri.
-     * Optionally includes the CSV index file if [includeCsv] is true, and [nightlyCsv] next to it.
+     * Exports the recordings into a ZIP package written to a Document Uri, with the tables of the entries and of their
+     * nights if [includeTables] is true.
      */
     fun exportZipArchiveToUri(
         context: Context,
-        events: List<SnoreEvent>,
+        export: HistoryExport,
         destinationUri: Uri,
-        includeCsv: Boolean = true,
-        includeAudio: Boolean = true,
-        nightlyCsv: String? = null,
-        sessions: List<MonitoringSession> = emptyList(),
-        soundOf: (SnoreEvent) -> EntrySound? = { it.soundIn(emptyList()) },
+        includeTables: Boolean = true,
         onProgress: ((current: Int, total: Int) -> Unit)? = null
     ): ExportSummary {
+        val entries = export.entries
         var exportedAudio = 0
-        var missingAudio = 0
-        val total = events.size
 
         try {
             val outputStream: OutputStream = context.contentResolver.openOutputStream(destinationUri, "wt")
-                ?: return ExportSummary(false, 0, 0, total, context.getString(R.string.file_not_written))
+                ?: return ExportSummary(false, 0, 0, context.getString(R.string.file_not_written))
 
             ZipOutputStream(outputStream).use { zipOut ->
-                // 1. Optionally write CSV index file at the root of the ZIP
-                if (includeCsv) {
-                    val csvContent = generateCsvContent(events, sessions, soundOf)
-                    val csvEntry = ZipEntry("snoring_events.csv")
-                    zipOut.putNextEntry(csvEntry)
-                    zipOut.write(csvContent.toByteArray(Charsets.UTF_8))
+                fun write(name: String, table: String) {
+                    zipOut.putNextEntry(ZipEntry(name))
+                    zipOut.write(table.toByteArray(Charsets.UTF_8))
                     zipOut.closeEntry()
-
-                    if (nightlyCsv != null) {
-                        zipOut.putNextEntry(ZipEntry("nightly_summaries.csv"))
-                        zipOut.write(nightlyCsv.toByteArray(Charsets.UTF_8))
-                        zipOut.closeEntry()
-                    }
+                }
+                if (includeTables) {
+                    write("snoring_events.csv", generateCsvContent(entries))
+                    write("nightly_summaries.csv", generateNightCsv(export.nights))
                 }
 
-                // 2. Optionally write audio files in audio/ subfolder
-                if (includeAudio) {
-                    val names = fileNames(events, soundOf)
-                    events.forEachIndexed { index, event ->
-                        onProgress?.invoke(index + 1, total)
-                        val name = names[event.id]
-                        val sound = soundOf(event)
-                        if (name != null && sound != null) {
-                            zipOut.putNextEntry(ZipEntry(if (includeCsv) "audio/$name" else name))
-                            write(sound, zipOut)
-                            zipOut.closeEntry()
-                            exportedAudio++
-                        } else {
-                            missingAudio++
-                        }
-                    }
+                fileNames(entries).forEachIndexed { index, name ->
+                    onProgress?.invoke(index + 1, entries.size)
+                    val sound = entries[index].sound
+                    if (name == null || sound == null) return@forEachIndexed
+                    zipOut.putNextEntry(ZipEntry(if (includeTables) "audio/$name" else name))
+                    write(sound, zipOut)
+                    zipOut.closeEntry()
+                    exportedAudio++
                 }
                 zipOut.finish()
             }
 
-            return ExportSummary(
-                success = true,
-                exportedAudioCount = exportedAudio,
-                missingAudioCount = missingAudio,
-                totalEventsCount = total
-            )
+            return ExportSummary(success = true, exportedAudioCount = exportedAudio, missingAudioCount = entries.size - exportedAudio)
         } catch (e: Exception) {
             Log.e(TAG, "Error writing ZIP export archive", e)
             return ExportSummary(
                 success = false,
                 exportedAudioCount = exportedAudio,
-                missingAudioCount = missingAudio,
-                totalEventsCount = total,
+                missingAudioCount = entries.size - exportedAudio,
                 errorMessage = context.getString(R.string.file_not_written)
             )
         }

@@ -197,6 +197,7 @@
     <string name="recording_gone">The recording is no longer there</string>
     <string name="share_recording">Share the recording</string>
     <string name="share_text">Snoring on %1$s, up to %2$d dB, recorded with Snore Detector.</string>
+    <string name="share_text_quiet">Time without snoring on %1$s, recorded with Snore Detector.</string>
     <string name="light">Light</string>
     <string name="moderate">Moderate</string>
     <string name="strong">Strong</string>
@@ -282,11 +283,12 @@
 
     <!-- Export -->
     <string name="export_everything">Everything (.zip)</string>
-    <string name="export_everything_text">Tables of episodes and nights, and all recordings</string>
+    <!-- What to export. The size of the recordings is in brackets, such as "118 MB" -->
+    <string name="export_everything_text">Tables of the entries and their nights, and the recordings (%1$s)</string>
     <string name="export_recordings">Recordings (.zip)</string>
-    <string name="export_recordings_text">Only the sound files</string>
+    <string name="export_recordings_text">Only the sound files (%1$s)</string>
     <string name="export_table">Table (.csv)</string>
-    <string name="export_table_text">All episodes with their values, for a spreadsheet</string>
+    <string name="export_table_text">The entries with their values, for a spreadsheet</string>
     <string name="share_table">Share the table</string>
     <string name="share_table_text">Sends the table with another app</string>
     <string name="export_privacy">The files go where you choose. The app itself never sends anything.</string>
@@ -682,6 +684,10 @@
         <item quantity="one">Export %1$d episode</item>
         <item quantity="other">Export %1$d episodes</item>
     </plurals>
+    <plurals name="export_entries_question">
+        <item quantity="one">Export %1$d entry</item>
+        <item quantity="other">Export %1$d entries</item>
+    </plurals>
     <plurals name="exported_recordings">
         <item quantity="one">%1$d recording exported.</item>
         <item quantity="other">%1$d recordings exported.</item>
@@ -845,6 +851,7 @@
     <string name="guide_features_text">
         - Autoplay: Plays the recordings in History one after another.\n
         - Deleting: What you delete stays deleted, whatever the settings are. Hold an entry in History, or choose \"Select entries\" in the menu. Then tick what should go, single episodes or whole nights.\n
+        - Exporting: Choose \"Export\" in the menu of History for all episodes, or select some entries first. You get a table, the recordings or both. Time without snoring can be selected too if it was recorded, for example with \"Whole nights\".\n
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n

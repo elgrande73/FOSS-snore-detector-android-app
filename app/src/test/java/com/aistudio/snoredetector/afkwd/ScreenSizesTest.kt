@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.Hyphens
 import androidx.test.core.app.ActivityScenario
 import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.GUIDE
@@ -63,6 +64,10 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         AppTestData.resetDatabase()
         AppTestData.grantPermissions()
         AppTestData.seed(view = HistoryView.CHART)
+        // The first minutes of the last night were recorded, so that time without snoring can be selected
+        val start = 1_790_000_000_000L - 86_400_000L
+        val recordings = SessionRecordingStore.directory(RuntimeEnvironment.getApplication())
+        PcmFile(SessionRecordingStore.newRecording(recordings, start), "$start-1200000").write(ShortArray(1600))
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -97,6 +102,12 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         check("history")
         compose.onAllNodes(hasContentDescription(text(R.string.show_details)))[0].performClick()
         check("history details")
+        compose.onNodeWithTag("history_menu_button").performClick()
+        compose.onNodeWithTag("multi_select_toggle_button").performClick()
+        compose.onNodeWithTag("select_all_button").performClick()
+        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.selected_count, 25)).assertExists()
+        check("history selecting")
+        compose.onNodeWithTag("exit_selection_button").performClick()
         compose.onAllNodes(hasText(text(R.string.analysis)))[0].performClick()
         waitFor("chart_loudness")
         check("analysis")

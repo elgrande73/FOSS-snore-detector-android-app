@@ -100,3 +100,11 @@ A night is one chart from its start to its end. The height shows how loud it was
 A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play, analyse, share, save or delete it.
 
 What is selected is always what the play line stands at. There is only one play line in the app, so the dashboard, History and the analysis show the same moment, and nothing can get out of step.
+
+## Selecting and exporting
+
+In the list, several entries can be ticked, to export or to delete them.
+
+1. Every episode can be ticked, and time without snoring if it can be heard. A session or a night is ticked with all its entries that are shown.
+2. What is ticked is exported, and nothing else. Every entry is a row in the table, and what was recorded of it is a file whose name says when it was and whether it was snoring. If nothing is ticked, all episodes are exported.
+3. Episodes and whole sessions can be deleted. Time without snoring can't, because a night has every moment from its start to its end.

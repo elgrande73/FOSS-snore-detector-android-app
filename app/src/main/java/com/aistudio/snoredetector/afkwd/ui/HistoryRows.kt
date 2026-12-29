@@ -17,7 +17,7 @@ sealed interface HistoryRow {
     }
 
     /** Only while entries are being selected: after a break in the night, every session can be ticked by itself. */
-    data class Session(val session: SnoreSession) : HistoryRow {
+    data class Session(val night: HistoryNight, val session: SnoreSession) : HistoryRow {
         override val key get() = "whole_${session.key}"
     }
 
@@ -34,9 +34,8 @@ fun historyRows(history: History, filter: HistoryFilter, chosen: Map<String, Boo
         if (!isOpen) continue
         var last: SnoreSession? = null
         for ((index, entry) in shown) {
-            // Entries begin at whole seconds, sessions don't
-            val session = night.sessions.lastOrNull { it.startMillis - 500 <= entry.startMillis }
-            if (isSelecting && night.sessions.size > 1 && session != null && session !== last) add(HistoryRow.Session(session))
+            val session = night.sessionAt(entry.startMillis)
+            if (isSelecting && night.sessions.size > 1 && session !== last) add(HistoryRow.Session(night, session))
             last = session
             add(HistoryRow.Entry(night, entry, if (entry is NightEntry.Snoring) "event_${entry.event.id}" else "${night.key}_$index"))
         }

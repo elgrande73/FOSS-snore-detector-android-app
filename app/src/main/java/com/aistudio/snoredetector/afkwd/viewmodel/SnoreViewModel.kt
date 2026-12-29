@@ -34,11 +34,13 @@ import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.History
+import com.aistudio.snoredetector.afkwd.data.HistoryExport
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
@@ -53,6 +55,7 @@ import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.data.hasResult
+import com.aistudio.snoredetector.afkwd.data.quietBetween
 import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
@@ -516,6 +519,15 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         return if (known != null && known.parts.all { it.file.exists() }) known else event.soundIn(SessionRecordingStore.list(nightRecordings))
     }
 
+    /** What can be heard of [entry], wherever its files are by now: the recording of a night that is going on changes. */
+    private fun soundOf(entry: NightEntry): EntrySound? = when (entry) {
+        is NightEntry.Snoring -> soundOf(entry.event)
+        is NightEntry.Quiet -> entry.sound?.let { known ->
+            if (known.parts.all { it.file.exists() }) known else SessionRecordingStore.list(nightRecordings).quietBetween(entry.startMillis, entry.endMillis)
+        }
+        is NightEntry.NotMonitored -> null
+    }
+
     private fun hasSound(event: SnoreEvent) = history.value?.sounds?.containsKey(event.id) == true
 
     /** As they follow each other in the History list. */
@@ -877,16 +889,16 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- SELECTING ENTRIES IN HISTORY ---
 
-    /** @param event the first one to be ticked */
-    fun startSelecting(event: SnoreEvent? = null) {
-        _selection.value = Selection(events = setOfNotNull(event?.id))
+    /** @param entry the first one to be ticked */
+    fun startSelecting(entry: NightEntry? = null) {
+        _selection.value = Selection.of(entry)
     }
 
-    fun toggleSelected(event: SnoreEvent) = _selection.update { it?.toggle(event) }
+    fun toggleSelected(night: HistoryNight, entry: NightEntry) = _selection.update { it?.toggle(night, entry) }
 
-    fun toggleSelected(session: SnoreSession) = _selection.update { it?.toggle(session) }
+    fun toggleSelected(night: HistoryNight, session: SnoreSession) = _selection.update { it?.toggle(night, session, _historyFilter.value) }
 
-    fun toggleSelected(night: HistoryNight) = _selection.update { it?.toggle(night, SnoreDetectionService.activeSessionId.value) }
+    fun toggleSelected(night: HistoryNight) = _selection.update { it?.toggle(night, SnoreDetectionService.activeSessionId.value, _historyFilter.value) }
 
     fun startSelecting(night: HistoryNight) {
         startSelecting()
@@ -895,7 +907,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Everything that History shows at the moment. */
     fun selectAll() {
-        _selection.value = Selection.all(history.value?.sessions.orEmpty(), SnoreDetectionService.activeSessionId.value, _historyFilter.value)
+        _selection.value = Selection.all(history.value?.nights.orEmpty(), SnoreDetectionService.activeSessionId.value, _historyFilter.value)
     }
 
     fun clearSelection() {
@@ -909,19 +921,19 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     // --- AUDIO & CSV EXPORT ENGINE ---
 
     /** Prepares the recording of an entry for another app. [onReady] gets null if it is not there any more. */
-    fun shareRecording(event: SnoreEvent, onReady: (Intent?) -> Unit) {
+    fun shareRecording(entry: NightEntry, onReady: (Intent?) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val intent = soundOf(event)?.let { AudioExportManager.createShareAudioIntent(context, event, it) }
+            val intent = soundOf(entry)?.let { AudioExportManager.createShareAudioIntent(context, entry, it) }
             withContext(Dispatchers.Main) { onReady(intent) }
         }
     }
 
     /** The name to offer for the recording of an entry. */
-    fun recordingName(event: SnoreEvent): String? = soundOf(event)?.let { AudioExportManager.formatAudioFileName(event, it) }
+    fun recordingName(entry: NightEntry): String? = soundOf(entry)?.let { AudioExportManager.formatAudioFileName(entry, it) }
 
     /** Saves the recording of an entry to a file that the user has chosen. */
-    fun exportRecording(event: SnoreEvent, targetUri: Uri, onComplete: (Boolean) -> Unit) =
-        exportAudio("entry", onComplete) { soundOf(event)?.let { AudioExportManager.exportEntryToUri(context, it, targetUri) } == true }
+    fun exportRecording(entry: NightEntry, targetUri: Uri, onComplete: (Boolean) -> Unit) =
+        exportAudio("entry", onComplete) { soundOf(entry)?.let { AudioExportManager.exportEntryToUri(context, it, targetUri) } == true }
 
     /** Saves the part of a whole night that lies in [range]. */
     fun exportNight(night: NightSound, range: LongRange, targetUri: Uri, onComplete: (Boolean) -> Unit) =
@@ -949,15 +961,18 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The same, wherever the files are by now. */
+    private fun HistoryExport.upToDate() = HistoryExport(entries.map { it.copy(sound = soundOf(it.entry)) }, nights)
+
     /**
      * Export CSV file directly to a user-chosen Document Uri.
      */
-    fun exportCsv(events: List<SnoreEvent>, targetUri: Uri, onComplete: (Boolean) -> Unit) {
+    fun exportCsv(export: HistoryExport, targetUri: Uri, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
             _exportProgressText.value = context.getString(R.string.writing_files)
             val result = try {
-                AudioExportManager.exportCsvToUri(context, events, targetUri, repository.getAllSessions(), ::soundOf)
+                AudioExportManager.exportCsvToUri(context, export.upToDate().entries, targetUri)
             } catch (e: Exception) {
                 Log.e("SnoreVM", "CSV export failed", e)
                 ErrorLogger.log(
@@ -966,7 +981,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                     message = context.getString(R.string.table_not_saved),
                     throwable = e,
                     component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("EventCount" to events.size.toString())
+                    additionalDiagnostics = mapOf("EntryCount" to export.entries.size.toString())
                 )
                 false
             }
@@ -989,42 +1004,18 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Nightly CSV for a ZIP export: every night, or only the selected events' nights. */
-    private suspend fun nightlyCsvFor(events: List<SnoreEvent>): String {
-        val isSubset = !_selection.value?.events.isNullOrEmpty()
-        val sessionIds = events.mapNotNull { it.sessionId }.toSet()
-        val sessions = repository.getAllSessions().filter { !isSubset || it.id in sessionIds }
-        return AudioExportManager.generateNightCsv(NightStats.summarize(sessions))
-    }
-
     /**
-     * Export audio recordings or full bundle (CSV + audio) into a ZIP archive.
+     * Export the recordings into a ZIP archive, with the tables if [includeTables] is true.
      */
-    fun exportZipBundle(
-        events: List<SnoreEvent>,
-        targetUri: Uri,
-        includeCsv: Boolean,
-        includeAudio: Boolean,
-        onComplete: (ExportSummary) -> Unit
-    ) {
+    fun exportZipBundle(export: HistoryExport, targetUri: Uri, includeTables: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
             _exportProgressText.value = context.getString(R.string.writing_files)
-            
+
             val summary = try {
-                AudioExportManager.exportZipArchiveToUri(
-                    context = context,
-                    events = events,
-                    destinationUri = targetUri,
-                    includeCsv = includeCsv,
-                    includeAudio = includeAudio,
-                    nightlyCsv = if (includeCsv) nightlyCsvFor(events) else null,
-                    sessions = repository.getAllSessions(),
-                    soundOf = ::soundOf,
-                    onProgress = { current, total ->
-                        _exportProgressText.value = context.getString(R.string.exporting_recording, current, total)
-                    }
-                )
+                AudioExportManager.exportZipArchiveToUri(context, export.upToDate(), targetUri, includeTables) { current, total ->
+                    _exportProgressText.value = context.getString(R.string.exporting_recording, current, total)
+                }
             } catch (e: Exception) {
                 Log.e("SnoreVM", "ZIP export failed", e)
                 ErrorLogger.log(
@@ -1033,32 +1024,25 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
                     message = context.getString(R.string.export_failed),
                     throwable = e,
                     component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("EventCount" to events.size.toString())
+                    additionalDiagnostics = mapOf("EntryCount" to export.entries.size.toString())
                 )
-                ExportSummary(
-                    success = false,
-                    exportedAudioCount = 0,
-                    missingAudioCount = 0,
-                    totalEventsCount = events.size,
-                    errorMessage = context.getString(R.string.file_not_written)
-                )
+                ExportSummary(success = false, exportedAudioCount = 0, missingAudioCount = 0, errorMessage = context.getString(R.string.file_not_written))
             }
 
             withContext(Dispatchers.Main) {
                 _exportInProgress.value = false
                 _exportProgressText.value = null
                 _exportSummary.value = summary
-                onComplete(summary)
             }
         }
     }
 
     /** Prepares the table for another app. [onReady] gets null if that did not work. */
-    fun shareTable(events: List<SnoreEvent>, onReady: (Intent?) -> Unit) {
+    fun shareTable(export: HistoryExport, onReady: (Intent?) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
             _exportProgressText.value = context.getString(R.string.writing_files)
-            val intent = AudioExportManager.createShareTableIntent(context, events, repository.getAllSessions(), ::soundOf)
+            val intent = AudioExportManager.createShareTableIntent(context, export.upToDate().entries)
             withContext(Dispatchers.Main) {
                 _exportInProgress.value = false
                 _exportProgressText.value = null

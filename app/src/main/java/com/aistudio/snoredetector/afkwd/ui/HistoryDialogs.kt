@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -27,7 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.HistoryExport
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 
+/** @param text with a place for the size of the recordings, if they are a part of it */
 enum class ExportKind(@param:StringRes val title: Int, @param:StringRes val text: Int, val testTag: String) {
     EVERYTHING(R.string.export_everything, R.string.export_everything_text, "export_bundle_option"),
     RECORDINGS(R.string.export_recordings, R.string.export_recordings_text, "export_audio_only_option"),
@@ -36,10 +41,13 @@ enum class ExportKind(@param:StringRes val title: Int, @param:StringRes val text
 }
 
 @Composable
-fun ExportDialog(entries: Int, onChoose: (ExportKind) -> Unit, onDismiss: () -> Unit) {
+fun ExportDialog(export: HistoryExport, onChoose: (ExportKind) -> Unit, onDismiss: () -> Unit) {
+    val count = export.entries.size
+    val title = if (export.entries.all { it.entry is NightEntry.Snoring }) R.plurals.export_question else R.plurals.export_entries_question
+    val size = remember(export) { SessionRecordingStore.formatSize(export.bytes) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(pluralStringResource(R.plurals.export_question, entries, entries)) },
+        title = { Text(pluralStringResource(title, count, count)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -55,7 +63,7 @@ fun ExportDialog(entries: Int, onChoose: (ExportKind) -> Unit, onDismiss: () -> 
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(stringResource(kind.title), fontWeight = FontWeight.Bold)
-                            SettingText(stringResource(kind.text))
+                            SettingText(stringResource(kind.text, size))
                         }
                     }
                 }

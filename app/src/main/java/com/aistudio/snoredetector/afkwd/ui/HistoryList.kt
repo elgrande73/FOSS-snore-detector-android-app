@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -52,7 +53,6 @@ private val FILTERS = listOf(HistoryFilter.ALL to R.string.filter_all, HistoryFi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow>, listState: LazyListState, onExport: () -> Unit, onDeleteSelected: () -> Unit, modifier: Modifier = Modifier) {
-    val sessions = history.sessions
     val intensities = history.intensities
     val sounds = history.sounds
     val filter by viewModel.historyFilter.collectAsState()
@@ -64,7 +64,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
     val isPlaying by viewModel.isPlaying.collectAsState()
     val playedQuiet by viewModel.playedQuiet.collectAsState()
     val autoplayScroll = rememberAutoplayScroll(listState, rows, playingId, isAutoplaying)
-    val actions = rememberEpisodeActions(viewModel)
+    val actions = rememberSectionActions(viewModel)
 
     DisposableEffect(Unit) {
         viewModel.isEpisodeListOpen = true
@@ -90,11 +90,10 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
         )
     }
     if (selected != null) {
-        val isEverything = selected == Selection.all(sessions, runningId, filter)
+        val isEverything = selected == Selection.all(history.nights, runningId, filter)
         SelectionBar(
             selection = selected,
-            // A session without snoring is an entry too
-            count = selected.events.size + sessions.count { it.events.isEmpty() && selected.contains(it) },
+            count = selected.count(history.nights),
             isEverything = isEverything,
             onClose = viewModel::clearSelection,
             onToggleAll = { if (isEverything) viewModel.startSelecting() else viewModel.selectAll() },
@@ -104,7 +103,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
     }
 
     val nowhere = remember { mutableStateOf<Long?>(null) }
-    val EpisodeCard: @Composable (NightEntry.Snoring, (() -> Unit)?) -> Unit = { entry, onAnalyse ->
+    val EpisodeCard: @Composable (HistoryNight, NightEntry.Snoring, (() -> Unit)?) -> Unit = { night, entry, onAnalyse ->
         val event = entry.event
         SnoreEventCard(
             event = event,
@@ -117,13 +116,13 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
             playPosition = if (playedQuiet == null) playPosition else nowhere,
             onDrag = viewModel::dragPlayLine,
             onMove = viewModel::movePlayLine,
-            onShare = { actions.share(event) },
-            onSave = { actions.save(event) },
+            onShare = { actions.share(entry) },
+            onSave = { actions.save(entry) },
             onDelete = { actions.delete(event) },
             onAnalyse = onAnalyse,
-            isSelected = selected?.let { event.id in it.events },
-            onSelect = { viewModel.toggleSelected(event) },
-            onStartSelecting = { viewModel.startSelecting(event) }
+            isSelected = selected?.contains(entry),
+            onSelect = { viewModel.toggleSelected(night, entry) },
+            onStartSelecting = { viewModel.startSelecting(entry) }
         )
     }
 
@@ -146,19 +145,20 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                         onSelect = { viewModel.toggleSelected(row.night) },
                         onStartSelecting = { viewModel.startSelecting(row.night) }
                     )
-                    is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.session) == true, isRunning = row.session.isRunning(runningId)) { viewModel.toggleSelected(row.session) }
+                    is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.session) == true, isRunning = row.session.isRunning(runningId)) { viewModel.toggleSelected(row.night, row.session) }
                     is HistoryRow.Entry -> {
                         // Whoever is ticking entries doesn't want to go anywhere else
                         val ids = if (selected == null) row.night.tracedSessions.ifEmpty { null } else null
                         val entry = row.entry
                         val onAnalyse = ids?.let { { viewModel.openAnalysis(it, entry.startMillis..entry.endMillis) } }
                         when (entry) {
-                            is NightEntry.Snoring -> EpisodeCard(entry, onAnalyse)
+                            is NightEntry.Snoring -> EpisodeCard(row.night, entry, onAnalyse)
                             is NightEntry.Quiet -> {
                                 val isPlayed = entry.sound != null && playedQuiet == entry.sound.startMillis
                                 SectionRow(
                                     entry, onAnalyse, isPlaying = isPlaying && isPlayed, onPlay = { entry.sound?.let(viewModel::togglePlayback) },
-                                    playPosition = playPosition.takeIf { isPlayed }, onDrag = viewModel::dragPlayLine, onMove = viewModel::movePlayLine
+                                    playPosition = playPosition.takeIf { isPlayed }, onDrag = viewModel::dragPlayLine, onMove = viewModel::movePlayLine,
+                                    isSelected = selected?.contains(entry), onSelect = { viewModel.toggleSelected(row.night, entry) }, onStartSelecting = { viewModel.startSelecting(entry) }
                                 )
                             }
                             is NightEntry.NotMonitored -> SectionRow(entry, onAnalyse)
@@ -200,10 +200,10 @@ private fun SelectionBar(
         }
         FlowRow {
             TextButton(onClick = onToggleAll, modifier = Modifier.testTag("select_all_button")) { Text(stringResource(if (isEverything) R.string.none else R.string.select_all)) }
-            TextButton(onClick = onExport, enabled = selection.events.isNotEmpty(), modifier = Modifier.testTag("export_selected_button")) { Text(stringResource(R.string.export)) }
+            TextButton(onClick = onExport, enabled = selection.canExport, modifier = Modifier.testTag("export_selected_button")) { Text(stringResource(R.string.export)) }
             TextButton(
                 onClick = onDelete,
-                enabled = !selection.isEmpty,
+                enabled = selection.canDelete,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.testTag("delete_selected_button")
             ) { Text(stringResource(R.string.delete)) }
