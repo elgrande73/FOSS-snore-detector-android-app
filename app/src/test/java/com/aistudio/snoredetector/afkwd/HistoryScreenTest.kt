@@ -22,12 +22,15 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightEntry
-import com.aistudio.snoredetector.afkwd.data.TraceCodec
-import com.aistudio.snoredetector.afkwd.data.Trace
-import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.SessionTrace
+import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
+import com.aistudio.snoredetector.afkwd.data.withSummary
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.NightDurations
@@ -321,6 +324,29 @@ class HistoryScreenTest {
         tap("not_monitored_${pause.startMillis}")
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("sound_text"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("And it is selected there", texts("selected_sound").contains("Not monitored, 40 min (switched off)"))
+    }
+
+    @Test
+    fun nightsOfVersionOneCanBeDeleted() {
+        val db = AppDatabase.getDatabase(app)
+        val day = 86_400_000L
+        runBlocking {
+            for (night in 1..12) {
+                val episode = SnoreEvent(timestamp = System.currentTimeMillis() - night * day, durationSeconds = 60.0, maxDb = 61f)
+                val session = MonitoringSession(startTime = episode.timestamp, endTime = episode.endMillis, monitoredMinutes = 0.0, isBackfilled = true).withSummary(listOf(episode))
+                db.snoreDao().insertEvent(episode.copy(sessionId = db.sessionDao().insertSession(session)))
+            }
+        }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
+        compose.waitUntil(15_000) { model.history.value?.nights?.size == 12 }
+        // Their sessions go with the last episode, but a moment later
+        for (left in 11 downTo 6) {
+            model.deleteEvent(nights.first().events.single())
+            compose.waitUntil(15_000) { nights.size == left }
+        }
+        model.clearAllHistory()
+        compose.waitUntil(15_000) { nights.isEmpty() }
     }
 
     @Test

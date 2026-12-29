@@ -138,15 +138,15 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                 when (row) {
                     is HistoryRow.Night -> NightHeader(
                         row.night, loadTrace(viewModel, row.night.sessions), row.isOpen, showDivider = index > 0, intensities,
-                        isRunning = row.night.sessions.any { it.recorded != null && it.recorded.id == runningId },
+                        isRunning = row.night.sessions.any { it.isRunning(runningId) },
                         onToggle = { viewModel.toggleNight(row.night) },
                         onAnalyse = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openAnalysis(ids) } },
                         isSelected = selected?.contains(row.night, runningId),
-                        canBeSelected = row.night.sessions.any { it.recorded?.id != runningId },
+                        canBeSelected = row.night.sessions.any { !it.isRunning(runningId) },
                         onSelect = { viewModel.toggleSelected(row.night) },
                         onStartSelecting = { viewModel.startSelecting(row.night) }
                     )
-                    is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.session) == true, isRunning = row.session.recorded?.id == runningId) { viewModel.toggleSelected(row.session) }
+                    is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.session) == true, isRunning = row.session.isRunning(runningId)) { viewModel.toggleSelected(row.session) }
                     is HistoryRow.Entry -> {
                         // Whoever is ticking entries doesn't want to go anywhere else
                         val ids = if (selected == null) row.night.tracedSessions.ifEmpty { null } else null

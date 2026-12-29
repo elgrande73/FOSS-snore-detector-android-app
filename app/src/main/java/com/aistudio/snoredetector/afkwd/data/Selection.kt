@@ -12,7 +12,7 @@ data class Selection(val events: Set<Int> = emptySet(), val sessions: Set<Long> 
         return if (id != null) id in sessions else session.events.all { it.id in events }
     }
 
-    fun contains(night: HistoryNight, running: Long?): Boolean = night.sessions.filter { it.recorded?.id != running }.let { it.isNotEmpty() && it.all(::contains) }
+    fun contains(night: HistoryNight, running: Long?): Boolean = night.sessions.filterNot { it.isRunning(running) }.let { it.isNotEmpty() && it.all(::contains) }
 
     fun toggle(event: SnoreEvent): Selection =
         if (event.id in events) Selection(events - event.id, sessions - setOfNotNull(event.sessionId)) else copy(events = events + event.id)
@@ -26,7 +26,7 @@ data class Selection(val events: Set<Int> = emptySet(), val sessions: Set<Long> 
     /** @param running the session that is going on, which has to stay */
     fun toggle(night: HistoryNight, running: Long?): Selection {
         val isTicked = contains(night, running)
-        return night.sessions.filter { it.recorded?.id != running && contains(it) == isTicked }.fold(this) { all, session -> all.toggle(session) }
+        return night.sessions.filter { !it.isRunning(running) && contains(it) == isTicked }.fold(this) { all, session -> all.toggle(session) }
     }
 
     companion object {

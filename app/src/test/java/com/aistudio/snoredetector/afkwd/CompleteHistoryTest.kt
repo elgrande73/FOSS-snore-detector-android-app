@@ -187,6 +187,13 @@ class CompleteHistoryTest {
     }
 
     @Test
+    fun aSessionOfVersionOneIsNothingWithoutItsEpisodes() {
+        // It is deleted with the last one, but a moment later
+        val session = MonitoringSession(1, base, base + 4_000, 0.0, isBackfilled = true).withSummary(listOf(SnoreEvent(1, base, 4.0, 50f, sessionId = 1)))
+        assertEquals(emptyList<HistoryNight>(), History.of(emptyList(), listOf(session)).nights)
+    }
+
+    @Test
     fun nightsStayOpenOrClosedWhenAnotherOneComes() {
         val nights = twoNights().nights
         fun history(vararg shown: HistoryNight) = History(shown.toList())

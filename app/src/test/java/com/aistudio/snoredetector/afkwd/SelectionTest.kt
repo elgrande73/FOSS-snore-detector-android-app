@@ -194,6 +194,21 @@ class SelectionTest {
         assertEquals(24, events().size)
     }
 
+    /** A session can't be stored if the disk is full, for example. */
+    @Test
+    fun anEpisodeWithoutASessionCanBeDeletedWithItsNight() {
+        val lost = SnoreEvent(timestamp = 1_790_000_000_000L, durationSeconds = 30.0, maxDb = 50f)
+        runBlocking { db.snoreDao().insertEvent(lost) }
+        waitUntil { model().history.value?.nights?.size == 4 }
+        startSelecting()
+        tap("select_night_${lost.timestamp}")
+        compose.onNode(hasText("1 selected")).assertExists()
+        delete()
+        waitUntil { events().size == 24 }
+        assertTrue(events().none { it.timestamp == lost.timestamp })
+        assertEquals(3, sessions().size)
+    }
+
     @Test
     fun aLongPressStartsWithThatEntry() {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("snore_event_card_23"))

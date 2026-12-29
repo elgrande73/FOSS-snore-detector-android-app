@@ -22,6 +22,9 @@ data class SnoreSession(val events: List<SnoreEvent>, val recorded: MonitoringSe
 
     /** Different for every session in a list. */
     val key: String = recorded?.let { "session_${it.id}" } ?: "events_from_${events.first().id}"
+
+    /** @param id of the session that is going on, or null if there is none */
+    fun isRunning(id: Long?): Boolean = id != null && recorded?.id == id
 }
 
 /**
@@ -153,7 +156,7 @@ class History(
     val events: List<SnoreEvent> = nights.flatMap { it.events }
 
     /** Whether the entries of [night] are shown. At first only those of the newest one are. [chosen] has the nights that somebody has opened or closed, by their keys. */
-    fun isOpen(night: HistoryNight, chosen: Map<String, Boolean>): Boolean = chosen[night.key] ?: (night.key == nights.first().key)
+    fun isOpen(night: HistoryNight, chosen: Map<String, Boolean>): Boolean = chosen[night.key] ?: (night.key == nights.firstOrNull()?.key)
 
     companion object {
         fun of(events: List<SnoreEvent>, recorded: List<MonitoringSession>, recordings: List<SessionRecording> = emptyList()): History {
@@ -181,6 +184,7 @@ val MonitoringSession.hasResult: Boolean get() = snoreEventCount > 0 || monitore
 fun allSessions(events: List<SnoreEvent>, recorded: List<MonitoringSession>): List<SnoreSession> {
     val withSnoring = groupEventsIntoSessions(events, recorded)
     val known = withSnoring.mapNotNull { it.recorded?.id }.toSet()
-    val without = recorded.filter { it.id !in known && it.hasResult }.map { SnoreSession(emptyList(), it) }
+    // One of version 1 is nothing without its episodes. It is deleted with the last of them, but a moment later
+    val without = recorded.filter { it.id !in known && it.hasResult && !it.isBackfilled }.map { SnoreSession(emptyList(), it) }
     return if (without.isEmpty()) withSnoring else (withSnoring + without).sortedByDescending { it.startMillis }
 }
