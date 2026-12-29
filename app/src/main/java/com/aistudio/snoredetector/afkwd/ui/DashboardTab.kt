@@ -417,7 +417,7 @@ private fun NoSnoring(night: HistoryNight, trace: NightTrace?, viewModel: SnoreV
     texts += R.string.no_snoring_detected
     if (trace != null) {
         texts += if (trace.points.isNotEmpty()) R.string.no_snoring_analysis else R.string.no_sounds
-        if (recording.mode != RecordingMode.NIGHTS && night.sound?.isWholeNight != true) texts += R.string.no_snoring_record
+        if (recording != RecordingMode.NIGHTS && night.sound?.isWholeNight != true) texts += R.string.no_snoring_record
     }
     SettingText(texts.map { stringResource(it) }.joinToString(" "), Modifier.testTag("no_snoring_text"))
 }

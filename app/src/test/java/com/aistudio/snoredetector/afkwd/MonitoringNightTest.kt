@@ -17,7 +17,6 @@ import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
@@ -99,7 +98,7 @@ class MonitoringNightTest {
      * @param pauses must be in the order in which they come. The time goes on without the microphone.
      */
     private fun record(
-        samples: ShortArray, recording: RecordingSettings = RecordingSettings(), config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
+        samples: ShortArray, recording: RecordingMode = RecordingMode.DEFAULT, config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
         beforeRead: (Int) -> Unit = {}, beforeStop: () -> Unit = {}, switchNightAt: List<Int> = emptyList(), pauses: List<Pause> = emptyList(),
         /** From here on, nothing comes any more until the microphone is stopped. */
         hangsAt: Int? = null
@@ -143,8 +142,8 @@ class MonitoringNightTest {
         // The settings reach a running service with another start
         switchNightAt.forEachIndexed { index, second ->
             waitFor { position >= second * 16_000 }
-            val other = if (recording.mode == RecordingMode.NIGHTS) RecordingMode.EPISODES else RecordingMode.NIGHTS
-            service.get().onStartCommand(recording.copy(mode = if (index % 2 == 0) other else recording.mode).putInto(Intent(intent)), 0, 2 + index)
+            val other = if (recording == RecordingMode.NIGHTS) RecordingMode.EPISODES else RecordingMode.NIGHTS
+            service.get().onStartCommand((if (index % 2 == 0) other else recording).putInto(Intent(intent)), 0, 2 + index)
         }
         for (first in pauses) {
             for (pause in generateSequence(first) { it.next }) {
@@ -242,7 +241,7 @@ class MonitoringNightTest {
         val samples = TestSounds(520.0).snoring(20.0, 60.0).speech(80.0, 100.0).snoring(300.0, 340.0).samples()
         samples.fill(0, 120 * 16_000, 280 * 16_000)
         for (mode in RecordingMode.entries) {
-            record(samples, RecordingSettings(mode), failAt = 360, outage = 90)
+            record(samples, mode, failAt = 360, outage = 90)
             begin += position / 16 + 45 * 60_000
         }
         val sessions = db.sessionDao().getAllSessionsOnce().sortedBy { it.id }
@@ -285,7 +284,7 @@ class MonitoringNightTest {
         )
         for (mode in RecordingMode.entries) {
             SessionRecordingStore.deleteAll(directory)
-            record(samples, RecordingSettings(mode), pauses = pauses)
+            record(samples, mode, pauses = pauses)
             val session = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
             val events = db.snoreDao().getAllEvents().first().filter { it.sessionId == session.id }
             val entries = History.of(events, listOf(session), SessionRecordingStore.list(directory)).nights.single().entries
@@ -363,7 +362,7 @@ class MonitoringNightTest {
         ClipStorage(app, db.snoreDao(), db.sessionDao()).setKeep(KeepRecordings.ALWAYS) // to the clean-up, the nights of this test are months ago
         for (mode in RecordingMode.entries) {
             SessionRecordingStore.deleteAll(nights)
-            record(TestSounds(20.0).speech(5.0, 15.0).samples(), recording = RecordingSettings(mode))
+            record(TestSounds(20.0).speech(5.0, 15.0).samples(), recording = mode)
             val session = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
             val listed = History.of(emptyList(), listOf(session)).sessions.single()
             assertEquals("$mode", 20.0, NightEntry.of(session, emptyList()).single().let { (it as NightEntry.Quiet).seconds }, 1.0)
@@ -381,7 +380,7 @@ class MonitoringNightTest {
 
     @Test
     fun aLongEpisodeStaysOneEntryAlthoughItIsSavedAgainAndAgain(): Unit = runBlocking {
-        record(TestSounds(250.0).snoring(5.0, 249.0).samples(), recording = RecordingSettings(RecordingMode.OFF))
+        record(TestSounds(250.0).snoring(5.0, 249.0).samples(), recording = RecordingMode.OFF)
         val event = AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single()
         assertEquals(243.0, event.durationSeconds, 6.0)
         assertNull(event.audioFilePath)
@@ -459,27 +458,13 @@ class MonitoringNightTest {
     }
 
     @Test
-    fun onlyTheStrongestSecondsAreRecordedIfTheUserWantsThat(): Unit = runBlocking {
-        val samples = TestSounds(200.0).snoring(10.0, 100.0).snoring(102.0, 120.0, level = 60.0).snoring(122.0, 190.0).samples()
-        record(samples, recording = RecordingSettings(RecordingMode.STRONGEST, strongestSeconds = 10))
-        val event = AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single()
-        assertTrue("The entry has all of it: ${event.durationSeconds} s", event.durationSeconds > 170)
-        val from = ((event.recordingStart!! - start) * 16).toInt()
-        assertTrue("From ${from / 16_000.0} s", from / 16_000.0 in 100.0..112.0)
-        assertEquals(10.0, event.recordingSeconds!!, 0.1)
-        val heard = samplesOf(File(event.audioFilePath!!))
-        assertArrayEquals(samples.copyOfRange(from, from + heard.size), heard)
-        assertEquals("What came before it is gone", 1, File(app.filesDir, "snore_clips").listFiles()!!.size)
-    }
-
-    @Test
     fun withAWholeNightTheEntriesAreHeardFromIt(): Unit = runBlocking {
         val directory = SessionRecordingStore.directory(app)
         SessionRecordingStore.deleteAll(directory)
         File(app.filesDir, "snore_clips").deleteRecursively()
         val samples = TestSounds(150.0).snoring(10.0, 40.0).snoring(100.0, 140.0).samples()
         // Not so fast that the recorder has to leave something out
-        record(samples, recording = RecordingSettings(RecordingMode.NIGHTS), beforeRead = { Thread.sleep(2) })
+        record(samples, recording = RecordingMode.NIGHTS, beforeRead = { Thread.sleep(2) })
         // The files have their final names when the session is over
         val nights = SessionRecordingStore.list(directory)
         assertTrue(nights.single().parts.all { "-" in it.file.name })
@@ -500,7 +485,7 @@ class MonitoringNightTest {
         val samples = TestSounds(300.0).snoring(10.0, 30.0).samples()
         val directory = SessionRecordingStore.directory(app)
         SessionRecordingStore.deleteAll(directory)
-        record(samples, recording = RecordingSettings(RecordingMode.NIGHTS), failAt = 60, outage = 100)
+        record(samples, recording = RecordingMode.NIGHTS, failAt = 60, outage = 100)
         waitFor { SessionRecordingStore.list(directory).single().parts.all { "-" in it.file.name } }
         val (before, after) = SessionRecordingStore.list(directory).single().parts
         assertEquals(60.0, (before.endMillis - before.startMillis) / 1000.0, 0.2)

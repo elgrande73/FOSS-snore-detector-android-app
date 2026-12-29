@@ -10,7 +10,6 @@ import com.aistudio.snoredetector.afkwd.data.sound
 import com.aistudio.snoredetector.afkwd.data.soundIn
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule

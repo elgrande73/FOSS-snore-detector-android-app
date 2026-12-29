@@ -49,7 +49,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.
 
 * **Recordings the Way You Want Them**
-  Whole episodes from the first to the last snore, whatever interrupts them (about 15 MB per hour), only the loudest 5 to 60 seconds of each, whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment and save any part as `.aac`.
+  Whole episodes from the first to the last snore, whatever interrupts them (about 15 MB per hour), whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment and save any part as `.aac`.
 
 * **Play Line**
   A line in the charts shows which moment of the night you hear. Drag it, or tap somewhere, to listen from there: in the night chart, in the analysis and in the list.

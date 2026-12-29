@@ -31,7 +31,7 @@ class SnoreDetectionTest {
     }
 
     private fun detect(samples: ShortArray, config: DetectionConfig = this.config, block: Int = 1024): Result {
-        val monitor = SnoreMonitor(config, recordedSeconds = 0)
+        val monitor = SnoreMonitor(config, recordsEpisodes = false)
         val buffer = ShortArray(block)
         for (from in 0..samples.size - block step block) {
             samples.copyInto(buffer, 0, from, from + block)
@@ -113,7 +113,7 @@ class SnoreDetectionTest {
         val samples = TestSounds(60.0, room = 40.0).snore(39.0, level = 60.0).samples()
         samples.fill(0, 20 * 16_000, 23 * 16_000)
         fun sounds(restarts: Boolean): List<Long> {
-            val monitor = SnoreMonitor(config, recordedSeconds = 0)
+            val monitor = SnoreMonitor(config, recordsEpisodes = false)
             for (from in 0..samples.size - 1024 step 1024) {
                 if (restarts && from >= 23 * 16_000 && from < 23 * 16_000 + 1024) monitor.restart()
                 monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) * 1000L / TestSounds.RATE)
@@ -168,7 +168,7 @@ class SnoreDetectionTest {
 
     /** Runs [samples] and notes when each snore was confirmed, in seconds. */
     private fun confirmations(samples: ShortArray, config: DetectionConfig = this.config): List<Pair<Double, Int>> {
-        val monitor = SnoreMonitor(config, recordedSeconds = 0)
+        val monitor = SnoreMonitor(config, recordsEpisodes = false)
         val buffer = ShortArray(1024)
         val times = ArrayList<Pair<Double, Int>>()
         for (from in 0..samples.size - 1024 step 1024) {
@@ -232,7 +232,7 @@ class SnoreDetectionTest {
 
     @Test
     fun aLimitThatIsLoweredCountsTheLastSoundsAtOnce() {
-        val monitor = SnoreMonitor(config.copy(minSeries = 4), recordedSeconds = 0)
+        val monitor = SnoreMonitor(config.copy(minSeries = 4), recordsEpisodes = false)
         val samples = TestSounds(12.0).snore(5.0).snore(9.0).samples()
         for (from in 0..samples.size - 1024 step 1024) assertTrue(monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L).isEmpty())
         monitor.config = config.copy(minSeries = 2)

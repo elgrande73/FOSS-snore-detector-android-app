@@ -5,7 +5,6 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.EpisodeUpdate
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.Sound
-import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,7 +42,7 @@ class SnoreMonitorTest {
         }
     }
 
-    private fun night(recordedSeconds: Int = SnoreMonitor.WHOLE_EPISODE) = Night(SnoreMonitor(DetectionConfig(), recordedSeconds))
+    private fun night(recordsEpisodes: Boolean = true) = Night(SnoreMonitor(DetectionConfig(), recordsEpisodes))
 
     @Test
     fun snoresWithoutALongPauseAreOneEpisode() {
@@ -107,7 +106,7 @@ class SnoreMonitorTest {
 
     @Test
     fun noAudioIsKeptIfClipsAreOff() {
-        val night = night(recordedSeconds = 0).play(TestSounds(45.0).snoring(8.0, 44.0).samples()).finish()
+        val night = night(recordsEpisodes = false).play(TestSounds(45.0).snoring(8.0, 44.0).samples()).finish()
         assertEquals(1, night.episodes.size)
         assertTrue(night.updates.all { it.audio == null })
     }
@@ -116,11 +115,11 @@ class SnoreMonitorTest {
     fun recordingCanBeSwitchedWhileMonitoring() {
         val night = night()
         val snoring = TestSounds(45.0).snoring(8.0, 44.0).samples()
-        night.monitor.recordedSeconds = 0
+        night.monitor.recordsEpisodes = false
         night.play(snoring).finish()
         assertTrue(night.updates.isNotEmpty() && night.updates.all { it.audio == null })
-        val later = night(recordedSeconds = 0)
-        later.monitor.recordedSeconds = SnoreMonitor.WHOLE_EPISODE
+        val later = night(recordsEpisodes = false)
+        later.monitor.recordsEpisodes = true
         assertTrue(later.play(snoring).finish().audio.isNotEmpty())
     }
 

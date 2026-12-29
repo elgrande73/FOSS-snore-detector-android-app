@@ -14,7 +14,7 @@ class PresetsTest {
 
     /** The snores that each preset finds in the same night, from the most sensitive one on. */
     private fun find(samples: ShortArray): List<List<Sound>> = configs.map { config ->
-        val monitor = SnoreMonitor(config, recordedSeconds = 0)
+        val monitor = SnoreMonitor(config, recordsEpisodes = false)
         val snores = ArrayList<Sound>()
         for (from in 0..samples.size - 1024 step 1024) {
             snores += monitor.process(samples.copyOfRange(from, from + 1024), 1024, (from + 1024) / 16L)

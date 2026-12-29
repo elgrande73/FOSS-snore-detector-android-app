@@ -39,7 +39,6 @@ import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -88,7 +87,7 @@ class SnoreDetectionService : Service() {
     private lateinit var repository: SnoreRepository
 
     // Service parameters
-    @Volatile private var recording = RecordingSettings()
+    @Volatile private var recording = RecordingMode.DEFAULT
     private var isNotifyOnSnoreEnabled: Boolean = false
     private var selectedAudioInputId: Int = -1
     private var selectedAudioInputName: String = ""
@@ -292,7 +291,7 @@ class SnoreDetectionService : Service() {
         
         // Parse configurations passed from VM/UI
         intent?.let {
-            recording = RecordingSettings.readFrom(it)
+            recording = RecordingMode.readFrom(it)
             isNotifyOnSnoreEnabled = it.getBooleanExtra("notifyOnSnore", false)
             selectedAudioInputId = it.getIntExtra("audioInputId", -1)
             selectedAudioInputName = it.getStringExtra("audioInputName") ?: ""
@@ -756,7 +755,7 @@ class SnoreDetectionService : Service() {
             var liveTraceMillis = 0L
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
-            val monitor = SnoreMonitor(currentConfig, recording.secondsPerEpisode, hiss)
+            val monitor = SnoreMonitor(currentConfig, recordsEpisodes = recording == RecordingMode.EPISODES, hiss)
             val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope) { sessionId }
             var wasSnoring = false
 
@@ -778,7 +777,7 @@ class SnoreDetectionService : Service() {
 
             // One recording per microphone. After a pause or a failure it goes on, or every podcast would push
             // an older night out of the kept recordings.
-            var recorder = sessionRecorder.takeIf { attempt > 0 } ?: if (recording.mode == RecordingMode.NIGHTS) startSessionRecorder() else null
+            var recorder = sessionRecorder.takeIf { attempt > 0 } ?: if (recording == RecordingMode.NIGHTS) startSessionRecorder() else null
             sessionRecorder = recorder
 
             var endPriority: () -> Unit = {}
@@ -854,7 +853,7 @@ class SnoreDetectionService : Service() {
                     }
 
                     // Can be switched on and off while monitoring
-                    val recordsNight = recording.mode == RecordingMode.NIGHTS
+                    val recordsNight = recording == RecordingMode.NIGHTS
                     if (recordsNight != (recorder != null)) {
                         recorder?.close()
                         recorder = if (recordsNight) startSessionRecorder() else null
@@ -863,7 +862,7 @@ class SnoreDetectionService : Service() {
                     recorder?.write(audioBuffer.copyOf(readResult), currentMillis)
 
                     monitor.config = currentConfig
-                    monitor.recordedSeconds = recording.secondsPerEpisode
+                    monitor.recordsEpisodes = recording == RecordingMode.EPISODES
                     _sessionSnoreCount.value += monitor.process(audioBuffer, readResult, currentMillis).size
                     val reading = monitor.reading
                     _liveReading.value = reading

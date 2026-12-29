@@ -431,9 +431,6 @@
     <string name="record_what">Was aufgenommen wird</string>
     <string name="record_episodes">Ganze Schnarchphasen</string>
     <string name="record_episodes_text">Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen, auch Gesprochenem. Eine Stunde Ton belegt etwa %1$s.</string>
-    <string name="record_strongest">Nur die lauteste Stelle</string>
-    <string name="record_strongest_text">Von jeder Schnarchphase die %1$d Sekunden mit dem stärksten Schnarchen. Belegt sehr wenig Speicher.</string>
-    <string name="strongest_length">Länge: %1$d Sekunden</string>
     <string name="record_nights">Ganze Nächte</string>
     <string name="record_nights_text">Alles vom Start bis zum Ende, auch Gesprochenes. Im Diagramm kannst du jede Stelle der Nacht anhören. Eine Nacht von 8 Stunden belegt etwa %1$s.</string>
     <string name="record_nothing">Nichts</string>
@@ -723,7 +720,6 @@
     <string name="guide_recordings_text">
         In den Einstellungen legst du unter „Aufnahmen“ fest, was aufgenommen wird:\n
         - Ganze Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
-        - Nur die lauteste Stelle: Die stärksten 5 bis 60 Sekunden jeder Schnarchphase. Das belegt am wenigsten Speicher.\n
         - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. In der Analyse kannst du den angezeigten Ausschnitt oder die ganze Nacht als Datei speichern.\n
         - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
         Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.

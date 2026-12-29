@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,17 +31,14 @@ import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @get:StringRes
 val RecordingMode.title: Int
     get() = when (this) {
         RecordingMode.EPISODES -> R.string.record_episodes
-        RecordingMode.STRONGEST -> R.string.record_strongest
         RecordingMode.NIGHTS -> R.string.record_nights
         RecordingMode.OFF -> R.string.record_nothing
     }
@@ -58,10 +54,10 @@ private val KeepRecordings.label: Int
 
 /** For example "Whole nights, kept for 1 month". */
 @Composable
-fun recordingsState(recording: RecordingSettings, keep: KeepRecordings): String {
-    val mode = stringResource(recording.mode.title)
+fun recordingsState(recording: RecordingMode, keep: KeepRecordings): String {
+    val mode = stringResource(recording.title)
     return when {
-        recording.mode == RecordingMode.OFF -> mode
+        recording == RecordingMode.OFF -> mode
         keep == KeepRecordings.ALWAYS -> stringResource(R.string.recordings_state_always, mode)
         else -> stringResource(R.string.recordings_state, mode, stringResource(keep.label))
     }
@@ -69,16 +65,16 @@ fun recordingsState(recording: RecordingSettings, keep: KeepRecordings): String 
 
 /** What is recorded. Only one at a time, because each of them already has what the one before it has. */
 @Composable
-fun RecordingModeCard(recording: RecordingSettings, onChange: (RecordingSettings) -> Unit) {
+fun RecordingModeCard(recording: RecordingMode, onChange: (RecordingMode) -> Unit) {
     SettingCard("recording_mode_card") {
         SettingTitle(stringResource(R.string.record_what))
         Column(Modifier.selectableGroup()) {
-            for (mode in listOf(RecordingMode.EPISODES, RecordingMode.STRONGEST, RecordingMode.NIGHTS, RecordingMode.OFF)) {
-                val isChosen = recording.mode == mode
+            for (mode in listOf(RecordingMode.EPISODES, RecordingMode.NIGHTS, RecordingMode.OFF)) {
+                val isChosen = recording == mode
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .selectable(isChosen, role = Role.RadioButton) { onChange(recording.copy(mode = mode)) }
+                        .selectable(isChosen, role = Role.RadioButton) { onChange(mode) }
                         .padding(vertical = 8.dp)
                         .testTag("recording_mode_${mode.name.lowercase()}"),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,41 +83,19 @@ fun RecordingModeCard(recording: RecordingSettings, onChange: (RecordingSettings
                     RadioButton(selected = isChosen, onClick = null)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         SettingTitle(stringResource(mode.title))
-                        SettingText(description(mode, recording))
+                        SettingText(description(mode))
                     }
                 }
-                if (isChosen && mode == RecordingMode.STRONGEST) StrongestLength(recording, onChange)
             }
         }
     }
 }
 
 @Composable
-private fun description(mode: RecordingMode, recording: RecordingSettings): String = when (mode) {
+private fun description(mode: RecordingMode): String = when (mode) {
     RecordingMode.EPISODES -> stringResource(R.string.record_episodes_text, SessionRecordingStore.formatSize(SessionRecordingStore.BYTES_PER_HOUR))
-    RecordingMode.STRONGEST -> stringResource(R.string.record_strongest_text, recording.strongestSeconds)
     RecordingMode.NIGHTS -> stringResource(R.string.record_nights_text, SessionRecordingStore.formatSize(8 * SessionRecordingStore.BYTES_PER_HOUR))
     RecordingMode.OFF -> stringResource(R.string.record_nothing_text)
-}
-
-@Composable
-private fun StrongestLength(recording: RecordingSettings, onChange: (RecordingSettings) -> Unit) {
-    val range = RecordingSettings.SECONDS_RANGE
-    var seconds by remember(recording) { mutableIntStateOf(recording.strongestSeconds) }
-    val text = stringResource(R.string.strongest_length, seconds)
-    Column(Modifier.padding(start = 32.dp)) {
-        SettingText(text)
-        SettingSlider(
-            value = seconds.toFloat(),
-            onValueChange = { seconds = (it / RecordingSettings.SECONDS_STEP).roundToInt() * RecordingSettings.SECONDS_STEP },
-            onValueChangeFinished = { onChange(recording.copy(strongestSeconds = seconds)) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first) / RecordingSettings.SECONDS_STEP - 1,
-            description = stringResource(R.string.record_strongest),
-            state = text,
-            modifier = Modifier.testTag("strongest_seconds_slider")
-        )
-    }
 }
 
 /** For how long recordings are kept, whatever kind they are. Asks before anything is deleted at once. */

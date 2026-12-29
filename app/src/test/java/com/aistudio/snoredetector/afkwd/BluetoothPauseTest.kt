@@ -9,7 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import kotlinx.coroutines.CoroutineScope
@@ -190,7 +189,7 @@ class BluetoothPauseTest {
             .putExtra("audioInputId", bluetoothMic.id)
             .putExtra("audioInputName", "Sleep mask")
             .putExtra("ignoreDuringMediaPlayback", ignoreDuringMediaPlayback)
-            .putExtra(RecordingSettings.MODE, recording.name)
+            .putExtra(RecordingMode.KEY, recording.name)
         service = Robolectric.buildService(SnoreDetectionService::class.java, intent)
             .create()
             .startCommand(0, 1)

@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.activity.viewModels
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -20,7 +19,6 @@ import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
@@ -93,7 +91,7 @@ class QuietNightTest {
         val prefs = app.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().putBoolean("dynamicColor", false).commit()
         AppTestData.preferList()
-        RecordingSettings(mode).saveTo(prefs)
+        mode.saveTo(prefs)
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("no_snoring_text")
         compose.waitUntil(15_000) { model.history.value != null }

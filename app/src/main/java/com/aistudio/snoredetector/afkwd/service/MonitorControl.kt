@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
 
 /**
  * Starts and stops the monitor from the user's saved settings, so the in-app button and
@@ -52,7 +52,7 @@ object MonitorControl {
     fun buildStartIntent(context: Context): Intent {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return Intent(context, SnoreDetectionService::class.java).apply {
-            RecordingSettings.load(prefs).putInto(this)
+            RecordingMode.load(prefs).putInto(this)
             putExtra("notifyOnSnore", prefs.getBoolean("notifyOnSnore", false))
             putExtra("audioInputId", prefs.getInt("selectedAudioInputId", -1))
             putExtra(

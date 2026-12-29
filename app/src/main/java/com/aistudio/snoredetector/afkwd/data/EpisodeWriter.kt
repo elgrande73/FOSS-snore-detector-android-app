@@ -77,10 +77,9 @@ class EpisodeWriter(
 
     private suspend fun store(update: EpisodeUpdate, entry: Entry) {
         // The entry is worth keeping if this fails
-        val replaced = entry.file.takeIf { update.replacesAudio && update.audio != null }
         if (update.audio != null && !entry.hasLostSound) {
             entry.hasLostSound = (entry.file == null && isStorageLow()) ||
-                !attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { if (update.replacesAudio) replace(update.audio, entry) else record(update.audio, entry) }
+                !attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { record(update.audio, entry) }
         }
         val episode = update.episode
         val event = SnoreEvent(
@@ -104,8 +103,6 @@ class EpisodeWriter(
             entry.isDeleted = true
             entry.deleteFile()
         }
-        // Only now, because until here the entry had this one
-        if (replaced != null && replaced != entry.file) replaced.delete()
     }
 
     /** Recordings must not fill the phone. Says so once. */
@@ -126,23 +123,6 @@ class EpisodeWriter(
         }
         sound.write(piece.samples)
         entry.samples += piece.samples.size
-    }
-
-    /** Puts [piece] into a new file. If that fails, the entry keeps the one it has. */
-    private fun replace(piece: SoundPiece, entry: Entry) {
-        val sound = createFile(folder, "snore_${piece.startMillis}_${piece.samples.size}")
-        try {
-            sound.write(piece.samples)
-            sound.close()
-        } catch (e: Exception) {
-            sound.file.delete()
-            throw e
-        }
-        entry.sound?.close()
-        entry.sound = null
-        entry.file = sound.file
-        entry.startMillis = piece.startMillis
-        entry.samples = piece.samples.size.toLong()
     }
 
     private suspend fun delete(entry: Entry) {

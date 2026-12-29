@@ -12,12 +12,10 @@ import com.aistudio.snoredetector.afkwd.ui.formatDuration
 import com.aistudio.snoredetector.afkwd.ui.withWholeNumbers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

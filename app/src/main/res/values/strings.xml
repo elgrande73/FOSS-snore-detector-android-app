@@ -481,9 +481,6 @@
     <string name="record_what">What to record</string>
     <string name="record_episodes">Whole episodes</string>
     <string name="record_episodes_text">From the first to the last snore, with everything in between, also speech. An hour of sound takes about %1$s.</string>
-    <string name="record_strongest">Only the loudest part</string>
-    <string name="record_strongest_text">The %1$d seconds of each episode with the strongest snoring. Takes very little storage.</string>
-    <string name="strongest_length">Length: %1$d seconds</string>
     <string name="record_nights">Whole nights</string>
     <string name="record_nights_text">Everything from start to stop, also speech. In the chart you can listen from any moment of the night. A night of 8 hours takes about %1$s.</string>
     <string name="record_nothing">Nothing</string>
@@ -779,7 +776,6 @@
     <string name="guide_recordings_text">
         Under Settings, Recordings you choose what is recorded:\n
         - Whole episodes: From the first to the last snore, with everything in between.\n
-        - Only the loudest part: The strongest 5 to 60 seconds of each episode. This takes the least storage.\n
         - Whole nights: Everything from start to stop, except for pauses. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore. The analysis has a button that saves the part it shows as a file, or the whole night.\n
         - Nothing: Only times and values are kept.\n
         You also choose for how long recordings are kept. The history always stays.

@@ -43,7 +43,7 @@ import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.PlaybackOrder
-import com.aistudio.snoredetector.afkwd.data.RecordingSettings
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.RecordingSpace
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -185,7 +185,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** The detection criteria. */
     val detection = _detection.asStateFlow()
 
-    private val _recording = MutableStateFlow(RecordingSettings.load(prefs))
+    private val _recording = MutableStateFlow(RecordingMode.load(prefs))
     val recording = _recording.asStateFlow()
 
     private val _notifyOnSnore = MutableStateFlow(prefs.getBoolean("notifyOnSnore", false))
@@ -383,7 +383,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateRecording(value: RecordingSettings) {
+    fun updateRecording(value: RecordingMode) {
         _recording.value = value
         value.saveTo(prefs)
         if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
@@ -419,7 +419,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun resetAllSettingsToDefaults() {
         updateSelectedAudioInput(AudioInputDevice.DEFAULT_DEVICE)
         updateDetection(DetectionSettings.DEFAULTS)
-        updateRecording(RecordingSettings())
+        updateRecording(RecordingMode.DEFAULT)
         updateNotifyOnSnore(false)
         updateMonitoringShortcut(KeyChord.DEFAULT_MONITORING)
         updateAutomationControlEnabled(false)
@@ -1053,7 +1053,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun reloadSettingsFromPrefs() {
         _detection.value = DetectionSettings.load(prefs)
-        _recording.value = RecordingSettings.load(prefs)
+        _recording.value = RecordingMode.load(prefs)
         _notifyOnSnore.value = prefs.getBoolean("notifyOnSnore", false)
         _themeMode.value = ThemeMode.valueOf(
             prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"

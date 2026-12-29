@@ -44,7 +44,7 @@ class RecordingsCheck {
     }
 
     private fun detect(samples: ShortArray): List<Sound> {
-        val monitor = SnoreMonitor(recordedSeconds = 0)
+        val monitor = SnoreMonitor(recordsEpisodes = false)
         val buffer = ShortArray(1024)
         for (from in 0..samples.size - buffer.size step buffer.size) {
             samples.copyInto(buffer, 0, from, from + buffer.size)

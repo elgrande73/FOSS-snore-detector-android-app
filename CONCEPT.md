@@ -60,7 +60,6 @@ The recording mode only decides what can be played. Nothing else depends on it.
 | Recordings | Snoring | No snoring | Not monitored |
 | :--- | :--- | :--- | :--- |
 | Whole episodes | all of it | nothing | nothing |
-| Only the loudest part | its loudest 5 to 60 seconds | nothing | nothing |
 | Whole nights | all of it | all of it | nothing |
 | Nothing | nothing | nothing | nothing |
 
