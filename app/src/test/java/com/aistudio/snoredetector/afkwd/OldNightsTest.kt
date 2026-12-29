@@ -21,14 +21,17 @@ import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Ear
 import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.dsp.Sound
+import com.aistudio.snoredetector.afkwd.dsp.Yamnet
 import com.aistudio.snoredetector.afkwd.schedule.OldNightsJob
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +88,7 @@ class OldNightsTest {
 
     private class Listened(val sounds: List<Sound>, val episodes: List<SnoreEpisode>)
 
-    private fun listen(ear: TrainedEar? = null): Listened {
+    private fun listen(ear: Ear? = null): Listened {
         val monitor = SnoreMonitor(DetectionConfig(), recordsEpisodes = false, ear = ear)
         val buffer = ShortArray(1024)
         val sounds = ArrayList<Sound>()
@@ -135,7 +138,9 @@ class OldNightsTest {
         nights.listenTo(found, FakeNetwork(), progress::add)
         assertTrue("$progress", progress.last() == 1f && 0.5f in progress && progress == progress.sorted())
 
-        val live = TrainedEar({ FakeNetwork() }) { throw it }.use { listen(it).sounds }
+        // Here, the night goes by much faster than a network on another thread could answer
+        val network = FakeNetwork()
+        val live = listen { windows -> CompletableFuture.completedFuture(Yamnet.hearing(TrainedEar.highest(network, windows))) }.sounds
         val now = points(id)
         assertEquals(live.map { it.startMillis / 100 }, now.map { it.startMillis / 100 })
         val across = now.count { it.hearing == null }
