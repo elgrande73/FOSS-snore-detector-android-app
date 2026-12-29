@@ -65,6 +65,7 @@ class StoreScreenshots(private val language: String) {
     fun reset() {
         AppTestData.pretendMonitoring(false)
         AppTestData.resetDatabase()
+        FakeNetwork.forget(RuntimeEnvironment.getApplication())
         Locale.setDefault(usualLocale)
     }
 
@@ -76,6 +77,8 @@ class StoreScreenshots(private val language: String) {
         useScreen(isDark = false)
         AppTestData.resetDatabase()
         AppTestData.grantPermissions()
+        // As on a new phone: the AI works there, but its file is not there yet
+        FakeNetwork.prepare()
         seed()
 
         inApp("1_last_night") { waitFor("play_loudest_button") }
