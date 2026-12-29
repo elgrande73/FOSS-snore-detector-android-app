@@ -4,7 +4,6 @@ import android.content.res.Resources
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -384,8 +383,8 @@ private fun SaveButton(viewModel: SnoreViewModel, sound: NightSound, visible: Vi
     val context = LocalContext.current
     val isExporting by viewModel.exportInProgress.collectAsState()
     var range by rememberSaveable { mutableStateOf<List<Long>?>(null) }
-    val launcher = rememberLauncherForActivityResult(CreateRecording()) { uri ->
-        val (from, until) = range ?: return@rememberLauncherForActivityResult
+    val chooseFile = rememberFilePicker(CreateRecording()) { uri ->
+        val (from, until) = range ?: return@rememberFilePicker
         if (uri != null) viewModel.exportNight(sound, from..until, uri) { isSaved ->
             Toast.makeText(context, if (isSaved) R.string.recording_saved else R.string.recording_not_saved, Toast.LENGTH_SHORT).show()
         }
@@ -396,7 +395,7 @@ private fun SaveButton(viewModel: SnoreViewModel, sound: NightSound, visible: Vi
     TextButton(
         onClick = {
             range = listOf(shown.first, shown.last)
-            launcher.launch(AudioExportManager.nightFileName(sound.nightParts, shown))
+            chooseFile(AudioExportManager.nightFileName(sound.nightParts, shown))
         },
         enabled = !isExporting && shown.first < whole.last && shown.last > whole.first,
         modifier = Modifier.testTag("save_night_button")

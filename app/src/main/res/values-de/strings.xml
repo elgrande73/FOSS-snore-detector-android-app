@@ -430,6 +430,7 @@
     <string name="vendor_tips">Tipps für dieses Smartphone</string>
     <string name="not_now">Nicht jetzt</string>
     <string name="no_app_for_this">Es gibt keine App, die das öffnen kann</string>
+    <string name="no_file_picker">Auf diesem Smartphone fehlt eine App zum Auswählen von Dateien</string>
     <string name="interrupted_title">Die Messung wurde unterbrochen</string>
     <string name="interrupted_text">%1$s In dieser Zeit wurde kein Schnarchen erfasst. Details findest du im Verlauf unter „Probleme“.</string>
     <string name="dismiss">Verstanden</string>

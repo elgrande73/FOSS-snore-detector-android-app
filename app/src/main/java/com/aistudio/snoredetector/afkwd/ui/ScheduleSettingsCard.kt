@@ -211,9 +211,7 @@ private fun ReminderPermissionWarnings(context: Context) {
         TextButton(
             onClick = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    context.startActivity(
-                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-                    )
+                    openOrToast(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
                 }
             },
             modifier = Modifier.testTag("schedule_exact_alarm_button")

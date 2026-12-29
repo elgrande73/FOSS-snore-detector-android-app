@@ -484,6 +484,7 @@
     <string name="vendor_tips">Tips for this phone</string>
     <string name="not_now">Not now</string>
     <string name="no_app_for_this">No app available to open this</string>
+    <string name="no_file_picker">This phone has no app for choosing files</string>
     <string name="interrupted_title">Monitoring was interrupted</string>
     <string name="interrupted_text">%1$s Snoring during that time was not recorded. Details are in History under Problems.</string>
     <string name="dismiss">Dismiss</string>

@@ -1,7 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -135,7 +134,7 @@ fun rememberSectionActions(viewModel: SnoreViewModel): SectionActions {
     fun say(@StringRes text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     var toSave by remember { mutableStateOf<NightEntry?>(null) }
     var toDelete by remember { mutableStateOf<SnoreEvent?>(null) }
-    val launcher = rememberLauncherForActivityResult(CreateRecording()) { uri ->
+    val chooseFile = rememberFilePicker(CreateRecording()) { uri ->
         val entry = toSave
         if (uri != null && entry != null) viewModel.exportRecording(entry, uri) { isSaved -> say(if (isSaved) R.string.recording_saved else R.string.recording_not_saved) }
         toSave = null
@@ -152,7 +151,7 @@ fun rememberSectionActions(viewModel: SnoreViewModel): SectionActions {
         share = { entry -> viewModel.shareRecording(entry) { intent -> if (intent != null) context.startActivity(intent) else say(R.string.recording_gone) } },
         save = { entry ->
             toSave = entry
-            viewModel.recordingName(entry)?.let(launcher::launch)
+            viewModel.recordingName(entry)?.let(chooseFile)
         },
         delete = { toDelete = it }
     )

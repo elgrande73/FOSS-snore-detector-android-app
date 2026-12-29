@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -117,13 +116,6 @@ private fun openVendorGuide(context: Context) {
     openOrToast(context, Intent(Intent.ACTION_VIEW, vendorGuideUrl(Build.MANUFACTURER).toUri()))
 }
 
-private fun openOrToast(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.no_app_for_this, Toast.LENGTH_LONG).show()
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

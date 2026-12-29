@@ -2,7 +2,6 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import android.content.res.Resources
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
@@ -101,9 +100,7 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
     val nights by viewModel.nights.collectAsState()
     val context = LocalContext.current
 
-    val csvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri ->
+    val chooseFile = rememberFilePicker(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
             viewModel.exportNightSummaries(uri) { success ->
                 val message = if (success) R.string.nights_saved else R.string.nights_not_saved
@@ -116,7 +113,7 @@ fun StatisticsTab(viewModel: SnoreViewModel) {
         allNights = nights,
         today = NightStats.nightEpochDay(System.currentTimeMillis()),
         onTagsChange = viewModel::setNightTags,
-        onExportCsv = { csvLauncher.launch("snore_nightly_summaries.csv") }
+        onExportCsv = { chooseFile("snore_nightly_summaries.csv") }
     )
 }
 

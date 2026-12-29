@@ -1,7 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,9 +70,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
+    val chooseNewFile = rememberFilePicker(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
             viewModel.exportBackup(uri, content) { result ->
                 showResult(result, context.resources.count(R.plurals.backup_saved, result.eventCount))
@@ -81,9 +78,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
         }
     }
 
-    val restoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val chooseBackup = rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             viewModel.restoreBackup(uri) { result ->
                 viewModel.refreshClipStorage()
@@ -98,7 +93,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
         Button(
             onClick = {
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                exportLauncher.launch("SnoreDetector_Backup_$date.zip")
+                chooseNewFile("SnoreDetector_Backup_$date.zip")
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -140,7 +135,7 @@ fun BackupRestoreCard(viewModel: SnoreViewModel) {
                     onClick = {
                         showRestoreConfirmation = false
                         // Some file providers don't report ZIP files as application/zip
-                        restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                        chooseBackup(arrayOf("application/zip", "application/octet-stream"))
                     },
                     modifier = Modifier.testTag("backup_restore_confirm_button")
                 ) {
@@ -195,7 +190,7 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
     val space by viewModel.recordingSpace.collectAsState()
     LaunchedEffect(Unit) { viewModel.refreshWeeklyBackup() } // a backup may have run since
 
-    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
+    val chooseFolder = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { folder ->
         if (folder != null) {
             viewModel.enableWeeklyBackup(folder) { error ->
                 Toast.makeText(context, error ?: context.getString(R.string.weekly_backup_on), Toast.LENGTH_LONG).show()
@@ -207,7 +202,7 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
         title = stringResource(R.string.weekly_backup),
         text = stringResource(R.string.weekly_backup_text, WeeklyBackup.KEEP),
         checked = state.folder != null,
-        onCheckedChange = { if (it) folderLauncher.launch(null) else viewModel.disableWeeklyBackup() },
+        onCheckedChange = { if (it) chooseFolder(null) else viewModel.disableWeeklyBackup() },
         testTag = "weekly_backup_switch"
     )
     if (state.folder != null) {
@@ -231,7 +226,7 @@ private fun WeeklyBackupSection(viewModel: SnoreViewModel) {
                 color = MaterialTheme.colorScheme.error
             )
         }
-        TextButton(onClick = { folderLauncher.launch(state.folder) }) { Text(stringResource(R.string.change_folder)) }
+        TextButton(onClick = { chooseFolder(state.folder) }) { Text(stringResource(R.string.change_folder)) }
     }
 }
 

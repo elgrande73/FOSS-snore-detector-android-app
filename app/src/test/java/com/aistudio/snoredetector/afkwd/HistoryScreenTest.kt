@@ -69,6 +69,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 /** History with everything in it: nights that open, a filter, time without snoring, and the same numbers as on the dashboard. */
@@ -383,6 +384,21 @@ class HistoryScreenTest {
             assertEquals(expected, zip.entries().asSequence().associate { it.name to it.size })
         }
         file.delete()
+    }
+
+    @Test
+    fun withoutAFilePickerTheAppSaysSo() {
+        AppTestData.seed()
+        launch()
+        openHistory()
+        // On some phones, somebody has removed it
+        shadowOf(app).checkActivities(true)
+        tap("history_menu_button")
+        compose.onNodeWithTag("export_csv_button").performClick()
+        compose.onNodeWithTag("export_csv_file_option").performClick()
+        compose.waitForIdle()
+        assertEquals("This phone has no app for choosing files", ShadowToast.getTextOfLatestToast())
+        shadowOf(app).checkActivities(false)
     }
 
     @Test

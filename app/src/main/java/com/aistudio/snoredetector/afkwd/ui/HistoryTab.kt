@@ -2,7 +2,6 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import android.content.res.Resources
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -113,7 +112,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     var asksToDeleteAll by remember { mutableStateOf(false) }
     var asksToDeleteSelected by remember { mutableStateOf(false) }
     var asksForExport by remember { mutableStateOf(false) }
-    val problemLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    val chooseProblemFile = rememberFilePicker(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val problem = problemToSave
         if (uri != null && problem != null) {
             viewModel.exportErrorLogToUri(problem, uri) { saved ->
@@ -147,7 +146,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
                 onShare = { context.startActivity(viewModel.getShareErrorLogIntent(it)) },
                 onSave = {
                     problemToSave = it
-                    problemLauncher.launch("SnoreDetector_Problem_${it.id}.txt")
+                    chooseProblemFile("SnoreDetector_Problem_${it.id}.txt")
                 },
                 onDelete = viewModel::deleteErrorLog,
                 onDeleteAll = { asksToDeleteProblems = true },
@@ -265,15 +264,15 @@ private fun ExportFlow(viewModel: SnoreViewModel, chosen: Lazy<HistoryExport>, i
     val progress by viewModel.exportProgressText.collectAsState()
     val summary by viewModel.exportSummary.collectAsState()
 
-    val tableLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+    val chooseTable = rememberFilePicker(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) viewModel.exportCsv(export, uri) { saved ->
             Toast.makeText(context, context.getString(if (saved) R.string.table_saved else R.string.table_not_saved), Toast.LENGTH_SHORT).show()
         }
     }
-    val everythingLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val chooseZip = rememberFilePicker(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) viewModel.exportZipBundle(export, uri, includeTables = true)
     }
-    val recordingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val chooseZipOfRecordings = rememberFilePicker(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) viewModel.exportZipBundle(export, uri, includeTables = false)
     }
 
@@ -284,9 +283,9 @@ private fun ExportFlow(viewModel: SnoreViewModel, chosen: Lazy<HistoryExport>, i
                 onClose()
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 when (kind) {
-                    ExportKind.EVERYTHING -> everythingLauncher.launch("SnoreDetector_Export_$date.zip")
-                    ExportKind.RECORDINGS -> recordingsLauncher.launch("SnoreDetector_Audio_$date.zip")
-                    ExportKind.TABLE -> tableLauncher.launch("SnoreDetector_History_$date.csv")
+                    ExportKind.EVERYTHING -> chooseZip("SnoreDetector_Export_$date.zip")
+                    ExportKind.RECORDINGS -> chooseZipOfRecordings("SnoreDetector_Audio_$date.zip")
+                    ExportKind.TABLE -> chooseTable("SnoreDetector_History_$date.csv")
                     ExportKind.SHARE_TABLE -> viewModel.shareTable(export) { intent ->
                         if (intent != null) context.startActivity(intent)
                         else Toast.makeText(context, R.string.table_not_saved, Toast.LENGTH_SHORT).show()
