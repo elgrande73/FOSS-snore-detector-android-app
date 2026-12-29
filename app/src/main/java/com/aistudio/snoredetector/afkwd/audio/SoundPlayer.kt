@@ -69,11 +69,10 @@ class SoundPlayer(
      * Plays [parts], which are in the order of time, from the moment [fromMillis] or the first one
      * after it that was recorded.
      *
-     * @param onPart called with every part when it begins
      * @return false if there is nothing left to play, or another app such as a phone call does not release the audio
      * @throws Exception if the first file can't be played
      */
-    fun play(parts: List<SoundPart>, fromMillis: Long, onPart: (SoundPart) -> Unit = {}, onFinished: () -> Unit): Boolean {
+    fun play(parts: List<SoundPart>, fromMillis: Long, onFinished: () -> Unit): Boolean {
         release()
         val first = parts.indexOfFirst { it.endMillis > fromMillis }
         if (first < 0) {
@@ -88,7 +87,7 @@ class SoundPlayer(
             )
         }
         try {
-            open(parts, first, fromMillis, onPart, onFinished)
+            open(parts, first, fromMillis, onFinished)
         } catch (e: Exception) {
             stop()
             throw e
@@ -96,7 +95,7 @@ class SoundPlayer(
         return true
     }
 
-    private fun open(parts: List<SoundPart>, index: Int, fromMillis: Long, onPart: (SoundPart) -> Unit, onFinished: () -> Unit) {
+    private fun open(parts: List<SoundPart>, index: Int, fromMillis: Long, onFinished: () -> Unit) {
         release()
         val next = parts[index]
         val player = MediaPlayer()
@@ -106,7 +105,7 @@ class SoundPlayer(
         player.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK) // goes on with the screen off
         player.setDataSource(next.file.path)
         player.prepare()
-        fun end() = goOn(parts, index + 1, next.endMillis, onPart, onFinished)
+        fun end() = goOn(parts, index + 1, next.endMillis, onFinished)
         player.setOnCompletionListener { end() }
         val offset = (maxOf(fromMillis, next.startMillis) - next.fileStartMillis).toInt()
         if (offset > 0) {
@@ -115,7 +114,6 @@ class SoundPlayer(
             player.seekTo(offset)
         }
         player.start()
-        onPart(next)
         if (next.hasMore) watch.postDelayed(object : Runnable {
             override fun run() {
                 if (mediaPlayer !== player) return
@@ -125,11 +123,11 @@ class SoundPlayer(
     }
 
     /** With the next part that can be played. A damaged one must not end the night. */
-    private fun goOn(parts: List<SoundPart>, from: Int, playedUntil: Long, onPart: (SoundPart) -> Unit, onFinished: () -> Unit) {
+    private fun goOn(parts: List<SoundPart>, from: Int, playedUntil: Long, onFinished: () -> Unit) {
         for (index in from until parts.size) {
             if (parts[index].endMillis <= playedUntil) continue
             try {
-                open(parts, index, playedUntil, onPart, onFinished)
+                open(parts, index, playedUntil, onFinished)
                 return
             } catch (_: Exception) {
                 release()

@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -368,6 +367,8 @@ class AppBehaviourTest {
     fun theDashboardShowsTheLastNightAndTheAlertSwitchAlwaysHasItsWarning() {
         launch()
         compose.onNodeWithTag("decibel_dial").assertDoesNotExist()
+        // It appears when all of the night is known
+        compose.waitUntil(10_000) { exists("last_night_card") }
         compose.onNodeWithTag("last_night_card").assertIsDisplayed()
         screenshot("dashboard")
         compose.onNodeWithTag(AppTab.SETTINGS.testTag).performClick()
@@ -397,7 +398,7 @@ class AppBehaviourTest {
             }
             AppTestData.pretendPause(Gap.MEDIA)
             compose.onNodeWithTag("keep_listening_button").performScrollTo().performClick()
-            scenario.onActivity { assertFalse(it.viewModels<SnoreViewModel>().value.detection.value.ignoreDuringMediaPlayback) }
+            scenario.onActivity { assertFalse(it.viewModels<SnoreViewModel>().value.pausesForMedia.value) }
         } finally {
             AppTestData.pretendMonitoring(false)
         }
@@ -415,13 +416,13 @@ class AppBehaviourTest {
 
         compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
         compose.onNodeWithTag("sound_title", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
-        val before = compose.onNodeWithTag("try_settings_result").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
+        assertFalse(exists("tried_settings"))
+        val before = compose.onNodeWithTag("found_text").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
         compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
-        val after = compose.onNodeWithTag("try_settings_result").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
+        val after = compose.onNodeWithTag("found_text").fetchSemanticsNode().config[SemanticsProperties.Text].toString()
         assertNotEquals(before, after)
 
-        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().performClick()
+        compose.onNodeWithTag("apply_tried_button").performClick()
         scenario.onActivity { assertEquals(30f, it.viewModels<SnoreViewModel>().value.detection.value.minLikeness) }
         compose.onNodeWithTag("analysis_back_button").performScrollTo().performClick()
         compose.onNodeWithTag("episode_list").assertIsDisplayed()

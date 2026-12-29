@@ -1,10 +1,10 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
-import com.aistudio.snoredetector.afkwd.data.Gap
-import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.NightTrace
+import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.Trace
@@ -14,11 +14,12 @@ import com.aistudio.snoredetector.afkwd.data.allSessions
 import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
+import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
+import com.aistudio.snoredetector.afkwd.dsp.missing
 import com.aistudio.snoredetector.afkwd.ui.length
 import com.aistudio.snoredetector.afkwd.ui.moved
 import com.aistudio.snoredetector.afkwd.ui.ticks
@@ -94,6 +95,57 @@ class SessionTimelineTest {
         assertEquals("With other settings neither", deleted.describe(), deleted.with(DetectionConfig(minSeries = 3)).describe())
     }
 
+    /** Whatever the settings are, nothing counts in the time of an episode that was deleted. */
+    @Test
+    fun aDeletedEpisodeStaysDeletedWithOtherSettings() {
+        val sounds = listOf(snore(0), snore(4_000), snore(8_000)) + (0..5).map { snore(60_000L + it * 4_000, loudness = if (it % 2 == 0) 15f else 6f, isSnore = it % 2 == 0) }
+        val events = listOf(SnoreEvent(1, 0, 9.0, 50f, sessionId = 1))
+        val night = NightTrace.of(listOf(SnoreSession(events, session(1, 0))), mapOf(1L to Trace(0, sounds, emptyList())))
+        assertEquals("Also what was too quiet in between", listOf(Rejection.DELETED, Rejection.DELETED, Rejection.DELETED), night.points.slice(3..5).map { it.rejection })
+        val sensitive = night.with(DetectionConfig(minLoudness = 6f, minLikeness = 20f, minSeries = 1))
+        assertEquals(listOf(0L..9_000L, 80_000L..81_000L), sensitive.episodes.map { it.range })
+        // That is stored, so it stays that way when the settings change again
+        val again = TraceCodec.decode(TraceCodec.encode(Trace(0, sensitive.points, emptyList())))!!
+        assertEquals(sensitive.points, again.points)
+    }
+
+    /** What a sound was like is stored for good. Otherwise nobody would know why it doesn't count any more. */
+    @Test
+    fun theReasonSurvivesOtherSettings() {
+        val voice = TracePoint(0, 1f, 15f, 45f, 6, Rejection.VOICE)
+        assertEquals(Rejection.VOICE, voice.flaw)
+        val events = emptyList<SnoreEvent>()
+        val night = NightTrace.of(listOf(SnoreSession(events, session(1, 0))), mapOf(1L to Trace(0, listOf(voice), emptyList())))
+        val counted = night.with(DetectionConfig(minLikeness = 40f)).points.single()
+        assertNull("It counts", counted.rejection)
+        val stored = TraceCodec.decode(TraceCodec.encode(Trace(0, listOf(counted), emptyList())))!!.points.single()
+        assertEquals(counted, stored)
+        fun NightTrace.reason() = points.single().rejection
+        val later = NightTrace.of(listOf(SnoreSession(listOf(SnoreEvent(1, 0, 1.0, 50f, sessionId = 1)), session(1, 0))), mapOf(1L to Trace(0, listOf(stored), emptyList())))
+        assertEquals(listOf(Rejection.VOICE, Rejection.TOO_QUIET, Rejection.NOT_REPEATED), listOf(DetectionConfig(), DetectionConfig(minLoudness = 20f), DetectionConfig(minLikeness = 40f, minSeries = 7)).map { later.with(it).reason() })
+        // Up to beta 22, only what a sound was rejected for was stored
+        assertEquals(Rejection.UNLIKE_SNORE, later.with(DetectionConfig(minLikeness = 90f)).run { TracePoint(0, 1f, 15f, 45f, 6, null).missing(DetectionConfig()) })
+    }
+
+    @Test
+    fun tracesOfEarlierBetasCanStillBeRead() {
+        val sounds = listOf(TracePoint(100, 1f, 15f, 45f, 6, Rejection.VOICE), TracePoint(4_100, 1f, 15f, 80f, 6, null), TracePoint(8_100, 1f, 15f, 80f, 2, Rejection.NOT_REPEATED))
+        val data = TraceCodec.encode(Trace(0, sounds, listOf(30f)))
+        // The last byte of a sound had only one of the two reasons
+        for (index in sounds.indices) (17 + index * 8 + 7).let { data[it] = (data[it] % 16).toByte() }
+        data[0] = 2
+        assertEquals(sounds, TraceCodec.decode(data)!!.points)
+        // Up to beta 20, a trace began at any millisecond
+        java.nio.ByteBuffer.wrap(data).putLong(1, 79)
+        val old = TraceCodec.decode(data)!!
+        assertEquals("Its sounds are whole tenths now, and stay where they are when they are stored again", sounds, old.points)
+        assertEquals(sounds, TraceCodec.decode(TraceCodec.encode(old))!!.points)
+        data[0] = 1
+        assertEquals("Betas 5 to 8 did not count the sound itself", listOf(7, 7, 3), TraceCodec.decode(data)!!.points.map { it.series })
+        data[0] = 4
+        assertNull("A newer version", TraceCodec.decode(data))
+    }
+
     @Test
     fun everySnoreBelongsToItsEpisodeAlsoTheFirstOne() {
         // As the service hears them. Stored, the sounds begin at a tenth of a second
@@ -137,7 +189,7 @@ class SessionTimelineTest {
 
     @Test
     fun theSettingsOfASessionCanBeReadBack() {
-        val config = DetectionConfig(9f, 45f, 2, ignoreDuringMediaPlayback = false)
+        val config = DetectionConfig(9f, 45f, 2, 60)
         assertEquals(config, parseDetectionSnapshot(config.toSnapshot()))
         assertEquals("Betas 5 to 8 did not count the sound itself", 5, parseDetectionSnapshot("minLoudness=7.0;minLikeness=60.0;minRepeats=4;ignoreMedia=true")!!.minSeries)
         assertNull(parseDetectionSnapshot(null))

@@ -68,14 +68,8 @@ private fun averageAboveRoom(events: List<SnoreEvent>): Float? {
     return if (time <= 0) null else (measured.sumOf { it.aboveRoomDb!! * it.durationSeconds } / time).toFloat()
 }
 
-/** Canonical text form of the detection settings; two sessions differ only if this differs. */
-fun DetectionConfig.toSnapshot(): String = listOf(
-    "minLoudness=$minLoudness",
-    "minLikeness=$minLikeness",
-    "minSeries=$minSeries",
-    "maxBreak=$maxBreak",
-    "ignoreMedia=$ignoreDuringMediaPlayback"
-).joinToString(";")
+/** Text form of the settings with which a session is counted. See [NightCounter] for what it adds. */
+fun DetectionConfig.toSnapshot(): String = "minLoudness=$minLoudness;minLikeness=$minLikeness;minSeries=$minSeries;maxBreak=$maxBreak"
 
 /** Reads [toSnapshot] back. Null for the settings of versions before 2.0, which had other criteria. */
 fun parseDetectionSnapshot(text: String?): DetectionConfig? {
@@ -86,8 +80,7 @@ fun parseDetectionSnapshot(text: String?): DetectionConfig? {
         // Betas 5 to 8 didn't count the sound itself
         minSeries = values["minSeries"]?.toIntOrNull() ?: values["minRepeats"]?.toIntOrNull()?.plus(1) ?: return null,
         // Up to beta 19 it was always the same
-        maxBreak = values["maxBreak"]?.toIntOrNull() ?: 30,
-        ignoreDuringMediaPlayback = values["ignoreMedia"].toBoolean()
+        maxBreak = values["maxBreak"]?.toIntOrNull() ?: 30
     )
 }
 

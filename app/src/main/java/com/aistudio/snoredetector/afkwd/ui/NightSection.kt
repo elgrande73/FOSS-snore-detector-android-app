@@ -75,9 +75,9 @@ fun loadTrace(viewModel: SnoreViewModel, sessions: List<SnoreSession>): NightTra
 @Composable
 private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, section: NightEntry, text: String, onAnalyse: ((LongRange) -> Unit)?) {
     val actions = rememberEpisodeActions(viewModel)
-    val detection by viewModel.detection.collectAsState()
+    val pausesForMedia by viewModel.pausesForMedia.collectAsState()
     val event = (section as? NightEntry.Snoring)?.event
-    val isPause = detection.ignoreDuringMediaPlayback && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
+    val isPause = pausesForMedia && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
     SelectionBox(
         view, "section", sectionTimes(section), text, NightColor.of(section), isProblem = section.isProblem,
         arrows = if (view.hasEpisodes) R.string.previous_episode to R.string.next_episode else null, arrowsTo = "episode",
@@ -89,7 +89,7 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
             SelectionAction(R.string.save, "save_section_button") { actions.save(event) }
         }
         if (event != null) SelectionAction(R.string.delete, "delete_section_button") { actions.delete(event) }
-        if (isPause) SelectionAction(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updateIgnoreDuringMediaPlayback(false) }
+        if (isPause) SelectionAction(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updatePausesForMedia(false) }
     }
 }
 
@@ -143,7 +143,7 @@ fun rememberEpisodeActions(viewModel: SnoreViewModel): EpisodeActions {
     toDelete?.let { event ->
         ConfirmDeleteDialog(
             title = stringResource(R.string.delete_episode_question),
-            text = stringResource(if (event.audioFilePath != null) R.string.delete_episode_with_recording else R.string.delete_episode_text),
+            text = stringResource(if (viewModel.hasOwnRecording(event)) R.string.delete_episode_with_recording else R.string.delete_episode_text),
             onConfirm = { viewModel.deleteEvent(event) },
             onDismiss = { toDelete = null }
         )

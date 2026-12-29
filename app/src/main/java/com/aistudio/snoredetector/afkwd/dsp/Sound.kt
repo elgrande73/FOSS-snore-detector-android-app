@@ -9,9 +9,7 @@ data class DetectionConfig(
     /** How many similar sounds have to come in a row, this one included. At 1, single sounds count. See [SeriesCounter]. */
     val minSeries: Int = 3,
     /** An episode is over when no snore came for this many seconds. */
-    val maxBreak: Int = 30,
-    /** Suspends detection while this phone plays media. */
-    val ignoreDuringMediaPlayback: Boolean = true
+    val maxBreak: Int = 30
 )
 
 /** What speaks against a snore, as points taken off 100 percent. */
@@ -26,6 +24,10 @@ data class Deductions(
     val breathing: Float = 0f
 ) {
     val total get() = unsteady + voice + length + breathing
+
+    fun largest(): Rejection? = listOf(
+        unsteady to Rejection.UNSTEADY, voice to Rejection.VOICE, length to Rejection.LENGTH, breathing to Rejection.BREATHING
+    ).maxBy { it.first }.takeIf { it.first > 0 }?.second
 }
 
 /** One sound that rose above the room's background, with everything the criteria need. */
@@ -44,6 +46,7 @@ class Sound(
     val deductions: Deductions = SnoreLikeness.deductions(this)
 
     override val likeness: Float = (100f - deductions.total).coerceIn(0f, 100f)
+    override val flaw: Rejection? get() = deductions.largest()
 
     /** Grows while the series goes on. */
     override var series: Int = 1

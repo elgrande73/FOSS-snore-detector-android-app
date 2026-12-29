@@ -37,10 +37,6 @@ data class NightSummary(
 
 data class TrendPoint(val epochDay: Long, val value: Double)
 
-enum class ChangeKind { APP_UPDATE, SETTINGS }
-
-data class ChangeMarker(val epochDay: Long, val kind: ChangeKind)
-
 data class TagComparison(
     val tag: String,
     val averageWith: Double,
@@ -237,23 +233,9 @@ object NightStats {
         }
     }
 
-    /** Marks the first night on a new app version or with new detection settings. */
-    fun changeMarkers(nights: List<NightSummary>): List<ChangeMarker> {
-        val markers = mutableListOf<ChangeMarker>()
-        var version: String? = null
-        var settings: String? = null
-        for (night in nights) {
-            night.appVersion?.let {
-                if (version != null && it != version) markers += ChangeMarker(night.epochDay, ChangeKind.APP_UPDATE)
-                version = it
-            }
-            night.detectionSettings?.let {
-                if (settings != null && it != settings) markers += ChangeMarker(night.epochDay, ChangeKind.SETTINGS)
-                settings = it
-            }
-        }
-        return markers
-    }
+    /** The days of the first night with a new version of the app. The settings are the same for all nights. */
+    fun updates(nights: List<NightSummary>): List<Long> =
+        nights.filter { it.appVersion != null }.zipWithNext().filter { (before, after) -> before.appVersion != after.appVersion }.map { (_, after) -> after.epochDay }
 
     /** The average score of the nights with and without each tag, for tags that have both. */
     fun compareTags(nights: List<NightSummary>): List<TagComparison> {

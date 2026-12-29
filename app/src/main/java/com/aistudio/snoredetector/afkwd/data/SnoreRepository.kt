@@ -30,7 +30,7 @@ class SnoreRepository(
         if (sessionId != null) sessionDao?.refreshSession(sessionId, null)
     }
 
-    /** Deletes [events] with their recordings. Their sessions stay, with new values. */
+    /** Deletes [events], in version 1 with their recordings. Their sessions stay, with new values. For others see [SessionRecordingStore.cutOut]. */
     suspend fun deleteEvents(events: List<SnoreEvent>) {
         for (event in events) event.audioFilePath?.let { File(it).delete() }
         // SQLite limits the number of values in one statement

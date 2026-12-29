@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,10 +25,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.RoomNoise
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckProblem
 import com.aistudio.snoredetector.afkwd.audio.SetupCheckState
+import com.aistudio.snoredetector.afkwd.data.RoomNoise
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
@@ -61,7 +62,11 @@ fun StopSetupCheckWhenLeaving(onLeave: () -> Unit) {
 fun SetupCheckCard(viewModel: SnoreViewModel) {
     val state by viewModel.setupCheck.state.collectAsState()
     val isMonitoring by SnoreDetectionService.isServiceRunning.collectAsState()
-    val config by viewModel.detection.collectAsState()
+    val inUse by viewModel.detection.collectAsState()
+    val tried by viewModel.tried.collectAsState()
+    val config = tried ?: inUse
+    // Follows the sliders, because the sounds stay the same
+    val report = remember(state, config) { (state as? SetupCheckState.Finished)?.check?.report(config) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -70,33 +75,36 @@ fun SetupCheckCard(viewModel: SnoreViewModel) {
 
     SetupCheckCardContent(
         state = state,
+        report = report,
         isMonitoring = isMonitoring,
         config = config,
         onStart = viewModel::startSetupCheck,
         onStop = viewModel.setupCheck::stop,
         onRequestPermission = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-        onUseSuggestion = viewModel::updateDetection
+        onTry = viewModel::tryDetection
     )
 }
 
 @Composable
 fun SetupCheckCardContent(
     state: SetupCheckState,
+    /** What the settings that are shown make of a finished check. */
+    report: SetupCheckReport?,
     isMonitoring: Boolean,
     config: DetectionConfig,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRequestPermission: () -> Unit,
-    onUseSuggestion: (DetectionConfig) -> Unit = {}
+    onTry: (DetectionConfig) -> Unit = {}
 ) {
     SettingCard("setup_check_card") {
         SettingTitle(stringResource(R.string.test_title))
 
         when (state) {
             is SetupCheckState.Running -> RunningContent(state, onStop)
-            is SetupCheckState.Finished -> {
-                ReportContent(state.report)
-                state.report.suggestion?.let { Suggestion(it, config, onUse = { onUseSuggestion(it) }) }
+            is SetupCheckState.Finished -> if (report != null) {
+                ReportContent(report)
+                report.suggestion?.let { Suggestion(it, config, onTry) }
             }
             is SetupCheckState.Failed -> Hint(stringResource(problemText(state.problem)), isError = true)
             SetupCheckState.Idle -> Hint(stringResource(R.string.test_intro, SetupCheckController.DURATION_SECONDS))
@@ -177,22 +185,20 @@ private fun ReportContent(report: SetupCheckReport) {
     report.criteria.forEach { it.Row() }
 }
 
+/** The one limit that stood in the way. What a lower one does to a whole night is below, as for every setting that is tried. */
 @Composable
-private fun Suggestion(suggested: DetectionConfig, current: DetectionConfig, onUse: () -> Unit) {
-    val changed = Criterion.entries.filter { suggested.threshold(it) != current.threshold(it) }
-    if (Criterion.entries.all { current.threshold(it) <= suggested.threshold(it) }) {
-        Hint(stringResource(R.string.test_fits), modifier = Modifier.testTag("setup_check_suggestion_applied"))
-        return
-    }
+private fun Suggestion(suggested: DetectionConfig, current: DetectionConfig, onTry: (DetectionConfig) -> Unit) {
     val resources = currentResources()
-    Hint(stringResource(R.string.test_suggestion, changed.joinToString { it.titleWithLimit(resources, suggested.threshold(it)) }))
+    val criterion = Criterion.entries.first { suggested.threshold(it) != current.threshold(it) }
+    Hint(stringResource(R.string.test_suggestion))
     OutlinedButton(
-        onClick = onUse,
+        onClick = { onTry(suggested) },
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("setup_check_use_suggestion")
+            .testTag("setup_check_try_suggestion")
     ) {
-        Text(stringResource(R.string.use_these_settings))
+        // The limit comes first in some languages
+        Text(stringResource(R.string.try_limit, criterion.formatLimit(resources, suggested.threshold(criterion)).afterColon()).replaceFirstChar { it.uppercase() })
     }
 }
 

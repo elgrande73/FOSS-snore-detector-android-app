@@ -87,6 +87,7 @@ val Rejection.text: Int
         Rejection.BREATHING -> R.string.like_breathing
         Rejection.NOT_REPEATED -> R.string.not_repeated
         Rejection.DELETED -> R.string.episode_deleted
+        Rejection.UNLIKE_SNORE -> R.string.unlike_a_snore
     }
 
 /** How loud something was, for example "45 dB, 12 dB above the room (33 dB)". The numbers add up as they are shown. */

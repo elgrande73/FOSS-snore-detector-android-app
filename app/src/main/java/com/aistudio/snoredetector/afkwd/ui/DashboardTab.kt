@@ -261,7 +261,7 @@ private fun PauseCard(reason: Gap, viewModel: SnoreViewModel) {
         SettingText(stringResource(if (reason == Gap.CALL) R.string.paused_call_text else R.string.paused_media_text))
         // During a call, the microphone is taken anyway
         if (reason == Gap.MEDIA) TextButton(
-            onClick = { viewModel.updateIgnoreDuringMediaPlayback(false) },
+            onClick = { viewModel.updatePausesForMedia(false) },
             modifier = Modifier.testTag("keep_listening_button")
         ) { Text(stringResource(R.string.listen_all_the_time)) }
     }

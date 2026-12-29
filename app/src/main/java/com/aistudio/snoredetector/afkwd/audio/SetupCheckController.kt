@@ -3,8 +3,8 @@ package com.aistudio.snoredetector.afkwd.audio
 import android.util.Log
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.SetupCheck
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckAccumulator
-import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +23,7 @@ enum class SetupCheckProblem { PERMISSION_MISSING, MONITORING_ACTIVE, MIC_UNAVAI
 sealed interface SetupCheckState {
     data object Idle : SetupCheckState
     data class Running(val elapsedSeconds: Int, val soundsHeard: Int = 0) : SetupCheckState
-    data class Finished(val report: SetupCheckReport) : SetupCheckState
+    data class Finished(val check: SetupCheck) : SetupCheckState
     data class Failed(val problem: SetupCheckProblem) : SetupCheckState
 }
 
@@ -99,7 +99,7 @@ class SetupCheckController(
         } ?: return SetupCheckState.Failed(SetupCheckProblem.MIC_UNAVAILABLE)
 
         try {
-            val accumulator = SetupCheckAccumulator(config, source.hiss)
+            val accumulator = SetupCheckAccumulator(config.minLoudness, source.hiss)
             val buffer = ShortArray(FRAME_SIZE)
             var shortReads = 0
 
@@ -123,7 +123,7 @@ class SetupCheckController(
                 accumulator.add(buffer, read)
                 _state.value = SetupCheckState.Running(accumulator.elapsedSeconds.toInt(), accumulator.soundsHeard)
             }
-            return SetupCheckState.Finished(accumulator.report())
+            return SetupCheckState.Finished(accumulator.finish())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

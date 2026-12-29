@@ -22,7 +22,8 @@
     <string name="none">None</string>
     <string name="show_details">Show details</string>
     <string name="hide_details">Hide details</string>
-    <string name="use_these_settings">Apply</string>
+    <string name="apply">Apply</string>
+    <string name="undo">Undo</string>
     <string name="phone_microphone">Phone microphone</string>
     <!-- A part of a whole, for example "52 min of 8 h" -->
     <string name="value_of">%1$s of %2$s</string>
@@ -216,7 +217,7 @@
     <string name="previous_sound">Previous sound</string>
     <string name="next_sound">Next sound</string>
     <string name="unlike_a_snore">Not enough like a snore</string>
-    <!-- Back to the settings that were in use in this night -->
+    <!-- Back to the settings in use -->
     <string name="reset">Reset</string>
     <string name="no_sounds">Nothing stood out from the room.</string>
     <string name="delete_night">Delete this night</string>
@@ -259,9 +260,16 @@
     <!-- Where a recording is being played: "0:07 of 5:02" -->
     <string name="position_of">%1$s of %2$s</string>
     <string name="try_button">Try other settings</string>
-    <!-- What other settings find compared with what was found: "12 episodes instead of 9" -->
+    <!-- Other settings are tried. The next two go on with what they find in a night -->
+    <string name="not_applied">Not applied yet.</string>
+    <string name="not_applied_here">Not applied yet. In this night:</string>
+    <!-- For example "Not applied yet. Last night:" -->
+    <string name="not_applied_in">Not applied yet. %1$s:</string>
+    <!-- What the tried settings find compared with those in use: "23 episodes instead of 30" -->
     <string name="try_result">%1$s instead of %2$s</string>
-    <string name="in_use">In use</string>
+    <string name="tried_no_change">The result is the same.</string>
+    <string name="settings_in_use">These settings are in use now.</string>
+    <string name="counting_nights">Counting your nights again…</string>
 
     <!-- Problems -->
     <string name="problems_intro">Things that went wrong while the app was working. They stay on this phone. If you report a problem, share its details.</string>
@@ -317,9 +325,7 @@
     <string name="average_of_days">%1$d-day average</string>
     <!-- Mark in the chart for an app update. One letter, explained by marker_key -->
     <string name="marker_app">A</string>
-    <!-- Mark in the chart for changed settings. One letter, explained by marker_key -->
-    <string name="marker_settings">S</string>
-    <string name="marker_key">A: app updated. S: detection settings changed.</string>
+    <string name="marker_key">A: app updated.</string>
     <string name="include_short_nights">Include short nights</string>
     <string name="short_nights_text">Nights under %1$d hours say little.</string>
     <string name="last_days">Last %1$d days</string>
@@ -349,6 +355,8 @@
     <string name="section_open">Open</string>
     <string name="section_closed">Closed</string>
     <string name="own_values">Your own values</string>
+    <!-- After what is set in "Snore detection" -->
+    <string name="state_not_applied">%1$s, not applied yet</string>
     <string name="night_alerts_on">Alerts on, %1$s</string>
     <string name="night_alerts_off">Alerts off, %1$s</string>
     <string name="stops_by_hand">stops by hand</string>
@@ -365,7 +373,7 @@
     <string name="wallpaper_colors_text">Uses the colors Android derives from your wallpaper.</string>
     <string name="restore_defaults">Restore default settings</string>
     <string name="restore_defaults_question">Restore default settings?</string>
-    <string name="restore_defaults_text">All settings go back to their defaults, including the microphone. Your history and recordings stay.</string>
+    <string name="restore_defaults_text">All settings go back to their defaults, including the microphone. Your history and recordings stay, and all nights are counted with these settings.</string>
     <string name="restore">Restore</string>
     <string name="version">Snore Detector %1$s. Free and open source, without internet access.</string>
 
@@ -389,8 +397,9 @@
     <string name="test_silence">The microphone only delivered silence. Check the selected microphone in Settings and that microphone access isn\'t turned off in the system privacy settings.</string>
     <string name="test_media">Media is playing. Monitoring pauses then, and so does this test. Stop playback and test again, or play the test sound from another device.</string>
     <string name="test_call">There is a call. Monitoring pauses then, and so does this test. Test again when it is over.</string>
-    <string name="test_fits">The settings now fit your test sounds.</string>
-    <string name="test_suggestion">Only one thing was missing. These settings would count your test sounds, but also more sounds that aren\'t snores: %1$s.</string>
+    <string name="test_suggestion">Only one thing was missing. With a lower limit your test sounds would count, but also more sounds that aren\'t snores.</string>
+    <!-- With a limit: "Try at least 40%" -->
+    <string name="try_limit">Try %1$s</string>
     <string name="test_needs_microphone">The test needs the microphone.</string>
     <string name="test_while_monitoring">The test can\'t run while monitoring is active.</string>
     <string name="test_unavailable">The microphone isn\'t available. It may be in use by another app.</string>
@@ -406,7 +415,7 @@
     <string name="type_usb">USB</string>
 
     <!-- Settings: snore detection -->
-    <string name="criteria_intro">A sound counts as a snore when it meets all three criteria below.</string>
+    <string name="criteria_intro">A sound counts as a snore when it meets all three criteria below. They are the same for all nights. If you change one, you first see what that does to your last night.</string>
     <string name="sensitive">Sensitive</string>
     <string name="sensitive_text">Also finds quiet and irregular snoring. In return, other sounds such as talking or moving are counted more often.</string>
     <string name="balanced">Balanced</string>
@@ -618,6 +627,7 @@
     <string name="recordings_need_storage">Snoring was not recorded, because less than %1$s of storage is free</string>
     <string name="night_recording_skipped">The whole night was not recorded, because less than %1$s of storage is free</string>
     <string name="night_recording_stopped">Recording the whole night ended early, because less than %1$s of storage is free</string>
+    <string name="nights_not_counted">The nights could not be counted with your settings. Free some storage and open the app again</string>
     <string name="night_recording_failed">Recording the whole night ended early</string>
     <string name="stopped_unexpectedly">Monitoring stopped unexpectedly</string>
     <string name="start_not_allowed">Android did not allow monitoring to start. Open the app and try again.</string>
@@ -647,6 +657,14 @@
     <plurals name="night_count">
         <item quantity="one">%1$d night</item>
         <item quantity="other">%1$d nights</item>
+    </plurals>
+    <plurals name="nights_counted">
+        <item quantity="one">The night is counted with these settings now.</item>
+        <item quantity="other">All %1$d nights are counted with these settings now.</item>
+    </plurals>
+    <plurals name="nights_counted_since">
+        <item quantity="one">The night since version 2.0 is counted with these settings now.</item>
+        <item quantity="other">All %1$d nights since version 2.0 are counted with these settings now.</item>
     </plurals>
     <plurals name="figure_snores">
         <item quantity="one">snore</item>
@@ -736,7 +754,8 @@
         - Repetition: Three similar sounds come in a row, each within ten seconds of the one before, as they do with every breath. With the third one, all three count. So does everything else that is like a snore, as long as it is no more than ten seconds away from the next one.\n
         While monitoring, the Dashboard shows how the last sound did on each criterion. If it meets all three, it counts as a snore at once. Below, you see the sounds of the last two minutes.\n
         Settings, Snore detection has three presets: \"Sensitive\" also finds quiet snoring, \"Balanced\" fits most people, and \"Loud only\" counts nothing but loud and regular snoring. Each criterion also has its own slider. If other sounds are counted, raise Repetition first: each step lets about four times fewer through.\n
-        To find out what fits, try the presets on your own nights: tap \"Try other settings\" on the dashboard or in History.
+        To find out what fits, try the presets on your own nights: tap \"Try other settings\" on the dashboard or in History.\n
+        There is one set of settings for all nights. Every sound is stored with its values, so when you tap \"Apply\", all nights are counted again, and dashboard, History and Stats always agree. Nights from before version 2.0 stay as they are.
     </string>
     <string name="picture_episode">From single sounds to an episode</string>
     <string name="picture_near">Sounds that are like a snore belong together if each of them starts within 10 seconds of the one before.</string>
@@ -765,7 +784,7 @@
         - Episodes: An episode lasts from its first snore to its last one, like its recording. It is over when no snore came for 30 seconds, or for the time you choose in Settings. How many there are says less about a night than how much of it was snoring and how long the longest one was.\n
         - Not monitored: While media plays and during calls, the microphone is off, so nothing is measured or recorded. A tap says how long that was, and why. It doesn\'t count for the score. If the reason is red, something went wrong: the microphone gave no sound, or the app was not running.\n
         - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background, which is lighter where no snore came for ten seconds or more. Tap a sound to see its values, or go from sound to sound with the arrows.\n
-        - Trying other settings: The slider below each chart moves its dashed line, and you see at once what would have been found in that night. Below them you choose a preset, and when an episode is over. Nothing changes until you tap \"Apply\".\n
+        - Trying other settings: The slider below each chart moves its dashed line, and you see at once what that finds in this night. Below them you choose a preset, and when an episode is over. Settings show the same values, and nothing changes until you tap \"Apply\". Then all nights are counted again. \"Undo\" takes that back, and \"Reset\" ends the trial.\n
         - Looking closer: Choose how much of the night the analysis shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the charts to move through the night, or tap a place in the small chart above them.\n
         - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n
@@ -778,14 +797,15 @@
         - Whole episodes: From the first to the last snore, with everything in between.\n
         - Whole nights: Everything from start to stop, except for pauses. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore. The analysis has a button that saves the part it shows as a file, or the whole night.\n
         - Nothing: Only times and values are kept.\n
+        Recordings stay when you change the settings of the snore detection. Snoring that is only found afterwards has no recording, unless the whole night was recorded.\n
         You also choose for how long recordings are kept. The history always stays.
     </string>
     <string name="guide_tuning">Too little or too much found?</string>
     <string name="guide_tuning_text">
         If snoring is missing:\n
-        - Run \"Test your setup\" in Settings. It says what is in the way.\n
+        - Run \"Test your setup\" in Settings. It says what is in the way, and its result follows the sliders.\n
         - Move the phone closer and uncover it.\n
-        - Tap \"Try other settings\" below the chart of that night. You see at once what they would have found.\n
+        - Tap \"Try other settings\" below the chart of that night. You see at once what they find.\n
         - Choose \"Whole nights\" under Settings, Recordings. Then you can listen to every sound, also to those that did not count.\n
         If other sounds are counted:\n
         - Listen to them in History to find out what they are.\n
@@ -824,7 +844,7 @@
     <string name="guide_features">More features</string>
     <string name="guide_features_text">
         - Autoplay: Plays the recordings in History one after another.\n
-        - Deleting: Hold an entry in History, or choose \"Select entries\" in the menu. Then tick what should go, single episodes or whole nights.\n
+        - Deleting: What you delete stays deleted, whatever the settings are. Hold an entry in History, or choose \"Select entries\" in the menu. Then tick what should go, single episodes or whole nights.\n
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n

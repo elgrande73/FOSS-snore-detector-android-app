@@ -6,22 +6,24 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** The recording of a whole night, in one or more parts that follow each other. */
-data class SessionRecording(val startTimeMillis: Long, val parts: List<SoundPart>) {
+/** What was recorded of a night, oldest part first: all of it, or only its episodes. */
+data class SessionRecording(val startTimeMillis: Long, val parts: List<SoundPart>, val isWhole: Boolean = true) {
     val sizeBytes: Long get() = parts.sumOf { it.file.length() }
     val endTimeMillis: Long get() = parts.last().endMillis
 }
 
 /**
- * Where the recordings of whole nights live and how much space they take.
+ * Where recordings live and how much space they take. They belong to a time, not to an episode, see
+ * "What can be heard" in CONCEPT.md.
  *
- * Every recording is a folder with parts of [PART_MINUTES] minutes. Players have to read through a
- * file to find a moment in it, which would take seconds for a whole night. The name of a part is its
- * start and its length: `1790000000000-1200000.aac`. The part that is being written has no length
- * yet. Up to beta 11 a recording was a single WAV file.
+ * Every recording is a folder. That of a whole night has parts of [PART_MINUTES] minutes, because players
+ * have to read through a file to find a moment in it, which would take seconds for a whole night. That
+ * of the episodes has a part for each of them. The name of a part is its start and its length:
+ * `1790000000000-1200000.aac`. A part that is being written has no length yet. Up to beta 11 the
+ * recording of a whole night was a single WAV file.
  *
- * They are kept in noBackupFilesDir rather than next to the recordings of episodes: a single night is
- * above Android Auto Backup's 25 MB per-app quota and would stop the rest of the app being backed up.
+ * They are kept in noBackupFilesDir: a single night is above Android Auto Backup's 25 MB per-app quota
+ * and would stop the rest of the app being backed up.
  */
 object SessionRecordingStore {
     /** What an hour takes, compressed. */
@@ -32,35 +34,42 @@ object SessionRecordingStore {
 
     const val PART_MINUTES = 20
 
+    /** Less than this is only the edge of a recording. */
+    private const val SHORTEST_REST_MILLIS = 2_000L
+
     private const val DIRECTORY_NAME = "session_recordings"
-    private const val PREFIX = "session_"
+    private const val WHOLE = "session_"
+    private const val EPISODES = "episodes_"
     private const val OLD_SUFFIX = ".wav"
 
     fun directory(context: Context): File = File(context.noBackupFilesDir, DIRECTORY_NAME)
 
     /** The folder for the parts of a new recording. */
-    fun newRecording(directory: File, startTimeMillis: Long): File = File(directory, "$PREFIX$startTimeMillis")
+    fun newRecording(directory: File, startTimeMillis: Long, isWhole: Boolean = true): File =
+        File(directory, (if (isWhole) WHOLE else EPISODES) + startTimeMillis)
 
     /** The name of a finished part tells its exact start and its length, so that nobody has to read the file to find out. */
     fun finishPart(file: File, startMillis: Long, millis: Long): File {
-        val named = File(file.parentFile, "$startMillis-$millis.${file.extension}")
+        val named = File(file.parentFile, partName(startMillis, millis, file.extension))
         return if (file.renameTo(named)) named else file
     }
 
     /** Recordings in [directory], newest first. Files that are not recordings are ignored. */
-    fun list(directory: File): List<SessionRecording> = directory.listFiles().orEmpty().mapNotNull { file ->
-        val start = file.name.removePrefix(PREFIX).removeSuffix(OLD_SUFFIX).toLongOrNull()
-        when {
-            start == null || !file.name.startsWith(PREFIX) -> null
-            file.isDirectory -> SessionRecording(start, file.listFiles().orEmpty().mapNotNull(::part).sortedBy { it.startMillis })
-            else -> SessionRecording(start, listOf(SoundPart(file, start, start + SoundFile.millis(file))))
-        }
-    }.filter { it.parts.isNotEmpty() }.sortedByDescending { it.startTimeMillis }
+    fun list(directory: File): List<SessionRecording> = directory.listFiles().orEmpty().mapNotNull(::recording).sortedByDescending { it.startTimeMillis }
 
-    private fun part(file: File): SoundPart? {
+    private fun recording(file: File): SessionRecording? {
+        val isWhole = file.name.startsWith(WHOLE)
+        if (!isWhole && !file.name.startsWith(EPISODES)) return null
+        val start = file.name.substringAfter('_').removeSuffix(OLD_SUFFIX).toLongOrNull() ?: return null
+        val parts = if (file.isDirectory) file.listFiles().orEmpty().mapNotNull { part(it, isWhole) }.sortedBy { it.startMillis }
+        else listOf(SoundPart(file, start, start + SoundFile.millis(file), isOfWholeNight = true))
+        return if (parts.isEmpty()) null else SessionRecording(start, parts, isWhole)
+    }
+
+    private fun part(file: File, isWhole: Boolean): SoundPart? {
         val start = file.name.substringBefore('.').substringBefore('-').toLongOrNull() ?: return null
         val length = file.name.substringBefore('.').substringAfter('-', "").toLongOrNull() ?: SoundFile.millis(file)
-        return SoundPart(file, start, start + length)
+        return if (length <= 0) null else SoundPart(file, start, start + length, isOfWholeNight = isWhole)
     }
 
     /** Recordings that belong to a session, which can be several if the microphone was changed. */
@@ -71,17 +80,46 @@ object SessionRecordingStore {
         recording.startTimeMillis < session.endTime && recording.endTimeMillis > session.startTime
 
     fun delete(directory: File, recording: SessionRecording) {
-        newRecording(directory, recording.startTimeMillis).deleteRecursively()
-        File(directory, "$PREFIX${recording.startTimeMillis}$OLD_SUFFIX").delete()
+        newRecording(directory, recording.startTimeMillis, recording.isWhole).deleteRecursively()
+        if (recording.isWhole) File(directory, "$WHOLE${recording.startTimeMillis}$OLD_SUFFIX").delete()
     }
 
-    /** @param before leaves out what was recorded later, such as the night that is going on */
+    /**
+     * Takes what was recorded in these [times] out of the recordings of episodes. What else is in the same file
+     * stays, and so does the recording of a whole night.
+     */
+    fun cutOut(directory: File, times: List<LongRange>) {
+        for (part in list(directory).filter { !it.isWhole }.flatMap { it.parts }) {
+            val cuts = times.filter { it.first < part.endMillis && it.last > part.startMillis }.sortedBy { it.first }
+            if (cuts.isEmpty()) continue
+            val starts = listOf(part.startMillis) + cuts.map { it.last }
+            val ends = cuts.map { it.first } + part.endMillis
+            for ((from, until) in starts zip ends) if (until - from >= SHORTEST_REST_MILLIS) savePart(part.file.parentFile!!, EntrySound(listOf(part.between(from, until))))
+            part.file.delete()
+        }
+    }
+
+    private fun savePart(folder: File, sound: EntrySound) =
+        File(folder, partName(sound)).outputStream().buffered().use { SoundFile.join(sound.parts, it) }
+
+    /** The name of a file with [sound] and nothing else. */
+    fun partName(sound: EntrySound) = partName(sound.startMillis, sound.endMillis - sound.startMillis, SoundFile.typeOf(sound.parts))
+
+    private fun partName(startMillis: Long, millis: Long, type: String) = "$startMillis-$millis.$type"
+
+    /** Puts [file] with [sound] of the time that began at [startMillis] to the others. @return whether that worked */
+    fun moveHere(file: File, directory: File, recordingStart: Long, startMillis: Long, millis: Long): Boolean {
+        val folder = newRecording(directory, recordingStart, isWhole = false).apply { mkdirs() }
+        return file.renameTo(File(folder, partName(startMillis, millis, file.extension)))
+    }
+
+    /** @param before leaves out whole nights that went on later, such as the one that is being recorded */
     fun deleteAll(directory: File, before: Long = Long.MAX_VALUE) =
-        list(directory).filter { it.endTimeMillis < before }.forEach { delete(directory, it) }
+        list(directory).filter { !it.isWhole || it.endTimeMillis < before }.forEach { delete(directory, it) }
 
     /** Folders in which nothing arrived, because the app was ended at once, and what an interrupted restore left. Leaves out new ones. */
     fun deleteLeftovers(directory: File, before: Long) = directory.listFiles().orEmpty()
-        .filter { it.isDirectory && it.lastModified() < before && (it.list().isNullOrEmpty() || !it.name.startsWith(PREFIX)) }.forEach { it.deleteRecursively() }
+        .filter { it.isDirectory && it.lastModified() < before && recording(it) == null }.forEach { it.deleteRecursively() }
 
     /** As exact as it matters: "0.4 MB", "16 MB", "1.4 GB". Only nothing at all is "0 MB". */
     fun formatSize(bytes: Long): String {

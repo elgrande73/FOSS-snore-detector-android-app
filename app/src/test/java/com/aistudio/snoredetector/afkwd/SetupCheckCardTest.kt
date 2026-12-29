@@ -30,6 +30,7 @@ import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.CriterionResult
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.dsp.SetupCheck
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
 import com.aistudio.snoredetector.afkwd.dsp.SetupVerdict
 import com.aistudio.snoredetector.afkwd.ui.SettingsTab
@@ -69,9 +70,11 @@ class SetupCheckCardTest {
     )
 
     private var config by mutableStateOf(DetectionConfig())
+    private val finished = SetupCheckState.Finished(SetupCheck(31.3f, hasSignal = true, emptyList()))
 
     private fun setCard(
         state: SetupCheckState,
+        report: SetupCheckReport? = null,
         isMonitoring: Boolean = false,
         onStart: () -> Unit = {},
         onStop: () -> Unit = {},
@@ -79,7 +82,7 @@ class SetupCheckCardTest {
     ) {
         composeTestRule.setContent {
             MyApplicationTheme {
-                SetupCheckCardContent(state, isMonitoring, config, onStart, onStop, onRequestPermission, { config = it })
+                SetupCheckCardContent(state, report, isMonitoring, config, onStart, onStop, onRequestPermission, { config = it })
             }
         }
     }
@@ -112,7 +115,7 @@ class SetupCheckCardTest {
         var stopped = 0
         composeTestRule.setContent {
             MyApplicationTheme {
-                SetupCheckCardContent(state, false, DetectionConfig(), {}, { stopped++ }, {})
+                SetupCheckCardContent(state, null, false, DetectionConfig(), {}, { stopped++ }, {})
             }
         }
 
@@ -129,7 +132,7 @@ class SetupCheckCardTest {
 
     @Test
     fun reportShowsTheRoomAndEveryCriterionWithItsOutcome() {
-        setCard(SetupCheckState.Finished(report))
+        setCard(finished, report)
 
         composeTestRule.onNodeWithTag("setup_check_room").assertTextContains("Your room: about 31 dB, quiet")
         composeTestRule.onNodeWithTag("criterion_result_loudness")
@@ -141,13 +144,11 @@ class SetupCheckCardTest {
     }
 
     @Test
-    fun aSuggestionIsAppliedWithOneTap() {
-        setCard(SetupCheckState.Finished(report))
-        composeTestRule.onNodeWithText("Repetition: at least 2 in a row", substring = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("setup_check_use_suggestion").performClick()
+    fun aSuggestionIsTriedWithOneTap() {
+        setCard(finished, report)
+        composeTestRule.onNodeWithText("Only one thing was missing", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("setup_check_try_suggestion").assertTextContains("Try at least 2 in a row").performClick()
         assertEquals(DetectionConfig(minSeries = 2), config)
-        composeTestRule.onNodeWithTag("setup_check_suggestion_applied").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("setup_check_use_suggestion").assertDoesNotExist()
     }
 
     @Test
@@ -159,7 +160,7 @@ class SetupCheckCardTest {
 
     @Test
     fun silentInputHidesMeaninglessMeasurements() {
-        setCard(SetupCheckState.Finished(SetupCheckReport(0f, SetupVerdict.NO_SIGNAL)))
+        setCard(finished, SetupCheckReport(0f, SetupVerdict.NO_SIGNAL))
 
         composeTestRule.onNodeWithTag("setup_check_verdict")
             .assertTextContains("only delivered silence", substring = true)

@@ -103,7 +103,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
 
     val opened = nights.firstOrNull { night -> night.sessions.any { it.recorded != null && it.recorded.id in analysis?.sessionIds.orEmpty() } }
     if (opened != null) {
-        NightAnalysis(viewModel, opened, analysis?.focus, onBack = viewModel::closeAnalysis, Modifier.padding(horizontal = 16.dp))
+        NightAnalysis(viewModel, opened, analysis?.focus, onBack = viewModel::closeAnalysis)
         return
     }
 

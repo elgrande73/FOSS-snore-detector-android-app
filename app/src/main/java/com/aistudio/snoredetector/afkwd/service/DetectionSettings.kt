@@ -9,15 +9,15 @@ import com.aistudio.snoredetector.afkwd.dsp.SoundSplitter
 import kotlin.math.abs
 
 /**
- * Stores the three detection criteria and what ends an episode, and hands them to the monitoring service. The same values
- * apply to every microphone, because the criteria compare sounds with the room and with each other.
+ * Stores the settings in use: the three detection criteria and what ends an episode. The same values apply to every
+ * night, see "One set of settings" in CONCEPT.md, and to every microphone, because the criteria compare sounds with
+ * the room and with each other.
  */
 object DetectionSettings {
     const val MIN_LOUDNESS = "minLoudness"
     const val MIN_LIKENESS = "minLikeness"
     const val MIN_SERIES = "minSeries"
     const val MAX_BREAK = "maxBreak"
-    const val IGNORE_MEDIA = "ignoreDuringMediaPlayback"
 
     val LOUDNESS_RANGE = SoundSplitter.START_DB..24f
     val LIKENESS_RANGE = 20f..90f
@@ -32,8 +32,7 @@ object DetectionSettings {
         minLoudness = prefs.getFloat(MIN_LOUDNESS, DEFAULTS.minLoudness).coerceIn(LOUDNESS_RANGE),
         minLikeness = prefs.getFloat(MIN_LIKENESS, DEFAULTS.minLikeness).coerceIn(LIKENESS_RANGE),
         minSeries = prefs.getInt(MIN_SERIES, DEFAULTS.minSeries).coerceIn(SERIES_RANGE),
-        maxBreak = prefs.getInt(MAX_BREAK, DEFAULTS.maxBreak).let { saved -> BREAKS.minBy { abs(it - saved) } },
-        ignoreDuringMediaPlayback = prefs.getBoolean(IGNORE_MEDIA, DEFAULTS.ignoreDuringMediaPlayback)
+        maxBreak = prefs.getInt(MAX_BREAK, DEFAULTS.maxBreak).let { saved -> BREAKS.minBy { abs(it - saved) } }
     )
 
     fun save(prefs: SharedPreferences, config: DetectionConfig) = prefs.edit()
@@ -41,7 +40,6 @@ object DetectionSettings {
         .putFloat(MIN_LIKENESS, config.minLikeness)
         .putInt(MIN_SERIES, config.minSeries)
         .putInt(MAX_BREAK, config.maxBreak)
-        .putBoolean(IGNORE_MEDIA, config.ignoreDuringMediaPlayback)
         .apply()
 
     fun putInto(intent: Intent, config: DetectionConfig): Intent = intent
@@ -49,14 +47,12 @@ object DetectionSettings {
         .putExtra(MIN_LIKENESS, config.minLikeness)
         .putExtra(MIN_SERIES, config.minSeries)
         .putExtra(MAX_BREAK, config.maxBreak)
-        .putExtra(IGNORE_MEDIA, config.ignoreDuringMediaPlayback)
 
     fun readFrom(intent: Intent) = DetectionConfig(
         minLoudness = intent.getFloatExtra(MIN_LOUDNESS, DEFAULTS.minLoudness),
         minLikeness = intent.getFloatExtra(MIN_LIKENESS, DEFAULTS.minLikeness),
         minSeries = intent.getIntExtra(MIN_SERIES, DEFAULTS.minSeries),
-        maxBreak = intent.getIntExtra(MAX_BREAK, DEFAULTS.maxBreak),
-        ignoreDuringMediaPlayback = intent.getBooleanExtra(IGNORE_MEDIA, DEFAULTS.ignoreDuringMediaPlayback)
+        maxBreak = intent.getIntExtra(MAX_BREAK, DEFAULTS.maxBreak)
     )
 
     /** Removes settings that have no counterpart any more, such as the thresholds of the filters used up to 1.1.1. */

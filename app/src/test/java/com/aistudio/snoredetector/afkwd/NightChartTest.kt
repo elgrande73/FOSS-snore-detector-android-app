@@ -152,7 +152,7 @@ class NightChartTest {
         assertEquals("Not monitored, 1 h 35 min (paused for media)", section)
         screenshot("not-monitored")
         press("keep_listening_button")
-        assertFalse(model.detection.value.ignoreDuringMediaPlayback)
+        assertFalse(model.pausesForMedia.value)
 
         // The third one has no recording
         tap(episodes[2].startMillis)

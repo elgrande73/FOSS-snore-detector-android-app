@@ -80,7 +80,7 @@ class SetupCheckControllerTest {
         val state = harness.controller.state.value as SetupCheckState.Finished
         assertEquals(625, source.reads) // 40 s at 16 kHz in frames of 1024
         assertEquals(1, source.closes)
-        assertEquals(SetupVerdict.NO_SIGNAL, state.report.verdict)
+        assertEquals(SetupVerdict.NO_SIGNAL, state.check.report(DetectionConfig()).verdict)
     }
 
     @Test
@@ -96,7 +96,7 @@ class SetupCheckControllerTest {
         advanceUntilIdle()
 
         val state = harness.controller.state.value as SetupCheckState.Finished
-        assertEquals(SetupVerdict.DETECTED, state.report.verdict)
+        assertEquals(SetupVerdict.DETECTED, state.check.report(DetectionConfig()).verdict)
     }
 
     @Test

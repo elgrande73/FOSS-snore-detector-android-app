@@ -11,6 +11,9 @@ interface HeardSound {
     /** How much it sounds like a snore, 0 to 100 percent. */
     val likeness: Float
 
+    /** What speaks most against a snore. Null if nothing does, or if nobody knows. */
+    val flaw: Rejection? get() = null
+
     /** How many similar sounds follow each other, this one included. */
     val series: Int
 

@@ -10,10 +10,12 @@ import android.media.AudioRecord
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.MicrophoneMemory
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
+import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
@@ -24,6 +26,7 @@ import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -33,7 +36,6 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -56,6 +58,8 @@ class MonitoringNightTest {
     @Volatile
     private var begin = start
 
+    private val directory = SessionRecordingStore.directory(app)
+
     @Volatile
     private var position = 0
     private var eventsBeforeStop = 0
@@ -66,6 +70,7 @@ class MonitoringNightTest {
     @Before
     fun setUp() {
         AppTestData.resetDatabase()
+        directory.deleteRecursively()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         SnoreDetectionService.clock = { begin + position / 16L }
         SnoreDetectionService.pauseCheckMillis = 20
@@ -101,7 +106,9 @@ class MonitoringNightTest {
         samples: ShortArray, recording: RecordingMode = RecordingMode.DEFAULT, config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
         beforeRead: (Int) -> Unit = {}, beforeStop: () -> Unit = {}, switchNightAt: List<Int> = emptyList(), pauses: List<Pause> = emptyList(),
         /** From here on, nothing comes any more until the microphone is stopped. */
-        hangsAt: Int? = null
+        hangsAt: Int? = null,
+        /** Where the user applies other settings. */
+        changeAt: Int? = null, changeTo: DetectionConfig = config
     ) {
         position = 0
         pauses.firstOrNull { it.at == 0 }?.let { say(it.reason) }
@@ -137,6 +144,8 @@ class MonitoringNightTest {
                 }
             }
         }
+        // The night is counted as a whole when it is over, with the settings in use
+        DetectionSettings.save(app.getSharedPreferences(BackupManager.PREFERENCES_NAME, 0), config)
         val intent = DetectionSettings.putInto(Intent(app, SnoreDetectionService::class.java), config).let(recording::putInto)
         val service = Robolectric.buildService(SnoreDetectionService::class.java, intent).create().startCommand(0, 1).also { running = it }
         // The settings reach a running service with another start
@@ -144,6 +153,11 @@ class MonitoringNightTest {
             waitFor { position >= second * 16_000 }
             val other = if (recording == RecordingMode.NIGHTS) RecordingMode.EPISODES else RecordingMode.NIGHTS
             service.get().onStartCommand((if (index % 2 == 0) other else recording).putInto(Intent(intent)), 0, 2 + index)
+        }
+        if (changeAt != null) {
+            waitFor { position >= changeAt * 16_000 }
+            DetectionSettings.save(app.getSharedPreferences(BackupManager.PREFERENCES_NAME, 0), changeTo)
+            service.get().onStartCommand(DetectionSettings.putInto(Intent(intent), changeTo), 0, 7)
         }
         for (first in pauses) {
             for (pause in generateSequence(first) { it.next }) {
@@ -158,7 +172,7 @@ class MonitoringNightTest {
                 assertEquals("The time stands still", monitoredBefore, SnoreDetectionService.monitoredSeconds.value)
             }
             val end = System.currentTimeMillis()
-            if (first.isSwitchedOff) service.get().onStartCommand(DetectionSettings.putInto(Intent(intent), config.copy(ignoreDuringMediaPlayback = false)), 0, 9) else say(null)
+            if (first.isSwitchedOff) service.get().onStartCommand(Intent(intent).putExtra(MonitorControl.PAUSE_FOR_MEDIA, false), 0, 9) else say(null)
             waitFor { SnoreDetectionService.pausedFor.value == null }
             val checks = (System.currentTimeMillis() - end) / SnoreDetectionService.pauseCheckMillis
             assertTrue("$checks", if (first.isSwitchedOff) checks <= 3 else checks >= 9)
@@ -208,12 +222,15 @@ class MonitoringNightTest {
         assertTrue(first.peakDb!! > first.maxDb)
         assertTrue("The second one is louder", second.maxDb > first.maxDb + 5)
         // Their recordings have all of it, from a second before the first snore until a second after the last one
-        for (event in listOf(first, second)) {
-            assertEquals("A second before", event.timestamp - 1_000.0, event.recordingStart!!.toDouble(), 2.0)
-            assertEquals("And a second after it, unless monitoring was stopped before", 2.0, event.recordingSeconds!! - event.durationSeconds, if (event === second) 1.0 else 0.01)
-            val from = ((event.recordingStart!! - start) * 16).toInt()
-            val heard = samplesOf(File(event.audioFilePath!!))
-            assertEquals((event.recordingSeconds!! * 16_000).toInt(), heard.size)
+        val recording = SessionRecordingStore.list(directory).single()
+        assertEquals("One for the session", start, recording.startTimeMillis)
+        for ((event, part) in listOf(first, second) zip recording.parts) {
+            assertEquals("A second before. Stored times are up to a tenth of a second too early", event.timestamp - 950.0, part.startMillis.toDouble(), 60.0)
+            assertEquals("And a second after it, unless monitoring was stopped before", 2.0, (part.endMillis - part.startMillis) / 1000.0 - event.durationSeconds, if (event === second) 1.0 else 0.2)
+            assertEquals(listOf(part.file), event.soundIn(listOf(recording))!!.parts.map { it.file })
+            val from = ((part.startMillis - start) * 16).toInt()
+            val heard = samplesOf(part.file)
+            assertEquals((part.endMillis - part.startMillis) * 16.0, heard.size.toDouble(), 16.0)
             assertArrayEquals("What was played", samples.copyOfRange(from, from + heard.size), heard)
         }
 
@@ -274,7 +291,7 @@ class MonitoringNightTest {
     @Test
     fun everyPauseIsNotMonitoredInEveryMode(): Unit = runBlocking {
         val db = AppDatabase.getDatabase(app)
-        val directory = SessionRecordingStore.directory(app).also(SessionRecordingStore::deleteAll)
+        SessionRecordingStore.deleteAll(directory)
         ClipStorage(app, db.snoreDao(), db.sessionDao()).setKeep(KeepRecordings.ALWAYS)
         // Snoring all the time, also where nobody listens
         val samples = TestSounds(400.0).snoring(5.0, 160.0).snoring(200.0, 399.0).samples()
@@ -303,9 +320,9 @@ class MonitoringNightTest {
             val gaps = entries.filterIsInstance<NightEntry.NotMonitored>()
             fun touches(from: Long, until: Long) = gaps.any { from < it.endMillis - 700 && until > it.startMillis + 700 }
             val nights = SessionRecordingStore.list(directory)
-            assertEquals("$mode: one recording, whatever interrupts it", if (mode == RecordingMode.NIGHTS) 1 else 0, nights.size)
+            assertEquals("$mode: one recording, whatever interrupts it", if (mode == RecordingMode.OFF) 0 else 1, nights.size)
+            assertEquals(mode == RecordingMode.NIGHTS, nights.any { it.isWhole })
             for (part in nights.flatMap { it.parts }) assertFalse("$mode", touches(part.startMillis, part.endMillis))
-            for (event in events) event.recordingStart?.let { assertFalse("$mode", touches(it, it + (event.recordingSeconds!! * 1000).toLong())) }
             begin += 5 * 3_600_000
         }
         assertEquals("Nothing went wrong", 0, db.errorLogDao().getAllLogs().first().size)
@@ -354,6 +371,26 @@ class MonitoringNightTest {
         assertEquals("It snores to the sound of rain", 57.0, db.snoreDao().getAllEvents().first().single().durationSeconds, 4.0)
     }
 
+    /** While a night goes on, new settings only decide what counts from now on. When it is over, it is counted as a whole. */
+    @Test
+    fun settingsThatChangeInTheMiddleOfANightAreForAllOfIt(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        // Snoring that is about 14 dB above the room, long before the change and after it
+        val samples = TestSounds(380.0).snoring(10.0, 40.0, level = 44.0).speech(226.0, 236.0).snoring(320.0, 350.0, level = 44.0).samples()
+        val strict = DetectionConfig(minLoudness = 24f)
+        for ((before, after) in listOf(strict to DetectionConfig(), DetectionConfig() to strict)) {
+            record(samples, config = before, changeAt = 260, changeTo = after, beforeRead = { if (it > 250 * 16_000) Thread.sleep(1) })
+            assertEquals("What the dashboard said until then", 1, eventsBeforeStop)
+            val session = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
+            val events = db.sessionDao().getEventsForSession(session.id)
+            assertEquals(if (after == strict) 0 else 2, events.size)
+            assertEquals(NightCounter.markOf(after), session.detectionSettings)
+            assertEquals(events.sumOf { it.durationSeconds } / 60, session.totalSnoreMinutes, 0.05)
+            begin += 5 * 3_600_000
+        }
+        assertEquals("The night whose settings are not in use any more is counted again too", 1, db.sessionDao().getAllSessionsOnce().map { it.detectionSettings }.distinct().size)
+    }
+
     /** Somebody only talks for 20 seconds. That counts as time without snoring, so it can be seen. */
     @Test
     fun aMeasurementWithoutSnoringIsKeptHoweverShort(): Unit = runBlocking {
@@ -370,7 +407,6 @@ class MonitoringNightTest {
             assertEquals("$mode", 0, NightStats.summarize(listOf(session)).single().score)
             assertTrue("$mode: the timeline shows what was heard", TraceCodec.decode(db.traceDao().get(session.id)!!.data)!!.points.isNotEmpty())
 
-            assertEquals("$mode: no recordings of episodes", 0, File(app.filesDir, "snore_clips").list().orEmpty().size)
             val recordings = SessionRecordingStore.of(nights, session)
             assertEquals("$mode", if (mode == RecordingMode.NIGHTS) 1 else 0, recordings.size)
             for (recording in recordings) assertEquals(20_000.0, (recording.endTimeMillis - recording.startTimeMillis).toDouble(), 200.0)
@@ -383,7 +419,7 @@ class MonitoringNightTest {
         record(TestSounds(250.0).snoring(5.0, 249.0).samples(), recording = RecordingMode.OFF)
         val event = AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single()
         assertEquals(243.0, event.durationSeconds, 6.0)
-        assertNull(event.audioFilePath)
+        assertEquals("Nothing is recorded", emptyList<Any>(), SessionRecordingStore.list(directory))
         assertEquals(1, eventsBeforeStop)
     }
 
@@ -395,8 +431,8 @@ class MonitoringNightTest {
             waitFor { runBlocking { AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().size } == 1 }
         })
         val event = AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single()
-        assertTrue(File(event.audioFilePath!!).exists())
-        assertEquals("No drafts are left", 1, File(app.filesDir, "snore_clips").listFiles()!!.size)
+        val part = event.soundIn(SessionRecordingStore.list(directory))!!.parts.single()
+        assertEquals("No drafts are left", listOf(part.file), directory.walk().filter { it.isFile }.toList())
     }
 
     @Test
@@ -452,38 +488,35 @@ class MonitoringNightTest {
         val samples = TestSounds(90.0).snoring(10.0, 24.0).speech(26.0, 40.0).snoring(42.0, 60.0, level = 56.0).samples()
         record(samples)
         val event = AppDatabase.getDatabase(app).snoreDao().getAllEvents().first().single()
-        assertEquals(start + 9_000.0, event.recordingStart!!.toDouble(), 300.0)
-        assertTrue("${event.recordingSeconds} s", event.recordingSeconds!! in 50.0..56.0)
-        assertEquals((event.recordingSeconds!! * 16_000).toInt(), samplesOf(File(event.audioFilePath!!)).size)
+        val part = event.soundIn(SessionRecordingStore.list(directory))!!.parts.single()
+        assertEquals(start + 9_000.0, part.startMillis.toDouble(), 300.0)
+        assertEquals(53_000.0, (part.endMillis - part.startMillis).toDouble(), 3_000.0)
+        assertEquals(53.0 * 16_000, samplesOf(part.file).size.toDouble(), 3.0 * 16_000)
     }
 
     @Test
     fun withAWholeNightTheEntriesAreHeardFromIt(): Unit = runBlocking {
-        val directory = SessionRecordingStore.directory(app)
         SessionRecordingStore.deleteAll(directory)
-        File(app.filesDir, "snore_clips").deleteRecursively()
         val samples = TestSounds(150.0).snoring(10.0, 40.0).snoring(100.0, 140.0).samples()
         // Not so fast that the recorder has to leave something out
         record(samples, recording = RecordingMode.NIGHTS, beforeRead = { Thread.sleep(2) })
         // The files have their final names when the session is over
         val nights = SessionRecordingStore.list(directory)
+        assertTrue("Nothing is recorded twice", nights.single().isWhole)
         assertTrue(nights.single().parts.all { "-" in it.file.name })
         val events = AppDatabase.getDatabase(app).snoreDao().getAllEvents().first()
         assertEquals(2, events.size)
         for (event in events) {
-            assertNull("Nothing is recorded twice", event.audioFilePath)
             val sound = event.soundIn(nights)!!
             assertEquals(event.timestamp - 1_000, sound.startMillis)
             assertEquals(event.timestamp + event.durationSeconds * 1000 + 1_000, sound.endMillis.toDouble(), 2.0)
         }
-        assertEquals(0, File(app.filesDir, "snore_clips").listFiles().orEmpty().size)
         SessionRecordingStore.deleteAll(directory)
     }
 
     @Test
     fun aWholeNightIsRecordedWithoutTheTimeInWhichTheMicrophoneFailed(): Unit = runBlocking {
         val samples = TestSounds(300.0).snoring(10.0, 30.0).samples()
-        val directory = SessionRecordingStore.directory(app)
         SessionRecordingStore.deleteAll(directory)
         record(samples, recording = RecordingMode.NIGHTS, failAt = 60, outage = 100)
         waitFor { SessionRecordingStore.list(directory).single().parts.all { "-" in it.file.name } }
@@ -496,12 +529,11 @@ class MonitoringNightTest {
 
     @Test
     fun theRecordingOfTheNightCanBeSwitchedWhileMonitoring(): Unit = runBlocking {
-        val directory = SessionRecordingStore.directory(app)
         SessionRecordingStore.deleteAll(directory)
         // Not faster than ten times real time, so that the switch comes where it should
         record(TestSounds(80.0).samples(), switchNightAt = listOf(20, 40, 60), beforeRead = { Thread.sleep(5) })
-        waitFor { SessionRecordingStore.list(directory).let { all -> all.size == 2 && all.all { night -> night.parts.all { "-" in it.file.name } } } }
-        val (second, first) = SessionRecordingStore.list(directory).map { night -> night.parts.single().let { (it.startMillis - start) / 1000.0 to (it.endMillis - start) / 1000.0 } }
+        waitFor { SessionRecordingStore.list(directory).filter { it.isWhole }.let { all -> all.size == 2 && all.all { night -> night.parts.all { "-" in it.file.name } } } }
+        val (second, first) = SessionRecordingStore.list(directory).filter { it.isWhole }.map { night -> night.parts.single().let { (it.startMillis - start) / 1000.0 to (it.endMillis - start) / 1000.0 } }
         assertEquals(20.0, first.first, 3.0)
         assertEquals(40.0, first.second, 3.0)
         assertEquals(60.0, second.first, 3.0)

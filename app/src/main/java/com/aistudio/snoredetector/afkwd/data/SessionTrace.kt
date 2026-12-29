@@ -11,7 +11,7 @@ import com.aistudio.snoredetector.afkwd.dsp.HeardSound
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
-import com.aistudio.snoredetector.afkwd.dsp.rejection
+import com.aistudio.snoredetector.afkwd.dsp.missing
 import java.nio.ByteBuffer
 
 /** Everything heard during one session, packed by [TraceCodec]. A night takes well under 100 KB. */
@@ -38,15 +38,17 @@ data class TracePoint(
     override val loudness: Float,
     override val likeness: Float,
     override val series: Int,
-    /** Null for a snore. */
-    val rejection: Rejection?
+    /** Why it doesn't count with the settings in use, or null for a snore. The other values never change. */
+    val rejection: Rejection?,
+    override val flaw: Rejection? = rejection?.takeIf { it.isFlaw }
 ) : HeardSound {
     override val endMillis get() = startMillis + (seconds * 1000).toLong()
     val isSnore get() = rejection == null
 
     companion object {
         fun of(sound: Sound, config: DetectionConfig) = TracePoint(
-            sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.series, sound.rejection(config)
+            sound.startMillis, sound.seconds, sound.loudness, sound.likeness, sound.series,
+            rejection = if (sound.isSnore) null else sound.missing(config) ?: Rejection.NOT_REPEATED, flaw = sound.flaw
         )
     }
 }
@@ -89,15 +91,15 @@ class Trace(val startMillis: Long, val points: List<TracePoint>, val roomDb: Lis
 
 /**
  * Packs a [Trace] into eight bytes per sound: time (0.1 s, three bytes), length (0.1 s),
- * loudness (0.25 dB), likeness (percent), length of its series and what stopped it from being a snore.
+ * loudness (0.25 dB), likeness (percent), length of its series, and in the last one its flaw and why it doesn't count.
  * Values are rounded down, so that a sound never reaches a threshold here that it had missed. The start of the
  * trace is rounded in the same way, and with it the sounds have the tenths that [findEpisodes] works with.
  */
 object TraceCodec {
-    private const val VERSION: Byte = 2
+    private const val VERSION: Byte = 3
 
     /** Betas 5 to 8 counted the other similar sounds within half a minute, without the sound itself. */
-    private const val OLDER_VERSION: Byte = 1
+    private const val WITHOUT_ITSELF: Byte = 1
     private const val HEADER = 1 + 8 + 4 + 4
     private const val BYTES_PER_POINT = 8
     private const val MAX_TENTHS = 0xFFFFFF
@@ -110,7 +112,7 @@ object TraceCodec {
             val tenths = ((point.startMillis - start) / 100).coerceIn(0, MAX_TENTHS.toLong()).toInt()
             buffer.put((tenths shr 16).toByte()).put((tenths shr 8).toByte()).put(tenths.toByte())
             buffer.put(byte(point.seconds * 10)).put(byte(point.loudness * 4)).put(byte(point.likeness))
-            buffer.put(byte(point.series.toFloat())).put(((point.rejection?.ordinal ?: -1) + 1).toByte())
+            buffer.put(byte(point.series.toFloat())).put((number(point.flaw) * 16 + number(point.rejection)).toByte())
         }
         for (level in trace.roomDb) buffer.put(byte(level))
         return buffer.array()
@@ -121,8 +123,9 @@ object TraceCodec {
         val buffer = ByteBuffer.wrap(data)
         if (data.size < HEADER) return null
         val version = buffer.get()
-        if (version != VERSION && version != OLDER_VERSION) return null
-        val start = buffer.long
+        if (version !in 1..VERSION) return null
+        // Up to beta 20 it was no whole tenth. Then the same sounds would be at other times after storing them again
+        val start = buffer.long / 100 * 100
         val points = buffer.int
         val minutes = buffer.int
         if (points < 0 || minutes < 0 || data.size.toLong() != HEADER + points.toLong() * BYTES_PER_POINT + minutes) return null
@@ -131,18 +134,24 @@ object TraceCodec {
             startMillis = start,
             points = List(points) {
                 val tenths = (next() shl 16) or (next() shl 8) or next()
-                TracePoint(
+                val point = TracePoint(
                     startMillis = start + tenths * 100L,
                     seconds = next() / 10f,
                     loudness = next() / 4f,
                     likeness = next().toFloat(),
-                    series = next() + if (version == OLDER_VERSION) 1 else 0,
-                    rejection = Rejection.entries.getOrNull(next() - 1)
+                    series = next() + if (version == WITHOUT_ITSELF) 1 else 0,
+                    rejection = null
                 )
+                val last = next()
+                // Up to beta 22, the flaw of a sound is only known if it didn't count because of it
+                val rejection = rejection(last % 16)
+                point.copy(rejection = rejection, flaw = rejection(last / 16) ?: rejection?.takeIf { it.isFlaw })
             },
             roomDb = List(minutes) { next().toFloat() }
         )
     }
 
     private fun byte(value: Float) = value.toInt().coerceIn(0, 255).toByte()
+    private fun number(rejection: Rejection?) = (rejection?.ordinal ?: -1) + 1
+    private fun rejection(number: Int) = Rejection.entries.getOrNull(number - 1)
 }

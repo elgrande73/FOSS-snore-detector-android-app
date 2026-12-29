@@ -67,8 +67,6 @@ class ChartData(
     val selected: TracePoint? = null,
     /** When the app was not listening. */
     val gaps: List<LongRange> = emptyList(),
-    /** Where [config] did not apply all the time: the settings in use, and when. */
-    val settings: List<Pair<LongRange, DetectionConfig>> = emptyList(),
     val episodes: List<HeardEpisode> = emptyList(),
     /** The one that the selected sound is in. */
     val episode: HeardEpisode? = null,
@@ -188,18 +186,11 @@ fun CriterionPanel(
                     dots(others, colors.outline.copy(alpha = 0.6f), OTHER_DOT)
                     dots(snores, colors.surfaceVariant, SNORE_DOT + 2.dp) // a gap, so that neighbors stay apart
                     dots(snores, colors.error, SNORE_DOT)
-                    for ((time, config) in data.settings.ifEmpty { listOf(data.window to data.config) }) {
-                        val limit = config.threshold(criterion)
-                        // The one of the loudness goes with the room, and there is none where nobody listened
-                        for (part in if (criterion == Criterion.LOUDNESS) data.listening() else listOf(data.window)) {
-                            val from = maxOf(part.first, time.first)
-                            val to = minOf(part.last, time.last)
-                            if (to > from) drawPath(
-                                scale.line((if (criterion == Criterion.LOUDNESS) data.moments(from..to) else listOf(from, to)).map { it to data.height(criterion, limit, it) }),
-                                colors.onSurface, style = Stroke(1.5.dp.toPx(), pathEffect = dashes())
-                            )
-                        }
-                    }
+                    // The one of the loudness goes with the room, and there is none where nobody listened
+                    for (part in if (criterion == Criterion.LOUDNESS) data.listening() else listOf(data.window)) drawPath(
+                        scale.line((if (criterion == Criterion.LOUDNESS) data.moments(part) else listOf(part.first, part.last)).map { it to data.height(criterion, threshold, it) }),
+                        colors.onSurface, style = Stroke(1.5.dp.toPx(), pathEffect = dashes())
+                    )
                     data.selected?.let { sound ->
                         drawCircle(colors.onSurface, 7.dp.toPx(), scale.position(sound.startMillis, height(sound)), style = Stroke(2.dp.toPx()))
                     }

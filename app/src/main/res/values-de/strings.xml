@@ -16,7 +16,8 @@
     <string name="none">Keine</string>
     <string name="show_details">Details anzeigen</string>
     <string name="hide_details">Details ausblenden</string>
-    <string name="use_these_settings">Übernehmen</string>
+    <string name="apply">Übernehmen</string>
+    <string name="undo">Rückgängig</string>
     <string name="phone_microphone">Internes Mikrofon</string>
     <string name="value_of">%1$s von %2$s</string>
     <string name="decibels">%1$d dB</string>
@@ -215,8 +216,13 @@
     <string name="not_recorded_at">%1$s, nicht aufgenommen</string>
     <string name="position_of">%1$s von %2$s</string>
     <string name="try_button">Andere Einstellungen testen</string>
+    <string name="not_applied">Noch nicht übernommen.</string>
+    <string name="not_applied_here">Noch nicht übernommen. In dieser Nacht:</string>
+    <string name="not_applied_in">Noch nicht übernommen. %1$s:</string>
     <string name="try_result">%1$s statt %2$s</string>
-    <string name="in_use">Aktiv</string>
+    <string name="tried_no_change">Das Ergebnis bleibt gleich.</string>
+    <string name="settings_in_use">Diese Einstellungen gelten jetzt.</string>
+    <string name="counting_nights">Deine Nächte werden neu ausgewertet…</string>
 
     <!-- Problems -->
     <string name="problems_intro">Hier stehen Fehler, die bei der Nutzung aufgetreten sind. Die Berichte bleiben auf diesem Smartphone. Wenn du einen Fehler melden möchtest, teile die Details. Sie sind auf Englisch, damit alle sie verstehen, die an der App arbeiten.</string>
@@ -271,8 +277,7 @@
     <string name="each_night">Einzelne Nacht</string>
     <string name="average_of_days">%1$d-Tage-Durchschnitt</string>
     <string name="marker_app">A</string>
-    <string name="marker_settings">E</string>
-    <string name="marker_key">A: App aktualisiert. E: Einstellungen der Erkennung geändert.</string>
+    <string name="marker_key">A: App aktualisiert.</string>
     <string name="include_short_nights">Kurze Nächte berücksichtigen</string>
     <string name="short_nights_text">Messungen unter %1$d Stunden sind wenig aussagekräftig.</string>
     <string name="last_days">Letzte %1$d Tage</string>
@@ -301,6 +306,7 @@
     <string name="section_open">Aufgeklappt</string>
     <string name="section_closed">Zugeklappt</string>
     <string name="own_values">Eigene Werte</string>
+    <string name="state_not_applied">%1$s, noch nicht übernommen</string>
     <string name="night_alerts_on">Mit Hinweisen, %1$s</string>
     <string name="night_alerts_off">Ohne Hinweise, %1$s</string>
     <string name="stops_by_hand">Ende manuell</string>
@@ -317,7 +323,7 @@
     <string name="wallpaper_colors_text">Übernimmt die Farben, die Android aus deinem Hintergrundbild ableitet.</string>
     <string name="restore_defaults">Standardeinstellungen wiederherstellen</string>
     <string name="restore_defaults_question">Standardeinstellungen wiederherstellen?</string>
-    <string name="restore_defaults_text">Alle Einstellungen werden zurückgesetzt, auch das ausgewählte Mikrofon. Dein Verlauf und deine Aufnahmen bleiben erhalten.</string>
+    <string name="restore_defaults_text">Alle Einstellungen werden zurückgesetzt, auch das ausgewählte Mikrofon. Dein Verlauf und deine Aufnahmen bleiben erhalten, und alle Nächte werden mit diesen Einstellungen ausgewertet.</string>
     <string name="restore">Wiederherstellen</string>
     <string name="version">Snore Detector %1$s. Freie und quelloffene Software ohne Internetzugriff.</string>
 
@@ -341,8 +347,8 @@
     <string name="test_silence">Vom Mikrofon kam kein Ton. Prüfe, welches Mikrofon ausgewählt ist und ob der Mikrofonzugriff in den Datenschutzeinstellungen von Android erlaubt ist.</string>
     <string name="test_media">Es läuft gerade Musik oder ein Video. Dabei pausiert die Messung, und auch dieser Test. Beende die Wiedergabe und starte den Test neu, oder spiele das Testgeräusch auf einem anderen Gerät ab.</string>
     <string name="test_call">Es gibt gerade einen Anruf. Dabei pausiert die Messung, und auch dieser Test. Starte ihn neu, wenn der Anruf zu Ende ist.</string>
-    <string name="test_fits">Die Einstellungen passen jetzt zu deinen Testgeräuschen.</string>
-    <string name="test_suggestion">Es fehlte nur wenig. Mit diesen Einstellungen würden deine Testgeräusche zählen, aber auch mehr Geräusche, die kein Schnarchen sind: %1$s.</string>
+    <string name="test_suggestion">Es fehlte nur wenig. Mit einem niedrigeren Grenzwert würden deine Testgeräusche zählen, aber auch mehr Geräusche, die kein Schnarchen sind.</string>
+    <string name="try_limit">%1$s ausprobieren</string>
     <string name="test_needs_microphone">Der Test braucht Zugriff auf das Mikrofon.</string>
     <string name="test_while_monitoring">Während einer Messung ist kein Test möglich.</string>
     <string name="test_unavailable">Das Mikrofon ist nicht verfügbar. Möglicherweise wird es von einer anderen App verwendet.</string>
@@ -358,7 +364,7 @@
     <string name="type_usb">USB</string>
 
     <!-- Settings: snore detection -->
-    <string name="criteria_intro">Ein Geräusch zählt als Schnarchen, wenn es alle drei Kriterien erfüllt.</string>
+    <string name="criteria_intro">Ein Geräusch zählt als Schnarchen, wenn es alle drei Kriterien erfüllt. Sie gelten für alle Nächte. Wenn du etwas änderst, siehst du zuerst, wie es sich auf deine letzte Nacht auswirkt.</string>
     <string name="sensitive">Empfindlich</string>
     <string name="sensitive_text">Findet auch leises und unregelmäßiges Schnarchen. Dafür werden öfter andere Geräusche mitgezählt, zum Beispiel Sprache oder Bewegungen.</string>
     <string name="balanced">Normal</string>
@@ -562,6 +568,7 @@
     <string name="recordings_need_storage">Das Schnarchen wurde nicht aufgenommen, weil weniger als %1$s Speicher frei sind</string>
     <string name="night_recording_skipped">Die ganze Nacht wurde nicht aufgenommen, weil weniger als %1$s Speicher frei sind</string>
     <string name="night_recording_stopped">Die Aufnahme der ganzen Nacht wurde vorzeitig beendet, weil weniger als %1$s Speicher frei sind</string>
+    <string name="nights_not_counted">Die Nächte konnten nicht mit deinen Einstellungen ausgewertet werden. Gib etwas Speicher frei und öffne die App noch einmal</string>
     <string name="night_recording_failed">Die Aufnahme der ganzen Nacht wurde vorzeitig beendet</string>
     <string name="stopped_unexpectedly">Die Messung wurde unerwartet beendet</string>
     <string name="start_not_allowed">Android hat den Start der Messung nicht erlaubt. Öffne die App und versuche es noch einmal.</string>
@@ -591,6 +598,14 @@
     <plurals name="night_count">
         <item quantity="one">%1$d Nacht</item>
         <item quantity="other">%1$d Nächte</item>
+    </plurals>
+    <plurals name="nights_counted">
+        <item quantity="one">Die Nacht ist jetzt mit diesen Einstellungen ausgewertet.</item>
+        <item quantity="other">Alle %1$d Nächte sind jetzt mit diesen Einstellungen ausgewertet.</item>
+    </plurals>
+    <plurals name="nights_counted_since">
+        <item quantity="one">Die Nacht seit Version 2.0 ist jetzt mit diesen Einstellungen ausgewertet.</item>
+        <item quantity="other">Alle %1$d Nächte seit Version 2.0 sind jetzt mit diesen Einstellungen ausgewertet.</item>
     </plurals>
     <plurals name="figure_snores">
         <item quantity="one">Schnarchgeräusch</item>
@@ -680,7 +695,8 @@
         - Wiederholung: Drei ähnliche Geräusche folgen aufeinander, jedes innerhalb von zehn Sekunden nach dem vorherigen, so wie bei jedem Atemzug. Mit dem dritten zählen alle drei. Dazu zählt auch alles andere, was wie Schnarchen klingt, solange höchstens zehn Sekunden dazwischen liegen.\n
         Während der Messung zeigt die Übersicht, wie das letzte Geräusch bei jedem Kriterium abgeschnitten hat. Erfüllt es alle drei, zählt es sofort als Schnarchen. Darunter siehst du die Geräusche der letzten zwei Minuten.\n
         In den Einstellungen gibt es unter „Schnarcherkennung“ drei Voreinstellungen: „Empfindlich“ findet auch leises Schnarchen, „Normal“ passt für die meisten, und „Nur Lautes“ zählt nur lautes und regelmäßiges Schnarchen. Jedes Kriterium hat auch einen eigenen Regler. Werden andere Geräusche mitgezählt, erhöhe zuerst die Wiederholung: Mit jeder Stufe bleibt nur etwa ein Viertel davon übrig.\n
-        Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder im Verlauf auf „Andere Einstellungen testen“.
+        Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder im Verlauf auf „Andere Einstellungen testen“.\n
+        Für alle Nächte gelten dieselben Einstellungen. Jedes Geräusch ist mit seinen Werten gespeichert. Wenn du auf „Übernehmen“ tippst, werden deshalb alle Nächte neu ausgewertet, und Übersicht, Verlauf und Statistik passen immer zusammen. Nächte vor Version 2.0 bleiben, wie sie sind.
     </string>
     <string name="picture_episode">Vom einzelnen Geräusch zur Schnarchphase</string>
     <string name="picture_near">Geräusche, die wie Schnarchen klingen, gehören zusammen, wenn jedes innerhalb von 10 Sekunden nach dem vorherigen beginnt.</string>
@@ -709,7 +725,7 @@
         - Schnarchphasen: Eine Schnarchphase dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme. Sie ist zu Ende, wenn 30 Sekunden lang kein Schnarchen mehr kommt, oder nach der Zeit, die du in den Einstellungen wählst. Wie viele es sind, sagt weniger über eine Nacht aus als der Anteil des Schnarchens und die längste Schnarchphase.\n
         - Nicht gemessen: Während Medien laufen und bei Anrufen ist das Mikrofon aus. Dann wird nichts gemessen und nichts aufgenommen. Wenn du auf den Abschnitt tippst, siehst du, wie lange und warum. Für den Score zählt diese Zeit nicht. Ist der Grund rot, hat etwas nicht funktioniert: Das Mikrofon lieferte keinen Ton, oder die App lief nicht.\n
         - Analyse: Zeigt für jeden Teil einer Nacht, warum ein Geräusch zählt oder nicht, auch ohne Aufnahme. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist die Grenze. Rote Geräusche zählen als Schnarchen, und jede Schnarchphase ist rot hinterlegt. Wo zehn Sekunden oder länger kein Schnarchen kam, ist der Hintergrund heller. Tippe auf ein Geräusch, um seine Werte zu sehen, oder gehe mit den Pfeilen von Geräusch zu Geräusch.\n
-        - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was in dieser Nacht erkannt worden wäre. Darunter wählst du eine Voreinstellung und wann eine Schnarchphase endet. Erst wenn du auf „Übernehmen“ tippst, ändert sich etwas.\n
+        - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was damit in dieser Nacht erkannt wird. Darunter wählst du eine Voreinstellung und wann eine Schnarchphase endet. Die Einstellungen zeigen dieselben Werte, und erst wenn du auf „Übernehmen“ tippst, ändert sich etwas. Dann werden alle Nächte neu ausgewertet. „Rückgängig“ macht das ungeschehen, und „Zurücksetzen“ beendet den Test.\n
         - Genauer hinsehen: Wähle, wie viel von der Nacht die Analyse zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe die Diagramme zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle im kleinen Diagramm darüber.\n
         - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören.\n
         - Intensität: Leicht, mittel, stark oder sehr stark. Sie richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Smartphone an einem anderen Platz liegt.\n
@@ -722,14 +738,15 @@
         - Ganze Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
         - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. In der Analyse kannst du den angezeigten Ausschnitt oder die ganze Nacht als Datei speichern.\n
         - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
+        Wenn du die Einstellungen der Schnarcherkennung änderst, bleiben die Aufnahmen erhalten. Zu Schnarchen, das erst danach erkannt wird, gibt es keine Aufnahme, außer wenn die ganze Nacht aufgenommen wurde.\n
         Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.
     </string>
     <string name="guide_tuning">Zu wenig oder zu viel erkannt?</string>
     <string name="guide_tuning_text">
         Wenn Schnarchen fehlt:\n
-        - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt.\n
+        - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt, und sein Ergebnis folgt den Reglern.\n
         - Lege das Smartphone näher ans Bett und decke es nicht ab.\n
-        - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“. Du siehst sofort, was sie gefunden hätten.\n
+        - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“. Du siehst sofort, was sie finden.\n
         - Wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“. Dann kannst du dir jedes Geräusch anhören, auch solche, die nicht gezählt wurden.\n
         Wenn andere Geräusche mitgezählt werden:\n
         - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
@@ -768,7 +785,7 @@
     <string name="guide_features">Weitere Funktionen</string>
     <string name="guide_features_text">
         - Alle abspielen: Spielt die Aufnahmen im Verlauf nacheinander ab.\n
-        - Löschen: Halte im Verlauf einen Eintrag gedrückt oder wähle im Menü „Einträge auswählen“. Dann markierst du, was gelöscht werden soll: einzelne Schnarchphasen oder ganze Nächte.\n
+        - Löschen: Was du löschst, bleibt gelöscht, auch mit anderen Einstellungen. Halte im Verlauf einen Eintrag gedrückt oder wähle im Menü „Einträge auswählen“. Dann markierst du, was gelöscht werden soll: einzelne Schnarchphasen oder ganze Nächte.\n
         - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen automatisch. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten. Deshalb musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
         - Hinweise: Eine Benachrichtigung oder deine Smartwatch kann dir melden, dass du schnarchst. Das kann dich wecken und ist deshalb zunächst ausgeschaltet.\n

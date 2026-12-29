@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -64,7 +65,7 @@ class TryOutTest(private val phone: String, private val size: String, private va
     private fun waitFor(tag: String) = compose.waitUntil(15_000) { exists(tag) }
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().let { node -> node.positionInRoot.y..node.positionInRoot.y + node.size.height }
-    private fun result() = compose.onNodeWithTag("try_settings_result").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    private fun result() = compose.onNodeWithTag("found_text").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
     private fun screenshot(name: String) {
         System.getenv("SCREENSHOTS")?.let { compose.onAllNodes(isRoot())[0].captureRoboImage("$it/try-${phone.replace(' ', '_')}-$name.png") }
@@ -78,7 +79,9 @@ class TryOutTest(private val phone: String, private val size: String, private va
             val slider = compose.onNodeWithTag("try_$name").performScrollTo()
             compose.waitForIdle()
             val chart = bounds("chart_$name")
-            assertTrue("$name: the chart is at $chart, the slider at ${bounds("try_$name")} of 0..$bottom", chart.start >= 0f && bounds("try_$name").endInclusive <= bottom)
+            // From the first change on, there is a bar with the result
+            val end = if (exists("tried_settings")) bounds("tried_settings").start else bottom
+            assertTrue("$name: the chart is at $chart, the slider at ${bounds("try_$name")} of 0..$end", chart.start >= 0f && bounds("try_$name").endInclusive <= end)
             val before = result()
             slider.performSemanticsAction(SemanticsActions.SetProgress) { it(if (name == "loudness") 15f else if (name == "likeness") 80f else 6f) }
             compose.waitForIdle()
@@ -86,8 +89,8 @@ class TryOutTest(private val phone: String, private val size: String, private va
             assertEquals("Nothing moves away", chart, bounds("chart_$name"))
         }
         compose.onNodeWithTag("preset_LOUD_ONLY").performScrollTo().performClick()
-        compose.onNodeWithTag("use_tried_settings_button").performScrollTo()
         compose.waitForIdle()
+        compose.onNodeWithTag("apply_tried_button").assertIsDisplayed()
         screenshot("loud-only")
         if (fitsAsAWhole) assertTrue("With the result, the first chart is still there: ${bounds("chart_loudness")}", bounds("chart_loudness").start >= 0f)
     }

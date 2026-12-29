@@ -1,0 +1,269 @@
+package com.aistudio.snoredetector.afkwd
+
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.SessionGap
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.SessionTrace
+import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.SnoreRepository
+import com.aistudio.snoredetector.afkwd.data.Trace
+import com.aistudio.snoredetector.afkwd.data.TraceCodec
+import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.data.toSnapshot
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class NightCounterTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val prefs = app.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val directory = SessionRecordingStore.directory(app)
+    private val active = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
+    private lateinit var db: AppDatabase
+    private val counter by lazy { NightCounter(app, db) }
+    private val start = 1_790_000_000_000L
+
+    @Before
+    fun setUp() {
+        // Problems are always stored in the usual database
+        AppTestData.resetDatabase()
+        runBlocking { AppDatabase.getDatabase(app).errorLogDao().deleteAllLogs() }
+        prefs.edit().clear().commit()
+        directory.deleteRecursively()
+        db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
+    }
+
+    @After
+    fun tearDown() {
+        active.value = null
+        db.close()
+        AppTestData.resetDatabase()
+    }
+
+    private fun sound(second: Int, likeness: Float = 80f, loudness: Float = 15f, flaw: Rejection? = null) = TracePoint(start + second * 1000L, 1f, loudness, likeness, 5, null, flaw)
+    private fun List<TracePoint>.later(millis: Long) = map { it.copy(startMillis = it.startMillis + millis) }
+
+    /** Clear snores for half a minute, twice, and a voice in between that is a bit like one. */
+    private val sounds = (0..7).map { sound(100 + it * 4) } + (0..4).map { sound(150 + it * 4, likeness = 45f, flaw = Rejection.VOICE) } + (0..7).map { sound(300 + it * 4, loudness = 12f + it % 3) }
+
+    /** A session as the service leaves it behind: only what was heard, with the settings at its end. */
+    private suspend fun session(sounds: List<TracePoint> = this.sounds, settings: String = DetectionConfig().toSnapshot(), startTime: Long = start, gaps: List<SessionGap> = emptyList()): Long {
+        val id = db.sessionDao().insertSession(MonitoringSession(startTime = startTime, endTime = startTime + 600_000, monitoredMinutes = 10.0, detectionSettings = settings, gaps = SessionGap.encode(gaps), backgroundDb = 30f))
+        db.traceDao().save(SessionTrace(id, TraceCodec.encode(Trace(startTime, sounds.map { if (it.likeness < 55f) it.copy(rejection = it.flaw) else it }, List(10) { 30f }))))
+        // While it goes on, episodes are stored from the first snore on. These are complete
+        for ((from, until) in listOf(100 to 129, 300 to 329)) db.snoreDao().insertEvent(SnoreEvent(timestamp = startTime + from * 1000, durationSeconds = (until - from).toDouble(), maxDb = 40f, sessionId = id, snoreCount = 8))
+        return id
+    }
+
+    private fun use(config: DetectionConfig) = runBlocking {
+        DetectionSettings.save(prefs, config)
+        counter.update()
+        val problems = AppDatabase.getDatabase(app).errorLogDao().getAllLogs().first().map { it.diagnosticDetails }
+        assertEquals("Nothing went wrong", emptyList<String>(), problems)
+    }
+
+    private suspend fun events(session: Long) = db.sessionDao().getEventsForSession(session).sortedBy { it.timestamp }
+    private suspend fun trace(session: Long) = TraceCodec.decode(db.traceDao().get(session)!!.data)!!
+    private fun List<SnoreEvent>.seconds() = map { (it.timestamp - start) / 1000 to (it.endMillis - start) / 1000 }
+
+    @Test
+    fun aNightIsCountedWithTheSettingsInUse(): Unit = runBlocking {
+        val id = session()
+        val ids = events(id).map { it.id }
+        counter.update()
+        val (first, second) = events(id)
+        assertEquals("They are still the same episodes", ids, listOf(first.id, second.id))
+        assertEquals(listOf(100L to 129L, 300L to 329L), listOf(first, second).seconds())
+        assertEquals(listOf(8, 45f, 45f, 15f, 80f), listOf(first.snoreCount, first.maxDb, first.peakDb, first.aboveRoomDb, first.likeness))
+        assertEquals("Loudest and average", listOf(44f, 42.875f), listOf(second.peakDb, second.maxDb))
+
+        use(DetectionConfig(minLikeness = 40f))
+        val all = events(id)
+        assertEquals("The voice counts and joins the first one", listOf(100L to 167L, 300L to 329L), all.seconds())
+        assertEquals(ids, all.map { it.id })
+        assertEquals(13, all.first().snoreCount)
+        val session = db.sessionDao().getSession(id)!!
+        assertEquals(listOf(2, 96 / 60.0, 67.0), listOf(session.snoreEventCount, session.totalSnoreMinutes, session.longestEpisodeSeconds))
+        assertEquals("The time without snoring is what is left", 10.0, session.monitoredMinutes, 0.0)
+        assertTrue("The analysis says the same", trace(id).points.all { it.isSnore })
+
+        use(DetectionConfig(minLoudness = 20f))
+        assertEquals(emptyList<SnoreEvent>(), events(id))
+        assertEquals(0.0, db.sessionDao().getSession(id)!!.totalSnoreMinutes, 0.0)
+        assertTrue(trace(id).points.all { it.rejection == Rejection.TOO_QUIET })
+    }
+
+    @Test
+    fun formerSettingsBringBackTheFormerResult(): Unit = runBlocking {
+        val id = session(gaps = listOf(SessionGap(start + 400_000, start + 460_000, Gap.MEDIA)))
+        counter.update()
+        suspend fun state() = Triple(events(id).map { it.copy(id = 0) }, db.sessionDao().getSession(id)!!, trace(id).points)
+        val before = state()
+        for (other in listOf(DetectionConfig(6f, 35f, 1, 10), DetectionConfig(minLoudness = 24f), DetectionConfig(12f, 60f, 4), DetectionConfig(minLikeness = 40f, maxBreak = 60))) {
+            use(other)
+            assertNotEquals("$other", before.second, state().second)
+            use(DetectionConfig())
+            assertEquals("$other", before, state())
+        }
+        assertEquals("Also why a sound didn't count", 5, before.third.count { it.rejection == Rejection.VOICE })
+    }
+
+    @Test
+    fun whatTheUserDeletedStaysDeleted(): Unit = runBlocking {
+        val id = session()
+        val repository = SnoreRepository(db.snoreDao(), db.errorLogDao(), db.sessionDao(), db.traceDao())
+        // Before the first count, as in a night of an earlier beta, and after it
+        repository.deleteEvents(events(id).take(1))
+        counter.update()
+        assertEquals(listOf(300L to 329L), events(id).seconds())
+        use(DetectionConfig(6f, 40f, 1))
+        assertEquals("Only what was not a part of it", listOf(150L to 167L, 300L to 329L), events(id).seconds())
+        repository.deleteEvents(events(id).take(1))
+        use(DetectionConfig())
+        use(DetectionConfig(6f, 20f, 1, 60))
+        assertEquals(listOf(300L to 329L), events(id).seconds())
+        assertEquals(13, trace(id).points.count { it.rejection == Rejection.DELETED })
+    }
+
+    @Test
+    fun noEpisodeGoesOnAfterAPause(): Unit = runBlocking {
+        // A call for a moment, in the middle of the first episode
+        val id = session(gaps = listOf(SessionGap(start + 113_000, start + 115_500, Gap.CALL)))
+        use(DetectionConfig(maxBreak = 60))
+        assertEquals(listOf(100L to 113L, 116L to 129L, 300L to 329L), events(id).seconds())
+        assertEquals("No sound gets lost", sounds.size, trace(id).points.size)
+    }
+
+    @Test
+    fun someSessionsStayAsTheyAre(): Unit = runBlocking {
+        val counted = session()
+        val running = session(sounds.later(86_400_000), startTime = start + 86_400_000)
+        val old = db.sessionDao().insertSession(MonitoringSession(startTime = start - 86_400_000, endTime = start - 80_000_000, monitoredMinutes = 0.0, isBackfilled = true))
+        db.snoreDao().insertEvent(SnoreEvent(timestamp = start - 86_000_000, durationSeconds = 9.0, maxDb = 60f, sessionId = old, audioFilePath = "/clips/old.wav"))
+        val withoutSounds = db.sessionDao().insertSession(MonitoringSession(startTime = start - 9_000_000, endTime = start - 8_000_000, monitoredMinutes = 16.0, detectionSettings = DetectionConfig().toSnapshot()))
+        val before = listOf(running, old, withoutSounds).map { db.sessionDao().getSession(it) to events(it) }
+        active.value = running
+        use(DetectionConfig(minLoudness = 20f))
+        assertEquals(before, listOf(running, old, withoutSounds).map { db.sessionDao().getSession(it) to events(it) })
+        assertEquals(emptyList<SnoreEvent>(), events(counted))
+
+        // The one that was going on is counted as a whole when it is over, also what was heard before the settings changed
+        assertEquals(2, events(running).size)
+        counter.update(finished = running)
+        assertEquals(emptyList<SnoreEvent>(), events(running))
+    }
+
+    /** The sounds were stored once a minute, but an episode as soon as it began. */
+    @Test
+    fun anEpisodeWhoseSoundsNobodyKnowsStays(): Unit = runBlocking {
+        val id = session(sounds.filter { it.startMillis < start + 200_000 })
+        val unknown = events(id).last()
+        for (config in listOf(DetectionConfig(), DetectionConfig(minLoudness = 20f), DetectionConfig(6f, 35f, 1, 60))) {
+            use(config)
+            assertEquals("$config", unknown, events(id).last())
+        }
+        assertEquals(listOf(100L to 167L, 300L to 329L), events(id).seconds())
+    }
+
+    @Test
+    fun whatIsCountedIsLeftAlone(): Unit = runBlocking {
+        val id = session()
+        counter.update()
+        // Nobody would notice this in the app
+        db.sessionDao().updateSession(db.sessionDao().getSession(id)!!.copy(tags = "Alcohol", snoreEventCount = 77))
+        counter.update()
+        assertEquals(77, db.sessionDao().getSession(id)!!.snoreEventCount)
+        use(DetectionConfig(minSeries = 4))
+        assertEquals(2 to "Alcohol", db.sessionDao().getSession(id)!!.run { snoreEventCount to tags })
+    }
+
+    /** Each night had its own settings in earlier betas, and each episode its own file. */
+    @Test
+    fun nightsOfEarlierBetasAreBroughtUpToDateOnce(): Unit = runBlocking {
+        val clips = File(app.filesDir, "snore_clips").apply { deleteRecursively(); mkdirs() }
+        val id = session(settings = "minLoudness=9.0;minLikeness=45.0;minSeries=3;ignoreMedia=true")
+        val (first, second) = events(id)
+        val clip = PcmFile(clips, "snore_1").apply { write(ShortArray(31 * 16_000)) }.file
+        db.snoreDao().insertEvent(first.copy(audioFilePath = clip.path, recordingStart = start + 99_000, recordingSeconds = 31.0))
+        // Its file was deleted because of its age
+        db.snoreDao().insertEvent(second.copy(audioFilePath = null, recordingStart = start + 299_000, recordingSeconds = 31.0))
+        use(DetectionConfig(minLoudness = 20f))
+        assertEquals(emptyList<SnoreEvent>(), events(id))
+        assertEquals("The recording belongs to its time", listOf("episodes_$start/${start + 99_000}-31000.wav"), directory.walk().filter { it.isFile }.map { it.relativeTo(directory).path }.toList())
+        assertEquals(0, clips.list()!!.size)
+        use(DetectionConfig())
+        assertEquals(2, events(id).size)
+        assertTrue(events(id).all { it.audioFilePath == null && it.recordingStart == null })
+    }
+
+    @Test
+    fun aRecordingThatCannotBeMovedIsNotLost(): Unit = runBlocking {
+        val clips = File(app.filesDir, "snore_clips").apply { deleteRecursively(); mkdirs() }
+        val id = session()
+        val clip = PcmFile(clips, "snore_1").apply { write(ShortArray(16_000)) }.file
+        db.snoreDao().insertEvent(events(id).first().copy(audioFilePath = clip.path, recordingStart = start + 99_000, recordingSeconds = 1.0))
+        directory.parentFile!!.mkdirs()
+        directory.writeText("in the way")
+        use(DetectionConfig(minLoudness = 20f))
+        assertEquals("The night waits", 2, events(id).size)
+        assertTrue(clip.exists())
+        directory.delete()
+        counter.update()
+        assertEquals(0, events(id).size)
+        assertEquals(1, SessionRecordingStore.list(directory).single().parts.size)
+    }
+
+    @Test
+    fun aYearOfNightsTakesNoMoreThanSeconds(): Unit = runBlocking {
+        val night = (0 until 6_000).map { TracePoint(start + it * 4_800L, 1f, 6f + it % 15, if (it % 200 < 80) 70f else 30f, 1 + it % 6, Rejection.UNSTEADY) }
+        val data = TraceCodec.encode(Trace(start, night, List(480) { 30f }))
+        for (n in 0 until 365) {
+            val id = db.sessionDao().insertSession(MonitoringSession(startTime = start + n * 86_400_000L, endTime = start + n * 86_400_000L + 28_800_000, monitoredMinutes = 480.0, detectionSettings = DetectionConfig().toSnapshot()))
+            db.traceDao().save(SessionTrace(id, data))
+        }
+        val begin = System.nanoTime()
+        counter.update()
+        val seconds = (System.nanoTime() - begin) / 1e9
+        assertEquals(1, db.sessionDao().getAllSessionsOnce().map { it.detectionSettings }.distinct().size)
+        assertTrue(db.snoreDao().getAllEvents().first().size > 365)
+        println("365 nights: %.1f s".format(seconds))
+        assertTrue("$seconds s", seconds < 40)
+    }
+
+    @Test
+    fun aSessionThatIsDeletedMeanwhileStaysAway(): Unit = runBlocking {
+        val id = session()
+        db.sessionDao().deleteSessionById(id)
+        db.snoreDao().deleteAllEvents()
+        db.traceDao().deleteOrphans()
+        counter.update()
+        assertNull(db.sessionDao().getSession(id))
+        assertEquals(0, db.errorLogDao().getAllLogs().first().size)
+    }
+}

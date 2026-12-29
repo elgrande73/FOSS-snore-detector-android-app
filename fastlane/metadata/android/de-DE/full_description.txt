@@ -6,7 +6,7 @@ Ein Geräusch zählt als Schnarchen, wenn es deutlich lauter als die Umgebung is
 <b>Die Nacht auf einen Blick</b>
 * Schnarch-Score, Schnarchdauer und die lauteste Stelle
 * Die ganze Nacht als ein Diagramm: Tippe auf das Schnarchen, um zu sehen, wie stark es war, und um es anzuhören
-* Analyse aller Geräusche, bis hin zu einer einzelnen Minute. Teste andere Einstellungen an einer vergangenen Nacht und sieh sofort, was sie gefunden hätten
+* Analyse aller Geräusche, bis hin zu einer einzelnen Minute. Teste andere Einstellungen und sieh sofort, was sie finden. Wenn du sie übernimmst, werden alle Nächte neu ausgewertet
 * Schnarchphasen in Stufen von leicht bis sehr stark
 * Entwicklung über Wochen und Monate, und Einflüsse wie „Alkohol“ zum Vergleichen der Nächte
 

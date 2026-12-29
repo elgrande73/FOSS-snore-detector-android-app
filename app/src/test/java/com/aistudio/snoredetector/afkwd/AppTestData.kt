@@ -7,12 +7,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
-import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.LevelPoint
 import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -21,16 +22,14 @@ import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
-import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
-import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
+import com.aistudio.snoredetector.afkwd.dsp.missing
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
-import java.io.File
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -62,11 +61,13 @@ object AppTestData {
         preferences.edit().putString(HistoryView.KEY, HistoryView.LIST.name).commit()
     }
 
-    /** Three nights of events, newest last; every third event has no recording. */
+    private fun eventStart(nightStart: Long, index: Int) = nightStart + (index + 1) * 30 * MINUTE
+    private fun eventMillis(index: Int) = 124_400L - 40_000 * (index % 4)
+
+    /** Three nights of events, newest last; every third event has no recording. They are what the app finds in the sounds of the nights. */
     fun seed(now: Long = 1_790_000_000_000L, view: HistoryView = HistoryView.LIST): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = AppDatabase.getDatabase(context)
-        val clips = File(context.filesDir, "snore_clips").apply { mkdirs() }
         val hour = 3_600_000L
         for (night in 0 until NIGHTS) {
             val start = now - (NIGHTS - night) * 24 * hour
@@ -77,23 +78,20 @@ object AppTestData {
                 )
             )
             db.traceDao().save(SessionTrace(session, TraceCodec.encode(night(start, night))))
+            val recordings = SessionRecordingStore.newRecording(SessionRecordingStore.directory(context), start, isWhole = false)
             for (i in 0 until EVENTS_PER_NIGHT) {
-                val at = start + (i + 1) * hour / 2
-                val clip = if (i % 3 == 2) null else File(clips, "snore_$at.wav").also {
-                    WavWriter.saveWavFile(it, 16000, listOf(ShortArray(1600) { n -> (n % 200).toShort() }))
-                }
+                val at = eventStart(start, i)
+                if (i % 3 != 2) PcmFile(recordings, "${at - 1_000}-${eventMillis(i) + 2_000}").write(ShortArray(1600) { n -> (n % 200).toShort() })
                 db.snoreDao().insertEvent(
                     SnoreEvent(
-                        timestamp = at, durationSeconds = 124.4 - 40 * (i % 4), maxDb = 43f + 4 * (i * 3 % 5), peakDb = 49f + 4 * (i * 3 % 5),
-                        aboveRoomDb = 11f + 4 * (i * 3 % 5), likeness = 72f + 3 * i, snoreCount = 30 - 9 * (i % 4),
-                        audioFilePath = clip?.absolutePath, sessionId = session,
-                        recordingStart = clip?.let { at - 1_000 }, recordingSeconds = clip?.let { 126.4 - 40 * (i % 4) }
+                        timestamp = at, durationSeconds = eventMillis(i) / 1000.0, maxDb = 43f + 4 * (i * 3 % 5), peakDb = 49f + 4 * (i * 3 % 5),
+                        aboveRoomDb = 11f + 4 * (i * 3 % 5), likeness = 72f + 3 * i, snoreCount = 30 - 9 * (i % 4), sessionId = session
                     )
                 )
             }
             // The rest follows from the times, as in the app
             val gaps = if (night == NIGHTS - 1) listOf(pause(start)) else emptyList()
-            db.sessionDao().refreshSession(session, SessionProgress(start + 8 * hour, gaps, 31f, DetectionConfig().toSnapshot()))
+            db.sessionDao().refreshSession(session, SessionProgress(start + 8 * hour, gaps, 31f, NightCounter.markOf(DetectionConfig())))
         }
         db.errorLogDao().insertLog(
             ErrorLog(
@@ -133,16 +131,17 @@ object AppTestData {
                     time += 1_500 + random.nextLong(9_000)
                 }
             }
-            val episodes = heard.findEpisodes(DetectionConfig())
+            val room = List(((to - from) / MINUTE).toInt()) { 30f + it % 3 }
+            val stored = TraceCodec.decode(TraceCodec.encode(Trace(from, heard, room)))!!.points
+            val episodes = stored.findEpisodes(DetectionConfig())
             val snores = episodes.flatten().toSet()
-            val points = heard.map { it.copy(rejection = if (it in snores) null else it.rejection ?: Rejection.NOT_REPEATED) }
-            val trace = Trace(from, points, List(((to - from) / MINUTE).toInt()) { 30f + it % 3 })
+            val trace = Trace(from, stored.map { it.copy(rejection = if (it in snores) null else it.missing(DetectionConfig()) ?: Rejection.NOT_REPEATED) }, room)
             val snoringMinutes = episodes.sumOf { it.last().endMillis - it.first().startMillis } / MINUTE.toDouble()
             val id = db.sessionDao().insertSession(
                 MonitoringSession(
                     startTime = from, endTime = to, monitoredMinutes = (to - from) / MINUTE.toDouble(), snoreEventCount = episodes.size, totalSnoreMinutes = snoringMinutes,
                     longestEpisodeSeconds = episodes.maxOf { it.last().endMillis - it.first().startMillis } / 1000.0, avgPeakDb = 47f, maxPeakDb = 61f, backgroundDb = 31f,
-                    detectionSettings = DetectionConfig().toSnapshot(), appVersion = "2.0.0", aboveRoomDb = 17f
+                    detectionSettings = NightCounter.markOf(DetectionConfig()), appVersion = "2.0.0", aboveRoomDb = 17f
                 )
             )
             db.traceDao().save(SessionTrace(id, TraceCodec.encode(trace)))
@@ -211,26 +210,32 @@ object AppTestData {
     /** In the last night. Like a real one, it neither begins nor ends with a full second. */
     private fun pause(start: Long) = SessionGap(start + 300 * MINUTE + 400, start + 395 * MINUTE - 380, Gap.MEDIA)
 
-    /** Eight hours with snoring around the events, and other sounds in between. */
+    /** Eight hours: the snoring of the events, from their first to their last moment, and other sounds in between. */
     private fun night(start: Long, seed: Int): Trace {
         val random = Random(seed)
         val points = ArrayList<TracePoint>()
-        var time = start + 20_000
-        while (time < start + 8 * 3_600_000L) {
-            val minute = (time - start) / 60_000
-            // Half a minute to two minutes of snoring every half hour, as in the events
-            if (minute >= 30 && minute % 30 < 2 && minute < 30 * (EVENTS_PER_NIGHT + 1)) {
-                points += TracePoint(time, 1f + random.nextFloat(), 12f + 14 * random.nextFloat(), 64f + 33 * random.nextFloat(), 5 + random.nextInt(9), null)
+        fun snore(time: Long, seconds: Float) = TracePoint(time, seconds, 12f + 14 * random.nextFloat(), 64f + 33 * random.nextFloat(), 5 + random.nextInt(9), null)
+        for (i in 0 until EVENTS_PER_NIGHT) {
+            val from = eventStart(start, i)
+            val last = from + eventMillis(i) - 1_200
+            var time = from
+            while (time < last - 2_500) {
+                points += snore(time, 1f + random.nextFloat())
                 time += 3_600 + random.nextLong(900)
-            } else {
-                val likeness = 75 * random.nextFloat()
-                points += TracePoint(
-                    time, 0.3f + 2 * random.nextFloat(), 6f + 18 * random.nextFloat() * random.nextFloat(), likeness, random.nextInt(if (likeness < 60) 7 else 4),
-                    if (likeness < 60) Rejection.UNSTEADY else Rejection.NOT_REPEATED
-                )
-                time += 2_000 + random.nextLong(24_000)
             }
+            points += snore(last, 1.2f)
         }
+        val snoring = List(EVENTS_PER_NIGHT) { eventStart(start, it) - 20_000..eventStart(start, it) + eventMillis(it) + 20_000 }
+        var time = start + 20_000
+        while (time < start + 8 * HOUR) {
+            val likeness = 75 * random.nextFloat()
+            if (snoring.none { time in it }) points += TracePoint(
+                time, 0.3f + 2 * random.nextFloat(), 6f + 18 * random.nextFloat() * random.nextFloat(), likeness, 1 + random.nextInt(if (likeness < 55) 6 else 2),
+                if (likeness < 55) Rejection.UNSTEADY else Rejection.NOT_REPEATED
+            )
+            time += 2_000 + random.nextLong(24_000)
+        }
+        points.sortBy { it.startMillis }
         if (seed != NIGHTS - 1) return Trace(start, points, List(480) { 30f + it % 3 })
         // Nobody listens during a pause. What plays is heard for a moment before it, and something else as soon as it is over
         val pause = pause(start)
@@ -240,3 +245,7 @@ object AppTestData {
         return Trace(start, points.sortedBy { it.startMillis }, List(480) { if (it in 300 until 395) Trace.gapValue(Gap.MEDIA) else 30f + it % 3 })
     }
 }
+
+/** From when to when an episode of [AppTestData.seed] was recorded: from a second before it until a second after it. */
+val SnoreEvent.heardFrom: Long get() = timestamp - 1_000
+val SnoreEvent.heardUntil: Long get() = endMillis + 1_000

@@ -19,7 +19,9 @@ What a night was like is said by the time with snoring, its share of the night a
 1. A sound is *like a snore* if it is loud enough and sounds like one. These are the criteria loudness and likeness.
 2. Such sounds belong together as long as each of them starts within 10 seconds of the one before. That is one breath, or two slow ones.
 3. They are snoring as soon as enough similar ones follow each other, usually three. That is the criterion repetition. Then all of them are snores, also those before and after.
-4. An episode is over when no snore came for 30 seconds. After a shorter break it goes on, and whatever is like a snore in between is a snore too. The user can choose 10, 20, 30 or 60 seconds.
+4. An episode is over when no snore came for 30 seconds. After a shorter break it goes on, and whatever is like a snore in between is a snore too.
+
+What is loud enough, enough like a snore, repeated often enough and how long a break can be, the user can choose. See [One set of settings](#one-set-of-settings).
 
 An episode has one start and one end: the start of its first and the end of its last snore. Its colour, its duration, the score and its recording all use them. The recording has one more second on both sides, so that no sound is cut off.
 
@@ -29,7 +31,23 @@ Whenever the app stops listening, the episode ends. No episode goes on after a p
 
 Whenever the app starts to listen, the first second only shows how the room sounds, and no sound begins in it. Many microphones start with silence, a click or by fading in. That is not a sound of the night and never counts as a snore.
 
-This is one function in the code (`findEpisodes`), for the night that is going on as well as for trying other settings on a night that is over. It works with tenths of a second, as sounds are stored, so both find the same.
+This is one function in the code (`findEpisodes`), for the night that is going on as well as for a night that is over. It works with tenths of a second, as sounds are stored, so both find the same.
+
+## One set of settings
+
+Every sound of a night is stored with what was measured: how loud it was, how much it was like a snore and how often it was repeated. That never changes. What counted as snoring follows from it and from the settings.
+
+1. There is one set of settings for all nights. Dashboard, History, Stats and what is exported all count with the settings in use, and so do the nights to come.
+2. Other settings can be *tried*: with the sliders in Settings, with those in the analysis of a night, and with what the setup test suggests. All three show the same tried settings, also after changing the tab. Nothing else changes yet.
+3. "Apply" puts the tried settings to use. All nights are counted again, and "Undo" takes that back. "Reset" goes back to the settings in use.
+4. The setup test uses the settings that are shown. If one changes afterwards, its result follows, because its sounds are like those of a very short night.
+5. A night that is going on is counted as a whole when it ends.
+
+So nights can be compared with each other, whenever the settings were changed, and going back to former settings brings back the former results. Only the nights of version 1 stay as they are, because their sounds were not stored.
+
+All other settings take effect at once. They only say what happens from now on.
+
+Deleting an episode says "this was no snoring". That is stored as a time in which nothing counts, whatever the settings are.
 
 ## How loud it was
 
@@ -57,15 +75,19 @@ The words are the same everywhere. While it lasts, the dashboard and the notific
 
 The recording mode only decides what can be played. Nothing else depends on it.
 
+A recording belongs to a time, not to an episode. So it stays when the settings change, and what can be heard of an episode is what was recorded in its time.
+
 | Recordings | Snoring | No snoring | Not monitored |
 | :--- | :--- | :--- | :--- |
-| Whole episodes | all of it | nothing | nothing |
+| Whole episodes | all of it, with the settings of that night | nothing | nothing |
 | Whole nights | all of it | all of it | nothing |
 | Nothing | nothing | nothing | nothing |
 
+With other settings, an episode can be longer than what was recorded, or have no recording. And time that does not count any more can still be heard.
+
 A backup has what the user chooses: no recordings, what can be heard of every episode, or everything, including whole nights. Each choice says how large it is. With the second one, an episode of a whole night becomes a recording of its own.
 
-Deleting an episode says "this was no snoring": its time becomes time without snoring, and its own recording goes. The recording of a whole night stays.
+When an episode is deleted, its sound goes too. Only the recording of a whole night stays as it is.
 
 ## The chart
 

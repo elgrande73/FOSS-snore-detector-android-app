@@ -34,7 +34,6 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.EntrySound
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
-import com.aistudio.snoredetector.afkwd.data.sound
 import java.util.Date
 
 /** A snoring episode: when, how intense and how long. The numbers and the rest open with a tap. */

@@ -68,6 +68,7 @@ class PlayLineTest {
 
     /** The episodes of the last night, oldest first. Every third one has no recording. */
     private lateinit var episodes: List<SnoreEvent>
+    private val recorded get() = episodes.filterIndexed { index, _ -> index % 3 != 2 }
     private lateinit var trace: Trace
     private var nightStart = 0L
 
@@ -160,21 +161,19 @@ class PlayLineTest {
     fun aNightPlaysFromItsFirstEpisodeToTheLast() {
         assertNull("Nothing was touched yet", line)
         tap("play_night_button")
-        val recorded = episodes.filter { it.audioFilePath != null }
-        assertLineAt(recorded[0].recordingStart!!)
+        assertLineAt(recorded[0].heardFrom)
         listen(10)
-        assertLineAt(recorded[0].recordingStart!! + 10_000)
+        assertLineAt(recorded[0].heardFrom + 10_000)
         // Episodes without a recording are left out
         for (next in recorded.drop(1)) {
             finishPart()
-            assertLineAt(next.recordingStart!!)
-            assertEquals(next.id, model.playingEventId.value)
+            assertLineAt(next.heardFrom)
         }
         finishPart()
         assertFalse(isPlaying)
-        assertLineAt(recorded.last().recordingStart!! + (recorded.last().recordingSeconds!! * 1000).toLong(), 1)
+        assertLineAt(recorded.last().heardUntil, 1)
         tap("play_night_button")
-        assertLineAt(recorded.last().recordingStart!!)
+        assertLineAt(recorded.last().heardFrom)
     }
 
     @Test
@@ -184,7 +183,7 @@ class PlayLineTest {
         tap("play_night_button")
         assertFalse(isPlaying)
         val paused = line!!
-        assertLineAt(episodes[0].recordingStart!! + 30_000)
+        assertLineAt(episodes[0].heardFrom + 30_000)
         listen(20)
         assertEquals(paused, line)
         tap("play_night_button")
@@ -239,7 +238,7 @@ class PlayLineTest {
 
     @Test
     fun aCloserLookGoesAlongWithTheLineUnlessSomebodyLooksAway() {
-        moveTo(episodes[0].recordingStart!! + 5_000)
+        moveTo(episodes[0].heardFrom + 5_000)
         val chart = compose.onNodeWithTag("night_chart").performScrollTo()
         repeat(2) { chart.performTouchInput { doubleClick(Offset(width * 30f / 480f, centerY)) } }
         compose.waitForIdle()
@@ -247,14 +246,14 @@ class PlayLineTest {
         assertEquals("Ten minutes", 600_000f, range().range.endInclusive, 10f)
         tap("play_night_button")
         finishPart()
-        assertLineAt(episodes[1].recordingStart!!)
+        assertLineAt(episodes[1].heardFrom)
         assertEquals("The chart shows the next episode a tenth from its left edge", 60_000f, range().current, 20_000f)
         // Away from the line, a finger moves the chart
         chart.performTouchInput { down(center); repeat(8) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 20) }; up() }
         compose.waitForIdle()
         assertTrue(isPlaying)
         finishPart()
-        assertLineAt(episodes[3].recordingStart!!)
+        assertLineAt(episodes[3].heardFrom)
         assertEquals("Whoever looks at something else is left alone", 600_000f, range().current, 10f)
         assertEquals(600_000f, range().range.endInclusive, 10f)
         screenshot("closer")
@@ -262,7 +261,7 @@ class PlayLineTest {
 
     @Test
     fun theLoudestSnoreIsOneTapAwayAndTheAnalysisGoesOnWithIt() {
-        val loudest = trace.points.filter { sound -> sound.isSnore && episodes.any { it.recordingStart != null && sound.startMillis - it.recordingStart!! in 0..(it.recordingSeconds!! * 1000).toLong() } }.maxBy { it.loudness }
+        val loudest = trace.points.filter { sound -> sound.isSnore && recorded.any { sound.startMillis in it.heardFrom..it.heardUntil } }.maxBy { it.loudness }
         waitFor("play_loudest_button")
         tap("play_loudest_button")
         assertLineAt(loudest.startMillis - 2_000)
@@ -283,19 +282,19 @@ class PlayLineTest {
         compose.onNodeWithTag("play_track").assertDoesNotExist()
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         listen(7)
-        val length = event.recordingSeconds!!.toLong()
+        val length = (event.heardUntil - event.heardFrom) / 1000
         assertTrue(timeText(), timeText() in listOf("0:07 of 0:0$length", "0:06 of 0:0$length", "0:07 of ${length / 60}:${(length % 60).toString().padStart(2, '0')}"))
         screenshot("list")
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         assertFalse(isPlaying)
         compose.onNodeWithTag("play_track").assertExists()
-        moveTo(event.recordingStart!! + 2_000, "play_track", event.recordingStart!!)
+        moveTo(event.heardFrom + 2_000, "play_track", event.heardFrom)
         assertTrue(timeText(), timeText().startsWith("0:02"))
         compose.onNodeWithTag("play_button_${event.id}").performClick()
-        assertLineAt(event.recordingStart!! + 2_000, 1_000)
+        assertLineAt(event.heardFrom + 2_000, 1_000)
         // Another entry takes the line with it
         compose.onNodeWithTag("play_button_${episodes[1].id}").performClick()
-        assertLineAt(episodes[1].recordingStart!!)
+        assertLineAt(episodes[1].heardFrom)
         assertEquals(1, compose.onAllNodes(hasTestTag("play_track")).fetchSemanticsNodes().size)
     }
 
@@ -305,7 +304,7 @@ class PlayLineTest {
         compose.onNodeWithTag("autoplay_button").performClick()
         listen(1)
         val event = episodes.first()
-        moveTo(event.recordingStart!! + 100_000_000, "play_track", event.recordingStart!!)
+        moveTo(event.heardFrom + 100_000_000, "play_track", event.heardFrom)
         assertTrue("Not even at the very end", isPlaying)
         finishPart()
         assertEquals(episodes[1].id, model.playingEventId.value)
@@ -317,11 +316,11 @@ class PlayLineTest {
         openHistory()
         tap("play_button_${episodes[0].id}")
         tap("play_button_${episodes[0].id}")
-        moveTo(episodes[0].recordingStart!! + 10_000, "play_track", episodes[0].recordingStart!!)
+        moveTo(episodes[0].heardFrom + 10_000, "play_track", episodes[0].heardFrom)
         compose.onNodeWithTag("play_track").performScrollTo().requestFocus()
         compose.onNodeWithTag("play_track").performKeyInput { pressKey(Key.DirectionRight); pressKey(Key.DirectionRight); pressKey(Key.DirectionLeft) }
         compose.waitForIdle()
-        assertLineAt(episodes[0].recordingStart!! + 15_000, 10)
+        assertLineAt(episodes[0].heardFrom + 15_000, 10)
         val track = compose.onNodeWithTag("play_track").fetchSemanticsNode().config
         assertEquals(listOf("Position of playback"), track[SemanticsProperties.ContentDescription])
         assertEquals(timeText(), track[SemanticsProperties.StateDescription])
@@ -336,13 +335,13 @@ class PlayLineTest {
             compose.waitForIdle()
         }
         press(KeyEvent.KEYCODE_SPACE)
-        assertLineAt(episodes[0].recordingStart!!)
+        assertLineAt(episodes[0].heardFrom)
         press(KeyEvent.KEYCODE_SPACE)
         assertFalse(isPlaying)
         press(KeyEvent.KEYCODE_N)
-        assertLineAt(episodes[1].recordingStart!!)
+        assertLineAt(episodes[1].heardFrom)
         press(KeyEvent.KEYCODE_P)
-        assertLineAt(episodes[0].recordingStart!!)
+        assertLineAt(episodes[0].heardFrom)
         tap("analyse_section_button")
         waitFor("selected_sound")
         press(KeyEvent.KEYCODE_SPACE)

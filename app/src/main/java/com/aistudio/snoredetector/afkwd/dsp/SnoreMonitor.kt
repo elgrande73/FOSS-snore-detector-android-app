@@ -39,27 +39,23 @@ class EpisodeUpdate(
 )
 
 /** What stopped a sound from counting as a snore. */
-enum class Rejection {
-    TOO_QUIET, UNSTEADY, VOICE, LENGTH, BREATHING, NOT_REPEATED,
+enum class Rejection(/** Whether it takes something off the likeness, see [Deductions]. */ val isFlaw: Boolean = false) {
+    TOO_QUIET, UNSTEADY(isFlaw = true), VOICE(isFlaw = true), LENGTH(isFlaw = true), BREATHING(isFlaw = true), NOT_REPEATED,
 
     /** By the user, together with its episode. */
-    DELETED
+    DELETED,
+
+    /** Its flaw is not known. */
+    UNLIKE_SNORE
 }
 
-/** Why [this] does not count as a snore, or null if it does. */
-fun Sound.rejection(config: DetectionConfig): Rejection? = if (isSnore) null else missing(config) ?: Rejection.NOT_REPEATED
-
 /** Which criterion [this] misses with these settings, or null if it meets them all. */
-fun Sound.missing(config: DetectionConfig): Rejection? = when {
+fun HeardSound.missing(config: DetectionConfig): Rejection? = when {
     loudness < config.minLoudness -> Rejection.TOO_QUIET
-    likeness < config.minLikeness -> deductions.largest()
+    likeness < config.minLikeness -> flaw ?: Rejection.UNLIKE_SNORE
     series < config.minSeries -> Rejection.NOT_REPEATED
     else -> null
 }
-
-private fun Deductions.largest(): Rejection = listOf(
-    unsteady to Rejection.UNSTEADY, voice to Rejection.VOICE, length to Rejection.LENGTH, breathing to Rejection.BREATHING
-).maxBy { it.first }.second
 
 /** The state of the room at this moment, for the dashboard. */
 data class LiveReading(

@@ -106,20 +106,23 @@ class MonitorControlTest {
     @Test
     fun startButtonSendsEverySettingChangedInTheApp() {
         val viewModel = SnoreViewModel(app)
-        viewModel.updateDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1))
+        viewModel.tryDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1))
+        assertEquals("Only tried", DetectionConfig(), DetectionSettings.readFrom(MonitorControl.buildStartIntent(app)))
+        viewModel.applyTried()
         val recording = RecordingMode.NIGHTS
         viewModel.updateRecording(recording)
         viewModel.updateNotifyOnSnore(true)
-        viewModel.updateIgnoreDuringMediaPlayback(false)
+        viewModel.updatePausesForMedia(false)
         viewModel.updateSelectedAudioInput(AudioInputDevice(id = 7, name = "USB Mic", typeDescription = "USB", type = 0))
 
         viewModel.startServiceDetection()
 
         val started = shadowOf(app).nextStartedService
         assertEquals(
-            DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1, ignoreDuringMediaPlayback = false),
+            DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1),
             DetectionSettings.readFrom(started)
         )
+        assertFalse(started.getBooleanExtra(MonitorControl.PAUSE_FOR_MEDIA, true))
         assertEquals(recording, RecordingMode.readFrom(started))
         assertTrue(started.getBooleanExtra("notifyOnSnore", false))
         assertEquals(7, started.getIntExtra("audioInputId", -1))

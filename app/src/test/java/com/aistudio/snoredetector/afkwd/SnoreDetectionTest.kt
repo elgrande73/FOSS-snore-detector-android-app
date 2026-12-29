@@ -13,7 +13,7 @@ import com.aistudio.snoredetector.afkwd.dsp.SnoreLikeness
 import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
-import com.aistudio.snoredetector.afkwd.dsp.rejection
+import com.aistudio.snoredetector.afkwd.dsp.missing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -146,7 +146,7 @@ class SnoreDetectionTest {
         val result = detect(sounds.samples())
         assertTrue(result.sounds.size >= 10)
         assertEquals(emptyList<Sound>(), result.snores)
-        assertTrue(result.sounds.count { it.rejection(config) == Rejection.VOICE } >= 10)
+        assertTrue(result.sounds.count { it.missing(config) == Rejection.VOICE } >= 10)
     }
 
     @Test
@@ -161,7 +161,7 @@ class SnoreDetectionTest {
     fun aSingleSnoreLikeSoundNeedsToComeBack() {
         val once = TestSounds(60.0).snore(20.0).samples()
         val sound = detect(once).sounds.single()
-        assertEquals(Rejection.NOT_REPEATED, sound.rejection(config))
+        assertEquals(Rejection.NOT_REPEATED, sound.missing(config))
         assertEquals(1, sound.series)
         assertTrue(detect(once, config.copy(minSeries = 1)).sounds.single().isSnore)
     }
@@ -249,7 +249,7 @@ class SnoreDetectionTest {
     @Test
     fun everyCriterionIsRespected() {
         val samples = TestSounds(60.0).snoring(10.0, 58.0).samples()
-        assertEquals(Rejection.TOO_QUIET, detect(samples, config.copy(minLoudness = 40f)).sounds[3].rejection(config.copy(minLoudness = 40f)))
+        assertEquals(Rejection.TOO_QUIET, detect(samples, config.copy(minLoudness = 40f)).sounds[3].missing(config.copy(minLoudness = 40f)))
         assertTrue(detect(samples, config.copy(minLikeness = 101f)).snores.isEmpty())
         assertTrue(detect(samples, config.copy(minSeries = 20)).snores.isEmpty())
     }

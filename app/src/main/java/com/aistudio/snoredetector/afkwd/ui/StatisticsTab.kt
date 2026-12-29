@@ -59,8 +59,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.ChangeKind
-import com.aistudio.snoredetector.afkwd.data.ChangeMarker
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightStatus
 import com.aistudio.snoredetector.afkwd.data.NightSummary
@@ -153,7 +151,7 @@ fun StatisticsContent(
 
     val trend = remember(nights, includeShort) { NightStats.trendNights(nights, includeShort) }
     val average = remember(trend) { NightStats.movingAverage(trend) }
-    val markers = remember(nights) { NightStats.changeMarkers(nights) }
+    val updates = remember(nights) { NightStats.updates(nights) }
     val comparison = remember(trend, today, period) { NightStats.comparePeriods(trend, today, period.days) }
     val startDay = today - period.days + 1
     val range = startDay..today
@@ -190,7 +188,7 @@ fun StatisticsContent(
                 ScoreTrendChart(
                     nights = trend.filter { it.epochDay in range },
                     average = average.filter { it.epochDay in range },
-                    markers = markers.filter { it.epochDay in range },
+                    updates = updates.filter { it in range },
                     startDay = startDay,
                     endDay = today
                 )
@@ -198,7 +196,7 @@ fun StatisticsContent(
                     SettingText(formatNight(startDay, "dMMM"))
                     SettingText(formatNight(today, "dMMM"))
                 }
-                ChartLegend(showMarkerKey = markers.any { it.epochDay in range })
+                ChartLegend(hasUpdates = updates.any { it in range })
                 SwitchRow(
                     title = stringResource(R.string.include_short_nights),
                     text = stringResource(R.string.short_nights_text, (NightStats.MIN_RELIABLE_MINUTES / 60).roundToInt()),
@@ -289,7 +287,8 @@ internal fun scoreExplanation(resources: Resources, breakdown: ScoreBreakdown): 
 private fun ScoreTrendChart(
     nights: List<NightSummary>,
     average: List<TrendPoint>,
-    markers: List<ChangeMarker>,
+    /** The days on which a new version was used first. */
+    updates: List<Long>,
     startDay: Long,
     endDay: Long
 ) {
@@ -306,7 +305,6 @@ private fun ScoreTrendChart(
         pluralStringResource(R.plurals.score_chart, nights.size, nights.size, nights.mapNotNull { it.score }.average().roundToInt())
     }
     val updateMark = stringResource(R.string.marker_app)
-    val settingsMark = stringResource(R.string.marker_settings)
 
     Canvas(
         modifier = Modifier
@@ -337,13 +335,11 @@ private fun ScoreTrendChart(
         }
 
         val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-        for (marker in markers) {
-            val x = xOf(marker.epochDay)
+        for (day in updates) {
+            val x = xOf(day)
             drawLine(markerColor, Offset(x, top), Offset(x, bottom), strokeWidth = 1.dp.toPx(), pathEffect = dash)
-            val isUpdate = marker.kind == ChangeKind.APP_UPDATE
-            val label = textMeasurer.measure(if (isUpdate) updateMark else settingsMark, labelStyle)
-            val labelX = if (isUpdate) x - label.size.width - 2.dp.toPx() else x + 2.dp.toPx()
-            drawText(label, topLeft = Offset(labelX, 0f))
+            val label = textMeasurer.measure(updateMark, labelStyle)
+            drawText(label, topLeft = Offset(x - label.size.width - 2.dp.toPx(), 0f))
         }
 
         // The line breaks where no night falls inside the averaging window
@@ -374,7 +370,7 @@ private fun ScoreTrendChart(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChartLegend(showMarkerKey: Boolean) {
+private fun ChartLegend(hasUpdates: Boolean) {
     val lineColor = MaterialTheme.colorScheme.primary
     val dotColor = lineColor.copy(alpha = 0.45f)
 
@@ -396,7 +392,7 @@ private fun ChartLegend(showMarkerKey: Boolean) {
                 SettingText(stringResource(R.string.average_of_days, NightStats.MOVING_AVERAGE_DAYS))
             }
         }
-        if (showMarkerKey) {
+        if (hasUpdates) {
             SettingText(stringResource(R.string.marker_key))
         }
     }

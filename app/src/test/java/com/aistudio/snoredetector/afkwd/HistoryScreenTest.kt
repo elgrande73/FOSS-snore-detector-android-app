@@ -278,9 +278,9 @@ class HistoryScreenTest {
         val window = model.openedAnalysis.value!!.focus!!
         assertEquals(quiet.startMillis..quiet.endMillis, window)
         screenshot("analysis-of-quiet")
-        val before = texts("try_settings_result")
+        val before = texts("found_text")
         compose.onNodeWithTag("try_likeness").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
-        assertNotEquals("Other settings find something", before, texts("try_settings_result"))
+        assertNotEquals("Other settings find something", before, texts("found_text"))
     }
 
     @Test

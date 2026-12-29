@@ -48,7 +48,7 @@ sealed interface NightEntry {
     /** An episode, from its first snore to its last one. */
     data class Snoring(override val startMillis: Long, override val endMillis: Long, val event: SnoreEvent) : NightEntry
 
-    /** The app listened, and nothing counted as snoring. [sound] is there if the whole night was recorded. */
+    /** The app listened, and nothing counts as snoring. [sound] is what was recorded nevertheless, usually only if the whole night was. */
     data class Quiet(override val startMillis: Long, override val endMillis: Long, val sound: EntrySound? = null) : NightEntry
 
     /** @param reason null if monitoring was switched off for a while */

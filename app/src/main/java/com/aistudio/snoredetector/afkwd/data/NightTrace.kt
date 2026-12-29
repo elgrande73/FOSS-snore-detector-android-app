@@ -4,6 +4,7 @@ import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.breaks
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
+import com.aistudio.snoredetector.afkwd.dsp.missing
 import java.util.Collections
 import java.util.IdentityHashMap
 
@@ -25,16 +26,11 @@ class NightTrace private constructor(
     val limits: LongRange,
     /** When the app did not listen. */
     val gaps: List<LongRange>,
-    /** The settings that were in use, and when. Unknown for sessions of version 1. */
-    val settings: List<Pair<LongRange, DetectionConfig>>,
     val room: RoomCurve
 ) {
     /** Every sound, oldest first. */
     val points: List<TracePoint> = stretches.flatten().sortedBy { it.startMillis }
     val snoreCount: Int = points.count { it.isSnore }
-
-    fun settingsAt(millis: Long): DetectionConfig? =
-        (settings.lastOrNull { millis >= it.first.first } ?: settings.firstOrNull())?.second
 
     /** How loud [sound] was, in dB. */
     fun level(sound: TracePoint): Float = room.at(sound.startMillis) + sound.loudness
@@ -51,15 +47,22 @@ class NightTrace private constructor(
         return limits.last in open || gaps.any { it.first in open }
     }
 
-    /** The same night as if [config] had been in use. What was deleted stays that way. */
+    /** The same night counted with [config]. What was deleted stays that way, and so do episodes whose sounds nobody knows. */
     fun with(config: DetectionConfig): NightTrace {
         val found = stretches.flatMap { sounds ->
             sounds.findEpisodes(config.maxBreak, isLikeSnore = { it.rejection != Rejection.DELETED && it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
         }
         val snores = found.flatten().asSet()
+        fun rejection(sound: TracePoint) = when {
+            sound in snores -> null
+            sound.rejection == Rejection.DELETED -> Rejection.DELETED
+            else -> sound.missing(config) ?: Rejection.NOT_REPEATED
+        }
+        val heard = found.map { HeardEpisode(it.first().startMillis..it.last().endMillis, it) }
+        val unknown = episodes.filter { episode -> episode.snores.isEmpty() && heard.none { it.range.first <= episode.range.last && it.range.last >= episode.range.first } }
         return NightTrace(
-            stretches.map { sounds -> sounds.map { if (it in snores) it.copy(rejection = null) else if (it.isSnore) it.copy(rejection = Rejection.NOT_REPEATED) else it } },
-            found.map { HeardEpisode(it.first().startMillis..it.last().endMillis, it) }, limits, gaps, listOf(limits to config), room
+            stretches.map { sounds -> sounds.map { sound -> rejection(sound).let { if (it == sound.rejection) sound else sound.copy(rejection = it) } } },
+            (heard + unknown).sortedBy { it.range.first }, limits, gaps, room
         )
     }
 
@@ -77,9 +80,9 @@ class NightTrace private constructor(
             }
             val gaps = recorded.map { SessionGap.decode(it.gaps) }
             val between = ranges.zipWithNext { before, after -> before.last..after.first }.filter { it.last > it.first }
-            val settings = recorded.map { parseDetectionSnapshot(it.detectionSettings) }
             val stretches = sorted.indices.flatMap { index ->
-                heard[index]?.points.orEmpty().splitAt(gaps[index]).map { it.withoutDeleted(sorted[index].events, settings[index] ?: DetectionConfig()) }
+                val config = parseDetectionSnapshot(recorded[index].detectionSettings) ?: DetectionConfig()
+                heard[index]?.points.orEmpty().splitAt(gaps[index]).map { it.withoutDeleted(sorted[index].events, config.maxBreak) }
             }
             val snores = stretches.flatten().filter { it.isSnore }.sortedBy { it.startMillis }
             fun first(millis: Long) = snores.binarySearchBy(millis - STORED_STEP) { it.startMillis }.let { if (it < 0) -it - 1 else it }
@@ -89,20 +92,22 @@ class NightTrace private constructor(
                     .map { range -> HeardEpisode(range, snores.subList(first(range.first), maxOf(first(range.first), first(range.last)))) },
                 limits = ranges.first().first..ranges.maxOf { it.last },
                 gaps = (gaps.flatten().map { it.startMillis..it.endMillis } + between).sortedBy { it.first },
-                settings = settings.zip(ranges).mapNotNull { (config, range) -> config?.let { range to it } },
                 room = RoomCurve(heard.filterNotNull())
             )
         }
 
         private fun List<TracePoint>.splitAt(gaps: List<SessionGap>): List<List<TracePoint>> =
-            (listOf(Long.MIN_VALUE) + gaps.map { it.startMillis } + Long.MAX_VALUE).zipWithNext { from, until -> filter { it.startMillis in from until until } }
+            (listOf(Long.MIN_VALUE) + gaps.map { it.startMillis }.sorted() + Long.MAX_VALUE).zipWithNext { from, until -> filter { it.startMillis in from until until } }
 
-        /** Whoever deletes an episode says that it was no snoring. */
-        private fun List<TracePoint>.withoutDeleted(events: List<SnoreEvent>, config: DetectionConfig): List<TracePoint> {
-            val deleted = findEpisodes(config.maxBreak, isLikeSnore = { it.isSnore }, isRepeated = { true })
-                .filter { snores -> events.none { it.timestamp <= snores.last().endMillis && it.endMillis >= snores.first().startMillis } }
-                .flatten().asSet()
-            return if (deleted.isEmpty()) this else map { if (it in deleted) it.copy(rejection = Rejection.DELETED) else it }
+        /**
+         * Whoever deletes an episode says that it was no snoring. So nothing counts in its time, whatever the settings are.
+         *
+         * @receiver the sounds as they were counted, so that a snore outside of all [events] tells of one that was deleted
+         */
+        private fun List<TracePoint>.withoutDeleted(events: List<SnoreEvent>, maxBreak: Int): List<TracePoint> {
+            val deleted = findEpisodes(maxBreak, isLikeSnore = { it.isSnore }, isRepeated = { true }).map { it.first().startMillis..it.last().endMillis }
+                .filter { time -> events.none { it.timestamp <= time.last && it.endMillis >= time.first } }
+            return if (deleted.isEmpty()) this else map { sound -> if (deleted.any { sound.startMillis in it }) sound.copy(rejection = Rejection.DELETED) else sound }
         }
 
         /** Tells the sounds themselves apart, not their values, which would take longer. */

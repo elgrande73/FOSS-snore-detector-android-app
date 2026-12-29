@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd.service
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
@@ -13,6 +14,9 @@ import com.aistudio.snoredetector.afkwd.data.RecordingMode
 object MonitorControl {
     const val PREFS_NAME = "snore_detector_preferences"
     const val PREF_AUTOMATION_ENABLED = "automationControlEnabled"
+
+    /** Whether to pause while this phone plays media, for the saved settings as well as for the service. */
+    const val PAUSE_FOR_MEDIA = "ignoreDuringMediaPlayback"
 
     const val ACTION_START_MONITORING = "com.aistudio.snoredetector.afkwd.action.START_MONITORING"
     const val ACTION_STOP_MONITORING = "com.aistudio.snoredetector.afkwd.action.STOP_MONITORING"
@@ -48,6 +52,8 @@ object MonitorControl {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(PREF_AUTOMATION_ENABLED, false)
 
+    fun pausesForMedia(prefs: SharedPreferences): Boolean = prefs.getBoolean(PAUSE_FOR_MEDIA, true)
+
     /** Builds the service start intent from saved settings only. */
     fun buildStartIntent(context: Context): Intent {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -59,6 +65,7 @@ object MonitorControl {
                 "audioInputName",
                 prefs.getString("selectedAudioInputName", AudioInputDevice.PHONE_MIC.name) ?: AudioInputDevice.PHONE_MIC.name
             )
+            putExtra(PAUSE_FOR_MEDIA, pausesForMedia(prefs))
             DetectionSettings.putInto(this, DetectionSettings.load(prefs))
         }
     }

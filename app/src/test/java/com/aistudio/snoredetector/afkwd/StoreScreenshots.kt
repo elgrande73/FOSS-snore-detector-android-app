@@ -16,6 +16,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
@@ -24,7 +26,6 @@ import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
-import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -126,8 +127,7 @@ class StoreScreenshots(private val language: String) {
         context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().putBoolean("dynamicColor", false).commit()
         val (alcohol, side) = context.resources.getStringArray(R.array.suggested_tags)
         val db = AppDatabase.getDatabase(context)
-        val clip = File(context.filesDir, "snore_clips").apply { mkdirs() }.resolve("clip.wav")
-        WavWriter.saveWavFile(clip, 16000, listOf(ShortArray(1600)))
+        val recordings = SessionRecordingStore.directory(context).also { it.deleteRecursively() }
         val lastEvening = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 22); set(Calendar.MINUTE, 52); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             while (timeInMillis + 8 * HOUR > System.currentTimeMillis()) add(Calendar.DATE, -1)
@@ -152,9 +152,9 @@ class StoreScreenshots(private val language: String) {
                 points += snores
                 events += SnoreEvent(
                     timestamp = from, durationSeconds = (until - from) / 1000.0, maxDb = 30f + loudness, peakDb = 36f + loudness,
-                    aboveRoomDb = loudness, likeness = snores.map { it.likeness }.average().toFloat(), snoreCount = snores.size,
-                    audioFilePath = clip.path, recordingStart = from - 1_000, recordingSeconds = (until - from) / 1000.0 + 2
+                    aboveRoomDb = loudness, likeness = snores.map { it.likeness }.average().toFloat(), snoreCount = snores.size
                 )
+                PcmFile(SessionRecordingStore.newRecording(recordings, start, isWhole = false), "${from - 1_000}-${until - from + 2_000}").write(ShortArray(1600))
             }
             var time = start + MINUTE
             while (time < start + length) {
@@ -177,6 +177,7 @@ class StoreScreenshots(private val language: String) {
             db.traceDao().save(SessionTrace(session, TraceCodec.encode(Trace(start, points.sortedBy { it.startMillis }, List((length / MINUTE).toInt()) { 29f + it % 3 }))))
             events.forEach { db.snoreDao().insertEvent(it.copy(sessionId = session)) }
         }
+        NightCounter(context).update()
     }
 
     companion object {

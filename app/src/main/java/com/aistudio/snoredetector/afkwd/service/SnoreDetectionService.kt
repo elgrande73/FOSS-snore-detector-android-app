@@ -38,6 +38,7 @@ import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.LiveTrace
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionProgress
@@ -92,6 +93,7 @@ class SnoreDetectionService : Service() {
     private var selectedAudioInputId: Int = -1
     private var selectedAudioInputName: String = ""
     @Volatile private var currentConfig = DetectionConfig()
+    @Volatile private var pausesForMedia = true
     private var startTimeMillis: Long = 0L
     private var watchdogJob: Job? = null
     @Volatile private var sessionRecorder: SessionRecorder? = null
@@ -297,6 +299,7 @@ class SnoreDetectionService : Service() {
             selectedAudioInputName = it.getStringExtra("audioInputName") ?: ""
             
             currentConfig = DetectionSettings.readFrom(it)
+            pausesForMedia = it.getBooleanExtra(MonitorControl.PAUSE_FOR_MEDIA, true)
 
             // If audio capture is already running and the selected device configuration changed, restart capture with new hardware routing
             val newConfiguredName = if (selectedAudioInputName.isNotBlank()) selectedAudioInputName else AudioInputDevice.PHONE_MIC.name
@@ -495,7 +498,7 @@ class SnoreDetectionService : Service() {
         recordingJob = serviceScope.launchCapture()
     }
 
-    private fun pauseReason(): Gap? = pauses.reason(pausesForMedia = currentConfig.ignoreDuringMediaPlayback)
+    private fun pauseReason(): Gap? = pauses.reason(pausesForMedia)
 
     /**
      * Keeps the microphone off for as long as there is a reason, see CONCEPT.md. The reason can change:
@@ -522,7 +525,7 @@ class SnoreDetectionService : Service() {
                 }
             } else {
                 // Whoever has just switched the pause off doesn't want to wait
-                if (++calmChecks > CALM_CHECKS || !currentConfig.ignoreDuringMediaPlayback) break
+                if (++calmChecks > CALM_CHECKS || !pausesForMedia) break
             }
             saveIfDue(clock())
             delay(pauseCheckMillis)
@@ -756,7 +759,7 @@ class SnoreDetectionService : Service() {
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
             val monitor = SnoreMonitor(currentConfig, recordsEpisodes = recording == RecordingMode.EPISODES, hiss)
-            val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope) { sessionId }
+            val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope, startTimeMillis) { sessionId }
             var wasSnoring = false
 
             // Pre-allocate reading buffer (N=1024 samples)
@@ -885,11 +888,14 @@ class SnoreDetectionService : Service() {
                         updateNotification()
                     }
 
-                    for (update in monitor.takeEpisodes()) {
+                    val updates = monitor.takeEpisodes()
+                    for (update in updates) {
                         writer.save(update)
                         _sessionEventCount.value += (if (update.isNew) 1 else 0) - update.absorbed.size
                         if (update.isNew && isNotifyOnSnoreEnabled) sendSnoreEventNotification()
                     }
+                    // Whatever ends the app, the sounds of an episode must be known, or it could not be counted again
+                    if (updates.isNotEmpty()) launch { saveSessionProgress() }
                     if (saveIfDue(currentMillis)) MicrophoneMemory.save(applicationContext, microphone, hiss)
 
                     // Diagnostic logging every ~5 seconds (~75 frames)
@@ -1145,6 +1151,7 @@ class SnoreDetectionService : Service() {
             resumedRowId?.let { rowId -> resumedUntilMillis?.let { repository.extendSession(rowId, it) } }
             val id = sessionId ?: return@launch
             saveSessionProgress(stoppedAt)
+            NightCounter(applicationContext).update(finished = id)
             _activeSessionId.compareAndSet(id, null)
             if (tellsResult) NightResult.notify(applicationContext, repository.getAllSessions(), isSafetyLimit = stopPlan?.isSafetyLimit == true)
             AppDatabase.getDatabase(applicationContext).let { ClipStorage(applicationContext, it.snoreDao(), it.sessionDao()) }.cleanUp()

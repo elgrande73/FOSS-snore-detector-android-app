@@ -5,7 +5,6 @@ import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.annotation.PluralsRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,13 +12,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,11 +53,8 @@ import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.TracePoint
-import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
-import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
@@ -83,7 +77,8 @@ private const val REACH_MILLIS = 5_000L
 /**
  * Why a sound counted or not, and what other settings would find: every sound of a night with its values
  * for the three criteria, and below each chart the slider that moves its dashed line. The values don't
- * depend on the settings, so this works for a night that is over, and needs no recording.
+ * depend on the settings, so this works for a night that is over, and needs no recording. The same settings are
+ * tried here as in Settings, see [TriedSettingsBar].
  *
  * @param focus the part of the night to look at first, or null for all of it
  */
@@ -94,36 +89,46 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
     val visible = trace?.let { rememberVisiblePart(night.key, it.limits, focus) }
     val runningId by SnoreDetectionService.activeSessionId.collectAsState()
     val ids = night.sessions.mapNotNull { it.recorded?.id }
+    val inUse by viewModel.detection.collectAsState()
+    val tried by viewModel.tried.collectAsState()
+    val config = tried ?: inUse
+    val counted = remember(trace, config) { trace?.with(config) }
+    val shown = remember(night, counted) { counted?.let(night::with) }
     BackHandler(onBack = onBack)
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val isWide = maxWidth >= WIDE
         val viewport = maxHeight
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp)
-                .testTag("night_analysis"),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("analysis_back_button")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+        Column {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .testTag("night_analysis"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("analysis_back_button")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                    Column {
+                        SettingTitle(stringResource(R.string.analysis))
+                        SettingText(historyTitle(LocalContext.current, night) + visible?.let { ", " + shownTimes(it) }.orEmpty(), Modifier.testTag("shown_times"))
+                    }
                 }
-                Column {
-                    SettingTitle(stringResource(R.string.analysis))
-                    SettingText(historyTitle(LocalContext.current, night) + visible?.let { ", " + shownTimes(it) }.orEmpty(), Modifier.testTag("shown_times"))
+                if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night.sound, shown, counted, config, visible, isWide, viewport)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    night.sound?.takeIf { it.isWholeNight }?.let { SaveButton(viewModel, it, visible) }
+                    // What is still being recorded would lose its session
+                    if (runningId !in ids) DeleteButton {
+                        onBack()
+                        viewModel.deleteSessions(ids)
+                    }
                 }
             }
-            if (visible != null) AnalysisCard(viewModel, night, trace, visible, isWide, viewport)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                night.sound?.takeIf { it.isWholeNight }?.let { SaveButton(viewModel, it, visible) }
-                // What is still being recorded would lose its session
-                if (runningId !in ids) DeleteButton {
-                    onBack()
-                    viewModel.deleteSessions(ids)
-                }
-            }
+            // Not the stored night, because one that is going on is counted as a whole only when it is over
+            if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown)
         }
     }
 }
@@ -134,28 +139,22 @@ private fun shownTimes(visible: VisiblePart): String {
     return "${time(visible.window.first)} – ${time(visible.window.last)}"
 }
 
+/** @param shown the night as the settings in [config] see it, and [night] every sound of it */
 @Composable
-private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorded: NightTrace, visible: VisiblePart, isWide: Boolean, viewport: Dp) {
-    val current by viewModel.detection.collectAsState()
-    // Null as long as the night is shown as it was recorded
-    var triedSnapshot by rememberSaveable(shown.key) { mutableStateOf<String?>(null) }
-    val tried = remember(triedSnapshot) { parseDetectionSnapshot(triedSnapshot) }
-    val night = remember(recorded, tried) { tried?.let(recorded::with) ?: recorded }
-    val overview = remember(shown, night, tried) { if (tried == null) shown else shown.with(night.episodes.map { it.range }) }
-    // The rest of the settings has nothing to do with the criteria
-    val config = (tried ?: recorded.settingsAt(visible.middle) ?: current).copy(ignoreDuringMediaPlayback = current.ignoreDuringMediaPlayback)
-    val onTry = { config: DetectionConfig -> triedSnapshot = config.toSnapshot() }
-
-    val line = rememberPlayLine(viewModel, shown.sound, recorded.limits)
+private fun AnalysisCard(
+    viewModel: SnoreViewModel, recording: NightSound?, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp
+) {
+    val onTry = viewModel::tryDetection
+    val line = rememberPlayLine(viewModel, recording, night.limits)
     val window = rememberChartWindow(visible, line)
-    val selection = remember(viewModel, night, overview, line, window) { SoundSelection(viewModel, night, overview, line, window) }
+    val selection = remember(viewModel, night, shown, line, window) { SoundSelection(viewModel, night, shown, line, window) }
     DisposableEffect(selection) {
         viewModel.nightPlayers += selection
         onDispose { viewModel.nightPlayers -= selection }
     }
     val sound by remember(selection) { derivedStateOf { selection.sound } }
     val episode by remember(selection) { derivedStateOf { selection.episode } }
-    val data = ChartData(night.points, visible.window, config, sound, night.gaps, if (tried == null) recorded.settings else emptyList(), night.episodes, episode, night.room, night.loudest)
+    val data = ChartData(night.points, visible.window, config, sound, night.gaps, night.episodes, episode, night.room, night.loudest)
 
     // The charts get what the rest leaves of the screen. Only once: they must not move because a text needs another line.
     // What people can scroll to appears after that, so that it doesn't make the charts smaller
@@ -172,7 +171,7 @@ private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorde
         if (visible.levels.isNotEmpty()) ZoomLevels(visible) { level ->
             window.change { if (level == null) showAll() else zoomTo(level, line.place?.takeIf { it in visible.window } ?: middle) }
         }
-        NightOverview(overview, night.points, visible, rememberTimeFormat(visible.window.length), onMove = { at ->
+        NightOverview(shown, night.points, visible, rememberTimeFormat(visible.window.length), onMove = { at ->
             window.change { if (isAll) levels.firstOrNull()?.let { zoomTo(it, at) } else center(at) }
         })
         for (criterion in Criterion.entries) {
@@ -199,11 +198,10 @@ private fun AnalysisCard(viewModel: SnoreViewModel, shown: HistoryNight, recorde
             selection, sound, config,
             note = listOfNotNull(
                 sound?.let { levelText(currentResources(), night.room.at(it.startMillis), it.loudness) + "." },
-                episode?.takeIf { hasCharts }?.let { aboutEpisode(it, night, (tried ?: recorded.settingsAt(it.range.last) ?: config).maxBreak) }
+                episode?.takeIf { hasCharts }?.let { aboutEpisode(it, night, config.maxBreak) }
             ).joinToString("\n").ifEmpty { null }
         )
-        // Before the choices, so that whoever moves a slider sees it without scrolling
-        Found(shown, overview, night, recorded, isInUse = config == current, onReset = { triedSnapshot = null }, onUse = { viewModel.updateDetection(config) })
+        Found(shown, night)
         PresetChips(config, onTry)
         if (hasCharts) BreakChips(config, onTry)
     }
@@ -332,53 +330,21 @@ private fun aboutEpisode(episode: HeardEpisode, night: NightTrace, maxBreak: Int
     return "${resources.getString(R.string.about_episode_with, times, length, content)} $end".withWholeNumbers()
 }
 
-/** From the values themselves, so that it fits other settings too. */
-private fun verdict(resources: Resources, sound: TracePoint, config: DetectionConfig): String {
-    val reason = when {
-        sound.isSnore -> return resources.getString(if (sound.series < config.minSeries) R.string.counted_in_episode else R.string.counted_as_snore)
-        sound.rejection == Rejection.DELETED -> Rejection.DELETED.text
-        sound.loudness < config.minLoudness -> Rejection.TOO_QUIET.text
-        // Only the reason with the settings of that night is known
-        sound.likeness < config.minLikeness -> sound.rejection?.takeIf { it != Rejection.TOO_QUIET && it != Rejection.NOT_REPEATED }?.text ?: R.string.unlike_a_snore
-        else -> Rejection.NOT_REPEATED.text
-    }
-    return resources.getString(R.string.not_counted_because, resources.getString(reason).afterColon())
-}
+private fun verdict(resources: Resources, sound: TracePoint, config: DetectionConfig): String =
+    if (sound.rejection != null) resources.getString(R.string.not_counted_because, resources.getString(sound.rejection.text).afterColon())
+    else resources.getString(if (sound.series < config.minSeries) R.string.counted_in_episode else R.string.counted_as_snore)
 
-/**
- * What these settings find in the whole night, with the way to keep them.
- *
- * @param before the night as it was recorded, @param shown as these settings see it. Both are the same if nothing else was tried
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** What the night adds up to with the settings that are shown. */
 @Composable
-private fun Found(before: HistoryNight, shown: HistoryNight, night: NightTrace, recorded: NightTrace, isInUse: Boolean, onReset: () -> Unit, onUse: () -> Unit) {
+private fun Found(shown: HistoryNight, night: NightTrace) {
     val resources = currentResources()
-    val isTried = night !== recorded
-    /** With what it was, if that is something else. */
-    fun change(now: String, was: String, before: String) = if (now == was) now else resources.getString(R.string.try_result, now, before)
-    fun count(@PluralsRes unit: Int, now: Int, before: Int) = change(resources.count(unit, now), resources.count(unit, before), before.toString())
-    val (time, timeBefore) = listOf(shown, before).map { formatDuration(it.snoringSeconds) }
-    val lines = listOf(
-        change(resources.getString(R.string.of_snoring, time), resources.getString(R.string.of_snoring, timeBefore), timeBefore),
-        count(R.plurals.episode_count, night.episodes.size, recorded.episodes.size),
-        count(R.plurals.snore_count, night.snoreCount, recorded.snoreCount)
+    val time = resources.getString(R.string.of_snoring, formatDuration(shown.snoringSeconds))
+    val counts = resources.count(R.plurals.episode_count, shown.events.size) + ", " + resources.count(R.plurals.snore_count, night.snoreCount)
+    Text(
+        "$time\n$counts".withWholeNumbers(),
+        fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag("found_text")
     )
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            lines.joinToString("\n") { it.withWholeNumbers() },
-            fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .align(Alignment.CenterVertically)
-                .testTag("try_settings_result")
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isTried) TextButton(onClick = onReset, modifier = Modifier.testTag("reset_tried_button")) { Text(stringResource(R.string.reset)) }
-            Button(onClick = onUse, enabled = !isInUse, modifier = Modifier.testTag("use_tried_settings_button")) {
-                Text(stringResource(if (isInUse) R.string.in_use else R.string.use_these_settings))
-            }
-        }
-    }
 }
 
 /** From the whole night to a minute with one tap each. Two fingers get everything in between. */

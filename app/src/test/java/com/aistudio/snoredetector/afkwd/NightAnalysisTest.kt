@@ -211,7 +211,7 @@ class NightAnalysisTest {
         val places = List(45) {
             press("next_sound_button")
             lines += text("sound_title").length / 20
-            results += place("try_settings_result")
+            results += place("found_text")
             isInEpisode += "Episode " in textsIn("selected_sound")
             place("next_sound_button")
         }
@@ -248,24 +248,32 @@ class NightAnalysisTest {
         assertFalse("Episode " in textsIn("selected_sound"))
     }
 
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    /** All nights are counted again, which other threads do. */
+    private fun apply() {
+        compose.onNodeWithTag("apply_tried_button").performClick()
+        compose.waitUntil(15_000) { !model.isCounting.value && model.applied.value != null }
+    }
+
     @Test
     fun theEndOfAnEpisodeCanBeTriedToo() {
         press("break_60")
         assertEquals("Nothing changes until somebody says so", 30, model.detection.value.maxBreak)
         press("break_10")
         screenshot("break")
-        press("use_tried_settings_button")
+        apply()
         assertEquals(DetectionConfig(maxBreak = 10), model.detection.value)
         press("preset_LOUD_ONLY")
-        press("use_tried_settings_button")
-        assertEquals("A preset has nothing to do with it", 10, model.detection.value.maxBreak)
+        apply()
+        assertEquals("A preset has nothing to do with it", DetectionConfig(12f, 60f, 4, 10), model.detection.value)
     }
 
     @Test
-    fun otherSettingsShowAtOnceWhatTheyWouldFind() {
-        val recorded = text("try_settings_result")
-        assertTrue(recorded, recorded.startsWith("8 min 32 s of snoring\n8 episodes\n"))
-        compose.onNodeWithTag("use_tried_settings_button").performScrollTo().assertIsNotEnabled()
+    fun otherSettingsShowAtOnceWhatTheyFind() {
+        val inUse = text("found_text")
+        assertTrue(inUse, inUse.startsWith("8 min 32 s of snoring\n8 episodes, "))
+        assertFalse("There is nothing to apply", exists("tried_settings"))
         // A sound that is too little like a snore
         val sound = trace.points.first { !it.isSnore && it.loudness >= 12f && it.likeness in 40f..54f && it.series >= 3 }
         scenario.onActivity { model.movePlayLine(sound.startMillis - 250, night.sound) }
@@ -274,21 +282,27 @@ class NightAnalysisTest {
         slide("likeness", 40f)
         assertEquals(listOf(true, true, true), ticks())
         assertEquals("Counted as a snore.", text("sound_text"))
-        assertTrue(text("try_settings_result"), " episodes instead of 8\n" in text("try_settings_result"))
+        val lines = textsIn("tried_settings_text").replace('\u00a0', ' ').split(", ")
+        assertEquals(lines.toString(), "Not applied yet. In this night:", lines[0])
+        assertTrue(lines.toString(), Regex("(\\d+ h )?(\\d+ min )?(\\d+ s )?of snoring instead of 8 min 32 s").matches(lines[1]))
+        assertTrue(lines.toString(), Regex("\\d+ episodes instead of 8").matches(lines[2]))
+        assertTrue("The same as in the analysis", text("found_text").startsWith(lines[1].substringBefore(" instead") + "\n" + lines[2].substringBefore(" instead")))
         slide("loudness", 20f)
-        assertEquals("It says what is missing with these settings", "Not counted: too quiet compared with the room.", text("sound_text").takeIf { sound.loudness < 20f } ?: "Not counted: too quiet compared with the room.")
+        assertTrue("It says what is missing with these settings", sound.loudness >= 20f || text("sound_text") == "Not counted: too quiet compared with the room.")
         screenshot("tried")
         assertEquals("Nothing changes until somebody says so", DetectionConfig(), model.detection.value)
-        press("reset_tried_button")
-        assertEquals(recorded, text("try_settings_result"))
-        assertFalse(compose.onAllNodes(hasTestTag("reset_tried_button")).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("reset_tried_button").performClick()
+        compose.waitForIdle()
+        assertEquals(inUse, text("found_text"))
+        assertFalse(exists("tried_settings"))
+    }
 
-        // Only the criteria are taken over
-        scenario.onActivity { model.updateIgnoreDuringMediaPlayback(false) }
-        press("preset_LOUD_ONLY")
-        press("use_tried_settings_button")
-        assertEquals(DetectionConfig(12f, 60f, 4, ignoreDuringMediaPlayback = false), model.detection.value)
-        compose.onNodeWithTag("use_tried_settings_button").assertIsNotEnabled()
-        assertEquals("The night stays as it was", 8, night.events.size)
+    @Test
+    fun aNightWithTheSameResultSaysSo() {
+        // All its snores are far above these limits
+        slide("loudness", 8f)
+        assertEquals("Not applied yet. In this night:, The result is the same.", textsIn("tried_settings_text"))
+        slide("loudness", 7f)
+        assertFalse("Back at what is in use, there is nothing to apply", exists("tried_settings"))
     }
 }

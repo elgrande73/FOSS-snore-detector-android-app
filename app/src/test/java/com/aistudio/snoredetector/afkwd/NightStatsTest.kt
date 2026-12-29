@@ -1,7 +1,5 @@
 package com.aistudio.snoredetector.afkwd
 
-import com.aistudio.snoredetector.afkwd.data.ChangeKind
-import com.aistudio.snoredetector.afkwd.data.ChangeMarker
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightStats
@@ -315,24 +313,18 @@ class NightStatsTest {
     }
 
     @Test
-    fun markersShowVersionAndSettingsChanges() {
+    fun updatesOfTheAppAreMarked() {
         val nights = NightStats.summarize(
             listOf(
                 session(time(2026, 3, 8, 23, 0), monitoredMinutes = 0.0, events = 5, version = null, settings = null, backfilled = true),
-                session(time(2026, 3, 9, 23, 0), version = "1.2.0", settings = "a"),
-                session(time(2026, 3, 10, 23, 0), version = "1.2.0", settings = "a"),
-                session(time(2026, 3, 11, 23, 0), version = "1.3.0", settings = "a"),
-                session(time(2026, 3, 12, 23, 0), version = "1.3.0", settings = "b")
+                session(time(2026, 3, 9, 23, 0), version = "1.2.0"),
+                session(time(2026, 3, 10, 23, 0), version = "1.2.0"),
+                session(time(2026, 3, 11, 23, 0), version = "1.3.0"),
+                session(time(2026, 3, 12, 23, 0), version = "1.3.0")
             ),
             lisbon
         )
-        assertEquals(
-            listOf(
-                ChangeMarker(nights[3].epochDay, ChangeKind.APP_UPDATE),
-                ChangeMarker(nights[4].epochDay, ChangeKind.SETTINGS)
-            ),
-            NightStats.changeMarkers(nights)
-        )
+        assertEquals(listOf(nights[3].epochDay), NightStats.updates(nights))
     }
 
     @Test

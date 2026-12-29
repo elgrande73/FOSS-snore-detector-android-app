@@ -27,12 +27,12 @@ import org.robolectric.annotation.Config
 class DetectionSettingsTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val prefs = app.getSharedPreferences(MonitorControl.PREFS_NAME, Context.MODE_PRIVATE)
-    private val custom = DetectionConfig(minLoudness = 12f, minLikeness = 45f, minSeries = 2, maxBreak = 60, ignoreDuringMediaPlayback = false)
+    private val custom = DetectionConfig(minLoudness = 12f, minLikeness = 45f, minSeries = 2, maxBreak = 60)
 
     @Test
     fun valuesSurviveStorageAndTheWayToTheService() {
         assertEquals(DetectionConfig(), DetectionSettings.load(prefs))
-        SnoreViewModel(app).updateDetection(custom)
+        SnoreViewModel(app).run { tryDetection(custom); applyTried() }
         assertEquals(custom, DetectionSettings.load(prefs))
         assertEquals(custom, SnoreViewModel(app).detection.value)
         assertEquals(custom, DetectionSettings.readFrom(MonitorControl.buildStartIntent(app)))
@@ -68,7 +68,6 @@ class DetectionSettingsTest {
         for (preset in DetectionPreset.entries) {
             val applied = preset.applyTo(custom)
             assertEquals(preset, DetectionPreset.of(applied))
-            assertEquals(false, applied.ignoreDuringMediaPlayback)
             assertEquals("When an episode is over is another matter", 60, applied.maxBreak)
             assertTrue(applied.minLoudness in DetectionSettings.LOUDNESS_RANGE && applied.minLikeness in DetectionSettings.LIKENESS_RANGE && applied.minSeries in DetectionSettings.SERIES_RANGE)
         }
@@ -85,9 +84,12 @@ class DetectionSettingsTest {
     @Test
     fun restoringDefaultsResetsTheCriteria() {
         val viewModel = SnoreViewModel(app)
-        viewModel.updateDetection(custom)
+        viewModel.tryDetection(custom)
+        viewModel.applyTried()
+        viewModel.tryDetection(custom.copy(maxBreak = 10))
         viewModel.resetAllSettingsToDefaults()
         assertEquals(DetectionConfig(), viewModel.detection.value)
+        assertNull(viewModel.tried.value)
         assertEquals(DetectionConfig(), DetectionSettings.load(prefs))
     }
 }

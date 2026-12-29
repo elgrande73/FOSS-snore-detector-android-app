@@ -103,7 +103,8 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         compose.onNodeWithTag("chart_likeness").performTouchInput { click(center) }
         compose.onNodeWithTag("zoom_10").performClick()
         check("analysis details")
-        compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
+        // With the longest text there is
+        compose.onNodeWithTag("preset_SENSITIVE").performClick()
         check("analysis trying")
         compose.onNodeWithTag("analysis_back_button").performClick()
         compose.onNodeWithTag("history_menu_button").performClick()
@@ -120,8 +121,13 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         check("statistics")
         // The tag dialog is left out: under Robolectric, any dialog with a text field never comes to rest
 
+        // Still with the settings that are tried in the analysis
         open(AppTab.SETTINGS)
+        waitFor("tried_settings")
         check("settings")
+        compose.onNodeWithTag("apply_tried_button").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text(R.string.undo))).fetchSemanticsNodes().isNotEmpty() }
+        check("settings applied")
         toggleSection("detection")
         listOf("loudness", "likeness", "repetition").forEach {
             compose.onNodeWithTag("criterion_${it}_info").performClick()
@@ -171,7 +177,7 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
             val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
             val isOneLine = !layout.layoutInput.softWrap
             if (widest > layout.size.width + 1 ||
-                (isOneLine && layout.multiParagraph.maxIntrinsicWidth > layout.size.width + 1) ||
+                (isOneLine && layout.multiParagraph.maxIntrinsicWidth > layout.size.width + 1) || layout.multiParagraph.didExceedMaxLines ||
                 layout.multiParagraph.height > layout.size.height + 1) {
                 problems += "$screen: cut off: \"${text.take(60)}\" (${layout.size.width} wide, needs ${maxOf(widest, layout.multiParagraph.maxIntrinsicWidth)}; ${layout.multiParagraph.height} high, has ${layout.size.height})"
             }

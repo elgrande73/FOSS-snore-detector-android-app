@@ -16,8 +16,14 @@ interface SnoreDao {
     @Query("SELECT * FROM snore_events ORDER BY timestamp DESC")
     fun getAllEvents(): Flow<List<SnoreEvent>>
 
+    @Query("SELECT * FROM snore_events ORDER BY timestamp DESC")
+    suspend fun getAllEventsOnce(): List<SnoreEvent>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEvent(event: SnoreEvent): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEvents(events: List<SnoreEvent>)
 
     @Query("DELETE FROM snore_events WHERE id IN (:ids)")
     suspend fun deleteEvents(ids: List<Int>)
@@ -31,6 +37,10 @@ interface SnoreDao {
 
     @Query("SELECT * FROM snore_events WHERE audioFilePath IS NOT NULL AND timestamp < :timestamp")
     suspend fun getRecordedBefore(timestamp: Long): List<SnoreEvent>
+
+    /** Only betas of 2.0 noted when the recording of an episode begins. */
+    @Query("SELECT * FROM snore_events WHERE recordingStart IS NOT NULL")
+    suspend fun getEventsOfBetas(): List<SnoreEvent>
 
     @Query("UPDATE snore_events SET audioFilePath = NULL WHERE id IN (:ids)")
     suspend fun removeRecordings(ids: List<Int>)

@@ -30,44 +30,17 @@ data class SetupCheckReport(
 )
 
 /**
- * Runs the audio of a setup check through [SnoreMonitor], exactly like monitoring does, and turns
- * the result into a [SetupCheckReport]. Holds no Android state, so a check can be replayed in a test.
+ * What was heard during a setup check. As in a night that is over, the sounds stay the same, and the settings
+ * decide what they are worth.
  */
-class SetupCheckAccumulator(private val config: DetectionConfig, hiss: MicrophoneHiss = MicrophoneHiss()) {
-    private val monitor = SnoreMonitor(config, recordsEpisodes = false, hiss = hiss)
-    private val sounds = ArrayList<Sound>()
-    private var samplesSeen = 0L
-    private var hasSignal = false
-
-    val elapsedSeconds: Float get() = samplesSeen.toFloat() / SpectrumAnalyzer.SAMPLE_RATE
-
-    /** Sounds that were loud enough so far. */
-    var soundsHeard = 0
-        private set
-    private var lastSound: Sound? = null
-
-    fun add(samples: ShortArray, count: Int) {
-        samplesSeen += count
-        hasSignal = hasSignal || (0 until count).any { samples[it].toInt() != 0 }
-        monitor.process(samples, count, samplesSeen * 1000 / SpectrumAnalyzer.SAMPLE_RATE)
-        sounds += monitor.takeSounds()
-        val last = monitor.reading.lastSound
-        if (last !== lastSound) {
-            lastSound = last
-            if (last != null && last.loudness >= config.minLoudness) soundsHeard++
-        }
-    }
-
-    fun report(): SetupCheckReport {
-        monitor.takeEpisodes(all = true)
-        sounds += monitor.takeSounds()
-        val roomDb = monitor.reading.roomDb
+class SetupCheck(private val roomDb: Float, private val hasSignal: Boolean, private val sounds: List<Sound>) {
+    fun report(config: DetectionConfig): SetupCheckReport {
         if (!hasSignal || sounds.isEmpty()) {
             val verdict = if (hasSignal) SetupVerdict.NO_TEST_SOUND else SetupVerdict.NO_SIGNAL
             return SetupCheckReport(roomDb, verdict)
         }
 
-        val snores = sounds.filter { it.isSnore }
+        val snores = sounds.findEpisodes(config).flatten()
         // The loudest sounds are the test: a creak in between says nothing about the snores
         val tested = snores.ifEmpty { sounds.sortedByDescending { it.loudness }.take(TEST_SOUNDS) }
         val criteria = listOf(
@@ -75,17 +48,18 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
             CriterionResult(Criterion.LIKENESS, median(tested.map { it.likeness }), config.minLikeness),
             CriterionResult(Criterion.REPETITION, tested.maxOf { it.series }.toFloat(), config.minSeries.toFloat())
         )
+        if (snores.isNotEmpty()) return SetupCheckReport(roomDb, SetupVerdict.DETECTED, criteria)
         return SetupCheckReport(
             roomDb = roomDb,
-            verdict = if (snores.isEmpty()) SetupVerdict.NOT_DETECTED else SetupVerdict.DETECTED,
+            verdict = SetupVerdict.NOT_DETECTED,
             criteria = criteria,
-            rejection = tested.mapNotNull { it.rejection(config) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key,
-            suggestion = if (snores.isEmpty()) suggest(criteria, tested) else null
+            rejection = tested.map { it.missing(config) ?: Rejection.NOT_REPEATED }.groupingBy { it }.eachCount().maxBy { it.value }.key,
+            suggestion = suggest(criteria, config)
         )
     }
 
     /** Eases the one criterion that failed just enough, if that makes a test sound count. */
-    private fun suggest(criteria: List<CriterionResult>, tested: List<Sound>): DetectionConfig? {
+    private fun suggest(criteria: List<CriterionResult>, config: DetectionConfig): DetectionConfig? {
         val failed = criteria.singleOrNull { !it.isMet } ?: return null
         val eased = when (failed.criterion) {
             // Sounds below the lowest threshold are never looked at
@@ -94,7 +68,7 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
             Criterion.REPETITION -> config.copy(minSeries = failed.measured.toInt())
         }
         val isSensible = eased.minLikeness >= MIN_SUGGESTED_LIKENESS && eased.minSeries >= MIN_SUGGESTED_SERIES
-        return eased.takeIf { isSensible && tested.any { it.missing(eased) == null } }
+        return eased.takeIf { isSensible && sounds.findEpisodes(it).isNotEmpty() }
     }
 
     private fun median(values: List<Float>) = values.sorted()[values.size / 2]
@@ -109,4 +83,31 @@ class SetupCheckAccumulator(private val config: DetectionConfig, hiss: Microphon
         const val MIN_SUGGESTED_LIKENESS = 35f
         const val MIN_SUGGESTED_SERIES = 2
     }
+}
+
+/**
+ * Runs the audio of a setup check through [SnoreMonitor], exactly like monitoring does. Holds no Android state, so a
+ * check can be replayed in a test.
+ *
+ * @param minLoudness from which loudness on a sound is reported as heard while the check goes on
+ */
+class SetupCheckAccumulator(private val minLoudness: Float, hiss: MicrophoneHiss = MicrophoneHiss()) {
+    private val monitor = SnoreMonitor(recordsEpisodes = false, hiss = hiss)
+    private val sounds = ArrayList<Sound>()
+    private var samplesSeen = 0L
+    private var hasSignal = false
+
+    val elapsedSeconds: Float get() = samplesSeen.toFloat() / SpectrumAnalyzer.SAMPLE_RATE
+
+    /** Sounds that were loud enough so far. */
+    val soundsHeard: Int get() = sounds.count { it.loudness >= minLoudness }
+
+    fun add(samples: ShortArray, count: Int) {
+        samplesSeen += count
+        hasSignal = hasSignal || (0 until count).any { samples[it].toInt() != 0 }
+        monitor.process(samples, count, samplesSeen * 1000 / SpectrumAnalyzer.SAMPLE_RATE)
+        sounds += monitor.takeSounds()
+    }
+
+    fun finish() = SetupCheck(monitor.reading.roomDb, hasSignal, sounds)
 }

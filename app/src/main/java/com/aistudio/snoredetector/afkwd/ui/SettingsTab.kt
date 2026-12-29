@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,6 +55,7 @@ import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.QuickStart
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import kotlinx.coroutines.launch
@@ -71,6 +73,8 @@ private enum class SettingsSection(@param:StringRes val title: Int, val icon: Im
 @Composable
 fun SettingsTab(viewModel: SnoreViewModel) {
     val detection by viewModel.detection.collectAsState()
+    val tried by viewModel.tried.collectAsState()
+    val pausesForMedia by viewModel.pausesForMedia.collectAsState()
     val microphone by viewModel.selectedAudioInputName.collectAsState()
     val recording by viewModel.recording.collectAsState()
     val keep by viewModel.keepRecordings.collectAsState()
@@ -78,13 +82,16 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     val schedule by viewModel.scheduleSettings.collectAsState()
     val weeklyBackup by viewModel.weeklyBackup.collectAsState()
     val history by viewModel.history.collectAsState()
-    // The same number as on the dashboard
-    val roomDb = history?.nights?.firstOrNull()?.let { loadTrace(viewModel, it.sessions) }?.room?.usual
+    val runningId by SnoreDetectionService.activeSessionId.collectAsState()
+    // The one that is going on says little yet
+    val night = history?.nights?.firstOrNull { it.tracedSessions.isNotEmpty() && runningId !in it.tracedSessions }
+    val trace = night?.let { loadTrace(viewModel, it.sessions) }
     val themeMode by viewModel.themeMode.collectAsState()
 
     // What each section says about itself while it is closed
     val microphoneState = microphoneName(microphone)
-    val detectionState = stringResource(DetectionPreset.of(detection)?.label ?: R.string.own_values)
+    val shown = tried ?: detection
+    val detectionState = stringResource(DetectionPreset.of(shown)?.label ?: R.string.own_values).let { if (tried == null) it else stringResource(R.string.state_not_applied, it) }
     val nightState = nightState(alerts, schedule)
     val recordingsState = recordingsState(recording, keep)
     val backupState = stringResource(if (weeklyBackup.folder != null) R.string.every_week else R.string.no_automatic_backup)
@@ -108,57 +115,66 @@ fun SettingsTab(viewModel: SnoreViewModel) {
         if (isOpen) content()
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("settings_list"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "setup_check") { SetupCheckCard(viewModel) }
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("settings_list"),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "setup_check") { SetupCheckCard(viewModel) }
 
-        section(SettingsSection.MICROPHONE, microphoneState) {
-            item(key = "microphone") { MicrophoneCard(viewModel) }
-        }
-        section(SettingsSection.DETECTION, detectionState) {
-            detectionCriteria(detection, roomDb, viewModel::updateDetection)
-        }
-        section(SettingsSection.NIGHT, nightState) {
-            item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }
-            item(key = "media_pause") {
-                SettingCard("media_coexistence_card") {
-                    SwitchRow(
-                        title = stringResource(R.string.media_switch),
-                        text = stringResource(R.string.media_switch_text),
-                        checked = detection.ignoreDuringMediaPlayback,
-                        onCheckedChange = viewModel::updateIgnoreDuringMediaPlayback,
-                        testTag = "ignore_during_media_playback_switch"
-                    )
+            section(SettingsSection.MICROPHONE, microphoneState) {
+                item(key = "microphone") { MicrophoneCard(viewModel) }
+            }
+            section(SettingsSection.DETECTION, detectionState) {
+                detectionCriteria(shown, trace?.room?.usual, viewModel::tryDetection)
+            }
+            section(SettingsSection.NIGHT, nightState) {
+                item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }
+                item(key = "media_pause") {
+                    SettingCard("media_coexistence_card") {
+                        SwitchRow(
+                            title = stringResource(R.string.media_switch),
+                            text = stringResource(R.string.media_switch_text),
+                            checked = pausesForMedia,
+                            onCheckedChange = viewModel::updatePausesForMedia,
+                            testTag = "ignore_during_media_playback_switch"
+                        )
+                    }
+                }
+                item(key = "schedule") { ScheduleSettingsCard(schedule, viewModel::updateScheduleSettings) }
+                item(key = "quick_start") { QuickStartCard() }
+                item(key = "reliability") { MonitoringReliabilityCard() }
+            }
+            section(SettingsSection.RECORDINGS, recordingsState) {
+                item(key = "recording_mode") { RecordingModeCard(recording, viewModel::updateRecording) }
+                item(key = "keep_recordings") { KeepRecordingsCard(viewModel) }
+            }
+            section(SettingsSection.BACKUP, backupState) {
+                item(key = "backup") { BackupRestoreCard(viewModel) }
+            }
+            section(SettingsSection.APP, appState) {
+                item(key = "theme") { ThemeCard(viewModel) }
+                item(key = "keyboard") {
+                    val shortcut by viewModel.monitoringShortcut.collectAsState()
+                    KeyboardShortcutsCard(shortcut, viewModel::updateMonitoringShortcut)
+                }
+                item(key = "automation") {
+                    val isEnabled by viewModel.automationControlEnabled.collectAsState()
+                    AutomationSettingsCard(isEnabled, viewModel::updateAutomationControlEnabled)
                 }
             }
-            item(key = "schedule") { ScheduleSettingsCard(schedule, viewModel::updateScheduleSettings) }
-            item(key = "quick_start") { QuickStartCard() }
-            item(key = "reliability") { MonitoringReliabilityCard() }
+            item(key = "reset") { ResetAndVersion(onReset = viewModel::resetAllSettingsToDefaults) }
         }
-        section(SettingsSection.RECORDINGS, recordingsState) {
-            item(key = "recording_mode") { RecordingModeCard(recording, viewModel::updateRecording) }
-            item(key = "keep_recordings") { KeepRecordingsCard(viewModel) }
-        }
-        section(SettingsSection.BACKUP, backupState) {
-            item(key = "backup") { BackupRestoreCard(viewModel) }
-        }
-        section(SettingsSection.APP, appState) {
-            item(key = "theme") { ThemeCard(viewModel) }
-            item(key = "keyboard") {
-                val shortcut by viewModel.monitoringShortcut.collectAsState()
-                KeyboardShortcutsCard(shortcut, viewModel::updateMonitoringShortcut)
-            }
-            item(key = "automation") {
-                val isEnabled by viewModel.automationControlEnabled.collectAsState()
-                AutomationSettingsCard(isEnabled, viewModel::updateAutomationControlEnabled)
-            }
-        }
-        item(key = "reset") { ResetAndVersion(onReset = viewModel::resetAllSettingsToDefaults) }
+        if (tried != null) TriedSettingsBar(
+            viewModel,
+            title = night?.summary?.let { stringResource(R.string.not_applied_in, nightTitle(currentResources(), it)) }.orEmpty(),
+            before = remember(night, trace, detection) { trace?.let { night?.with(it.with(detection)) } },
+            after = remember(night, trace, tried) { trace?.let { night?.with(it.with(shown)) } }
+        )
     }
 }
 

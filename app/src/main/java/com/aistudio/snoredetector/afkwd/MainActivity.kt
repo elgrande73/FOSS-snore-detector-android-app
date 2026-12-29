@@ -19,6 +19,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +58,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
+import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.keyboard.FocusRing
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.keyboard.ShortcutAction
@@ -66,6 +69,7 @@ import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppIcons
 import com.aistudio.snoredetector.afkwd.ui.AppNavigation
 import com.aistudio.snoredetector.afkwd.ui.AppTab
+import com.aistudio.snoredetector.afkwd.ui.AppliedSettingsMessage
 import com.aistudio.snoredetector.afkwd.ui.DashboardTab
 import com.aistudio.snoredetector.afkwd.ui.GuideTab
 import com.aistudio.snoredetector.afkwd.ui.HistoryTab
@@ -92,6 +96,7 @@ class MainActivity : ComponentActivity() {
         savedInstanceState?.getString(STATE_TAB)?.let { name -> // survives rotation (#11)
             selectedTab = AppTab.entries.firstOrNull { it.name == name } ?: AppTab.DASHBOARD
         }
+        parseDetectionSnapshot(savedInstanceState?.getString(STATE_TRIED))?.let(viewModel::tryDetection)
         enableEdgeToEdge()
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
@@ -139,7 +144,7 @@ class MainActivity : ComponentActivity() {
                                 onTriggerRequest = { permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
                                 onOpenSettings = if (wasMicRefused) ({ openAppSettings(context) }) else null
                             )
-                        } else {
+                        } else Box {
                             when (selectedTab) {
                                 AppTab.DASHBOARD -> DashboardTab(viewModel, onOpenHistory = { selectedTab = AppTab.HISTORY })
                                 AppTab.HISTORY -> HistoryTab(viewModel)
@@ -147,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 AppTab.SETTINGS -> SettingsTab(viewModel)
                                 AppTab.GUIDE -> GuideTab()
                             }
+                            AppliedSettingsMessage(viewModel, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
@@ -169,6 +175,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, selectedTab.name)
+        outState.putString(STATE_TRIED, viewModel.tried.value?.toSnapshot())
     }
 
     @SuppressLint("RestrictedApi") // Overriding this framework method is public API; lint reports it by mistake
@@ -254,6 +261,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
         )
 private const val STATE_TAB = "selectedTab"
+private const val STATE_TRIED = "triedSettings"
 private const val PREF_NOTIFICATIONS_ASKED = "notificationPermissionAsked"
 
 private fun isGranted(context: Context, permission: String): Boolean =

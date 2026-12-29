@@ -21,17 +21,17 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
-import com.aistudio.snoredetector.afkwd.data.toSnapshot
+import com.aistudio.snoredetector.afkwd.data.soundBetween
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
-import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -61,7 +61,6 @@ class SelectionTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val db get() = AppDatabase.getDatabase(app)
     private val recordings = SessionRecordingStore.directory(app)
-    private val clips = File(app.filesDir, "snore_clips")
     private lateinit var scenario: ActivityScenario<MainActivity>
     private lateinit var events: List<SnoreEvent>
 
@@ -69,7 +68,6 @@ class SelectionTest {
     @Before
     fun openHistory() {
         AppTestData.resetDatabase()
-        clips.deleteRecursively()
         SessionRecordingStore.deleteAll(recordings)
         AppTestData.grantPermissions()
         AppTestData.seed()
@@ -86,7 +84,6 @@ class SelectionTest {
     fun close() {
         running.value = null
         scenario.close()
-        clips.deleteRecursively()
         SessionRecordingStore.deleteAll(recordings)
         AppTestData.resetDatabase()
     }
@@ -136,7 +133,8 @@ class SelectionTest {
         assertEquals("This deletes 2 episodes, with the recordings. It can't be undone. The time of deleted episodes then counts as time without snoring.", delete())
         waitUntil { events().size == 22 }
         assertEquals((events.map { it.id } - setOf(22, 24)).toSet(), events().map { it.id }.toSet())
-        for (event in events) event.audioFilePath?.let { assertEquals("${event.id}", event.id !in setOf(22, 24), File(it).exists()) }
+        // Every third one has none
+        for ((index, event) in events.sortedBy { it.id }.withIndex()) if (index % 8 % 3 != 2) assertEquals("${event.id}", event.id !in setOf(22, 24), hasRecording(event))
         assertFalse("The selection is over", exists("exit_selection_button"))
 
         // The night stays, with the values that are left
@@ -145,8 +143,10 @@ class SelectionTest {
         assertEquals(6, night.snoreEventCount)
         assertEquals(left.sumOf { it.durationSeconds } / 60, night.totalSnoreMinutes, 0.05)
         assertEquals("The time of the others counts as time without snoring", 385.0, night.monitoredMinutes, 0.001)
-        assertEquals(3, SessionRecordingStore.list(recordings).size)
+        assertEquals(3, SessionRecordingStore.list(recordings).count { it.isWhole })
     }
+
+    private fun hasRecording(event: SnoreEvent) = SessionRecordingStore.list(recordings).any { !it.isWhole && listOf(it).soundBetween(event.timestamp, event.endMillis) != null }
 
     @Test
     fun aWholeSessionGoesWithEverythingThatBelongsToIt() {
@@ -160,8 +160,8 @@ class SelectionTest {
         waitUntil { sessions().size == 2 && events().size == 15 }
         assertEquals((1..15).toSet(), events().map { it.id }.toSet())
         runBlocking { assertNull(db.traceDao().get(3)); assertNotNull(db.traceDao().get(2)) }
-        waitUntil { SessionRecordingStore.list(recordings).size == 2 }
-        assertEquals(sessions().map { it.startTime }.toSet(), SessionRecordingStore.list(recordings).map { it.startTimeMillis }.toSet())
+        waitUntil { SessionRecordingStore.list(recordings).size == 4 }
+        for (isWhole in listOf(true, false)) assertEquals(sessions().map { it.startTime }.toSet(), SessionRecordingStore.list(recordings).filter { it.isWhole == isWhole }.map { it.startTimeMillis }.toSet())
     }
 
     @Test
@@ -175,14 +175,13 @@ class SelectionTest {
         assertTrue("3 sessions with all their episodes" in delete())
         waitUntil { sessions().isEmpty() && events().isEmpty() }
         waitUntil { SessionRecordingStore.list(recordings).isEmpty() }
-        assertEquals(emptyList<File>(), clips.listFiles().orEmpty().toList())
     }
 
     @Test
     fun aNightWithoutSnoringCanBeDeletedToo() {
         val quiet = runBlocking {
             db.sessionDao().insertSession(
-                MonitoringSession(startTime = 1_790_000_000_000L, endTime = 1_790_028_800_000L, monitoredMinutes = 480.0, detectionSettings = DetectionConfig().toSnapshot())
+                MonitoringSession(startTime = 1_790_000_000_000L, endTime = 1_790_028_800_000L, monitoredMinutes = 480.0, detectionSettings = NightCounter.markOf(DetectionConfig()))
             )
         }
         waitUntil { model().history.value?.sessions?.size == 4 }

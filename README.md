@@ -31,7 +31,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Zero external network calls or tracking analytics. Your audio and sleep data never leave your device.
 
 * **Simple Settings**
-  Choose "Sensitive", "Balanced" or "Loud only", or set each criterion with its own slider. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
+  Choose "Sensitive", "Balanced" or "Loud only", or set each criterion with its own slider. You see at once what that does to your last night, and "Apply" counts all nights with it. So nights can always be compared. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
 * **One Night, One Chart**
   A night at a glance, from start to end, as if it were the waveform of a recording: the last one on the dashboard, and every night in History. Red is snoring, grey is no snoring, hatched is time that was not monitored. Tap a section or an episode to see what it was, listen to it, share it or delete it. This needs no recording: how loud every sound was is always stored.
@@ -40,13 +40,13 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Every night from start to stop, without a missing second: the snoring episodes with their length, number of snores and loudness, the time without snoring between them, and when and why the app did not listen. The durations add up and match the dashboard and the statistics. A switch turns the charts into a list with the same entries, where you can show only the snoring or only the time without it, and select several. The dB follow human hearing and are corrected for how sensitive the microphone is.
 
 * **Analysis**
-  Shows why every sound of a night counted or not, with its values for the three criteria, for the whole night or a single minute. The slider below each chart tries another setting, and you see at once what it would have found in that night. That works without any recording. Nothing changes until you apply it.
+  Shows why every sound of a night counted or not, with its values for the three criteria, for the whole night or a single minute. The slider below each chart tries another setting, and you see at once what it finds in that night. That works without any recording. Nothing changes until you apply it, and you can undo that.
 
 * **Intensity Grades**
   Marks every snoring episode in History as light, moderate, strong or very strong, compared with the room and your usual snoring.
 
 * **Setup Test**
-  A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Nothing is saved.
+  A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Its result follows the sliders. Nothing is saved.
 
 * **Recordings the Way You Want Them**
   Whole episodes from the first to the last snore, whatever interrupts them (about 15 MB per hour), whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment and save any part as `.aac`.

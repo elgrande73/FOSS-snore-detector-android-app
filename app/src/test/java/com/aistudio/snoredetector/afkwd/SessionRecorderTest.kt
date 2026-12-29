@@ -381,4 +381,44 @@ class SessionRecorderTest {
             Thread.sleep(5)
         }
     }
+
+    /** Two episodes in one file, as they were with other settings, and a whole night next to them. */
+    @Test
+    fun theSoundOfADeletedEpisodeIsCutOut() {
+        val directory = tempFolder.newFolder()
+        fun record(from: Int, until: Int, isWhole: Boolean) = PcmFile(SessionRecordingStore.newRecording(directory, start, isWhole), "${start + from * 1000}-${(until - from) * 1000}").run {
+            // Every second has its own number
+            for (second in from until until) write(ShortArray(16_000) { second.toShort() })
+        }
+        record(10, 100, isWhole = false)
+        record(200, 220, isWhole = false)
+        record(0, 300, isWhole = true)
+        fun heard(isWhole: Boolean) = SessionRecordingStore.list(directory).filter { it.isWhole == isWhole }.flatMap { it.parts }.map { part ->
+            val seconds = part.file.samples().toList().chunked(16_000).map { it.first().toInt() }
+            assertEquals("The name is right", (part.startMillis - start) / 1000 to (part.endMillis - start) / 1000, seconds.first().toLong() to seconds.last() + 1L)
+            seconds.first()..seconds.last()
+        }
+        fun time(from: Int, until: Int) = start + from * 1000..start + until * 1000
+
+        SessionRecordingStore.cutOut(directory, listOf(time(150, 180)))
+        assertEquals("Nothing was recorded there", listOf(10..99, 200..219), heard(isWhole = false))
+        SessionRecordingStore.cutOut(directory, listOf(time(40, 61), time(70, 80)))
+        assertEquals(listOf(10..39, 61..69, 80..99, 200..219), heard(isWhole = false))
+        // What is left of a file is only its edge
+        SessionRecordingStore.cutOut(directory, listOf(time(201, 230), time(9, 39)))
+        assertEquals(listOf(61..69, 80..99), heard(isWhole = false))
+        SessionRecordingStore.cutOut(directory, listOf(time(0, 300)))
+        assertEquals(emptyList<IntRange>(), heard(isWhole = false))
+        assertEquals("The recording of a whole night stays as it is", listOf(0..299), heard(isWhole = true))
+    }
+
+    @Test
+    fun deletingEverythingLeavesTheNightThatIsBeingRecorded() {
+        val directory = tempFolder.newFolder()
+        for ((from, isWhole) in listOf(start to true, start + 1_000_000 to true, start to false, start + 1_000_000 to false)) {
+            PcmFile(SessionRecordingStore.newRecording(directory, from, isWhole), "$from-1000").write(ShortArray(16_000))
+        }
+        SessionRecordingStore.deleteAll(directory, before = start + 1_000_000)
+        assertEquals(listOf("session_${start + 1_000_000}"), directory.list()!!.toList())
+    }
 }

@@ -14,29 +14,30 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
- * Stores episodes and lets their recordings grow, one after the other and on its own thread, so that
- * a slow disk never makes the microphone lose sound.
+ * Stores the episodes of a session that is going on and lets their recordings grow, one after the other and on its
+ * own thread, so that a slow disk never makes the microphone lose sound.
  *
  * @param scope must outlive the recording, because the last episode is stored after it has ended.
+ * @param sessionStart when the session began, for the folder of its recordings
  */
 class EpisodeWriter(
     private val context: Context,
     private val repository: SnoreRepository,
     scope: CoroutineScope,
+    sessionStart: Long,
     private val createFile: (folder: File, name: String) -> SoundFile = SoundFile::create,
     private val freeBytes: () -> Long = { context.filesDir.usableSpace },
     private val sessionId: () -> Long?
 ) {
-    private val folder = File(context.filesDir, "snore_clips")
+    private val folder = SessionRecordingStore.newRecording(SessionRecordingStore.directory(context), sessionStart, isWhole = false)
 
     /** What is known about an episode that is still going on. */
     private class Entry {
         var id = 0
-        var file: File? = null
 
-        /** While the recording can still grow. */
+        /** Its recording, from the first piece of sound on. */
         var sound: SoundFile? = null
-        var startMillis: Long? = null
+        var startMillis = 0L
         var samples = 0L
 
         /** By the user, while the episode was going on. */
@@ -45,11 +46,16 @@ class EpisodeWriter(
         /** After an error. A recording with a hole in it would mislead, so it ends there. */
         var hasLostSound = false
 
-        fun deleteFile() {
+        fun deleteRecording() {
             sound?.close()
+            sound?.file?.delete()
             sound = null
-            file?.delete()
-            file = null
+        }
+
+        fun finishRecording() {
+            val sound = sound ?: return
+            sound.close()
+            SessionRecordingStore.finishPart(sound.file, startMillis, samples * 1000 / SpectrumAnalyzer.SAMPLE_RATE)
         }
     }
 
@@ -70,7 +76,7 @@ class EpisodeWriter(
             }
             if (update.isFinished) {
                 entries.remove(update.number)
-                attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { entry.sound?.close() }
+                attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { entry.finishRecording() }
             }
         }
     }
@@ -78,7 +84,7 @@ class EpisodeWriter(
     private suspend fun store(update: EpisodeUpdate, entry: Entry) {
         // The entry is worth keeping if this fails
         if (update.audio != null && !entry.hasLostSound) {
-            entry.hasLostSound = (entry.file == null && isStorageLow()) ||
+            entry.hasLostSound = (entry.sound == null && isStorageLow()) ||
                 !attempt("AUDIO_CLIP_SAVE_ERROR", R.string.recording_not_saved) { record(update.audio, entry) }
         }
         val episode = update.episode
@@ -87,21 +93,18 @@ class EpisodeWriter(
             timestamp = episode.startMillis,
             durationSeconds = episode.seconds,
             maxDb = episode.averageDb,
-            audioFilePath = entry.file?.absolutePath?.takeIf { entry.samples > 0 },
             sessionId = sessionId(),
             peakDb = episode.loudestDb,
             aboveRoomDb = episode.loudness,
             likeness = episode.likeness,
-            snoreCount = episode.snores.size,
-            recordingStart = entry.startMillis,
-            recordingSeconds = (entry.samples.toDouble() / SpectrumAnalyzer.SAMPLE_RATE).takeIf { it > 0 }
+            snoreCount = episode.snores.size
         )
         if (entry.id == 0) {
             entry.id = repository.addEvent(event)
         } else if (!repository.updateEvent(event)) {
             // It must not come back
             entry.isDeleted = true
-            entry.deleteFile()
+            entry.deleteRecording()
         }
     }
 
@@ -116,9 +119,8 @@ class EpisodeWriter(
     }
 
     private fun record(piece: SoundPiece, entry: Entry) {
-        val sound = entry.sound ?: createFile(folder, "snore_${piece.startMillis}").also {
+        val sound = entry.sound ?: createFile(folder, "${piece.startMillis}").also {
             entry.sound = it
-            entry.file = it.file
             entry.startMillis = piece.startMillis
         }
         sound.write(piece.samples)
@@ -126,7 +128,7 @@ class EpisodeWriter(
     }
 
     private suspend fun delete(entry: Entry) {
-        entry.deleteFile()
+        entry.deleteRecording()
         if (entry.id != 0) repository.deleteEventById(entry.id, sessionId())
     }
 
