@@ -3,8 +3,10 @@ package com.aistudio.snoredetector.afkwd
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.media.MediaFormat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
@@ -37,6 +39,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowMediaCodec
 import org.robolectric.util.ReflectionHelpers
 
 /** Fills the real app's storage for tests that open [MainActivity]. */
@@ -103,6 +106,16 @@ object AppTestData {
             )
         )
         preferences.edit().clear().putBoolean("dynamicColor", false).putString(HistoryView.KEY, view.name).commit()
+    }
+
+    /**
+     * Lets the encoder make blocks of 1024 samples, as every real one does. Without this, they have any length. The sound in
+     * them stays as it is. The next test has the usual ones again.
+     */
+    fun useRealBlocks() {
+        val codec = ShadowMediaCodec.CodecConfig(2 * Adts.SAMPLES_PER_FRAME.toInt(), 2 * Adts.SAMPLES_PER_FRAME.toInt()) { input, output -> output.put(input) }
+        ShadowMediaCodec.addEncoder(MediaFormat.MIMETYPE_AUDIO_AAC, codec)
+        ShadowMediaCodec.addDecoder(MediaFormat.MIMETYPE_AUDIO_AAC, codec)
     }
 
     /** [trace] as versions before the network stored it: two bytes less for each sound. Betas 5 to 8 were [version] 1, beta 24 was 3. */

@@ -16,6 +16,7 @@ import com.aistudio.snoredetector.afkwd.service.RunningSessionStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
 /** A session that the network has not heard but can still listen to, with what was recorded of it. */
@@ -44,8 +45,16 @@ class OldNight(val session: MonitoringSession, val parts: List<SoundPart>, priva
 /**
  * Lets the network listen to nights from before it was on this phone, as far as they were recorded as a whole. After
  * that they are nights like any other. See "Who listens" in CONCEPT.md.
+ *
+ * @param stepMillis how long it listens before it stores what it has heard. Android can stop it at any time
+ * @param pausesMillis how long to wait before it tries again. Another app can need the decoder for a moment
  */
-class OldNights(private val context: Context, private val database: AppDatabase = AppDatabase.getDatabase(context)) {
+class OldNights(
+    private val context: Context,
+    private val database: AppDatabase = AppDatabase.getDatabase(context),
+    private val stepMillis: Long = 60_000,
+    private val pausesMillis: List<Long> = listOf(5_000, 60_000)
+) {
     private val model = EarModel(context)
 
     /** Newest first. Not the one that is going on. */
@@ -75,14 +84,27 @@ class OldNights(private val context: Context, private val database: AppDatabase 
         val id = night.session.id
         for ((index, part) in night.parts.withIndex()) {
             val points = night.unheardIn(part)
-            // It can have been deleted in the meantime
-            if (points.isNotEmpty() && part.file.isFile) try {
-                save(id, hear(part, points, network, job::ensureActive))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // The other parts can still be fine
-                ErrorLogger.log(context, "OLD_NIGHT_NOT_HEARD", context.getString(R.string.old_nights_failed), e, component = "OldNights")
+            var next = 0
+            var failures = 0
+            // It can be deleted in the meantime
+            while (next < points.size && part.file.isFile) {
+                try {
+                    val step = hear(part, points, next, network, job::ensureActive)
+                    save(id, step.heard)
+                    next = step.next
+                    failures = 0
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val pause = pausesMillis.getOrNull(failures++)
+                    if (pause == null) {
+                        // The other parts can still be fine
+                        ErrorLogger.log(context, "OLD_NIGHT_NOT_HEARD", context.getString(R.string.old_nights_failed), e, component = "OldNights")
+                        break
+                    }
+                    delay(pause)
+                }
+                onProgress((index + next.toFloat() / points.size) / night.parts.size)
             }
             onProgress((index + 1f) / night.parts.size)
         }
@@ -90,12 +112,16 @@ class OldNights(private val context: Context, private val database: AppDatabase 
         if (database.sessionDao().getSession(id)?.isHeardByNetwork == false) model.inaudible += id.toString()
     }
 
-    /** @return what the network says about the sounds that begin at these times */
-    private fun hear(part: SoundPart, points: List<TracePoint>, network: Network, checkActive: () -> Unit): Map<Long, Hearing> {
+    /** @property heard what the network says about the sounds that begin at these times, @property next where it goes on */
+    private class Step(val heard: Map<Long, Hearing>, val next: Int)
+
+    /** Listens to [points], from the one at [first] on, until it is time to store something. */
+    private fun hear(part: SoundPart, points: List<TracePoint>, first: Int, network: Network, checkActive: () -> Unit): Step {
+        val end = System.nanoTime() + stepMillis * 1_000_000
         val heard = HashMap<Long, Hearing>()
         val audio = AudioHistory(AUDIO_SECONDS)
         val spectrum = SpectrumAnalyzer()
-        var next = 0
+        var next = first
         fun hearNext() {
             val point = points[next++]
             checkActive()
@@ -103,15 +129,20 @@ class OldNights(private val context: Context, private val database: AppDatabase 
             val windows = EarWindows.cut(audio, point.startMillis, point.endMillis, room)
             if (windows.isNotEmpty()) heard[point.startMillis] = Yamnet.hearing(TrainedEar.highest(network, windows))
         }
-        SoundReader.read(part.file) { samples, count ->
+        var goesOn = true
+        SoundReader.read(part.file, fromMillis = points[first].startMillis - part.fileStartMillis - LEAD_MILLIS) { samples, count, position ->
             checkActive()
-            audio.add(samples, count, endMillis = part.fileStartMillis + (audio.written + count) * 1000 / SAMPLE_RATE)
-            while (next < points.size && audio.endMillis - points[next].endMillis >= EarWindows.MARGIN_MILLIS) hearNext()
-            next < points.size
+            audio.add(samples, count, endMillis = part.fileStartMillis + (position + count) * 1000 / SAMPLE_RATE)
+            while (goesOn && audio.endMillis - points[next].endMillis >= EarWindows.MARGIN_MILLIS) {
+                hearNext()
+                goesOn = next < points.size && System.nanoTime() < end
+            }
+            goesOn
         }
-        // Up to the end of the recording, which can come right after a sound
+        if (!goesOn) return Step(heard, next)
+        // The recording is over. What ends right before that can still be heard
         while (next < points.size && points[next].endMillis <= audio.endMillis) hearNext()
-        return heard
+        return Step(heard, points.size)
     }
 
     /** The night can have changed in the meantime. */
@@ -134,5 +165,8 @@ class OldNights(private val context: Context, private val database: AppDatabase 
     private companion object {
         /** The longest sound, and what a decoder can give at once. */
         const val AUDIO_SECONDS = 20
+
+        /** Windows of a short sound begin that much earlier. */
+        const val LEAD_MILLIS = 1_000L
     }
 }

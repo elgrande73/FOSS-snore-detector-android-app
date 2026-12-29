@@ -201,17 +201,20 @@ object Adts {
     }
 }
 
-internal fun InputStream.fill(target: ByteArray): Boolean {
+internal fun InputStream.fill(target: ByteArray): Boolean = readUpTo(target) == target.size
+
+/** @return how many bytes there were. Only at the end, they are less than [target] can hold */
+internal fun InputStream.readUpTo(target: ByteArray): Int {
     var filled = 0
     while (filled < target.size) {
         val read = read(target, filled, target.size - filled)
-        if (read < 0) return false
+        if (read < 0) break
         filled += read
     }
-    return true
+    return filled
 }
 
-private fun InputStream.skipAll(bytes: Long): Boolean {
+internal fun InputStream.skipAll(bytes: Long): Boolean {
     var rest = bytes
     while (rest > 0) rest -= skip(rest).also { if (it <= 0) return false }
     return true

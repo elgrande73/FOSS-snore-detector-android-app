@@ -87,7 +87,7 @@ fun ListenerCard(ear: EarController, config: DetectionConfig, onChange: (Detecti
         if (state == EarState.Unsupported) SettingText(stringResource(R.string.model_unsupported))
         else FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             SettingText(
-                if (isReady) stringResource(R.string.model_is_here) else stringResource(R.string.model_is_missing, SessionRecordingStore.formatSize(EarModel.BYTES)),
+                if (isReady) stringResource(R.string.model_is_here) else stringResource(R.string.model_is_missing, SessionRecordingStore.formatSize(EarModel.BYTES)).withWholeNumbers(),
                 Modifier.align(Alignment.CenterVertically).testTag("model_text")
             )
             if (isReady) TextButton(onClick = { isAbout = true }, modifier = Modifier.testTag("about_model_button")) { Text(stringResource(R.string.about_model)) }

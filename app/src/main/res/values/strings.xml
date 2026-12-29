@@ -482,7 +482,6 @@
     <string name="model_wrong_file">This is another file, or the download was not complete. The right one is called %1$s and has %2$s.</string>
     <string name="model_not_working">The AI doesn\'t work on this phone. Classic works on every phone.</string>
     <string name="model_too_slow">This phone is too slow for the AI. Classic works on every phone.</string>
-    <string name="model_added">The AI model is ready.</string>
     <string name="about_model_text">YAMNet by Google, a free neural network that knows 521 kinds of sounds. It works on this phone, without internet. While it is here, it always listens along. So you can switch at any time.</string>
     <string name="model_storage">Storage</string>
     <string name="model_memory">Memory while listening</string>

@@ -76,7 +76,7 @@ fun GetModelDialog(ear: EarController, onReady: () -> Unit, onDismiss: () -> Uni
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("get_model_dialog"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingText(stringResource(R.string.get_model_text))
-                Step(1, stringResource(R.string.model_step_download), stringResource(R.string.model_step_download_text, SIZE)) {
+                Step(1, stringResource(R.string.model_step_download), stringResource(R.string.model_step_download_text, SIZE).withWholeNumbers()) {
                     Button(
                         onClick = { openOrToast(context, Intent(Intent.ACTION_VIEW, EarModel.URL.toUri())) }, enabled = !isChecking, modifier = Modifier.testTag("download_model_button")
                     ) { Text(stringResource(R.string.open_in_browser)) }
@@ -178,7 +178,7 @@ fun AboutModelDialog(ear: EarController, onDismiss: () -> Unit) {
 private fun OldNightsSection(ear: EarController, plan: OldNightsPlan, duration: String) {
     Column(Modifier.testTag("old_nights"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SettingTitle(pluralStringResource(R.plurals.old_night_count, plan.nights, plan.nights))
-        SettingText(pluralStringResource(R.plurals.old_nights_text, plan.nights, plan.nights, duration))
+        SettingText(pluralStringResource(R.plurals.old_nights_text, plan.nights, plan.nights, duration).withWholeNumbers())
         OldNightsAction(ear, plan)
     }
 }
@@ -215,7 +215,7 @@ fun NightNotHeard(ear: EarController, sessions: List<Long>) {
 
 private fun EarProblem.text(resources: Resources): String = when (this) {
     EarProblem.NOT_READ -> resources.getString(R.string.model_not_read)
-    EarProblem.WRONG_FILE -> resources.getString(R.string.model_wrong_file, EarModel.FILE_NAME, SIZE)
+    EarProblem.WRONG_FILE -> resources.getString(R.string.model_wrong_file, EarModel.FILE_NAME, SIZE).withWholeNumbers()
     EarProblem.NOT_WORKING -> resources.getString(R.string.model_not_working)
     EarProblem.TOO_SLOW -> resources.getString(R.string.model_too_slow)
 }

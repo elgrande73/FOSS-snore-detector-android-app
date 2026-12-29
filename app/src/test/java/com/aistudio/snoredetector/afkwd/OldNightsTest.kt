@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.job.JobScheduler
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.audio.SoundFile
+import com.aistudio.snoredetector.afkwd.audio.SoundReader
 import com.aistudio.snoredetector.afkwd.audio.TrainedEar
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
@@ -131,7 +133,7 @@ class OldNightsTest {
         assertTrue("Every sound, and the reading: ${found.work} for ${sounds.size}", found.work in sounds.size + 120..3 * sounds.size + 120)
         val progress = ArrayList<Float>()
         nights.listenTo(found, FakeNetwork(), progress::add)
-        assertEquals(listOf(0.5f, 1f), progress)
+        assertTrue("$progress", progress.last() == 1f && 0.5f in progress && progress == progress.sorted())
 
         val live = TrainedEar({ FakeNetwork() }) { throw it }.use { listen(it).sounds }
         val now = points(id)
@@ -173,7 +175,7 @@ class OldNightsTest {
         val id = night()
         val all = nights.find().single().work
         val network = FakeNetwork()
-        val job = async(Dispatchers.Default) { nights.listenTo(nights.find().single(), network) { if (it < 1) coroutineContext.cancel() } }
+        val job = async(Dispatchers.Default) { nights.listenTo(nights.find().single(), network) { if (it == 0.5f) coroutineContext.cancel() } }
         try {
             job.await()
             error("It goes on")
@@ -203,7 +205,7 @@ class OldNightsTest {
         val part = directory.walk().first { it.name.startsWith("${start + 120_000}") }
         part.delete()
         PcmFile(part.parentFile!!, part.nameWithoutExtension).write(ShortArray(120 * 16_000) { if (it / 4_000 % 2 == 0) 32_000 else -32_000 })
-        for (night in nights.find()) nights.listenTo(night, network) {}
+        for (night in nights.find()) OldNights(app, pausesMillis = listOf(1, 1)).listenTo(night, network) {}
         assertEquals("The first half was heard", true, points(broken).any { it.hearing != null })
         assertEquals(false, session(broken).isHeardByNetwork)
         assertEquals(true, session(fine).isHeardByNetwork)
@@ -213,6 +215,31 @@ class OldNightsTest {
         // Whoever removes the model and loads it again can try once more
         FakeNetwork.install(app.also { EarModel(it).remove() })
         assertEquals(listOf(broken), nights.find().map { it.session.id })
+    }
+
+    /** On a slow phone, Android stops the job long before a night is done. So little can be lost, however often that happens. */
+    @Test
+    fun itMakesNoDifferenceHowOftenItIsInterrupted(): Unit = runBlocking {
+        val once = night()
+        val often = night(later = 86_400_000)
+        nights.listenTo(nights.find().last(), FakeNetwork()) {}
+        val steps = ArrayList<Float>()
+        OldNights(app, stepMillis = 0).listenTo(nights.find().single(), FakeNetwork(), steps::add)
+        assertEquals("Stored after every sound", points(often).count { it.hearing != null }, steps.distinct().size)
+        assertEquals(points(once).map { it.hearing }, points(often).map { it.hearing })
+        assertEquals(session(once).totalSnoreMinutes, session(often).totalSnoreMinutes, 0.0)
+    }
+
+    /** For example because another app needs the decoder. */
+    @Test
+    fun whatFailsForAMomentIsTriedAgain(): Unit = runBlocking {
+        val id = night()
+        var windows = 0
+        val network = FakeNetwork { if (++windows in listOf(3, 4, 30)) error("not now") else FakeNetwork.snoringIfLoud(it) }
+        OldNights(app, stepMillis = 0, pausesMillis = listOf(1, 1)).listenTo(nights.find().single(), network) {}
+        assertTrue(session(id).isHeardByNetwork)
+        assertTrue(points(id).count { it.hearing == null } <= 1)
+        assertEquals(emptyList<String>(), problems())
     }
 
     @Test
@@ -257,15 +284,30 @@ class OldNightsTest {
 
     /** What a decoder gives back comes in pieces of any size. */
     @Test
-    fun aRecordingIsReadFromStartToEnd() {
+    fun aRecordingIsReadFromAnyMomentOn() {
         val file = File(app.cacheDir, "read").apply { deleteRecursively() }
         val written = ShortArray(100_001) { (it * 31).toShort() }
         val wav = PcmFile(file, "sound").apply { write(written) }.file
-        val read = ArrayList<Short>()
-        com.aistudio.snoredetector.afkwd.audio.SoundReader.read(wav) { samples, count -> read += samples.take(count); true }
-        assertEquals(written.toList(), read)
+        AppTestData.useRealBlocks()
+        val aac = SoundFile.create(file, "sound").apply { for (from in written.indices step 3072) write(written.copyOfRange(from, minOf(from + 3072, written.size))); close() }.file
+        assertEquals("aac", aac.extension)
+        for (recording in listOf(wav, aac)) for (fromMillis in listOf(-500L, 0L, 1_000L, 3_333L, 6_200L)) {
+            val read = ArrayList<Short>()
+            var start = -1L
+            SoundReader.read(recording, fromMillis) { samples, count, position ->
+                if (start < 0) start = position
+                assertEquals("Without a gap", start + read.size, position)
+                read += samples.take(count)
+                true
+            }
+            val from = maxOf(0, fromMillis) * 16
+            assertTrue("${recording.name} from $from: $start", start in from - 5 * 1024..from)
+            assertEquals(written.drop(start.toInt()).take(read.size), read)
+            assertTrue("To the end: ${start + read.size}", start + read.size > written.size - 1024)
+        }
         var pieces = 0
-        com.aistudio.snoredetector.afkwd.audio.SoundReader.read(wav) { _, _ -> ++pieces < 3 }
+        SoundReader.read(wav) { _, _, _ -> ++pieces < 3 }
         assertEquals("As soon as nobody wants more, it ends", 3, pieces)
+        SoundReader.read(wav, fromMillis = 60_000) { _, _, _ -> error("There is nothing") }
     }
 }

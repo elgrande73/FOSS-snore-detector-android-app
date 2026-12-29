@@ -418,7 +418,6 @@
     <string name="model_wrong_file">Das ist eine andere Datei, oder der Download war unvollständig. Die richtige heißt %1$s und hat %2$s.</string>
     <string name="model_not_working">Die KI funktioniert auf diesem Smartphone nicht. „Klassisch“ funktioniert auf jedem.</string>
     <string name="model_too_slow">Dieses Smartphone ist zu langsam für die KI. „Klassisch“ funktioniert auf jedem.</string>
-    <string name="model_added">Das KI-Modell ist bereit.</string>
     <string name="about_model_text">YAMNet von Google, ein freies neuronales Netz, das 521 Arten von Geräuschen kennt. Es arbeitet auf diesem Smartphone, ohne Internet. Solange es da ist, hört es immer mit. So kannst du jederzeit wechseln.</string>
     <string name="model_storage">Speicherplatz</string>
     <string name="model_memory">Arbeitsspeicher beim Zuhören</string>

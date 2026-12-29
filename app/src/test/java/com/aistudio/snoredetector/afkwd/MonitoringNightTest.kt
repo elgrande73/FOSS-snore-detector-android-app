@@ -383,6 +383,7 @@ class MonitoringNightTest {
         suspend fun points(session: MonitoringSession) = TraceCodec.decode(db.traceDao().get(session.id)!!.data)!!.points
         val samples = TestSounds(130.0).snoring(10.0, 60.0).speech(70.0, 85.0).snoring(95.0, 125.0, level = 44.0).samples()
         val config = DetectionConfig(listener = Listener.TOGETHER)
+        AppTestData.useRealBlocks()
         record(samples, RecordingMode.NIGHTS, config)
         val silent = db.sessionDao().getAllSessionsOnce().single()
         assertTrue(points(silent).isNotEmpty() && points(silent).all { it.hearing == null })
