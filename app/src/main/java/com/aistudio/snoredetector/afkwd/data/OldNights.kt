@@ -20,16 +20,25 @@ import kotlinx.coroutines.ensureActive
 
 /** A session that the network has not heard but can still listen to, with what was recorded of it. */
 class OldNight(val session: MonitoringSession, val parts: List<SoundPart>, private val points: List<TracePoint>) {
-    /** What the network has to listen to. */
-    val windows: Int = points.filter { it.hearing == null }.sumOf { EarWindows.starts(0, (it.seconds * SAMPLE_RATE).toLong()).size }
-
     /** The sounds that [part] holds as a whole and the network has not heard. */
     fun unheardIn(part: SoundPart): List<TracePoint> = points.filter { it.hearing == null && it in part }
+
+    /** What there is to do, in windows of the network. A part has to be read as well, and that takes about as long. */
+    val work: Int = parts.sumOf { part ->
+        val sounds = unheardIn(part)
+        if (sounds.isEmpty()) 0
+        else sounds.sumOf { EarWindows.starts(0, (it.seconds * SAMPLE_RATE).toLong()).size } + ((part.endMillis - part.startMillis) / READ_MILLIS_PER_WINDOW).toInt()
+    }
 
     /** One that was only recorded in part would stay with Classic anyway. */
     val isAudible: Boolean get() = points.isNotEmpty() && points.count { point -> point.hearing != null || parts.any { point in it } } * 10 >= points.size * 9
 
     private operator fun SoundPart.contains(point: TracePoint) = point.startMillis >= startMillis && point.endMillis <= endMillis
+
+    private companion object {
+        /** How much of a recording a phone reads while the network listens to one window. Estimated, because it depends on the phone. */
+        const val READ_MILLIS_PER_WINDOW = 2_000L
+    }
 }
 
 /**

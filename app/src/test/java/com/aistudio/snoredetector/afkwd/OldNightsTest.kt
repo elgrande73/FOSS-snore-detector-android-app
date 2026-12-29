@@ -128,7 +128,7 @@ class OldNightsTest {
 
         val found = nights.find().single()
         assertEquals(id, found.session.id)
-        assertEquals(sounds.size, found.windows.also { assertTrue("$it", it >= sounds.size) }.let { sounds.size })
+        assertTrue("Every sound, and the reading: ${found.work} for ${sounds.size}", found.work in sounds.size + 120..3 * sounds.size + 120)
         val progress = ArrayList<Float>()
         nights.listenTo(found, FakeNetwork(), progress::add)
         assertEquals(listOf(0.5f, 1f), progress)
@@ -171,7 +171,7 @@ class OldNightsTest {
     @Test
     fun whatIsDoneStaysDone(): Unit = runBlocking {
         val id = night()
-        val all = nights.find().single().windows
+        val all = nights.find().single().work
         val network = FakeNetwork()
         val job = async(Dispatchers.Default) { nights.listenTo(nights.find().single(), network) { if (it < 1) coroutineContext.cancel() } }
         try {
@@ -183,14 +183,14 @@ class OldNightsTest {
         assertTrue("${heard.size} of ${sounds.size}", heard.isNotEmpty() && heard.size < sounds.size && heard.all { it.startMillis < start + 120_000 })
         assertEquals("Half a night is judged by Classic", false, session(id).isHeardByNetwork)
         val rest = nights.find().single()
-        assertTrue("${rest.windows} of $all", rest.windows < all)
+        assertTrue("${rest.work} of $all", rest.work in 60 until all - 60)
         // Other settings in between don't forget it
         DetectionSettings.save(prefs, DetectionConfig(minLikeness = 40f, listener = Listener.TOGETHER))
         NightCounter(app).update()
-        assertEquals(rest.windows, nights.find().single().windows)
+        assertEquals(rest.work, nights.find().single().work)
         val second = FakeNetwork()
         nights.listenTo(nights.find().single(), second) {}
-        assertEquals(rest.windows, second.windows)
+        assertEquals("Only the second part", rest.work - 60, second.windows)
         assertTrue(session(id).isHeardByNetwork)
     }
 

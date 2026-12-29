@@ -164,7 +164,7 @@ fun AboutModelDialog(ear: EarController, onDismiss: () -> Unit) {
                 )
                 oldNights?.takeIf { it.nights > 0 }?.let {
                     HorizontalDivider()
-                    OldNightsSection(ear, it, formatDuration(ready.minutes(it.windows) * 60.0))
+                    OldNightsSection(ear, it, formatDuration(ready.minutes(it.work) * 60.0))
                 }
             }
         },

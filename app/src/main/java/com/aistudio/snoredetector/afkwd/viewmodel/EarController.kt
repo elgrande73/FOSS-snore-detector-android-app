@@ -19,10 +19,10 @@ import kotlinx.coroutines.withContext
  * Nights that the network has not heard but can still listen to.
  *
  * @property sessions their IDs
- * @property windows how much there is to listen to
+ * @property work how much there is to do, see [EarState.Ready.minutes]
  * @property isPlanned whether it does so as soon as the phone is charging
  */
-data class OldNightsPlan(val nights: Int, val sessions: Set<Long>, val windows: Int, val isPlanned: Boolean)
+data class OldNightsPlan(val nights: Int, val sessions: Set<Long>, val work: Int, val isPlanned: Boolean)
 
 /** The AI model on this phone: how it gets here, and what else can be done with it. */
 class EarController(private val context: Context, private val scope: CoroutineScope) {
@@ -65,7 +65,7 @@ class EarController(private val context: Context, private val scope: CoroutineSc
             _oldNights.value = withContext(Dispatchers.IO) {
                 val found = OldNights(context).find()
                 val nights = NightStats.groupIntoNights(found, { it.session.startTime }, { it.session.endTime }).size
-                OldNightsPlan(nights, found.map { it.session.id }.toSet(), found.sumOf { it.windows }, OldNightsJob.isPlanned(context))
+                OldNightsPlan(nights, found.map { it.session.id }.toSet(), found.sumOf { it.work }, OldNightsJob.isPlanned(context))
             }
         }
     }
