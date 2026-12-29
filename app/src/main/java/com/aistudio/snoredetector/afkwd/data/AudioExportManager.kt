@@ -64,12 +64,13 @@ object AudioExportManager {
 
     /**
      * A name that tells when it was and whether it was snoring, and works on every system, for example
-     * SnoreDetector_2026-08-18_23-41-12.aac or SnoreDetector_2026-08-18_23-43-58_NoSnoring.aac.
+     * SnoreDetector_2026-08-18_23-41-12.aac or SnoreDetector_2026-08-18_23-43-58_NoSnoring.aac. It is the
+     * time at which [entry] begins, or its [sound] if that is later, because only a part of it was recorded.
      * @param number tells recordings of the same second apart.
      */
     fun formatAudioFileName(entry: NightEntry, sound: EntrySound, number: Int = 0): String {
         val event = (entry as? NightEntry.Snoring)?.event
-        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(event?.timestamp ?: sound.startMillis))
+        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(maxOf(event?.timestamp ?: entry.startMillis, sound.startMillis)))
         val kind = if (event == null) "_NoSnoring" else ""
         val suffix = if (number > 0) "_$number" else ""
         return "SnoreDetector_$date$kind$suffix.${SoundFile.typeOf(sound.parts)}"

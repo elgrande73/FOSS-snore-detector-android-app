@@ -54,7 +54,9 @@ class AudioExportManagerTest {
         assertEquals("SnoreDetector_${time.format(Date(timestamp))}.aac", AudioExportManager.formatAudioFileName(episode, sound("/clips/snore_1.aac")))
         assertTrue("Several of the same second", AudioExportManager.formatAudioFileName(episode, sound("/clips/snore_1.aac"), 2).endsWith("_2.aac"))
         assertTrue("Older recordings", AudioExportManager.formatAudioFileName(episode, sound("/clips/snore_1.wav")).endsWith(".wav"))
-        // The name tells when the sound begins, also if only a part of that time was recorded
+        // The name tells when the sound begins if only a part was recorded, for example because an episode got longer with other settings
+        val longer = SnoreEvent(id = 43, timestamp = timestamp - 20_000, durationSeconds = 22.0, maxDb = 50f)
+        assertEquals("SnoreDetector_${time.format(Date(timestamp - 1_000))}.aac", AudioExportManager.formatAudioFileName(NightEntry.Snoring(longer.timestamp, timestamp + 2_000, longer), sound("/clips/snore_1.aac")))
         val quiet = NightEntry.Quiet(timestamp - 600_000, timestamp + 60_000, sound("/clips/1.aac"))
         assertEquals("SnoreDetector_${time.format(Date(timestamp - 1_000))}_NoSnoring.aac", AudioExportManager.formatAudioFileName(quiet, quiet.sound!!))
     }
