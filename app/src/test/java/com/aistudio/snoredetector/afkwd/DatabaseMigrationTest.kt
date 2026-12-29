@@ -7,10 +7,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.SessionGap
-import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
+import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
@@ -279,6 +280,21 @@ class DatabaseMigrationTest {
             }
             fill(db)
             db.version = version
+        }
+    }
+
+    /** Beta 24 knew nothing of the network, so it has heard none of its nights. */
+    @Test
+    fun migrate9To10_keepsTheNights(): Unit = runBlocking {
+        createDatabase(9) { db ->
+            db.execSQL("INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled, tags, detectionSettings) VALUES (5, 1000, 90000, 1.5, 2, 0.5, 20, 0, 'Alcohol', 'minLoudness=7.0')")
+        }
+        val db = openDatabase()
+        try {
+            val expected = MonitoringSession(5, 1_000, 90_000, 1.5, 2, 0.5, 20.0, tags = "Alcohol", detectionSettings = "minLoudness=7.0", isHeardByNetwork = false)
+            assertEquals(expected, db.sessionDao().getAllSessionsOnce().single())
+        } finally {
+            db.close()
         }
     }
 

@@ -81,17 +81,19 @@ graph TB
 
     subgraph DSP_Layer ["Digital Signal Processing (DSP) Engine"]
         Analyzer["SnoreMonitor<br/>(Room, Sounds, Three Criteria, Episodes)"]
+        Ear["TrainedEar<br/>(Optional Neural Network, on Its Own Thread)"]
         FFTEngine["FFT<br/>(1024-point Radix-2 Cooley-Tukey)"]
         WavOut["SoundFile<br/>(AAC, or WAV without an encoder)"]
     end
 
     subgraph Data_Layer ["Data Persistence & Storage Layer"]
         Repo["SnoreRepository<br/>(Data Coordination & Logging Facade)"]
-        RoomDB["AppDatabase (Room SQLite v9)"]
+        RoomDB["AppDatabase (Room SQLite v10)"]
         SnoreDao["SnoreDao<br/>(snore_events CRUD)"]
         ErrorLogDao["ErrorLogDao<br/>(system_error_logs CRUD)"]
         SessionDao["SessionDao / TraceDao<br/>(monitoring_sessions, session_traces)"]
         DiskFiles["Recordings<br/>(noBackupFilesDir/session_recordings/)"]
+        Model["EarModel<br/>(noBackupFilesDir/model/, Chosen by the User)"]
         ExportMgr["AudioExportManager<br/>(Storage Access Framework & ZipOutputStream)"]
     end
 
@@ -103,6 +105,8 @@ graph TB
     Service --> PauseDet
     Service --> Analyzer
     Analyzer --> FFTEngine
+    Analyzer -.-> Ear
+    Ear --> Model
     Service --> WavOut
     WavOut --> DiskFiles
     Service --> Repo
@@ -120,8 +124,8 @@ graph TB
     class MainActivity,DashboardTab,HistoryTab,StatisticsTab,SettingsTab,GuideTab ui;
     class SnoreViewModel vm;
     class Service,InputMgr,PauseDet srv;
-    class Analyzer,FFTEngine,WavOut dsp;
-    class Repo,RoomDB,SnoreDao,ErrorLogDao,SessionDao,DiskFiles,ExportMgr data;
+    class Analyzer,FFTEngine,WavOut,Ear dsp;
+    class Repo,RoomDB,SnoreDao,ErrorLogDao,SessionDao,DiskFiles,ExportMgr,Model data;
 ```
 
 ### Component Responsibilities & Interfaces
@@ -144,6 +148,11 @@ graph TB
 | **`NightCounter`** | Coroutines / Room | Counts nights with the settings in use, so that all of them come from one place. See [One set of settings](#one-set-of-settings). | `update()` |
 | **`TriedSettingsBar`** | Compose | What the settings that are tried find in a night, with "Apply" and "Reset". The same at the bottom of Settings and of the analysis. | `SnoreViewModel.tried`, `applyTried()`, `undoApply()` |
 | **`SeriesCounter` / `SnoreLikeness`** | Pure Kotlin | The values of a sound that don't depend on any setting: how many similar ones follow each other, and how much it is like a snore. | `add()`, `deductions()` |
+| **`Listener` / `Opinion`** | Pure Kotlin | Who judges the likeness and the repetition of a sound, and how two opinions become one. See [Who listens](#who-listens). | `Listener.judge()`, `List<HeardSound>.inARow()` |
+| **`EarWindows` / `Yamnet`** | Pure Kotlin | Cut a sound into what the network can listen to, always at the same level, and turn its 521 scores into a likeness and sometimes a word. | `cut()`, `hearing()` |
+| **`TrainedEar` / `LiteNetwork`** | LiteRT | Runs the network on a thread of its own with the lowest priority. If it fails or can't keep up, there is no answer, and Classic goes on alone. | `Ear.listen()`, `Network.scores()` |
+| **`EarModel` / `EarController`** | SAF / SharedPreferences | The file with the network: checks the one that the user has chosen by its SHA-256, tries it out, and knows how long this phone needs. | `install()`, `open()`, `EarState` |
+| **`OldNights` / `OldNightsJob`** | JobScheduler / MediaCodec | Let the network listen to nights that were recorded as a whole before it was there, while the phone is charging. | `find()`, `listenTo()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
@@ -151,7 +160,7 @@ graph TB
 | **`EpisodeWriter`** | Coroutines / Room | Stores the episodes of a running session on its own thread and lets their recordings grow. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`SoundFile`** | MediaCodec | A recording that grows and can always be played, also after a crash: AAC at 32 kbit/s in ADTS blocks of 64 ms, which can be cut and joined anywhere. If Android takes the encoder away, it asks for another one. While there is none it writes WAV, and joining compresses that later. | `create()`, `write()`, `join()` |
-| **`AppDatabase` / `SnoreDao`** | Room / SQLite v9 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
+| **`AppDatabase` / `SnoreDao`** | Room / SQLite v10 | Local offline database storing snoring episodes with their values and diagnostic error logs. | Room `@Dao`, `Flow<List<SnoreEvent>>` |
 | **`SessionDao` / `SessionTracker`** | Room / Pure Kotlin | Persist one row per monitoring run, inserted at capture start and refreshed every 60 s, or every 5 s while History is on the screen. After an unclean end, the last heartbeat (every 30 s) tells how long it lasted. The tracker notes exactly when the app did not listen and why, measures the background level, and collects every sound for the trace of the session. | `refreshSession()`, `onAudio()`, `onSounds()` |
 | **`NightEntry` / `HistoryNight` / `historyRows`** | Pure Kotlin | Divide a night into snoring, time without it and time in which the app did not listen, group sessions into nights, and turn them into the rows that History shows for a filter. See [Every second counts once](#every-second-counts-once). | `NightEntry.of()`, `History.of()` |
 | **`NightAnalysis` / `CriteriaChart`** | Compose | Every sound of a night with its values, in one panel per criterion, also used live on the dashboard. The values don't depend on the settings, so other settings can be tried on a stored night without its audio, each with a slider right below its panel. | `NightTrace.with()`, `CriterionPanel()` |
@@ -160,7 +169,7 @@ graph TB
 | **`NightCharts` / `NightList`** | Compose | The two views of History. Both show `HistoryNight`s with the same header, and what is open in one is open in the other. The list alone has filters, autoplay and the selection of several entries. | `HistoryView`, `historyRows()` |
 | **`VisiblePart` / `NightOverview`** | Compose | Which part of a night the charts show, from all of it to 20 seconds, and the small chart of the whole night that leads to any other part. `ChartWindow` lets it go along with the play line. | `zoomTo()`, `move()`, `center()` |
 | **`LiveTraceRecorder`** | Pure Kotlin | Keeps the level and the sounds of the last two minutes for the dashboard. | `snapshot()` |
-| **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session with their three values, what speaks most against a snore and why they don't count into eight bytes each, so a night takes well under 100 KB. | `encode()`, `decode()` |
+| **`TraceCodec` / `TraceDao`** | Pure Kotlin / Room | Pack all sounds of a session into ten bytes each, so a night takes well under 100 KB: what was measured, what Classic and the network say about it, what speaks most against a snore and why it doesn't count. | `encode()`, `decode()` |
 | **`RoomCurve`** | Pure Kotlin | How loud the room was in the course of a night, from the level that a trace has for every minute. It is the ground of every chart of the loudness, and a night takes from it how loud the room was and when faint snores can be missing. | `at()`, `usual`, `loud` |
 | **`SessionRecordingStore`** | Files | Where recordings are. Each belongs to a time, not to an episode. | `list()`, `cutOut()` |
 | **`ClipStorage`** | Coroutines / Room | Deletes recordings of episodes and whole nights that are older than the user wants to keep them. Entries stay. | `deleteOld()`, `deleteOrphans()` |
@@ -187,7 +196,9 @@ A sound counts as a snore when it meets three criteria:
 
 Once a sound meets all three, those around it only need the first two: whatever is like a snore and no more than ten seconds away from the next one belongs to the same episode and counts as well.
 
-The numbers are the defaults ("Balanced"). Each criterion has one slider in Settings. The three values of a sound do not depend on the settings, so the app can always show how close a sound came and what other settings would do. There is no machine learning; every step below can be checked by hand.
+The numbers are the defaults ("Balanced"). Each criterion has one slider in Settings. The three values of a sound do not depend on the settings, so the app can always show how close a sound came and what other settings would do.
+
+This is "Classic". Every step of it can be checked by hand. Whoever wants can let a neural network judge the second and the third criterion, alone or together with Classic, see [Who listens](#who-listens).
 
 ```mermaid
 flowchart LR
@@ -235,6 +246,50 @@ The number of snores hardly changes, and the time with snoring by less than a fi
 That at least three snores in a row make an episode is also how a [study with 5,035 sleepers](https://www.nature.com/articles/s41598-022-10934-1) defined it.
 
 An episode is stored as soon as there are enough similar sounds, and updated while it goes on. If the pause between two episodes turns out to be snoring too, they become one.
+
+### Who listens
+
+[`CONCEPT.md`](CONCEPT.md#who-listens) has the rules. The network is [YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet) by Google (Apache 2.0). It was trained with two million short clips and gives a score to each of 521 kinds of sounds. It runs with [LiteRT](https://github.com/google-ai-edge/LiteRT) (Apache 2.0), without Google Play services. It is not a part of the app: the browser loads the file, and the user chooses it (`EarModel`).
+
+**What it listens to.** Only to the sounds that `SoundSplitter` has found, not to the whole night.
+
+| Step | How | Why |
+| :--- | :--- | :--- |
+| Windows | 0.975 s each, as the network needs them, side by side over the whole sound (`EarWindows`) | The highest score of each kind counts, so a snore can be anywhere in them. |
+| Level | The room is brought to -60 dBFS, with -15 to +30 dB | The network was trained with louder sound. On a phone with a quiet microphone it would be nearly deaf. |
+| Likeness | 100 × the fourth root of the score for snoring, rounded down (`Yamnet`) | Many real snores have a low score. In this way the presets fit all three. |
+| Repetition | How many sounds with a likeness of 55% or more come in a row, each starting within ten seconds of the one before, up to 10 | Classic asks for sounds that are alike in tone and length. Light snoring often isn't, but the network has told already that they are snores. |
+| Together | (2 × network + Classic) / 3 for both, rounded down | Tried with weights from 1:2 to 3:1, and with the higher or the lower of both. This one was the best overall. |
+
+The answers come about half a second after a sound, because the end of its window has to be there. `SnoreMonitor` lets nobody judge a sound before. After five seconds without an answer, Classic does it alone. All values are whole numbers, because that is how they are stored. So a night has the same episodes while it is heard and whenever it is counted again (`ListeningTest`).
+
+**How well it works.** Measured with the code of the app, preset "Balanced". The first two columns are real nights of two to three hours, whose snoring people had marked in pieces of ten seconds: how much of it was found, and how many of the other pieces were in an episode too. Those are mostly breaks between two snores.
+
+| | Much snoring | Light snoring | 720 recordings of snoring | Wrong episodes in 15 h of other sounds |
+| :--- | ---: | ---: | ---: | ---: |
+| Classic | 75% / 38% | 43% / 9% | 86% | 45 |
+| **Together** | **82% / 43%** | **82% / 4%** | **91%** | **16** |
+| Trained ear | 82% / 42% | 85% / 6% | 88% | 29 |
+
+The other sounds are talking, coughing, movement, pets, traffic and household noise, each at the bed and from across the room. Two nights are few, and the weights were chosen with the same recordings. So the app shows what each of the three finds in the user's own nights.
+
+**The words.** If the network is sure of something else, the reason says what: talking (also shouting and laughter), coughing or sneezing (also clearing the throat), breathing (also sighing and gasping), steady noise (such as rain, traffic or a fan), and movement (such as steps, doors or rustling). Each word has its own limit, at which it was right in about four of five cases:
+
+| Word | Limit | Right at the bed / across the room | How many of these sounds get it |
+| :--- | ---: | ---: | ---: |
+| Talking | 0.7 | 90% / 85% | 38% / 32% |
+| Coughing or sneezing | 0.5 | 80% / 88% | 4% / 8% |
+| Breathing | 0.3 | 84% / 80% | 19% / 23% |
+| Steady noise | 0.7 | 76% / 84% | 10% / 15% |
+| Movement | 0.5 | 83% / 64% | 7% / 5% |
+
+There is no word for animals. In the first of the two nights, the network heard a cat in 69 sounds that did not count, and 88% of them were in the middle of snoring.
+
+**What it costs.** About 25 MB of memory. A window takes [12 ms on a Pixel 6](https://ai.google.dev/edge/mediapipe/solutions/audio/audio_classifier). A night of eight hours has 9,000 windows if it is quiet and 17,500 with a thousand sounds per hour, so that is 2 to 4 minutes of computing there. Slower phones need more. When the user chooses the file, the app measures how long this phone needs, on a thread with the same low priority as at night. The battery it takes is calculated from that, not measured: with one watt for a processor core, ten minutes are about 1% of a usual battery.
+
+**Older nights.** `OldNights` reads the recording of a whole night in pieces, cuts out each stored sound and asks the network. The level of the room comes from the recording as well: the loudest moment of a sound is as loud there as it was then, and the night knows how far that rose above the room. For the two nights above, this was within 1.5 dB for 95 of 100 sounds. In AAC recordings of them, Together found 80 to 85% and 73 to 80% of the snoring, instead of 82% while it was heard. After each file of 20 minutes the opinions are stored, so nothing is lost if Android stops the job. A night that can't be heard to nine tenths is not tried again.
+
+**Processors.** The app has the library for 32 and 64 bit ARM. On the few phones with another processor only Classic works, and the other two can't be chosen.
 
 ### One set of settings
 
@@ -465,9 +520,11 @@ stateDiagram-v2
 
 ---
 
-## 6. No Machine Learning
+## 6. Machine Learning Is Optional
 
-The app contains no trained model and calls no remote service. Detection is a short chain of measurements with limits that can be read and changed (section 3). That keeps it explainable, needs little battery, and leaves nothing in the app that F-Droid could not build from source.
+The app contains no trained model and calls no remote service. By default, detection is a short chain of measurements with limits that can be read and changed (section 3). That keeps it explainable and needs little battery.
+
+A neural network can judge as well, if the user wants that ([Who listens](#who-listens)). It is a file under a free license that the user downloads with a browser. The app has no access to the internet, and accepts only this one file.
 
 ---
 
@@ -666,7 +723,7 @@ graph TD
 ### 4. Solution Strategy
 - **MVVM Architecture:** Jetpack Compose for declarative UI, `SnoreViewModel` for UI state representation, `SnoreRepository` for Room database coordination.
 - **Decoupled Background Execution:** Dedicated `SnoreDetectionService` (Foreground Service with `PARTIAL_WAKE_LOCK`) maintains continuous audio capture and DSP independent of UI lifecycle state.
-- **Detection by three criteria:** Loudness above the room, snore likeness and repetition (section 3) instead of a trained model.
+- **Detection by three criteria:** Loudness above the room, snore likeness and repetition (section 3). The last two can also be judged by a neural network that the user downloads.
 
 ### 5. Building Block View
 - **Presentation:** Compose UI (`MainActivity`, `DashboardTab`, `HistoryTab`, `SettingsTab`, `GuideTab`).
@@ -687,8 +744,8 @@ graph TD
 - **Texts & Languages:** Every text is a resource, in English (`res/values`) and German (`res/values-de`). Sentences are whole resources with places for numbers, because languages order their words differently. What is stored or exported stays independent of the language: the names of settings, the columns of tables and the technical part of problem reports. The build derives the list of languages for Android's settings from the folders.
 
 ### 9. Architecture Decisions Record (ADR Summary)
-1. **Decision: Pure DSP vs. Machine Learning**
-   - *Rationale:* A few measurements per sound use less CPU and memory than continuous neural network inference over 8 to 12 hours, and everybody can check how a decision came about.
+1. **Decision: Pure DSP by Default, a Neural Network by Choice**
+   - *Rationale:* A few measurements per sound need no download, and everybody can check how a decision came about. The network finds more light snoring and makes fewer mistakes, but nobody can say why. So the user decides, and can compare both on every night. It only listens to single sounds, which costs a few minutes of computing per night.
 2. **Decision: Complete Offline Isolation (No Internet Permission)**
    - *Rationale:* Total privacy for overnight bedroom audio recording; builds user trust for F-Droid distribution.
 3. **Decision: Storage Access Framework (SAF) for Export**

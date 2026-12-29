@@ -206,7 +206,7 @@ class SoundSplitter(private val hiss: MicrophoneHiss, private val onSound: (Soun
         private const val MIN_STEPS = 5             // 160 ms
         private const val MAX_STEPS = 312           // 10 s
         private const val KEPT_STEPS = 512
-        private const val BACKGROUND_MARGIN = 1.5f
+        const val BACKGROUND_MARGIN = 1.5f
         private const val TINY = 1e-14f
 
         // For sounds too short to compare two moments

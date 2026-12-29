@@ -18,6 +18,7 @@ import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
@@ -126,7 +127,8 @@ object BackupManager {
         ScheduleSettings.KEY_STOP_MODE to AutoStopMode.entries.map { it.name },
         ClipStorage.KEY to KeepRecordings.entries.map { it.name },
         RecordingMode.KEY to RecordingMode.entries.map { it.name },
-        HistoryView.KEY to HistoryView.entries.map { it.name }
+        HistoryView.KEY to HistoryView.entries.map { it.name },
+        DetectionSettings.LISTENER to Listener.entries.map { it.name }
     )
     private const val DAYS_SETTING = ScheduleSettings.KEY_START_DAYS
 

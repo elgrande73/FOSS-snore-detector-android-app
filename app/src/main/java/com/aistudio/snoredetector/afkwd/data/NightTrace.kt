@@ -1,12 +1,19 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.breaks
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.missing
 import java.util.Collections
 import java.util.IdentityHashMap
+
+/**
+ * Whether the network has listened to at least nine of ten sounds of a session. Otherwise Classic judges all of them, so
+ * that a part of the night is not measured in another way than the rest.
+ */
+fun List<TracePoint>.isHeardByNetwork(): Boolean = count { it.hearing != null } * 10 >= size * 9
 
 /** An episode from its first to its last snore, and the snores in it as far as they are known. */
 class HeardEpisode(val range: LongRange, val snores: List<TracePoint>) {
@@ -18,8 +25,7 @@ class HeardEpisode(val range: LongRange, val snores: List<TracePoint>) {
  * like any other time in which the app did not listen.
  */
 class NightTrace private constructor(
-    /** The sounds of each stretch in which the app listened without a gap. No episode goes on after one. */
-    private val stretches: List<List<TracePoint>>,
+    private val stretches: List<Stretch>,
     /** Oldest first. */
     val episodes: List<HeardEpisode>,
     /** From the start of the first session to the end of the last one. */
@@ -28,9 +34,22 @@ class NightTrace private constructor(
     val gaps: List<LongRange>,
     val room: RoomCurve
 ) {
+    /**
+     * The sounds of a time in which the app listened without a gap. No episode goes on after one.
+     *
+     * @property isHeard whether the network has heard the session that this is a part of
+     */
+    private class Stretch(val sounds: List<TracePoint>, val isHeard: Boolean)
+
     /** Every sound, oldest first. */
-    val points: List<TracePoint> = stretches.flatten().sortedBy { it.startMillis }
+    val points: List<TracePoint> = stretches.flatMap { it.sounds }.sortedBy { it.startMillis }
     val snoreCount: Int = points.count { it.isSnore }
+
+    /** Whether the network can judge this night. */
+    val isHeardByNetwork: Boolean = stretches.all { it.isHeard }
+
+    /** Whether there is a sound that somebody has to judge. */
+    val hasSounds: Boolean get() = points.isNotEmpty()
 
     /** How loud [sound] was, in dB. */
     fun level(sound: TracePoint): Float = room.at(sound.startMillis) + sound.loudness
@@ -49,19 +68,22 @@ class NightTrace private constructor(
 
     /** The same night counted with [config]. What was deleted stays that way, and so do episodes whose sounds nobody knows. */
     fun with(config: DetectionConfig): NightTrace {
-        val found = stretches.flatMap { sounds ->
-            sounds.findEpisodes(config.maxBreak, isLikeSnore = { it.rejection != Rejection.DELETED && it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
+        val judged = stretches.map { Stretch(it.sounds.judgedBy(config.listenerFor(it.isHeard)), it.isHeard) }
+        val found = judged.flatMap { stretch ->
+            stretch.sounds.findEpisodes(config.maxBreak, isLikeSnore = { it.rejection != Rejection.DELETED && it.isLikeSnore(config) }, isRepeated = { it.series >= config.minSeries })
         }
         val snores = found.flatten().asSet()
-        fun rejection(sound: TracePoint) = when {
+        fun rejection(sound: TracePoint, isHeard: Boolean) = when {
             sound in snores -> null
             sound.rejection == Rejection.DELETED -> Rejection.DELETED
-            else -> sound.missing(config) ?: Rejection.NOT_REPEATED
+            else -> sound.missing(config, config.listenerFor(isHeard)) ?: Rejection.NOT_REPEATED
         }
         val heard = found.map { HeardEpisode(it.first().startMillis..it.last().endMillis, it) }
         val unknown = episodes.filter { episode -> episode.snores.isEmpty() && heard.none { it.range.first <= episode.range.last && it.range.last >= episode.range.first } }
         return NightTrace(
-            stretches.map { sounds -> sounds.map { sound -> rejection(sound).let { if (it == sound.rejection) sound else sound.copy(rejection = it) } } },
+            judged.map { stretch ->
+                Stretch(stretch.sounds.map { sound -> rejection(sound, stretch.isHeard).let { if (it == sound.rejection) sound else sound.copy(rejection = it) } }, stretch.isHeard)
+            },
             (heard + unknown).sortedBy { it.range.first }, limits, gaps, room
         )
     }
@@ -69,6 +91,8 @@ class NightTrace private constructor(
     companion object {
         /** The stored times of sounds are too early by less than this. The ones of episodes are exact. */
         private const val STORED_STEP = 100L
+
+        private fun DetectionConfig.listenerFor(isHeard: Boolean) = if (isHeard) listener else Listener.CLASSIC
 
         /** @param traces what was heard, by the ID of the session. Those that are not known are missing. */
         fun of(sessions: List<SnoreSession>, traces: Map<Long, Trace>): NightTrace {
@@ -82,9 +106,11 @@ class NightTrace private constructor(
             val between = ranges.zipWithNext { before, after -> before.last..after.first }.filter { it.last > it.first }
             val stretches = sorted.indices.flatMap { index ->
                 val config = parseDetectionSnapshot(recorded[index].detectionSettings) ?: DetectionConfig()
-                heard[index]?.points.orEmpty().splitAt(gaps[index]).map { it.withoutDeleted(sorted[index].events, config.maxBreak) }
+                val points = heard[index]?.points.orEmpty()
+                val isHeard = points.isHeardByNetwork()
+                points.splitAt(gaps[index]).map { Stretch(it.judgedBy(config.listenerFor(isHeard)).withoutDeleted(sorted[index].events, config.maxBreak), isHeard) }
             }
-            val snores = stretches.flatten().filter { it.isSnore }.sortedBy { it.startMillis }
+            val snores = stretches.flatMap { it.sounds }.filter { it.isSnore }.sortedBy { it.startMillis }
             fun first(millis: Long) = snores.binarySearchBy(millis - STORED_STEP) { it.startMillis }.let { if (it < 0) -it - 1 else it }
             return NightTrace(
                 stretches = stretches,

@@ -1,6 +1,7 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import androidx.compose.runtime.Immutable
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.TimeZone
@@ -30,9 +31,19 @@ data class NightSummary(
     /** Monitoring was switched off between two sessions. */
     val breakMinutes: Double = 0.0,
     /** False for a nap or a test during the day. */
-    val isAtNight: Boolean = true
+    val isAtNight: Boolean = true,
+    /** Otherwise Classic judged at least a part of it. */
+    val isHeardByNetwork: Boolean = false
 ) {
     val score: Int? get() = breakdown?.score
+
+    private val chosen: Listener? get() = parseDetectionSnapshot(detectionSettings)?.listener
+
+    /** Who judged this night. Null for the nights of version 1, which had other criteria. */
+    val judgedBy: Listener? get() = chosen?.let { if (isHeardByNetwork) it else Listener.CLASSIC }
+
+    /** Whether Classic had to do it, because the network has not heard this night. */
+    val lacksNetwork: Boolean get() = chosen?.usesNetwork == true && !isHeardByNetwork
 }
 
 data class TrendPoint(val epochDay: Long, val value: Double)
@@ -188,7 +199,8 @@ object NightStats {
             sessionIds = sessions.map { it.id },
             tags = sessions.flatMap { NightTags.parse(it.tags) }.toSet(),
             breakMinutes = breakMillis(sessions) / 60_000.0,
-            isAtNight = sessions.any { !isDaytime(it.startTime, timeZone) || !isDaytime(it.endTime, timeZone) }
+            isAtNight = sessions.any { !isDaytime(it.startTime, timeZone) || !isDaytime(it.endTime, timeZone) },
+            isHeardByNetwork = used.all { it.isHeardByNetwork }
         )
     }
 
@@ -252,6 +264,13 @@ object NightStats {
             )
         }
     }
+
+    /**
+     * How many of [nights] were judged by Classic alone although others were not. Then a difference between them can
+     * also come from that. 0 if it can't.
+     */
+    fun judgedDifferently(nights: List<NightSummary>): Int =
+        if (nights.any { it.judgedBy?.usesNetwork == true }) nights.count { it.lacksNetwork } else 0
 
     /** Compares the [days] up to and including [today] with the [days] before that. */
     fun comparePeriods(

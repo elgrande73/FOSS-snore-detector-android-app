@@ -12,18 +12,22 @@ import com.aistudio.snoredetector.afkwd.audio.MicrophoneMemory
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
+import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightStats
+import com.aistudio.snoredetector.afkwd.data.OldNights
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
@@ -85,6 +89,7 @@ class MonitoringNightTest {
         SnoreDetectionService.noAudioLimitMillis = 10_000
         say(null)
         ShadowAudioRecord.clearSource()
+        FakeNetwork.forget(app)
         AppTestData.resetDatabase()
     }
 
@@ -369,6 +374,52 @@ class MonitoringNightTest {
         val session = db.sessionDao().getAllSessionsOnce().single()
         assertEquals(listOf(20.0), SessionGap.decode(session.gaps).map { Math.round(it.millis / 1000.0).toDouble() })
         assertEquals("It snores to the sound of rain", 57.0, db.snoreDao().getAllEvents().first().single().durationSeconds, 4.0)
+    }
+
+    /** While the AI model is on the phone, it listens along. If it comes later, it hears the same in the recording. */
+    @Test
+    fun theNetworkHearsANightAtOnceOrAfterwards(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        suspend fun points(session: MonitoringSession) = TraceCodec.decode(db.traceDao().get(session.id)!!.data)!!.points
+        val samples = TestSounds(130.0).snoring(10.0, 60.0).speech(70.0, 85.0).snoring(95.0, 125.0, level = 44.0).samples()
+        val config = DetectionConfig(listener = Listener.TOGETHER)
+        record(samples, RecordingMode.NIGHTS, config)
+        val silent = db.sessionDao().getAllSessionsOnce().single()
+        assertTrue(points(silent).isNotEmpty() && points(silent).all { it.hearing == null })
+        assertEquals("Classic judges it", false, silent.isHeardByNetwork)
+
+        val networks = ArrayList<FakeNetwork>()
+        FakeNetwork.install(app) { FakeNetwork().also { networks += it } }
+        networks.clear()
+        begin += 5 * 3_600_000
+        // The network needs a moment, and the time here goes by much faster than at night
+        record(samples, RecordingMode.NIGHTS, config, beforeRead = { Thread.sleep(1) })
+        val heard = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
+        assertTrue(heard.isHeardByNetwork)
+        assertTrue("One for the whole night, and it is closed: ${networks.map { it.isClosed }}", networks.single().let { it.isClosed && it.windows > 20 })
+        assertEquals(points(silent).map { it.classic }, points(heard).map { it.classic })
+
+        OldNights(app).let { nights -> nights.listenTo(nights.find().single(), FakeNetwork()) {} }
+        val afterwards = db.sessionDao().getSession(silent.id)!!
+        assertTrue(afterwards.isHeardByNetwork)
+        for ((then, now) in points(heard) zip points(afterwards)) assertEquals("${then.startMillis - heard.startTime}", then.hearing!!.likeness.toDouble(), now.hearing!!.likeness.toDouble(), 3.0)
+        assertEquals(heard.snoreEventCount, afterwards.snoreEventCount)
+        assertEquals(emptyList<String>(), db.errorLogDao().getAllLogs().first().map { it.message })
+    }
+
+    /** What goes wrong in the network must not cost anything that Classic hears. */
+    @Test
+    fun aNetworkThatFailsDoesNotStopTheNight(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        var windows = 0
+        FakeNetwork.install(app)
+        EarModel.openNetwork = { FakeNetwork { if (++windows > 9) error("out of order") else FakeNetwork.snoringIfLoud(it) } }
+        record(TestSounds(130.0).snoring(10.0, 60.0).snoring(95.0, 125.0).samples(), config = DetectionConfig(listener = Listener.TOGETHER), beforeRead = { Thread.sleep(1) })
+        val session = db.sessionDao().getAllSessionsOnce().single()
+        assertEquals(2, session.snoreEventCount)
+        assertEquals(false, session.isHeardByNetwork)
+        db.errorLogDao().getAllLogs().first { it.isNotEmpty() }
+        assertEquals("Once", listOf("The AI stopped working. Since then, Classic has judged alone."), db.errorLogDao().getAllLogs().first().map { it.message })
     }
 
     /** While a night goes on, new settings only decide what counts from now on. When it is over, it is counted as a whole. */

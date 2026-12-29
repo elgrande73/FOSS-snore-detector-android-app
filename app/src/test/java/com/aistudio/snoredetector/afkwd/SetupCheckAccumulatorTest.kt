@@ -2,10 +2,15 @@ package com.aistudio.snoredetector.afkwd
 
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Ear
+import com.aistudio.snoredetector.afkwd.dsp.Hearing
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckAccumulator
 import com.aistudio.snoredetector.afkwd.dsp.SetupCheckReport
 import com.aistudio.snoredetector.afkwd.dsp.SetupVerdict
+import com.aistudio.snoredetector.afkwd.dsp.SoundWord
+import java.util.concurrent.FutureTask
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,6 +47,23 @@ class SetupCheckAccumulatorTest {
         assertTrue(report.criteria.toString(), report.criteria.all { it.isMet })
         assertEquals(30f, report.roomDb, 2f)
         assertNull(report.suggestion)
+    }
+
+    /** The test judges as the night will, and its result can be compared with the others. */
+    @Test
+    fun whoeverIsChosenJudgesTheTest() {
+        var number = 0
+        val ear = Ear { FutureTask { Hearing(if (number++ % 2 == 0) 20 else 30, SoundWord.MOVEMENT) }.also { it.run() } }
+        val accumulator = SetupCheckAccumulator(7f, ear = ear)
+        val buffer = ShortArray(1024)
+        for (from in 0..snoring.size - 1024 step 1024) accumulator.add(snoring.copyInto(buffer, 0, from, from + 1024), 1024)
+        val check = accumulator.finish()
+        assertEquals(SetupVerdict.DETECTED, check.report(DetectionConfig()).verdict)
+        val report = check.report(DetectionConfig(listener = Listener.TRAINED_EAR))
+        assertEquals(SetupVerdict.NOT_DETECTED, report.verdict)
+        assertTrue("${report.row(Criterion.LIKENESS)}", report.row(Criterion.LIKENESS).measured in 20f..30f)
+        assertEquals(Rejection.UNLIKE_SNORE, report.rejection)
+        assertEquals("And back", SetupVerdict.DETECTED, check.report(DetectionConfig()).verdict)
     }
 
     @Test

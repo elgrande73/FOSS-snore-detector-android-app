@@ -129,7 +129,7 @@ object AudioExportManager {
         val csvBuilder = StringBuilder()
         csvBuilder.append(
             "Night,Start,End,Sessions,Monitored_Minutes,Episodes,Snoring_Minutes,Snoring_Percent," +
-                "Above_Room_dB,Average_dB,Loudest_dB,Room_dB,Score,Status,App_Version,Detection_Settings,Tags\n"
+                "Above_Room_dB,Average_dB,Loudest_dB,Room_dB,Score,Status,App_Version,Detection_Settings,Judged_By,Tags\n"
         )
         fun decimal(value: Double?) = value?.let { String.format(Locale.US, "%.2f", it) } ?: ""
 
@@ -153,6 +153,7 @@ object AudioExportManager {
                     n.status.name,
                     n.appVersion ?: "",
                     "\"${n.detectionSettings ?: ""}\"",
+                    n.judgedBy?.name ?: "",
                     "\"${n.tags.sorted().joinToString("; ").replace("\"", "\"\"")}\""
                 ).joinToString(",")
             ).append('\n')

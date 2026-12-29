@@ -112,7 +112,7 @@ fun ExportSummaryDialog(summary: ExportSummary, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ConfirmDeleteDialog(title: String, text: String, button: String = stringResource(R.string.delete), onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -125,7 +125,7 @@ fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDi
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.testTag("confirm_delete_button")
-            ) { Text(stringResource(R.string.delete)) }
+            ) { Text(button) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )

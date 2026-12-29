@@ -3,8 +3,11 @@ package com.aistudio.snoredetector.afkwd
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,15 +17,18 @@ import androidx.compose.ui.test.performScrollTo
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.toSnapshot
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.ui.StatisticsContent
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -111,6 +117,42 @@ class StatisticsTabTest {
 
         composeTestRule.onNodeWithTag("score_trend_chart")
             .assert(chartsNights(1))
+    }
+
+    /** @param isHeard whether the network has heard it, or null with Classic */
+    private fun listened(daysAgo: Long, isHeard: Boolean?, tags: String? = null) = night(daysAgo, 480.0).copy(
+        detectionSettings = DetectionConfig(listener = if (isHeard == null) Listener.CLASSIC else Listener.TOGETHER).toSnapshot(), isHeardByNetwork = isHeard == true, tags = tags
+    )
+
+    private fun hints() = composeTestRule.onAllNodes(hasTestTag("judged_by_classic")).fetchSemanticsNodes().size
+    private fun assertHintIn(card: String?, text: String = "") {
+        for (other in listOf("score_card", "comparison_card", "tag_comparison_card")) {
+            composeTestRule.onAllNodes(hasTestTag("judged_by_classic") and hasAnyAncestor(hasTestTag(other))).assertCountEquals(if (other == card) 1 else 0)
+        }
+        if (card != null) composeTestRule.onNodeWithText(text).assertExists()
+    }
+
+    /** All nights stay in, but whoever compares them has to know that they were not measured alike. */
+    @Test
+    fun aHintSaysThatSomeNightsWereJudgedByClassic() {
+        show(NightStats.summarize((1L..6L).map { listened(it, isHeard = true) } + (7L..9L).map { listened(it, isHeard = false) }, utc))
+        assertHintIn("score_card", "3 of 9 nights were judged by Classic alone. It can find less snoring, so a change can also come from that.")
+        composeTestRule.onNodeWithTag("score_trend_chart").assert(chartsNights(9))
+        composeTestRule.onNodeWithText("Week").performScrollTo().performClick()
+        assertHintIn("comparison_card", "3 of 9 nights were judged by Classic alone. It can find less snoring, so a change can also come from that.")
+    }
+
+    @Test
+    fun aHintForTagsUsesAllNights() {
+        show(NightStats.summarize(listOf(listened(1, isHeard = true, tags = "Alcohol"), listened(2, isHeard = true), listened(200, isHeard = false)), utc))
+        assertHintIn("tag_comparison_card", "1 of 3 nights was judged by Classic alone. It can find less snoring, so a change can also come from that.")
+    }
+
+    @Test
+    fun nightsThatWereJudgedAlikeNeedNoHint() {
+        for (isHeard in listOf(true, false, null)) assertEquals("$isHeard", 0, NightStats.judgedDifferently(NightStats.summarize((1L..5L).map { listened(it, isHeard) }, utc)))
+        show(NightStats.summarize((1L..5L).map { listened(it, isHeard = null) } + listened(6, isHeard = false), utc))
+        assertEquals("With Classic, it makes no difference", 0, hints())
     }
 
     @Test

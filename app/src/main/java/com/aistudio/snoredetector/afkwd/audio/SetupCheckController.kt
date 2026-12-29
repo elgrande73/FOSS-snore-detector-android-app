@@ -41,6 +41,8 @@ class SetupCheckController(
     private val isMonitoring: StateFlow<Boolean>,
     private val hasMicPermission: () -> Boolean,
     private val openSource: () -> SetupCheckAudioSource?,
+    /** The network, if it is on this phone. */
+    private val openEar: () -> TrainedEar? = { null },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val _state = MutableStateFlow<SetupCheckState>(SetupCheckState.Idle)
@@ -98,8 +100,9 @@ class SetupCheckController(
             return SetupCheckState.Failed(SetupCheckProblem.PERMISSION_MISSING)
         } ?: return SetupCheckState.Failed(SetupCheckProblem.MIC_UNAVAILABLE)
 
+        val ear = openEar()
         try {
-            val accumulator = SetupCheckAccumulator(config.minLoudness, source.hiss)
+            val accumulator = SetupCheckAccumulator(config.minLoudness, source.hiss, ear)
             val buffer = ShortArray(FRAME_SIZE)
             var shortReads = 0
 
@@ -131,6 +134,7 @@ class SetupCheckController(
             return SetupCheckState.Failed(SetupCheckProblem.MIC_UNAVAILABLE)
         } finally {
             source.close()
+            ear?.close()
         }
     }
 

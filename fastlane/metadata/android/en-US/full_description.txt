@@ -3,6 +3,8 @@ Snore Detector listens while you sleep and tells you when, how long and how stro
 <b>Detection you can follow</b>
 A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come back as they do with every breath. Speech, humming, movement and television are filtered out. The app shows how every sound did on these three criteria, and you can adjust each one. It adapts to your room and works with the phone's microphone, headsets and Bluetooth.
 
+If your snoring is light or uneven, a neural network can listen too. You download its file once with your browser, and it runs on your phone. The app shows what it finds in your own nights, with and without it.
+
 <b>The night at a glance</b>
 * Snore score, time spent snoring and the loudest snore
 * The whole night as one chart: tap the snoring to see how strong it was, and to listen to it

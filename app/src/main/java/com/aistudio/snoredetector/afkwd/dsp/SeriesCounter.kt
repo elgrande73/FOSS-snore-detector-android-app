@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 
 /**
- * Counts how many similar sounds follow each other, as breathing makes them ([Sound.series]). The
+ * Counts how many similar sounds follow each other, as breathing makes them ([Sound.alike]). This is how Classic listens. The
  * count grows for all sounds of a series, also for those that are over. It does not depend on any
  * setting, so it is easy to see afterwards what other settings would have done.
  */
@@ -16,13 +16,13 @@ class SeriesCounter {
         val previous = recent.filter { isNext(it, sound) }.maxByOrNull { it.position }
         sound.previous = previous
         sound.position = (previous?.position ?: 0) + 1
-        sound.series = sound.position
+        sound.alike = sound.position
         recent.addLast(sound)
         // The series got longer for all that belong to it
         var member: Sound? = sound
         for (step in 0 until LONGEST_SERIES) {
             val current = member ?: break
-            current.series = maxOf(current.series, sound.position)
+            current.alike = maxOf(current.alike, sound.position)
             current.seriesEndMillis = sound.startMillis
             member = current.previous
         }
@@ -47,7 +47,9 @@ class SeriesCounter {
 
         /** Whether no other sound can follow [sound] directly, and nothing can change its series any more. */
         fun isSettled(sound: Sound, now: Long) = now - sound.startMillis > NEXT_OVER_MILLIS &&
-            (sound.series >= LONGEST_SERIES || now - sound.seriesEndMillis > NEXT_OVER_MILLIS)
+            (sound.alike >= LONGEST_SERIES || now - sound.seriesEndMillis > NEXT_OVER_MILLIS) &&
+            // The same for the network, if it has a say
+            (!sound.listener.usesNetwork || sound.inARow >= LONGEST_SERIES || now - sound.rowEndMillis > NEXT_OVER_MILLIS)
 
         /**
          * Whether [next] goes on with the series of [sound]: it is alike in tone and length, and comes

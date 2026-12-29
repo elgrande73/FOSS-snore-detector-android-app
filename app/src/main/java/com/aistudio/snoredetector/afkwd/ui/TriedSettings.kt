@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -48,18 +49,22 @@ import kotlinx.coroutines.delay
  *
  * @param title which night that is, @param before how it is counted now, @param after with the tried settings. Both
  *     are null if there is no night yet
+ * @param isHeard whether the AI has heard that night. Otherwise it makes no difference who is chosen
  */
 @Composable
-fun TriedSettingsBar(viewModel: SnoreViewModel, title: String, before: HistoryNight?, after: HistoryNight?) {
+fun TriedSettingsBar(viewModel: SnoreViewModel, title: String, before: HistoryNight?, after: HistoryNight?, isHeard: Boolean) {
+    val tried by viewModel.tried.collectAsState()
+    val inUse by viewModel.detection.collectAsState()
+    val noChange = if (!isHeard && tried != null && tried?.listener != inUse.listener) R.string.tried_not_heard else R.string.tried_no_change
     Surface(modifier = Modifier.fillMaxWidth().testTag("tried_settings")) {
         HorizontalDivider()
         BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             // By the width alone, or the buttons would jump when a text gets shorter
             if (maxWidth >= SIDE_BY_SIDE) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TriedText(title, before, after, Modifier.weight(1f))
+                TriedText(title, before, after, noChange, Modifier.weight(1f))
                 TriedButtons(viewModel)
             } else Column(Modifier.fillMaxWidth()) {
-                TriedText(title, before, after)
+                TriedText(title, before, after, noChange)
                 TriedButtons(viewModel, Modifier.align(Alignment.End))
             }
         }
@@ -69,10 +74,10 @@ fun TriedSettingsBar(viewModel: SnoreViewModel, title: String, before: HistoryNi
 private val SIDE_BY_SIDE = 560.dp
 
 @Composable
-private fun TriedText(title: String, before: HistoryNight?, after: HistoryNight?, modifier: Modifier = Modifier) {
+private fun TriedText(title: String, before: HistoryNight?, after: HistoryNight?, @StringRes noChange: Int, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val size = cappedSp(14f, maxScale = 1.5f)
-    val lines = if (before == null || after == null) emptyList() else changes(before, after)
+    val lines = if (before == null || after == null) emptyList() else changes(before, after, noChange)
     Column(
         modifier
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
@@ -97,7 +102,7 @@ private fun TriedButtons(viewModel: SnoreViewModel, modifier: Modifier = Modifie
 
 /** For example "1 h 58 min of snoring instead of 1 h 48 min" and "23 episodes instead of 30", with what is new in bold. */
 @Composable
-private fun changes(before: HistoryNight, after: HistoryNight): List<AnnotatedString> {
+private fun changes(before: HistoryNight, after: HistoryNight, @StringRes noChange: Int): List<AnnotatedString> {
     val resources = currentResources()
     fun line(value: String, text: String, valueBefore: String, textBefore: String) = buildAnnotatedString {
         append((if (text == textBefore) text else resources.getString(R.string.try_result, text, valueBefore)).withWholeNumbers())
@@ -106,7 +111,7 @@ private fun changes(before: HistoryNight, after: HistoryNight): List<AnnotatedSt
     }
     val (time, timeBefore) = listOf(after, before).map { formatDuration(it.snoringSeconds) }
     val (episodes, episodesBefore) = listOf(after, before).map { resources.count(R.plurals.episode_count, it.events.size) }
-    if (time == timeBefore && episodes == episodesBefore) return listOf(AnnotatedString(resources.getString(R.string.tried_no_change)))
+    if (time == timeBefore && episodes == episodesBefore) return listOf(AnnotatedString(resources.getString(noChange)))
     return listOf(
         line(time, resources.getString(R.string.of_snoring, time), timeBefore, resources.getString(R.string.of_snoring, timeBefore)),
         line(episodes, episodes, before.events.size.toString(), episodesBefore)

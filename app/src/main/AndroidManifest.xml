@@ -45,6 +45,11 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <service
+            android:name="com.aistudio.snoredetector.afkwd.schedule.OldNightsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <activity
             android:name="com.aistudio.snoredetector.afkwd.service.MonitorControlActivity"
             android:excludeFromRecents="true"

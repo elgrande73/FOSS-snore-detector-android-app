@@ -15,6 +15,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Snore Detection You Can Follow**
   A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come in a row as they do with breathing. No black box: the dashboard shows how the last sound did on each of the three criteria, and when it meets all of them, it counts at that moment. See [how it works](ARCHITECTURE.md#3-snore-detection).
   
+* **Who Listens? You Decide**
+  "Classic" judges every sound with clear rules. If your snoring is light or uneven, let a neural network listen too: "Together" with Classic, or alone as "Trained ear". Your browser downloads its file once (4 MB, YAMNet by Google, Apache 2.0), and it runs on your phone. The app itself still has no internet access. The analysis shows what each of the three finds in your own nights, also in older ones that were recorded completely. See [how well it works](ARCHITECTURE.md#who-listens).
+
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
   Optional notification when snoring starts, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
   
@@ -125,7 +128,10 @@ Snore Detector adheres strictly to F-Droid Free and Open Source Software guideli
   Completely free of advertising networks.
 
 * **No Non-Free Dependencies**
-  Built strictly with standard open-source Android Jetpack, Kotlin Coroutines, and Room libraries.
+  Built strictly with standard open-source Android Jetpack, Kotlin Coroutines, Room and LiteRT libraries.
+
+* **No Model Inside**
+  The neural network is optional and not a part of the app. The app doesn't download it: it opens the link in your browser, and you choose the file. The file has a free license (Apache 2.0) and is checked before it is used.
 
 * **Offline First**
   Requires only the `RECORD_AUDIO` and `FOREGROUND_SERVICE` permissions to function locally. The optional schedule reminder also uses `RECEIVE_BOOT_COMPLETED` and `SCHEDULE_EXACT_ALARM`.
@@ -141,6 +147,7 @@ Snore Detector adheres strictly to F-Droid Free and Open Source Software guideli
 | **Local Database**     | Room DB with KSP symbol processing                                                                                         |
 | **Asynchronous Flow**  | Kotlin Coroutines & `StateFlow`                                                                                            |
 | **Signal Processing**  | On-device Android `AudioRecord` PCM 16-bit buffer processing with FFT spectral decomposition                               |
+| **Neural Network**     | Optional: YAMNet, run by LiteRT on the phone                                                                              |
 | **Foreground Service** | Persistent foreground monitoring service ensuring continuous overnight tracking without OS background execution throttling |
 
 [`CONCEPT.md`](CONCEPT.md) says on one page how the app sees a night, and what every screen has to stick to. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the complete arc42-aligned System & Software Architecture documentation and diagrams.

@@ -45,6 +45,9 @@ class GuideTabTest {
         composeTestRule.onNodeWithText("After 30 seconds without a snore", substring = true).assertExists()
         composeTestRule.onNodeWithTag("guide_section_2_toggle").performClick()
         composeTestRule.onNodeWithTag("guide_tab").performScrollToNode(hasTestTag("guide_section_3_toggle"))
+        composeTestRule.onNodeWithText("Your browser loads it once", substring = true).assertExists()
+        composeTestRule.onNodeWithTag("guide_section_3_toggle").performClick()
+        composeTestRule.onNodeWithTag("guide_tab").performScrollToNode(hasTestTag("guide_section_4_toggle"))
         composeTestRule.onNodeWithTag("decibel_picture").assertExists()
     }
 }

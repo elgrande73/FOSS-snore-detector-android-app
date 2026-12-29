@@ -130,10 +130,9 @@ class SessionTimelineTest {
     @Test
     fun tracesOfEarlierBetasCanStillBeRead() {
         val sounds = listOf(TracePoint(100, 1f, 15f, 45f, 6, Rejection.VOICE), TracePoint(4_100, 1f, 15f, 80f, 6, null), TracePoint(8_100, 1f, 15f, 80f, 2, Rejection.NOT_REPEATED))
-        val data = TraceCodec.encode(Trace(0, sounds, listOf(30f)))
+        val data = AppTestData.traceBeforeTheNetwork(Trace(0, sounds, listOf(30f)), version = 2)
         // The last byte of a sound had only one of the two reasons
         for (index in sounds.indices) (17 + index * 8 + 7).let { data[it] = (data[it] % 16).toByte() }
-        data[0] = 2
         assertEquals(sounds, TraceCodec.decode(data)!!.points)
         // Up to beta 20, a trace began at any millisecond
         java.nio.ByteBuffer.wrap(data).putLong(1, 79)
@@ -142,7 +141,7 @@ class SessionTimelineTest {
         assertEquals(sounds, TraceCodec.decode(TraceCodec.encode(old))!!.points)
         data[0] = 1
         assertEquals("Betas 5 to 8 did not count the sound itself", listOf(7, 7, 3), TraceCodec.decode(data)!!.points.map { it.series })
-        data[0] = 4
+        data[0] = 5
         assertNull("A newer version", TraceCodec.decode(data))
     }
 

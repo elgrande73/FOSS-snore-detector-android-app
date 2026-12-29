@@ -39,6 +39,7 @@ import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
+import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightSound
@@ -339,6 +340,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- SETUP CHECK ---
 
+    /** The AI model on this phone. */
+    val ear = EarController(context, viewModelScope)
+
     val setupCheck = SetupCheckController(
         scope = viewModelScope,
         isMonitoring = SnoreDetectionService.isServiceRunning,
@@ -348,7 +352,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         },
         openSource = {
             AudioRecordSetupCheckSource.open(context, _selectedAudioInputId.value, _selectedAudioInputName.value, _pausesForMedia.value)
-        }
+        },
+        openEar = { EarModel(context).open() }
     )
 
     fun startSetupCheck() {

@@ -33,7 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.LiveTraceRecorder
@@ -63,8 +66,8 @@ import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -78,6 +81,9 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
     val pausedFor by SnoreDetectionService.pausedFor.collectAsState()
     val error by SnoreDetectionService.serviceError.collectAsState()
     val reliability = rememberMonitoringReliabilityState()
+    val config by viewModel.detection.collectAsState()
+    val ear by viewModel.ear.state.collectAsState()
+    val lacksModel = config.listener.usesNetwork && ear !is EarState.Ready
     val context = LocalContext.current
 
     LaunchedEffect(error) { error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
@@ -105,6 +111,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
         } else {
             if (reliability.hasBanner) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
             item(key = "start") { StartSection(viewModel) }
+            if (lacksModel) item(key = "model") { ModelMissing(viewModel.ear) }
             item(key = "last_night") { LastNight(viewModel, onOpenHistory) }
         }
     }
@@ -326,13 +333,24 @@ private fun StartSection(viewModel: SnoreViewModel) {
         BigButton(stringResource(R.string.start_monitoring_button), "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
         Text(
             text = stringResource(
-                R.string.start_summary, microphoneName(microphone),
-                stringResource(DetectionPreset.of(config)?.label ?: R.string.own_values).afterColon()
+                R.string.start_summary, microphoneName(microphone), listenerAndPreset(config).afterColon()
             ),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** The AI was chosen but is not here, for example because the settings come from another phone. */
+@Composable
+private fun ModelMissing(ear: EarController) {
+    val state by ear.state.collectAsState()
+    var isGetting by rememberSaveable { mutableStateOf(false) }
+    SettingCard("model_missing_card") {
+        SettingText(stringResource(if (state == EarState.Unsupported) R.string.model_unsupported else R.string.model_gone))
+        if (state != EarState.Unsupported) TextButton(onClick = { isGetting = true }, modifier = Modifier.testTag("get_missing_model_button")) { Text(stringResource(R.string.get_model)) }
+    }
+    if (isGetting) GetModelDialog(ear, onReady = { isGetting = false }, onDismiss = { isGetting = false })
 }
 
 /** What most people open the app for in the morning. Says the same as the newest night in History, because it is the same. */
@@ -360,6 +378,7 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
         LongGaps(night)
         if (trace != null) RoomText(trace.room)
+        JudgedByClassic(night)
         NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids ->
             { focus ->
                 viewModel.openAnalysis(ids, focus)

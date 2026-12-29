@@ -114,6 +114,7 @@ class BackupManagerTest {
             .putInt("minSeries", 2)
             .putBoolean("ignoreDuringMediaPlayback", false)
             .putString("themeMode", "DARK")
+            .putString("listener", "TOGETHER")
             .putInt("selectedAudioInputId", 42)
             .putString("selectedAudioInputName", "Headset")
             .commit()
@@ -223,6 +224,7 @@ class BackupManagerTest {
         assertEquals(2, prefs.getInt("minSeries", 0))
         assertFalse(prefs.getBoolean("ignoreDuringMediaPlayback", true))
         assertEquals("DARK", prefs.getString("themeMode", null))
+        assertEquals("TOGETHER", prefs.getString("listener", null))
 
         assertFalse("Replaced clips must be deleted", File(clipsDir, "snore_99.wav").exists())
         assertFalse(context.getDatabasePath("backup_restore.db").exists())

@@ -76,7 +76,7 @@
     <string name="listen_all_the_time">Switch the pause off</string>
     <string name="last_two_minutes">Last two minutes</string>
     <string name="live_chart_text">Every dot is a sound. It turns red when it reaches all three dashed lines.</string>
-    <!-- Microphone and preset, for example "Phone microphone. Detection: balanced" -->
+    <!-- Microphone, who listens and the preset, for example "Phone microphone. Detection: together, balanced" -->
     <string name="start_summary">%1$s. Detection: %2$s</string>
     <string name="no_nights_title">No nights yet</string>
     <string name="no_nights_text">Put the phone near your bed, connect it to power and start monitoring before you go to sleep. In the morning you\'ll see here how the night was.</string>
@@ -218,6 +218,14 @@
     <string name="previous_sound">Previous sound</string>
     <string name="next_sound">Next sound</string>
     <string name="unlike_a_snore">Not enough like a snore</string>
+    <!-- What the AI hears instead of a snore. Goes on after "Not counted:" -->
+    <string name="like_talking">Sounds like talking</string>
+    <string name="like_a_breath">Sounds like breathing</string>
+    <string name="like_coughing">Sounds like coughing or sneezing</string>
+    <string name="like_noise">Sounds like steady noise</string>
+    <string name="like_movement">Sounds like movement</string>
+    <!-- A night that the AI has not heard -->
+    <string name="judged_by_classic">Judged by Classic</string>
     <!-- Back to the settings in use -->
     <string name="reset">Reset</string>
     <string name="no_sounds">Nothing stood out from the room.</string>
@@ -254,6 +262,13 @@
     <!-- Time and length of a sound -->
     <string name="sound_title">%1$s: %2$.1f s</string>
     <string name="not_counted_because">Not counted: %1$s.</string>
+    <!-- What both say about a sound, for example "Snore likeness 80%: AI 96%, Classic 50%" and "Repetition 7: AI 10, Classic 1" -->
+    <string name="two_opinions">%1$s %2$s: AI %3$s, Classic %4$s</string>
+    <!-- Above Classic, Together and Trained ear with minutes -->
+    <string name="each_listener_finds">What each of them finds in this night</string>
+    <string name="night_not_heard">The AI has not heard this night, so Classic judges it.</string>
+    <!-- After the text before it, with a button -->
+    <string name="night_can_be_heard">It was recorded completely, so the AI can still listen to it.</string>
     <string name="play_position">Position of playback</string>
     <string name="previous_episode">Previous episode</string>
     <string name="next_episode">Next episode</string>
@@ -269,6 +284,7 @@
     <!-- What the tried settings find compared with those in use: "23 episodes instead of 30" -->
     <string name="try_result">%1$s instead of %2$s</string>
     <string name="tried_no_change">The result is the same.</string>
+    <string name="tried_not_heard">Nothing changes here, because the AI has not heard this night.</string>
     <string name="settings_in_use">These settings are in use now.</string>
     <string name="counting_nights">Counting your nights again…</string>
 
@@ -425,6 +441,69 @@
     <string name="loud_only">Loud only</string>
     <string name="loud_only_text">Counts loud and regular snoring, and hardly anything else. Good if the nights are noisy or you share the room.</string>
     <string name="own_values_text">Your own values. Choose a preset to go back.</string>
+
+    <!-- Settings: who listens. The three names appear everywhere, also inside of sentences -->
+    <string name="who_listens">Who listens?</string>
+    <!-- Fixed rules, without a neural network -->
+    <string name="classic">Classic</string>
+    <!-- Classic and the neural network judge together -->
+    <string name="together">Together</string>
+    <!-- The neural network judges alone -->
+    <string name="trained_ear">Trained ear</string>
+    <!-- Next to the two that need the neural network. It has the same name in every text, never "network", which could be mistaken for the internet -->
+    <string name="ai">AI</string>
+    <string name="classic_text">Clear rules that explain every decision, without a download. Can miss light or uneven snoring.</string>
+    <string name="together_text">Classic and a neural network (AI) judge every sound, and the AI counts double. Made the fewest mistakes in our tests, for example with talking, pets and coughing.</string>
+    <string name="trained_ear_text">Only the AI decides. Found slightly more light snoring in our tests, but coughing or a purring cat can fool it.</string>
+    <string name="listeners_and_limits">All three use the same limits. How much a sound is like a snore, and what counts as repeated, is judged by the one you choose.</string>
+    <string name="which_listener">Which one fits you? The analysis of a night shows what each of them finds.</string>
+    <string name="likeness_together">The AI says how much a sound is like the snoring it has learned from. That counts for two thirds, and the rules of Classic for one third:</string>
+    <string name="likeness_trained_ear">The AI says how much a sound is like the snoring it has learned from.</string>
+    <string name="repetition_together">The AI counts all sounds in a row that it takes for snoring, each starting within %1$d seconds of the one before. That counts for two thirds, and the count of Classic for one third:</string>
+    <string name="repetition_trained_ear">The AI counts all sounds in a row that it takes for snoring. Each has to start within %1$d seconds of the one before. As soon as there are enough, all of them count, the first ones too.</string>
+
+    <!-- Settings: the AI model, that is the file with the neural network -->
+    <string name="model_is_here">AI model: on this phone</string>
+    <!-- For example 4.1 MB -->
+    <string name="model_is_missing">AI model: not on this phone yet, one download of %1$s</string>
+    <string name="model_unsupported">The AI doesn\'t work with the processor of this phone.</string>
+    <string name="about_model">About the AI model</string>
+    <string name="get_model">Get the AI model</string>
+    <string name="get_model_text">\"Together\" and \"Trained ear\" need it. It is a single file, YAMNet by Google, under a free license. What the app hears stays on this phone, as always.</string>
+    <string name="model_step_download">Download it</string>
+    <string name="model_step_download_text">Your browser loads the file once, %1$s. Snore Detector itself still has no internet access.</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="model_step_choose">Choose the file</string>
+    <!-- The name of the file -->
+    <string name="model_step_choose_text">It is called %1$s, and most browsers put it into \"Downloads\". The app checks it and tries it out.</string>
+    <string name="model_checking">Checking the file…</string>
+    <string name="model_not_read">The file could not be read. Please download it again.</string>
+    <!-- The name of the file and its size -->
+    <string name="model_wrong_file">This is another file, or the download was not complete. The right one is called %1$s and has %2$s.</string>
+    <string name="model_not_working">The AI doesn\'t work on this phone. Classic works on every phone.</string>
+    <string name="model_too_slow">This phone is too slow for the AI. Classic works on every phone.</string>
+    <string name="model_added">The AI model is ready.</string>
+    <string name="about_model_text">YAMNet by Google, a free neural network that knows 521 kinds of sounds. It works on this phone, without internet. While it is here, it always listens along. So you can switch at any time.</string>
+    <string name="model_storage">Storage</string>
+    <string name="model_memory">Memory while listening</string>
+    <string name="model_memory_value">about 25 MB</string>
+    <string name="model_computing">Computing per night</string>
+    <string name="model_computing_usual">about 4 to 7 min</string>
+    <!-- For example "about 4 min" -->
+    <string name="model_computing_here">about %1$s</string>
+    <string name="model_battery">Battery per night</string>
+    <string name="model_battery_low" formatted="false">under 1%</string>
+    <string name="model_battery_value">about %1$d%%</string>
+    <string name="old_nights_button">Listen to older nights</string>
+    <string name="old_nights_waiting">Goes on as soon as the phone is charging.</string>
+    <string name="old_nights_progress">Listening to night %1$d of %2$d, %3$d%% done.</string>
+    <string name="remove_model">Remove</string>
+    <string name="remove_model_question">Remove the AI model?</string>
+    <string name="remove_model_text">What the AI has heard so far stays. From now on, Classic judges new nights.</string>
+    <!-- On the dashboard, if one of the two is chosen that need it -->
+    <string name="model_gone">The AI model is missing on this phone. Until it is there, Classic judges alone.</string>
+    <string name="model_failed">The AI stopped working. Since then, Classic has judged alone.</string>
+    <string name="old_nights_failed">The AI could not listen to an older night.</string>
     <string name="loudness_purpose">How far a sound has to stand out from the room.</string>
     <string name="loudness_details">The app follows how loud your room is and compares every sound with it. So the same value fits a silent room, a room with a fan, a phone on the bedside table or one farther away.</string>
     <!-- Below "At least 7 dB above the room" -->
@@ -641,6 +720,18 @@
     <string name="microphone_not_started">The microphone could not be started. Another app may be using it.</string>
 
     <!-- Numbers -->
+    <plurals name="old_nights_text">
+        <item quantity="one">It was recorded completely, so the AI can still listen to it. That takes about %2$s and goes on while the phone is charging.</item>
+        <item quantity="other">They were recorded completely, so the AI can still listen to them. That takes about %2$s in total and goes on while the phone is charging.</item>
+    </plurals>
+    <plurals name="old_night_count">
+        <item quantity="one">%1$d older night</item>
+        <item quantity="other">%1$d older nights</item>
+    </plurals>
+    <plurals name="nights_by_classic">
+        <item quantity="one">%1$d of %2$d nights was judged by Classic alone. It can find less snoring, so a change can also come from that.</item>
+        <item quantity="other">%1$d of %2$d nights were judged by Classic alone. It can find less snoring, so a change can also come from that.</item>
+    </plurals>
     <plurals name="episode_count">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
@@ -764,6 +855,17 @@
         To find out what fits, try the presets on your own nights: tap \"Try other settings\" on the dashboard or in History.\n
         There is one set of settings for all nights. Every sound is stored with its values, so when you tap \"Apply\", all nights are counted again, and dashboard, History and Stats always agree. Nights from before version 2.0 stay as they are.
     </string>
+    <string name="guide_listeners">Classic, Together or Trained ear</string>
+    <string name="guide_listeners_text">
+        In Settings, Snore detection you choose who judges how much a sound is like a snore, and what counts as repeated:\n
+        - Classic: Clear rules, as described above. They explain every decision and need no download.\n
+        - Together: Classic and a neural network (AI), which has learned from many recordings what snoring sounds like. The AI counts double.\n
+        - Trained ear: Only the AI.\n
+        In our tests, both with AI found clearly more of the light snoring. They also took other sounds for snoring less often, Together about three times less often than Classic. But only two of these tests were whole nights, so compare all three on your own: tap \"Try other settings\" below the chart of a night. The analysis shows how much snoring each of them finds, and what the AI and Classic say about every sound.\n
+        - AI model: The AI is one file of 4 MB. Your browser loads it once, and you choose it in Settings. After that, everything happens on this phone. While the file is here, the AI always listens along, so you can switch at any time.\n
+        - Older nights: The AI has not heard the nights from before. Classic judges them, and they say so. If a night was recorded completely, the AI can still listen to it: tap \"About the AI model\" in Settings.\n
+        - Other sounds: If a sound doesn\'t count, the AI often says what it sounds like, for example talking or movement. That is right in about four of five cases.
+    </string>
     <string name="picture_episode">From single sounds to an episode</string>
     <string name="picture_near">Sounds that are like a snore belong together if each of them starts within 10 seconds of the one before.</string>
     <string name="picture_repeated">Three similar ones in a row are snoring. Then all of them count, these first ones too.</string>
@@ -813,10 +915,11 @@
         - Run \"Test your setup\" in Settings. It says what is in the way, and its result follows the sliders.\n
         - Move the phone closer and uncover it.\n
         - Tap \"Try other settings\" below the chart of that night. You see at once what they find.\n
+        - If your snoring is light or uneven, try \"Together\" or \"Trained ear\" in Settings, Snore detection.\n
         - Choose \"Whole nights\" under Settings, Recordings. Then you can listen to every sound, also to those that did not count.\n
         If other sounds are counted:\n
         - Listen to them in History to find out what they are.\n
-        - Try stricter settings on that night.\n
+        - Try stricter settings on that night, or \"Together\". It takes other sounds for snoring least often.\n
         The app can\'t tell people apart. A partner or a dog that snores counts too.
     </string>
     <string name="guide_headsets">Headsets, sleep masks and breathing masks</string>
@@ -866,7 +969,7 @@
     </string>
     <string name="guide_privacy">Privacy and license</string>
     <string name="guide_privacy_text">
-        The app has no internet access, no account and no advertising. Recordings and history stay on this phone unless you share, export or back them up.\n
-        Snore Detector is free and open source software under the Apache License 2.0. The source code is at github.com/elgrande73/FOSS-snore-detector-android-app.
+        The app has no internet access, no account and no advertising. Recordings and history stay on this phone unless you share, export or back them up. If you want the AI, your browser loads its file, not the app.\n
+        Snore Detector is free and open source software under the Apache License 2.0. The AI model YAMNet and LiteRT, which runs it, have the same license. The source code is at github.com/elgrande73/FOSS-snore-detector-android-app.
     </string>
 </resources>

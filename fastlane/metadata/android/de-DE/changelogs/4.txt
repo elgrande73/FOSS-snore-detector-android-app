@@ -1,7 +1,8 @@
 * Neue Erkennung, die sich auf dein Schlafzimmer einstellt und Sprache, Bewegungen und andere Geräusche viel besser aussortiert
-* Dezibel, wie das Ohr sie hört: In einem ruhigen Zimmer sind es etwa 30 dB
-* Die Nacht als Diagramm, mit Analyse zum Testen anderer Einstellungen
+* Optionale KI, die mehr leises Schnarchen findet, ohne Internetzugriff
+* Dezibel, wie das Ohr sie hört: Ein ruhiges Zimmer hat etwa 30 dB
+* Die Nacht als Diagramm mit Analyse
 * Schnarch-Score, Entwicklung, Einflüsse und Intensität
 * Zeitplan, Schnellstart, Sicherung, Tastatur
 * Für große Schrift und alle Bildschirmgrößen
-* Bluetooth-Mikrofone werden zuverlässig verwendet
+* Zuverlässige Bluetooth-Mikrofone

@@ -10,8 +10,17 @@ class SoundPiece(val startMillis: Long, val samples: ShortArray, val end: Long)
  */
 class AudioHistory(seconds: Int = DECIDED_SECONDS) {
     private val samples = ShortArray(seconds * SpectrumAnalyzer.SAMPLE_RATE)
-    private var written = 0L
-    private var endMillis = 0L
+
+    /** The position behind the last sample. */
+    var written = 0L
+        private set
+
+    /** The position of the first sample that is still there. */
+    val oldest: Long get() = maxOf(0L, written - samples.size)
+
+    /** When the last sample was recorded. */
+    var endMillis = 0L
+        private set
 
     fun add(buffer: ShortArray, count: Int, endMillis: Long) {
         for (i in 0 until count) samples[((written + i) % samples.size).toInt()] = buffer[i]
@@ -23,7 +32,7 @@ class AudioHistory(seconds: Int = DECIDED_SECONDS) {
 
     /** The sound between two positions, or what is there of it. */
     fun cut(from: Long, to: Long): SoundPiece {
-        val first = from.coerceIn(maxOf(0L, written - samples.size), written)
+        val first = from.coerceIn(oldest, written)
         val end = to.coerceIn(first, written)
         return SoundPiece(
             startMillis = endMillis - (written - first) * 1000 / SpectrumAnalyzer.SAMPLE_RATE,

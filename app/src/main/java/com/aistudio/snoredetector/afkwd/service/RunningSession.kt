@@ -1,6 +1,9 @@
 package com.aistudio.snoredetector.afkwd.service
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.edit
 import com.aistudio.snoredetector.afkwd.R
@@ -109,6 +112,13 @@ internal object MonitoringInterruptions {
      * Opening the app during that window must not close a session the service is about to resume.
      */
     private const val RESTART_GRACE_MS = 60_000L
+
+    /** Whether the app ended last time because something in a native library went wrong. Before Android 11 there is no telling. */
+    fun wasNativeCrash(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return manager.getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()?.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+    }
 
     private fun clock(millis: Long): String =
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))

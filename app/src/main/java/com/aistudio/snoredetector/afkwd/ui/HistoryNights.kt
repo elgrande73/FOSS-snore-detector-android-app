@@ -100,6 +100,7 @@ fun NightHeader(
                     for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
                     LongGaps(night)
                     if (night.tracedSessions.isNotEmpty()) RoomText(trace?.room, isShort = !isOpen)
+                    if (isOpen && !isRunning) JudgedByClassic(night)
                 }
                 if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
                 IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {
@@ -112,6 +113,12 @@ fun NightHeader(
             EntryActions(Triple(stringResource(R.string.analysis), "open_analysis_${night.sessions.last { it.recorded != null }.recorded!!.id}", onAnalyse))
         }
     }
+}
+
+/** For nights that the AI has not heard although it has a say. */
+@Composable
+fun JudgedByClassic(night: HistoryNight) {
+    if (night.summary?.lacksNetwork == true) SettingText(stringResource(R.string.judged_by_classic), Modifier.testTag("night_by_classic"))
 }
 
 /** "Last night", or its date. */

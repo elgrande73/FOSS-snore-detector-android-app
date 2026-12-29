@@ -3,6 +3,8 @@ Snore Detector erkennt dein Schnarchen, während du schläfst, und zeigt dir, wa
 <b>Erkennung, die du nachvollziehen kannst</b>
 Ein Geräusch zählt als Schnarchen, wenn es deutlich lauter als die Umgebung ist, nach Schnarchen klingt und sich ähnlich wie ein Atemzug wiederholt. Sprache, Summen, Bewegungen und Fernseher werden aussortiert. Für jedes Geräusch siehst du, wie es bei diesen drei Kriterien abschneidet, und jedes Kriterium lässt sich anpassen. Die App stellt sich auf dein Schlafzimmer ein und funktioniert mit dem internen Mikrofon, mit Headsets und über Bluetooth.
 
+Wenn du leise oder ungleichmäßig schnarchst, kann zusätzlich ein neuronales Netz zuhören. Du lädst seine Datei einmal mit deinem Browser herunter, und es arbeitet auf deinem Smartphone. Die App zeigt dir an deinen eigenen Nächten, was sie mit ihm und ohne es findet.
+
 <b>Die Nacht auf einen Blick</b>
 * Schnarch-Score, Schnarchdauer und die lauteste Stelle
 * Die ganze Nacht als ein Diagramm: Tippe auf das Schnarchen, um zu sehen, wie stark es war, und um es anzuhören

@@ -69,7 +69,7 @@ android {
     create("beta") {
         initWith(getByName("release"))
         applicationIdSuffix = ".beta"
-        versionNameSuffix = "-beta24"
+        versionNameSuffix = "-beta25"
         signingConfig = signingConfigs.getByName("debug")
         matchingFallbacks += "release"
     }
@@ -88,6 +88,15 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  packaging {
+    jniLibs {
+        // Compressed, because most people never use the network
+        useLegacyPackaging = true
+        // Nearly every phone has an ARM processor. The app works on the others too, but only with the rules of Classic.
+        // The property is for the emulator
+        if (!project.hasProperty("allProcessors")) excludes += listOf("lib/x86/libtensorflowlite_jni.so", "lib/x86_64/libtensorflowlite_jni.so")
+    }
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
 
@@ -120,6 +129,8 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  // Runs the neural network. Free software (Apache 2.0), and it needs no Google services
+  implementation(libs.litert)
 
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

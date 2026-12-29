@@ -102,6 +102,8 @@ class TriedSettingsTest {
         compose.onNodeWithTag("section_detection").performScrollTo().performClick()
         // The last night has to be read first
         compose.waitUntil(15_000) { model.history.value != null }
+        // Below the card with the three listeners
+        scrollTo("preset_picker")
     }
 
     private fun scrollTo(tag: String) = compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag(tag))
@@ -142,7 +144,7 @@ class TriedSettingsTest {
         assertEquals("Not applied yet. Night of Sep 20, 2026:", title)
         assertTrue(time, time.endsWith(" of snoring instead of 8 min 32 s"))
         assertTrue(episodes, episodes.endsWith(" episodes instead of 8"))
-        compose.onNodeWithTag("section_detection").assertTextContains("Sensitive, not applied yet")
+        compose.onNodeWithTag("section_detection").assertTextContains("Classic, sensitive, not applied yet")
         screenshot("settings")
 
         openAnalysis()
@@ -198,6 +200,8 @@ class TriedSettingsTest {
         openDetection()
         compose.onNodeWithTag("preset_SENSITIVE").performClick()
         apply()
+        // Up from under the message
+        scrollTo("criterion_loudness")
         compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty() }
         apply()

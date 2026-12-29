@@ -30,7 +30,9 @@ import com.aistudio.snoredetector.afkwd.ui.detectionCriteria
 import com.aistudio.snoredetector.afkwd.ui.format
 import com.aistudio.snoredetector.afkwd.ui.formatLimit
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
+import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 import java.util.Locale
+import kotlinx.coroutines.MainScope
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -86,7 +88,7 @@ class ThresholdAndDetailsUiTest {
     @Test
     fun aPresetSetsAllCriteriaAndOwnValuesAreRecognised() {
         var config by mutableStateOf(DetectionConfig())
-        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config, roomDb = null) { config = it } } } }
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(EarController(RuntimeEnvironment.getApplication(), MainScope()), config, roomDb = null) { config = it } } } }
         compose.onNodeWithTag("criterion_loudness_meaning").assertDoesNotExist()
         compose.onNodeWithTag("preset_BALANCED").assertIsSelected()
         compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
@@ -100,7 +102,7 @@ class ThresholdAndDetailsUiTest {
     @Test
     fun theLimitOfTheLoudnessSaysWhatItMeantInTheLastNight() {
         var config by mutableStateOf(DetectionConfig())
-        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(config, roomDb = 33) { config = it } } } }
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(EarController(RuntimeEnvironment.getApplication(), MainScope()), config, roomDb = 33) { config = it } } } }
         compose.onNodeWithTag("criterion_loudness_meaning").assertTextContains("In your latest night, that was from 40 dB on.")
         compose.onNodeWithTag("criterion_loudness_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }
         compose.onNodeWithTag("criterion_loudness_meaning").assertTextContains("In your latest night, that was from 45 dB on.")
@@ -127,7 +129,7 @@ class ThresholdAndDetailsUiTest {
         compose.onNodeWithText("Could have been a snore, but no similar sound came within 10 s.").assertExists()
 
         // Ticks and text always say the same
-        last = sound().apply { series = 3 }
+        last = sound().apply { alike = 3 }
         for (criterion in listOf("loudness", "likeness", "repetition")) compose.onNodeWithTag("criterion_result_$criterion").assertContentDescriptionEquals("Met")
         compose.onNodeWithText("Counted as a snore.").assertExists()
         last = sound(change = 9f)

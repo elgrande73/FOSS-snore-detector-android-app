@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.CreateRecording
+import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.HeardEpisode
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
@@ -127,7 +128,7 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                 }
             }
             // Not the stored night, because one that is going on is counted as a whole only when it is over
-            if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown)
+            if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isHeardByNetwork != false)
         }
     }
 }
@@ -144,6 +145,7 @@ private fun AnalysisCard(
     viewModel: SnoreViewModel, recording: NightSound?, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp
 ) {
     val onTry = viewModel::tryDetection
+    val ear by viewModel.ear.state.collectAsState()
     val line = rememberPlayLine(viewModel, recording, night.limits)
     val window = rememberChartWindow(visible, line)
     val selection = remember(viewModel, night, shown, line, window) { SoundSelection(viewModel, night, shown, line, window) }
@@ -197,9 +199,14 @@ private fun AnalysisCard(
             selection, sound, config,
             note = listOfNotNull(
                 sound?.let { levelText(currentResources(), night.room.at(it.startMillis), it.loudness) + "." },
+                sound?.takeIf { hasCharts && night.isHeardByNetwork }?.let { opinions(currentResources(), it) },
                 episode?.takeIf { hasCharts }?.let { aboutEpisode(it, night, config.maxBreak) }
             ).joinToString("\n").ifEmpty { null }
         )
+        if (hasCharts && night.hasSounds) {
+            if (night.isHeardByNetwork) ListenerFindings(shown, night, config, onTry)
+            else if (config.listener.usesNetwork || ear is EarState.Ready) NightNotHeard(viewModel.ear, shown.tracedSessions)
+        }
         Found(shown, night)
         PresetChips(config, onTry)
         if (hasCharts) BreakChips(config, onTry)
@@ -330,7 +337,7 @@ private fun aboutEpisode(episode: HeardEpisode, night: NightTrace, maxBreak: Int
 }
 
 private fun verdict(resources: Resources, sound: TracePoint, config: DetectionConfig): String =
-    if (sound.rejection != null) resources.getString(R.string.not_counted_because, resources.getString(sound.rejection.text).afterColon())
+    if (sound.rejection != null) resources.getString(R.string.not_counted_because, resources.getString(sound.rejection.textFor(sound)).afterColon())
     else resources.getString(if (sound.series < config.minSeries) R.string.counted_in_episode else R.string.counted_as_snore)
 
 /** What the night adds up to with the settings that are shown. */

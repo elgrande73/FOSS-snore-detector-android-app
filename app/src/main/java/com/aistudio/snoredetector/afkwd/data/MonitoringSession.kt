@@ -1,9 +1,11 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import androidx.compose.runtime.Immutable
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 
 /**
  * One monitoring run, from pressing start until the service stops.
@@ -34,7 +36,8 @@ data class MonitoringSession(
     val aboveRoomDb: Float? = null,            // How far the snores rose above the room on average, from 2.0 on
     val mediaGapMinutes: Double? = null,       // Paused for media. The app itself only reads gaps
     val microphoneGapMinutes: Double? = null,  // No sound from the microphone. The app itself only reads gaps
-    val gaps: String? = null                   // When the app was not listening and why, see SessionGap
+    val gaps: String? = null,                  // When the app was not listening and why, see SessionGap
+    @ColumnInfo(defaultValue = "0") val isHeardByNetwork: Boolean = false // Otherwise Classic judges it, see "Who listens" in CONCEPT.md
 )
 
 /** Values the service knows about a running session; event summaries come from the database. */
@@ -69,7 +72,9 @@ private fun averageAboveRoom(events: List<SnoreEvent>): Float? {
 }
 
 /** Text form of the settings with which a session is counted. See [NightCounter] for what it adds. */
-fun DetectionConfig.toSnapshot(): String = "minLoudness=$minLoudness;minLikeness=$minLikeness;minSeries=$minSeries;maxBreak=$maxBreak"
+fun DetectionConfig.toSnapshot(): String = "minLoudness=$minLoudness;minLikeness=$minLikeness;minSeries=$minSeries;maxBreak=$maxBreak" +
+    // Classic is not mentioned, so that nights from before the choice don't have to be counted again
+    if (listener == Listener.CLASSIC) "" else ";listener=$listener"
 
 /** Reads [toSnapshot] back. Null for the settings of versions before 2.0, which had other criteria. */
 fun parseDetectionSnapshot(text: String?): DetectionConfig? {
@@ -80,7 +85,8 @@ fun parseDetectionSnapshot(text: String?): DetectionConfig? {
         // Betas 5 to 8 didn't count the sound itself
         minSeries = values["minSeries"]?.toIntOrNull() ?: values["minRepeats"]?.toIntOrNull()?.plus(1) ?: return null,
         // Up to beta 19 it was always the same
-        maxBreak = values["maxBreak"]?.toIntOrNull() ?: 30
+        maxBreak = values["maxBreak"]?.toIntOrNull() ?: 30,
+        listener = Listener.entries.firstOrNull { it.name == values["listener"] } ?: Listener.CLASSIC
     )
 }
 

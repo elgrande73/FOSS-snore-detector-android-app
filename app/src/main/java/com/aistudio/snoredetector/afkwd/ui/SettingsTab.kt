@@ -53,7 +53,6 @@ import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
-import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
@@ -91,7 +90,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     // What each section says about itself while it is closed
     val microphoneState = microphoneName(microphone)
     val shown = tried ?: detection
-    val detectionState = stringResource(DetectionPreset.of(shown)?.label ?: R.string.own_values).let { if (tried == null) it else stringResource(R.string.state_not_applied, it) }
+    val detectionState = listenerAndPreset(shown).let { if (tried == null) it else stringResource(R.string.state_not_applied, it) }
     val nightState = nightState(alerts, schedule)
     val recordingsState = recordingsState(recording, keep)
     val backupState = stringResource(if (weeklyBackup.folder != null) R.string.every_week else R.string.no_automatic_backup)
@@ -130,7 +129,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 item(key = "microphone") { MicrophoneCard(viewModel) }
             }
             section(SettingsSection.DETECTION, detectionState) {
-                detectionCriteria(shown, trace?.room?.usual, viewModel::tryDetection)
+                detectionCriteria(viewModel.ear, shown, trace?.room?.usual, viewModel::tryDetection)
             }
             section(SettingsSection.NIGHT, nightState) {
                 item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }
@@ -173,7 +172,8 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             viewModel,
             title = night?.summary?.let { stringResource(R.string.not_applied_in, nightTitle(currentResources(), it)) }.orEmpty(),
             before = remember(night, trace, detection) { trace?.let { night?.with(it.with(detection)) } },
-            after = remember(night, trace, tried) { trace?.let { night?.with(it.with(shown)) } }
+            after = remember(night, trace, tried) { trace?.let { night?.with(it.with(shown)) } },
+            isHeard = trace?.isHeardByNetwork != false
         )
     }
 }

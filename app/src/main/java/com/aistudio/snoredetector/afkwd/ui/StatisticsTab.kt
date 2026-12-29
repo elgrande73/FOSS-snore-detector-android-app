@@ -22,8 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -152,6 +155,12 @@ fun StatisticsContent(
     val comparison = remember(trend, today, period) { NightStats.comparePeriods(trend, today, period.days) }
     val startDay = today - period.days + 1
     val range = startDay..today
+    val shown = trend.filter { it.epochDay in range }
+    val tags = remember(trend) { NightStats.compareTags(trend) }
+    // Once is enough, where it matters first
+    val isMixed = NightStats.judgedDifferently(shown) > 0
+    val compared = trend.filter { it.epochDay in startDay - period.days..today }.takeIf { !isMixed && comparison.change != null }.orEmpty()
+    val tagged = trend.takeIf { !isMixed && NightStats.judgedDifferently(compared) == 0 && tags.isNotEmpty() }.orEmpty()
 
     Column(
         modifier = Modifier
@@ -183,7 +192,7 @@ fun StatisticsContent(
                     }
                 }
                 ScoreTrendChart(
-                    nights = trend.filter { it.epochDay in range },
+                    nights = shown,
                     average = average.filter { it.epochDay in range },
                     updates = updates.filter { it in range },
                     startDay = startDay,
@@ -194,6 +203,7 @@ fun StatisticsContent(
                     SettingText(formatNight(today, "dMMM"))
                 }
                 ChartLegend(hasUpdates = updates.any { it in range })
+                JudgedByClassic(shown)
                 SwitchRow(
                     title = stringResource(R.string.include_short_nights),
                     text = stringResource(R.string.short_nights_text, (NightStats.MIN_RELIABLE_MINUTES / 60).roundToInt()),
@@ -207,8 +217,8 @@ fun StatisticsContent(
                 }
             }
 
-            ComparisonCard(comparison, period.days)
-            TagComparisonCard(remember(trend) { NightStats.compareTags(trend) })
+            ComparisonCard(comparison, period.days) { JudgedByClassic(compared) }
+            TagComparisonCard(tags) { JudgedByClassic(tagged) }
             RecentNightsCard(nights, onEditTags = { editedNight = it.epochDay })
 
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) {
@@ -395,8 +405,18 @@ private fun ChartLegend(hasUpdates: Boolean) {
     }
 }
 
+/** Says that a difference between these nights can also come from who judged them. Nothing if it can't. */
 @Composable
-private fun ComparisonCard(comparison: PeriodComparison, days: Int) {
+private fun JudgedByClassic(nights: List<NightSummary>) {
+    val count = NightStats.judgedDifferently(nights)
+    if (count > 0) Row(Modifier.testTag("judged_by_classic"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        SettingText(pluralStringResource(R.plurals.nights_by_classic, count, count, nights.size))
+    }
+}
+
+@Composable
+private fun ComparisonCard(comparison: PeriodComparison, days: Int, hint: @Composable () -> Unit) {
     val recent = comparison.recentAverage ?: return
     val resources = currentResources()
     SettingCard("comparison_card") {
@@ -416,6 +436,7 @@ private fun ComparisonCard(comparison: PeriodComparison, days: Int) {
                 },
                 Modifier.testTag("score_change")
             )
+            hint()
         }
     }
 }
@@ -426,7 +447,7 @@ private fun scoreOfNights(average: Double, nights: Int): String =
     stringResource(R.string.score_of_nights, average.roundToInt(), pluralStringResource(R.plurals.night_count, nights, nights))
 
 @Composable
-private fun TagComparisonCard(comparisons: List<TagComparison>) {
+private fun TagComparisonCard(comparisons: List<TagComparison>, hint: @Composable () -> Unit) {
     if (comparisons.isEmpty()) return
     SettingCard("tag_comparison_card") {
         SettingTitle(stringResource(R.string.tag_comparison))
@@ -438,6 +459,7 @@ private fun TagComparisonCard(comparisons: List<TagComparison>) {
             }
         }
         SettingText(stringResource(R.string.tag_comparison_text))
+        hint()
     }
 }
 

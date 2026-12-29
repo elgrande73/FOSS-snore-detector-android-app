@@ -1,0 +1,129 @@
+package com.aistudio.snoredetector.afkwd.data
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.audio.Network
+import com.aistudio.snoredetector.afkwd.audio.SoundReader
+import com.aistudio.snoredetector.afkwd.audio.TrainedEar
+import com.aistudio.snoredetector.afkwd.dsp.AudioHistory
+import com.aistudio.snoredetector.afkwd.dsp.EarWindows
+import com.aistudio.snoredetector.afkwd.dsp.Hearing
+import com.aistudio.snoredetector.afkwd.dsp.SpectrumAnalyzer
+import com.aistudio.snoredetector.afkwd.dsp.SpectrumAnalyzer.Companion.SAMPLE_RATE
+import com.aistudio.snoredetector.afkwd.dsp.Yamnet
+import com.aistudio.snoredetector.afkwd.service.RunningSessionStore
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+/** A session that the network has not heard but can still listen to, with what was recorded of it. */
+class OldNight(val session: MonitoringSession, val parts: List<SoundPart>, private val points: List<TracePoint>) {
+    /** What the network has to listen to. */
+    val windows: Int = points.filter { it.hearing == null }.sumOf { EarWindows.starts(0, (it.seconds * SAMPLE_RATE).toLong()).size }
+
+    /** The sounds that [part] holds as a whole and the network has not heard. */
+    fun unheardIn(part: SoundPart): List<TracePoint> = points.filter { it.hearing == null && it in part }
+
+    /** One that was only recorded in part would stay with Classic anyway. */
+    val isAudible: Boolean get() = points.isNotEmpty() && points.count { point -> point.hearing != null || parts.any { point in it } } * 10 >= points.size * 9
+
+    private operator fun SoundPart.contains(point: TracePoint) = point.startMillis >= startMillis && point.endMillis <= endMillis
+}
+
+/**
+ * Lets the network listen to nights from before it was on this phone, as far as they were recorded as a whole. After
+ * that they are nights like any other. See "Who listens" in CONCEPT.md.
+ */
+class OldNights(private val context: Context, private val database: AppDatabase = AppDatabase.getDatabase(context)) {
+    private val model = EarModel(context)
+
+    /** Newest first. Not the one that is going on. */
+    suspend fun find(): List<OldNight> {
+        val recordings = SessionRecordingStore.list(SessionRecordingStore.directory(context)).filter { it.isWhole }
+        if (recordings.isEmpty()) return emptyList()
+        val running = listOf(SnoreDetectionService.activeSessionId.value, RunningSessionStore(context).activeSession()?.rowId)
+        val left = model.inaudible
+        return database.sessionDao().getAllSessionsOnce()
+            .filter { it.usesHearingScale && !it.isHeardByNetwork && it.id !in running && it.id.toString() !in left }
+            .mapNotNull { session ->
+                val parts = recordings.filter { SessionRecordingStore.isOf(session, it) }.flatMap { it.parts }.sortedBy { it.startMillis }
+                if (parts.isEmpty()) null else points(session.id)?.let { OldNight(session, parts, it) }?.takeIf { it.isAudible }
+            }
+    }
+
+    private suspend fun points(sessionId: Long): List<TracePoint>? = trace(sessionId)?.points
+    private suspend fun trace(sessionId: Long): Trace? = database.traceDao().get(sessionId)?.let { TraceCodec.decode(it.data) }
+
+    /**
+     * Listens to one night, on the thread of the caller. What is done stays, also if this is cancelled.
+     *
+     * @param onProgress how much of the night is done, from 0 to 1
+     */
+    suspend fun listenTo(night: OldNight, network: Network, onProgress: (Float) -> Unit) {
+        val job = currentCoroutineContext()
+        val id = night.session.id
+        for ((index, part) in night.parts.withIndex()) {
+            val points = night.unheardIn(part)
+            // It can have been deleted in the meantime
+            if (points.isNotEmpty() && part.file.isFile) try {
+                save(id, hear(part, points, network, job::ensureActive))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The other parts can still be fine
+                ErrorLogger.log(context, "OLD_NIGHT_NOT_HEARD", context.getString(R.string.old_nights_failed), e, component = "OldNights")
+            }
+            onProgress((index + 1f) / night.parts.size)
+        }
+        countAgain(id)
+        if (database.sessionDao().getSession(id)?.isHeardByNetwork == false) model.inaudible += id.toString()
+    }
+
+    /** @return what the network says about the sounds that begin at these times */
+    private fun hear(part: SoundPart, points: List<TracePoint>, network: Network, checkActive: () -> Unit): Map<Long, Hearing> {
+        val heard = HashMap<Long, Hearing>()
+        val audio = AudioHistory(AUDIO_SECONDS)
+        val spectrum = SpectrumAnalyzer()
+        var next = 0
+        fun hearNext() {
+            val point = points[next++]
+            checkActive()
+            val room = EarWindows.roomLevel(audio, point.startMillis, point.endMillis, point.loudness, spectrum)
+            val windows = EarWindows.cut(audio, point.startMillis, point.endMillis, room)
+            if (windows.isNotEmpty()) heard[point.startMillis] = Yamnet.hearing(TrainedEar.highest(network, windows))
+        }
+        SoundReader.read(part.file) { samples, count ->
+            checkActive()
+            audio.add(samples, count, endMillis = part.fileStartMillis + (audio.written + count) * 1000 / SAMPLE_RATE)
+            while (next < points.size && audio.endMillis - points[next].endMillis >= EarWindows.MARGIN_MILLIS) hearNext()
+            next < points.size
+        }
+        // Up to the end of the recording, which can come right after a sound
+        while (next < points.size && points[next].endMillis <= audio.endMillis) hearNext()
+        return heard
+    }
+
+    /** The night can have changed in the meantime. */
+    private suspend fun save(sessionId: Long, heard: Map<Long, Hearing>) = database.withTransaction {
+        val trace = trace(sessionId) ?: return@withTransaction
+        val points = trace.points.map { point -> heard[point.startMillis]?.let { point.copy(hearing = it) } ?: point }
+        database.traceDao().save(SessionTrace(sessionId, TraceCodec.encode(Trace(trace.startMillis, points, trace.roomDb))))
+    }
+
+    /** Lets [NightCounter] count the session again, although the settings are the same. */
+    private suspend fun countAgain(sessionId: Long) {
+        database.withTransaction {
+            val session = database.sessionDao().getSession(sessionId) ?: return@withTransaction
+            val config = parseDetectionSnapshot(session.detectionSettings) ?: return@withTransaction
+            database.sessionDao().updateSession(session.copy(detectionSettings = config.toSnapshot()))
+        }
+        NightCounter(context, database).update()
+    }
+
+    private companion object {
+        /** The longest sound, and what a decoder can give at once. */
+        const val AUDIO_SECONDS = 20
+    }
+}

@@ -30,8 +30,10 @@ import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
 import com.aistudio.snoredetector.afkwd.audio.MicrophoneMemory
 import com.aistudio.snoredetector.afkwd.audio.PauseDetector
 import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
+import com.aistudio.snoredetector.afkwd.audio.TrainedEar
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EpisodeWriter
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.Gap
@@ -97,6 +99,12 @@ class SnoreDetectionService : Service() {
     private var startTimeMillis: Long = 0L
     private var watchdogJob: Job? = null
     @Volatile private var sessionRecorder: SessionRecorder? = null
+
+    /** Stays open for the whole session, because opening it takes a while. */
+    @Volatile private var trainedEar: TrainedEar? = null
+
+    /** Not after a crash that may be its fault. Then the night goes on with Classic alone. */
+    @Volatile private var trustsNetwork = true
     @Volatile private var stopPlan: StopPlan? = null
 
     // The stored session spans capture restarts, so it belongs to the service, not the read loop
@@ -420,6 +428,7 @@ class SnoreDetectionService : Service() {
                 resumedUntilMillis = session.lastActiveAt
                 resumedFromMillis = session.lastActiveAt
                 awaitingAudioAfterRestart = true
+                trustsNetwork = !MonitoringInterruptions.wasNativeCrash(applicationContext)
             }
             is SessionStart.Refuse -> {
                 start.expired?.let { recordGap(it, now) }
@@ -758,7 +767,9 @@ class SnoreDetectionService : Service() {
             var liveTraceMillis = 0L
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
-            val monitor = SnoreMonitor(currentConfig, recordsEpisodes = recording == RecordingMode.EPISODES, hiss)
+            // It listens whoever is chosen, so that the choice can change later
+            if (trainedEar == null && trustsNetwork) trainedEar = EarModel(applicationContext).open()
+            val monitor = SnoreMonitor(currentConfig, recordsEpisodes = recording == RecordingMode.EPISODES, hiss, trainedEar)
             val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope, startTimeMillis) { sessionId }
             var wasSnoring = false
 
@@ -1144,8 +1155,11 @@ class SnoreDetectionService : Service() {
     private fun closeSession(captureJob: Job?, recorder: SessionRecorder?) {
         val tellsResult = endsByItself
         val stoppedAt = clock()
+        val ear = trainedEar
+        trainedEar = null
         sessionCloseScope.launch {
             captureJob?.join()
+            ear?.close()
             recorder?.awaitFinished(MAX_RECORDER_WAIT_MILLIS)
             // Stopped before a resumed session could go on
             resumedRowId?.let { rowId -> resumedUntilMillis?.let { repository.extendSession(rowId, it) } }

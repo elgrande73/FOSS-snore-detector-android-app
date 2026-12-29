@@ -187,6 +187,12 @@
     <string name="previous_sound">Vorheriges Geräusch</string>
     <string name="next_sound">Nächstes Geräusch</string>
     <string name="unlike_a_snore">Zu wenig Ähnlichkeit mit Schnarchen</string>
+    <string name="like_talking">Klingt nach Sprechen</string>
+    <string name="like_a_breath">Klingt nach Atmen</string>
+    <string name="like_coughing">Klingt nach Husten oder Niesen</string>
+    <string name="like_noise">Klingt nach gleichmäßigem Rauschen</string>
+    <string name="like_movement">Klingt nach Bewegung</string>
+    <string name="judged_by_classic">Von „Klassisch“ beurteilt</string>
     <string name="reset">Zurücksetzen</string>
     <string name="no_sounds">Kein Geräusch war deutlich lauter als die Umgebung.</string>
     <string name="delete_night">Diese Nacht löschen</string>
@@ -211,6 +217,10 @@
     <string name="save_visible_part">Ausschnitt speichern</string>
     <string name="sound_title">%1$s: %2$.1f s</string>
     <string name="not_counted_because">Zählt nicht: %1$s.</string>
+    <string name="two_opinions">%1$s %2$s: KI %3$s, Klassisch %4$s</string>
+    <string name="each_listener_finds">Was alle drei in dieser Nacht finden</string>
+    <string name="night_not_heard">Die KI hat diese Nacht nicht gehört. Deshalb beurteilt „Klassisch“ sie.</string>
+    <string name="night_can_be_heard">Sie wurde vollständig aufgenommen. Deshalb kann die KI sie noch anhören.</string>
     <string name="play_position">Wiedergabeposition</string>
     <string name="previous_episode">Vorherige Schnarchphase</string>
     <string name="next_episode">Nächste Schnarchphase</string>
@@ -222,6 +232,7 @@
     <string name="not_applied_in">Noch nicht übernommen. %1$s:</string>
     <string name="try_result">%1$s statt %2$s</string>
     <string name="tried_no_change">Das Ergebnis bleibt gleich.</string>
+    <string name="tried_not_heard">Hier ändert sich nichts, weil die KI diese Nacht nicht gehört hat.</string>
     <string name="settings_in_use">Diese Einstellungen gelten jetzt.</string>
     <string name="counting_nights">Deine Nächte werden neu ausgewertet…</string>
 
@@ -373,6 +384,60 @@
     <string name="loud_only">Nur Lautes</string>
     <string name="loud_only_text">Zählt lautes und regelmäßiges Schnarchen und fast nichts anderes. Gut, wenn es nachts unruhig ist oder du nicht allein schläfst.</string>
     <string name="own_values_text">Eigene Werte. Wähle eine der Voreinstellungen, um sie zu ersetzen.</string>
+
+    <!-- Settings: who listens. The three names appear everywhere, also inside of sentences -->
+    <string name="who_listens">Wer hört zu?</string>
+    <string name="classic">Klassisch</string>
+    <string name="together">Gemeinsam</string>
+    <string name="trained_ear">Geschultes Ohr</string>
+    <string name="ai">KI</string>
+    <string name="classic_text">Klare Regeln, die jede Entscheidung erklären, ohne Download. Überhört manchmal leises oder ungleichmäßiges Schnarchen.</string>
+    <string name="together_text">„Klassisch“ und ein neuronales Netz (KI) beurteilen jedes Geräusch, und die KI zählt doppelt. Machte in unseren Tests die wenigsten Fehler, zum Beispiel bei Gesprächen, Haustieren und Husten.</string>
+    <string name="trained_ear_text">Nur die KI entscheidet. Fand in unseren Tests etwas mehr leises Schnarchen, lässt sich aber von Husten oder einer schnurrenden Katze täuschen.</string>
+    <string name="listeners_and_limits">Für alle drei gelten dieselben Grenzwerte. Wie sehr ein Geräusch nach Schnarchen klingt und was als Wiederholung zählt, hängt davon ab, wen du auswählst.</string>
+    <string name="which_listener">Was passt zu dir? Die Analyse einer Nacht zeigt, was alle drei darin finden.</string>
+    <string name="likeness_together">Die KI sagt, wie sehr ein Geräusch dem Schnarchen ähnelt, mit dem sie gelernt hat. Das zählt zwei Drittel, und die Regeln von „Klassisch“ ein Drittel:</string>
+    <string name="likeness_trained_ear">Die KI sagt, wie sehr ein Geräusch dem Schnarchen ähnelt, mit dem sie gelernt hat.</string>
+    <string name="repetition_together">Die KI zählt alle Geräusche in Folge, die sie für Schnarchen hält. Jedes muss spätestens %1$d Sekunden nach dem vorherigen beginnen. Das zählt zwei Drittel, und was „Klassisch“ zählt, ein Drittel:</string>
+    <string name="repetition_trained_ear">Die KI zählt alle Geräusche in Folge, die sie für Schnarchen hält. Jedes muss spätestens %1$d Sekunden nach dem vorherigen beginnen. Sobald es genug sind, zählen alle, auch die ersten.</string>
+
+    <!-- Settings: the AI model, that is the file with the neural network -->
+    <string name="model_is_here">KI-Modell: auf diesem Smartphone</string>
+    <string name="model_is_missing">KI-Modell: noch nicht auf diesem Smartphone, einmaliger Download von %1$s</string>
+    <string name="model_unsupported">Die KI funktioniert mit dem Prozessor dieses Smartphones nicht.</string>
+    <string name="about_model">Über das KI-Modell</string>
+    <string name="get_model">KI-Modell holen</string>
+    <string name="get_model_text">„Gemeinsam“ und „Geschultes Ohr“ brauchen es. Es ist eine einzige Datei, YAMNet von Google, unter einer freien Lizenz. Was die App hört, bleibt wie immer auf diesem Smartphone.</string>
+    <string name="model_step_download">Herunterladen</string>
+    <string name="model_step_download_text">Dein Browser lädt die Datei einmal herunter, %1$s. Snore Detector selbst hat weiterhin keinen Internetzugriff.</string>
+    <string name="open_in_browser">Im Browser öffnen</string>
+    <string name="model_step_choose">Datei auswählen</string>
+    <string name="model_step_choose_text">Sie heißt %1$s und liegt meistens unter „Downloads“. Die App prüft sie und probiert sie aus.</string>
+    <string name="model_checking">Die Datei wird geprüft …</string>
+    <string name="model_not_read">Die Datei konnte nicht gelesen werden. Bitte lade sie noch einmal herunter.</string>
+    <string name="model_wrong_file">Das ist eine andere Datei, oder der Download war unvollständig. Die richtige heißt %1$s und hat %2$s.</string>
+    <string name="model_not_working">Die KI funktioniert auf diesem Smartphone nicht. „Klassisch“ funktioniert auf jedem.</string>
+    <string name="model_too_slow">Dieses Smartphone ist zu langsam für die KI. „Klassisch“ funktioniert auf jedem.</string>
+    <string name="model_added">Das KI-Modell ist bereit.</string>
+    <string name="about_model_text">YAMNet von Google, ein freies neuronales Netz, das 521 Arten von Geräuschen kennt. Es arbeitet auf diesem Smartphone, ohne Internet. Solange es da ist, hört es immer mit. So kannst du jederzeit wechseln.</string>
+    <string name="model_storage">Speicherplatz</string>
+    <string name="model_memory">Arbeitsspeicher beim Zuhören</string>
+    <string name="model_memory_value">etwa 25 MB</string>
+    <string name="model_computing">Rechenzeit pro Nacht</string>
+    <string name="model_computing_usual">etwa 4 bis 7 min</string>
+    <string name="model_computing_here">etwa %1$s</string>
+    <string name="model_battery">Akku pro Nacht</string>
+    <string name="model_battery_low" formatted="false">unter 1 %</string>
+    <string name="model_battery_value">etwa %1$d %%</string>
+    <string name="old_nights_button">Ältere Nächte anhören</string>
+    <string name="old_nights_waiting">Es geht weiter, sobald das Smartphone lädt.</string>
+    <string name="old_nights_progress">Nacht %1$d von %2$d wird angehört, %3$d %% sind fertig.</string>
+    <string name="remove_model">Entfernen</string>
+    <string name="remove_model_question">KI-Modell entfernen?</string>
+    <string name="remove_model_text">Was die KI bisher gehört hat, bleibt erhalten. Neue Nächte beurteilt ab jetzt „Klassisch“.</string>
+    <string name="model_gone">Das KI-Modell fehlt auf diesem Smartphone. Bis es da ist, urteilt „Klassisch“ allein.</string>
+    <string name="model_failed">Die KI ist ausgefallen. Seitdem urteilt „Klassisch“ allein.</string>
+    <string name="old_nights_failed">Die KI konnte eine ältere Nacht nicht anhören.</string>
     <string name="loudness_purpose">Wie viel lauter als die Umgebung ein Geräusch sein muss.</string>
     <string name="loudness_details">Die App misst laufend, wie laut es in deinem Zimmer ist, und vergleicht jedes Geräusch damit. Deshalb passt derselbe Wert für ein stilles Zimmer, für eines mit Ventilator und für ein Smartphone, das weiter weg liegt.</string>
     <string name="loudness_last_night">In deiner letzten Nacht war das ab %1$d dB.</string>
@@ -581,6 +646,18 @@
     <string name="microphone_not_started">Das Mikrofon konnte nicht gestartet werden. Möglicherweise wird es von einer anderen App verwendet.</string>
 
     <!-- Numbers -->
+    <plurals name="old_nights_text">
+        <item quantity="one">Sie wurde vollständig aufgenommen. Deshalb kann die KI sie noch anhören. Das dauert etwa %2$s und läuft, während das Smartphone lädt.</item>
+        <item quantity="other">Sie wurden vollständig aufgenommen. Deshalb kann die KI sie noch anhören. Das dauert insgesamt etwa %2$s und läuft, während das Smartphone lädt.</item>
+    </plurals>
+    <plurals name="old_night_count">
+        <item quantity="one">%1$d ältere Nacht</item>
+        <item quantity="other">%1$d ältere Nächte</item>
+    </plurals>
+    <plurals name="nights_by_classic">
+        <item quantity="one">%1$d von %2$d Nächten hat „Klassisch“ allein beurteilt. Dabei wird manchmal weniger Schnarchen gefunden. Eine Veränderung kann also auch daran liegen.</item>
+        <item quantity="other">%1$d von %2$d Nächten hat „Klassisch“ allein beurteilt. Dabei wird manchmal weniger Schnarchen gefunden. Eine Veränderung kann also auch daran liegen.</item>
+    </plurals>
     <plurals name="episode_count">
         <item quantity="one">%1$d Schnarchphase</item>
         <item quantity="other">%1$d Schnarchphasen</item>
@@ -704,6 +781,17 @@
         Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder im Verlauf auf „Andere Einstellungen testen“.\n
         Für alle Nächte gelten dieselben Einstellungen. Jedes Geräusch ist mit seinen Werten gespeichert. Wenn du auf „Übernehmen“ tippst, werden deshalb alle Nächte neu ausgewertet, und Übersicht, Verlauf und Statistik passen immer zusammen. Nächte vor Version 2.0 bleiben, wie sie sind.
     </string>
+    <string name="guide_listeners">Klassisch, Gemeinsam oder Geschultes Ohr</string>
+    <string name="guide_listeners_text">
+        In den Einstellungen unter „Schnarcherkennung“ wählst du, wer beurteilt, wie sehr ein Geräusch nach Schnarchen klingt und was als Wiederholung zählt:\n
+        - Klassisch: Klare Regeln, wie oben beschrieben. Sie erklären jede Entscheidung und brauchen keinen Download.\n
+        - Gemeinsam: „Klassisch“ und ein neuronales Netz (KI), das aus vielen Aufnahmen gelernt hat, wie Schnarchen klingt. Die KI zählt doppelt.\n
+        - Geschultes Ohr: Nur die KI.\n
+        In unseren Tests fanden beide mit KI deutlich mehr leises Schnarchen. Sie hielten auch seltener andere Geräusche für Schnarchen, „Gemeinsam“ etwa dreimal seltener als „Klassisch“. Nur zwei dieser Tests waren aber ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen: Tippe unter dem Diagramm einer Nacht auf „Andere Einstellungen testen“. Die Analyse zeigt, wie viel Schnarchen alle drei finden und was KI und „Klassisch“ zu jedem Geräusch sagen.\n
+        - KI-Modell: Die KI ist eine Datei mit 4 MB. Dein Browser lädt sie einmal herunter, und du wählst sie in den Einstellungen aus. Danach geschieht alles auf diesem Smartphone. Solange die Datei da ist, hört die KI immer mit. Deshalb kannst du jederzeit wechseln.\n
+        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. „Klassisch“ beurteilt sie, und das steht auch dabei. Wurde eine Nacht vollständig aufgenommen, kann die KI sie noch anhören: Tippe in den Einstellungen auf „Über das KI-Modell“.\n
+        - Andere Geräusche: Wenn ein Geräusch nicht zählt, sagt die KI oft, wonach es klingt, zum Beispiel nach Sprechen oder Bewegung. In etwa vier von fünf Fällen stimmt das.
+    </string>
     <string name="picture_episode">Vom einzelnen Geräusch zur Schnarchphase</string>
     <string name="picture_near">Geräusche, die wie Schnarchen klingen, gehören zusammen, wenn jedes innerhalb von 10 Sekunden nach dem vorherigen beginnt.</string>
     <string name="picture_repeated">Drei ähnliche hintereinander sind Schnarchen. Dann zählen alle, auch diese ersten.</string>
@@ -753,10 +841,11 @@
         - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt, und sein Ergebnis folgt den Reglern.\n
         - Lege das Smartphone näher ans Bett und decke es nicht ab.\n
         - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“. Du siehst sofort, was sie finden.\n
+        - Wenn du leise oder ungleichmäßig schnarchst, probiere in den Einstellungen unter „Schnarcherkennung“ „Gemeinsam“ oder „Geschultes Ohr“ aus.\n
         - Wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“. Dann kannst du dir jedes Geräusch anhören, auch solche, die nicht gezählt wurden.\n
         Wenn andere Geräusche mitgezählt werden:\n
         - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
-        - Teste an dieser Nacht strengere Einstellungen.\n
+        - Teste an dieser Nacht strengere Einstellungen oder „Gemeinsam“. Damit werden andere Geräusche am seltensten für Schnarchen gehalten.\n
         Die App kann Personen nicht unterscheiden. Schnarcht jemand neben dir oder ein Hund, zählt das mit.
     </string>
     <string name="guide_headsets">Headsets, Schlafmasken und Atemmasken</string>
@@ -806,7 +895,7 @@
     </string>
     <string name="guide_privacy">Datenschutz und Lizenz</string>
     <string name="guide_privacy_text">
-        Die App hat keinen Internetzugriff, braucht kein Konto und zeigt keine Werbung. Aufnahmen und Verlauf bleiben auf diesem Smartphone, solange du sie nicht teilst, exportierst oder sicherst.\n
-        Snore Detector ist freie und quelloffene Software unter der Apache-Lizenz 2.0. Den Quellcode findest du unter github.com/elgrande73/FOSS-snore-detector-android-app.
+        Die App hat keinen Internetzugriff, braucht kein Konto und zeigt keine Werbung. Aufnahmen und Verlauf bleiben auf diesem Smartphone, solange du sie nicht teilst, exportierst oder sicherst. Wenn du die KI verwenden willst, lädt dein Browser ihre Datei herunter, nicht die App.\n
+        Snore Detector ist freie und quelloffene Software unter der Apache-Lizenz 2.0. Das KI-Modell YAMNet und LiteRT, das es ausführt, haben dieselbe Lizenz. Den Quellcode findest du unter github.com/elgrande73/FOSS-snore-detector-android-app.
     </string>
 </resources>

@@ -2,10 +2,15 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import android.content.res.Resources
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.HeardSound
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.dsp.SoundWord
+import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import kotlin.math.roundToInt
 
@@ -76,7 +81,22 @@ val Criterion.stepSize: Float get() = if (this == Criterion.LIKENESS) 5f else 1f
 /** Values between the ends of the slider. */
 val Criterion.steps: Int get() = ((range.endInclusive - range.start) / stepSize).roundToInt() - 1
 
-/** Why a sound did not count, in words that name what it was like. */
+/** For example "Together, balanced". */
+@Composable
+fun listenerAndPreset(config: DetectionConfig): String =
+    stringResource(config.listener.title) + ", " + stringResource(DetectionPreset.of(config)?.label ?: R.string.own_values).afterColon()
+
+/** Why [sound] did not count, in words that name what it was like. The network can sometimes tell what it was instead of a snore. */
+@StringRes
+fun Rejection.textFor(sound: HeardSound): Int = when (sound.hearing?.word.takeIf { this == Rejection.UNLIKE_SNORE }) {
+    null -> text
+    SoundWord.TALKING -> R.string.like_talking
+    SoundWord.BREATHING -> R.string.like_a_breath
+    SoundWord.COUGHING -> R.string.like_coughing
+    SoundWord.NOISE -> R.string.like_noise
+    SoundWord.MOVEMENT -> R.string.like_movement
+}
+
 @get:StringRes
 val Rejection.text: Int
     get() = when (this) {

@@ -40,6 +40,7 @@ class SetupCheck(private val roomDb: Float, private val hasSignal: Boolean, priv
             return SetupCheckReport(roomDb, verdict)
         }
 
+        for (sound in sounds) sound.listener = config.listener
         val snores = sounds.findEpisodes(config).flatten()
         // The loudest sounds are the test: a creak in between says nothing about the snores
         val tested = snores.ifEmpty { sounds.sortedByDescending { it.loudness }.take(TEST_SOUNDS) }
@@ -90,9 +91,10 @@ class SetupCheck(private val roomDb: Float, private val hasSignal: Boolean, priv
  * check can be replayed in a test.
  *
  * @param minLoudness from which loudness on a sound is reported as heard while the check goes on
+ * @param ear the network, if there is one on this phone
  */
-class SetupCheckAccumulator(private val minLoudness: Float, hiss: MicrophoneHiss = MicrophoneHiss()) {
-    private val monitor = SnoreMonitor(recordsEpisodes = false, hiss = hiss)
+class SetupCheckAccumulator(private val minLoudness: Float, hiss: MicrophoneHiss = MicrophoneHiss(), ear: Ear? = null) {
+    private val monitor = SnoreMonitor(recordsEpisodes = false, hiss = hiss, ear = ear)
     private val sounds = ArrayList<Sound>()
     private var samplesSeen = 0L
     private var hasSignal = false
@@ -109,5 +111,10 @@ class SetupCheckAccumulator(private val minLoudness: Float, hiss: MicrophoneHiss
         sounds += monitor.takeSounds()
     }
 
-    fun finish() = SetupCheck(monitor.reading.roomDb, hasSignal, sounds)
+    fun finish(): SetupCheck {
+        // The network may still have to answer
+        monitor.takeEpisodes(all = true)
+        sounds += monitor.takeSounds()
+        return SetupCheck(monitor.reading.roomDb, hasSignal, sounds)
+    }
 }

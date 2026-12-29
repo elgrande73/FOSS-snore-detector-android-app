@@ -1,5 +1,9 @@
 package com.aistudio.snoredetector.afkwd.dsp
 
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.math.pow
 
 /** The snores of an episode, oldest first, and what they say together. */
@@ -49,10 +53,15 @@ enum class Rejection(/** Whether it takes something off the likeness, see [Deduc
     UNLIKE_SNORE
 }
 
-/** Which criterion [this] misses with these settings, or null if it meets them all. */
-fun HeardSound.missing(config: DetectionConfig): Rejection? = when {
+/**
+ * Which criterion [this] misses with these settings, or null if it meets them all.
+ *
+ * @param listener who has judged it, if that is not the one who was chosen
+ */
+fun HeardSound.missing(config: DetectionConfig, listener: Listener = config.listener): Rejection? = when {
     loudness < config.minLoudness -> Rejection.TOO_QUIET
-    likeness < config.minLikeness -> flaw ?: Rejection.UNLIKE_SNORE
+    // The flaw is what Classic found. It explains nothing if the network has judged
+    likeness < config.minLikeness -> if (listener.usesNetwork && hearing != null) Rejection.UNLIKE_SNORE else flaw ?: Rejection.UNLIKE_SNORE
     series < config.minSeries -> Rejection.NOT_REPEATED
     else -> null
 }
@@ -81,11 +90,23 @@ class SnoreMonitor(
     @Volatile var config: DetectionConfig = DetectionConfig(),
     recordsEpisodes: Boolean = true,
     /** What is known about the microphone from earlier sessions. */
-    private val hiss: MicrophoneHiss = MicrophoneHiss()
+    private val hiss: MicrophoneHiss = MicrophoneHiss(),
+    /** The network, if there is one on this phone. It listens whoever is chosen, so that the choice can change later. */
+    private val ear: Ear? = null
 ) {
     private val splitter = SoundSplitter(hiss, ::onSound)
     private val series = SeriesCounter()
+    private val row = RowCounter()
     private var history = if (recordsEpisodes) AudioHistory() else null
+
+    /** The network also listens if nothing is recorded. */
+    private val earAudio = if (ear != null) AudioHistory(EAR_SECONDS) else null
+
+    /** Sounds that the network has not answered yet, oldest first. Nobody judges them before. */
+    private val waiting = ArrayDeque<WaitingSound>()
+
+    /** Until when everything is known. */
+    private val known: Long get() = waiting.firstOrNull()?.sound?.endMillis ?: now
 
     /** Whether to hand over the sound of episodes. */
     var recordsEpisodes: Boolean = recordsEpisodes
@@ -127,9 +148,11 @@ class SnoreMonitor(
     fun process(samples: ShortArray, count: Int, endMillis: Long): List<Sound> {
         now = endMillis
         history?.add(samples, count, endMillis)
+        earAudio?.add(samples, count, endMillis)
         val before = lastSound
         splitter.process(samples, count, endMillis)
-        series.forget(now)
+        askNetwork()
+        series.forget(known)
         if (lastSound === before && config == judgedBy) return emptyList()
         // Whoever lowers a limit while monitoring sees at once that the last sounds count
         judgedBy = config
@@ -137,18 +160,48 @@ class SnoreMonitor(
     }
 
     /** The microphone gives sound again after it was silenced, or another one took over. A new monitor begins like this. */
-    fun restart() = splitter.restart()
+    fun restart() {
+        splitter.restart()
+        row.clear()
+    }
 
     private fun onSound(sound: Sound) {
+        if (ear == null) accept(sound) else waiting += WaitingSound(sound)
+    }
+
+    private fun accept(sound: Sound) {
         series.add(sound)
+        row.add(sound)
         sounds += sound
         newSounds += sound
         lastSound = sound
     }
 
+    /** Hands over what the network can listen to, and takes its answer to the oldest sound. Only one at a time, or the chart on the dashboard would miss some. */
+    private fun askNetwork() {
+        for (next in waiting) if (now - next.sound.endMillis >= EarWindows.MARGIN_MILLIS) ask(next)
+        val first = waiting.firstOrNull() ?: return
+        if (first.answer?.isDone == true || now - first.sound.endMillis > PATIENCE_MILLIS) accept(waiting.removeFirst().answered(0))
+    }
+
+    private fun ask(next: WaitingSound) {
+        val sound = next.sound
+        if (next.answer == null) next.answer = ear!!.listen(EarWindows.cut(earAudio!!, sound.startMillis, sound.endMillis, roomLevel = sound.loudestLevel - sound.loudness))
+    }
+
+    /** Nothing follows any more. The last sounds get a moment, and then Classic has to do. */
+    private fun finishAsking() {
+        if (waiting.isEmpty()) return
+        waiting.forEach(::ask)
+        val end = System.nanoTime() + PATIENCE_MILLIS * 1_000_000
+        while (waiting.isNotEmpty()) accept(waiting.removeFirst().answered((end - System.nanoTime()) / 1_000_000))
+        judge()
+    }
+
     private fun judge(): List<Sound> {
         val snores = ArrayList<Sound>()
         val config = judgedBy
+        for (sound in sounds) sound.listener = config.listener
         for (found in sounds.findEpisodes(config.maxBreak, isLikeSnore = { it.isSnore || it.isLikeSnore(config) }, isRepeated = { it.isSnore || it.series >= config.minSeries })) {
             for (sound in found) if (!sound.isSnore) {
                 sound.isSnore = true
@@ -165,7 +218,7 @@ class SnoreMonitor(
             episode.snores = found
         }
         if (snores.isNotEmpty()) checkedMillis = 0L
-        sounds.removeAll { !it.isSnore && now - it.startMillis > DECIDED_SECONDS * 1000L }
+        sounds.removeAll { !it.isSnore && known - it.startMillis > DECIDED_SECONDS * 1000L }
         return snores
     }
 
@@ -180,6 +233,7 @@ class SnoreMonitor(
      * is over a last time. With [all], everything is over.
      */
     fun takeEpisodes(all: Boolean = false): List<EpisodeUpdate> {
+        if (all) finishAsking()
         // Most calls come between two snores, when there is nothing to tell
         if (open.isEmpty() || (!all && now - checkedMillis < CHECK_MILLIS)) return emptyList()
         checkedMillis = now
@@ -208,7 +262,7 @@ class SnoreMonitor(
 
     /** Whether no snore can belong to it any more. */
     private fun isOver(episode: OpenEpisode): Boolean {
-        val passed = now - episode.endMillis
+        val passed = known - episode.endMillis
         // Until then, a sound that began in the break can be going on
         if (passed < config.maxBreak * 1000L + SoundSplitter.LONGEST_MILLIS) return false
         if (passed > DECIDED_SECONDS * 1000L) return true
@@ -218,7 +272,7 @@ class SnoreMonitor(
             if (sound.startMillis <= episode.endMillis || !sound.isLikeSnore(config)) continue
             val isNext = before != null && sound.startMillis - before.startMillis <= BREATH_SECONDS * 1000L
             if (!isNext && sound.startMillis - episode.endMillis >= config.maxBreak * 1000L) break
-            if (!SeriesCounter.isSettled(sound, now)) return false
+            if (!SeriesCounter.isSettled(sound, known)) return false
             before = sound
         }
         return true
@@ -231,6 +285,25 @@ class SnoreMonitor(
         val piece = history.cut(episode.recorded ?: history.position(episode.startMillis - MARGIN_MILLIS), history.position(episode.endMillis + MARGIN_MILLIS))
         episode.recorded = piece.end
         return piece.takeIf { it.samples.isNotEmpty() }
+    }
+
+    /** @property answer what the network says, as soon as it was asked */
+    private class WaitingSound(val sound: Sound, var answer: Future<Hearing?>? = null) {
+        /** The sound with the answer, if there is one within [patienceMillis]. */
+        fun answered(patienceMillis: Long): Sound {
+            sound.hearing = try {
+                answer?.get(maxOf(0, patienceMillis), TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                answer?.cancel(false)
+                null
+            } catch (e: ExecutionException) {
+                null
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                null
+            }
+            return sound
+        }
     }
 
     private class OpenEpisode(val number: Int) {
@@ -252,6 +325,12 @@ class SnoreMonitor(
     companion object {
         private const val CHECK_MILLIS = 1_000L
         private const val UPDATE_MILLIS = 15_000L
+
+        /** The longest sound and some time before it is handed over. */
+        private const val EAR_SECONDS = 15
+
+        /** How long the network can take for an answer. It usually needs less than a tenth of a second. */
+        private const val PATIENCE_MILLIS = 5_000L
 
         /** Before the first and after the last snore, so that a recording does not cut them. */
         const val MARGIN_MILLIS = 1_000L

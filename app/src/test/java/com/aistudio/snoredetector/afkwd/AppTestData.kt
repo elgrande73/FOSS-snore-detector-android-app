@@ -22,7 +22,10 @@ import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
+import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Hearing
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.dsp.Sound
@@ -100,6 +103,25 @@ object AppTestData {
             )
         )
         preferences.edit().clear().putBoolean("dynamicColor", false).putString(HistoryView.KEY, view.name).commit()
+    }
+
+    /** [trace] as versions before the network stored it: two bytes less for each sound. Betas 5 to 8 were [version] 1, beta 24 was 3. */
+    fun traceBeforeTheNetwork(trace: Trace, version: Byte): ByteArray {
+        val data = TraceCodec.encode(trace).toList()
+        val header = 17
+        val end = header + trace.points.size * 10
+        return (data.take(header) + data.subList(header, end).chunked(10).flatMap { it.take(8) } + data.drop(end)).toByteArray().also { it[0] = version }
+    }
+
+    /** Gives every sound of a stored session an opinion of the network, as if it had listened to it. */
+    fun hear(session: Long, hearing: (TracePoint) -> Hearing?): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(context)
+        val trace = TraceCodec.decode(db.traceDao().get(session)!!.data)!!
+        db.traceDao().save(SessionTrace(session, TraceCodec.encode(Trace(trace.startMillis, trace.points.map { it.copy(hearing = hearing(it)) }, trace.roomDb))))
+        val row = db.sessionDao().getSession(session)!!
+        db.sessionDao().updateSession(row.copy(detectionSettings = parseDetectionSnapshot(row.detectionSettings)!!.toSnapshot()))
+        NightCounter(context).update()
     }
 
     /**
@@ -190,7 +212,7 @@ object AppTestData {
             },
             sounds = sounds.map { it.first }
         ))
-        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, sounds.last().second.also { if (isCounted) it.series = 8 }, isSnoring = true) else null)
+        set("_liveReading", if (isRunning) LiveReading(now, 52f, 31f, 21f, sounds.last().second.also { if (isCounted) it.alike = 8 }, isSnoring = true) else null)
         set("_isCurrentlySnoring", isRunning)
         set("_sessionStartTime", if (isRunning) now - 3_725_000 else 0L)
         set("_monitoredSeconds", if (isRunning) 3_725L else 0L)

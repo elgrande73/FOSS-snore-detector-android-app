@@ -8,14 +8,17 @@ interface HeardSound {
     /** Loudest moment above the background, in dB. */
     val loudness: Float
 
-    /** How much it sounds like a snore, 0 to 100 percent. */
+    /** How much it sounds like a snore, 0 to 100 percent, for the [Listener] in use. */
     val likeness: Float
 
     /** What speaks most against a snore. Null if nothing does, or if nobody knows. */
     val flaw: Rejection? get() = null
 
-    /** How many similar sounds follow each other, this one included. */
+    /** How many such sounds follow each other, this one included, for the [Listener] in use. */
     val series: Int
+
+    /** What the network says about it. Null if it has not listened. */
+    val hearing: Hearing? get() = null
 
     /** The two criteria that say something about the sound itself. */
     fun isLikeSnore(config: DetectionConfig) = loudness >= config.minLoudness && likeness >= config.minLikeness

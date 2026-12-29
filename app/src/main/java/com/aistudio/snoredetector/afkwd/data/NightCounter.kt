@@ -77,7 +77,9 @@ class NightCounter(private val context: Context, private val database: AppDataba
         // SQLite limits the number of values in one statement
         for (part in rest.chunked(500)) database.snoreDao().deleteEvents(part.map { it.id })
         database.snoreDao().insertEvents(events - before.toSet())
-        database.sessionDao().updateSession(session.copy(detectionSettings = markOf(config)).withSummary(events))
+        database.sessionDao().updateSession(
+            session.copy(detectionSettings = markOf(config), isHeardByNetwork = night.isHeardByNetwork).withSummary(events)
+        )
         database.traceDao().save(SessionTrace(id, TraceCodec.encode(Trace(trace.startMillis, night.points, trace.roomDb))))
         return true
     }

@@ -21,7 +21,7 @@ What a night was like is said by the time with snoring, its share of the night a
 3. They are snoring as soon as enough similar ones follow each other, usually three. That is the criterion repetition. Then all of them are snores, also those before and after.
 4. An episode is over when no snore came for 30 seconds. After a shorter break it goes on, and whatever is like a snore in between is a snore too.
 
-What is loud enough, enough like a snore, repeated often enough and how long a break can be, the user can choose. See [One set of settings](#one-set-of-settings).
+Who judges the likeness and the repetition, the user can choose. See [Who listens](#who-listens). The same is true for what is loud enough, enough like a snore, repeated often enough, and how long a break can be. See [One set of settings](#one-set-of-settings).
 
 An episode has one start and one end: the start of its first and the end of its last snore. Its colour, its duration, the score and its recording all use them. The recording has one more second on both sides, so that no sound is cut off.
 
@@ -35,7 +35,7 @@ This is one function in the code (`findEpisodes`), for the night that is going o
 
 ## One set of settings
 
-Every sound of a night is stored with what was measured: how loud it was, how much it was like a snore and how often it was repeated. That never changes. What counted as snoring follows from it and from the settings.
+Every sound of a night is stored with what was measured: how loud it was, how much it was like a snore and how often it was repeated, by everybody who [listened](#who-listens). That never changes. What counted as snoring follows from it and from the settings.
 
 1. There is one set of settings for all nights. Dashboard, History, Stats and what is exported all count with the settings in use, and so do the nights to come.
 2. Other settings can be *tried*: with the sliders in Settings, with those in the analysis of a night, and with what the setup test suggests. All three show the same tried settings, also after changing the tab. Nothing else changes yet.
@@ -48,6 +48,36 @@ So nights can be compared with each other, whenever the settings were changed, a
 All other settings take effect at once. They only say what happens from now on.
 
 Deleting an episode says "this was no snoring". That is stored as a time in which nothing counts, whatever the settings are.
+
+## Who listens
+
+Every sound has to be judged: how much is it like a snore, and how often is it repeated? The user chooses who does that:
+
+- **Classic**: fixed rules. They explain every decision and need no download.
+- **Together**: Classic and a neural network (AI). The network counts twice, Classic once.
+- **Trained ear**: only the neural network.
+
+On the screens the network is called "AI", because "network" could be mistaken for the internet.
+
+1. The choice only changes two criteria, likeness and repetition. Loudness, the limits, the presets, episodes, charts and recordings are the same for all three.
+2. The likeness of the network is its score for snoring, turned into a percentage with which the presets mean the same as with Classic. Its repetition is how many sounds in a row it takes for snoring, each beginning within 10 seconds of the one before. Classic counts sounds that are alike in tone and length.
+3. Together is (2 × network + Classic) / 3, for the likeness and for the repetition. It is rounded down, so that no sound reaches a limit that it has missed.
+4. As long as the model is on the phone, both listen, whatever is chosen, and every sound keeps both opinions. So the choice is one of the settings for all nights: it can be tried, applied and undone, and all nights are counted again.
+5. The analysis shows both opinions for every sound, and how much snoring each of the three finds in that night. That is how people find out what fits them.
+6. If a sound is not enough like a snore and the network clearly hears something else, the reason says what it sounds like: talking, breathing, coughing or sneezing, steady noise, or movement. Each of these words has its own limit, at which it was right in about four of five cases in tests. Otherwise the reason stays as it is, and with Classic it is always the one of its rules. There is no word for animals, because the network can take quiet snoring for a purring cat. The words only explain. They never decide whether a sound counts.
+
+Some nights the network has not heard: those from before the model was there, and those in which it did not work.
+
+1. Classic judges them, and they say so. A session counts as heard if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise it judges all of them, so that no night is measured in two ways.
+2. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
+3. The network can still listen to a night that was recorded as a whole. After that it is a night like any other. This goes on while the phone is charging, and can be stopped. What is done stays done.
+4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed.
+
+The model is one file, and it is always the same one, because other networks need the sound prepared in other ways.
+
+1. The browser loads it, and the user chooses it in the app. So the app needs no internet permission. The app checks that it is the right file, and measures how long this phone needs for a night.
+2. How loudly a phone records must not matter. So the sound for the network is first brought to the same level, measured by the room.
+3. Without the model the choice stays, Classic judges, and the dashboard says that the model is missing. If the model is removed, the opinions it has given stay.
 
 ## How loud it was
 

@@ -1,8 +1,9 @@
 * New snore detection that adapts to your bedroom and filters out speech, movement and other sounds far better
+* Optional AI that finds more light snoring, without internet access
 * Decibels as the ear hears them: a quiet room reads about 30 dB
-* The night as one chart, and an analysis to try other settings on
+* The night as one chart, with an analysis
 * Snore score, trends, tags and intensity grades
 * Schedule, quick start, autoplay, backup, keyboard support
 * Layouts for large fonts and all screen sizes
-* Bluetooth microphones are used reliably
+* Reliable Bluetooth microphones
 * German translation

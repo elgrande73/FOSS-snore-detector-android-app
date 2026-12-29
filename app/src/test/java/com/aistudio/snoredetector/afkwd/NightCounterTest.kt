@@ -19,7 +19,10 @@ import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Hearing
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.dsp.SoundWord
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
@@ -132,6 +135,62 @@ class NightCounterTest {
             assertEquals("$other", before, state())
         }
         assertEquals("Also why a sound didn't count", 5, before.third.count { it.rejection == Rejection.VOICE })
+    }
+
+    /** What the network says about [sounds]: the voice in the middle is a snore, and the second episode is something else. */
+    private fun hearing(sound: TracePoint) = when {
+        sound.likeness < 55f -> Hearing(90)
+        sound.startMillis >= start + 300_000 -> Hearing(10, SoundWord.NOISE)
+        else -> Hearing(70)
+    }
+
+    @Test
+    fun everyListenerFindsItsOwnInTheSameNight(): Unit = runBlocking {
+        val id = session(sounds.map { it.copy(hearing = hearing(it)) })
+        counter.update()
+        val before = events(id).map { it.copy(id = 0) } to trace(id).points
+        assertEquals(listOf(100L to 129L, 300L to 329L), events(id).seconds())
+        assertTrue("It listens although Classic was chosen", db.sessionDao().getSession(id)!!.isHeardByNetwork)
+
+        use(DetectionConfig(listener = Listener.TRAINED_EAR))
+        assertEquals("The voice is a part of the first one, and the noise is none", listOf(100L to 167L), events(id).seconds())
+        assertEquals("What it says is what the episode is like", (8 * 70 + 5 * 90) / 13f, events(id).single().likeness!!, 0.01f)
+        assertTrue(trace(id).points.takeLast(8).all { it.rejection == Rejection.UNLIKE_SNORE && it.hearing?.word == SoundWord.NOISE })
+
+        use(DetectionConfig(listener = Listener.TOGETHER))
+        val together = listOf((2 * 70 + 80) / 3, (2 * 90 + 45) / 3, (2 * 10 + 80) / 3)
+        assertEquals(listOf(73, 75, 33), together)
+        assertEquals(listOf(100L to 167L), events(id).seconds())
+        assertEquals((8 * 73 + 5 * 75) / 13f, events(id).single().likeness!!, 0.01f)
+
+        use(DetectionConfig())
+        assertEquals("Classic finds what it has found before", before, events(id).map { it.copy(id = 0) } to trace(id).points)
+    }
+
+    /** Or a part of the night would be measured in another way than the rest. */
+    @Test
+    fun aNightThatWasOnlyHeardInPartIsJudgedByClassic(): Unit = runBlocking {
+        val silent = session()
+        val half = session(sounds.mapIndexed { index, sound -> if (index % 2 == 0) sound.copy(hearing = Hearing(5)) else sound })
+        val most = session(sounds.mapIndexed { index, sound -> if (index % 11 == 5) sound else sound.copy(hearing = hearing(sound)) })
+        val without = session(emptyList())
+        use(DetectionConfig(listener = Listener.TOGETHER))
+        assertEquals(listOf(false, false, true, true), listOf(silent, half, most, without).map { db.sessionDao().getSession(it)!!.isHeardByNetwork })
+        for (id in listOf(silent, half)) assertEquals(listOf(100L to 129L, 300L to 329L), events(id).seconds())
+        assertEquals("Why it didn't count is what Classic says", 5, trace(half).points.count { it.rejection == Rejection.VOICE })
+        assertEquals("What the network said is not lost", 11, trace(half).points.count { it.hearing != null })
+        assertEquals("Classic judges the two that it has not heard, and one of them is no noise to it", listOf(100L to 167L, 312L to 313L), events(most).seconds())
+    }
+
+    @Test
+    fun whatTheUserDeletedStaysDeletedWhoeverListens(): Unit = runBlocking {
+        val id = session(sounds.map { it.copy(hearing = hearing(it)) })
+        counter.update()
+        SnoreRepository(db.snoreDao(), db.errorLogDao(), db.sessionDao(), db.traceDao()).deleteEvents(events(id).take(1))
+        use(DetectionConfig(listener = Listener.TRAINED_EAR))
+        assertEquals("Only the voice, which was no part of it", listOf(150L to 167L), events(id).seconds())
+        use(DetectionConfig())
+        assertEquals(listOf(300L to 329L), events(id).seconds())
     }
 
     @Test

@@ -188,7 +188,7 @@ object Adts {
     }
 
     /** @param action gets what follows the header and its length, which it has to read or skip. False ends it. */
-    private fun forEachFrame(file: File, action: (input: InputStream, header: ByteArray, length: Int) -> Boolean) {
+    fun forEachFrame(file: File, action: (input: InputStream, header: ByteArray, length: Int) -> Boolean) {
         var rest = file.length()
         FileInputStream(file).buffered(1 shl 16).use { input ->
             val header = ByteArray(HEADER)
@@ -201,7 +201,7 @@ object Adts {
     }
 }
 
-private fun InputStream.fill(target: ByteArray): Boolean {
+internal fun InputStream.fill(target: ByteArray): Boolean {
     var filled = 0
     while (filled < target.size) {
         val read = read(target, filled, target.size - filled)

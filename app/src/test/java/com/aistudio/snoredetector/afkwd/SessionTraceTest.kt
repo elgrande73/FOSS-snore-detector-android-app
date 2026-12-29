@@ -7,7 +7,9 @@ import com.aistudio.snoredetector.afkwd.data.SessionTracker
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.dsp.Hearing
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.dsp.SoundWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -18,8 +20,8 @@ class SessionTraceTest {
         startMillis = start,
         points = listOf(
             TracePoint(start, 1.2f, 14.25f, 87f, 6, null),
-            TracePoint(start + 8 * 3_600_000L, 9.9f, 7f, 0f, 0, Rejection.UNSTEADY),
-            TracePoint(start + 9 * 3_600_000L, 0.2f, 60f, 100f, 40, Rejection.NOT_REPEATED)
+            TracePoint(start + 8 * 3_600_000L, 9.9f, 7f, 0f, 0, Rejection.UNSTEADY, hearing = Hearing(0, SoundWord.TALKING)),
+            TracePoint(start + 9 * 3_600_000L, 0.2f, 60f, 100f, 40, Rejection.NOT_REPEATED, hearing = Hearing(100))
         ),
         roomDb = listOf(31f, 0f, 45f)
     )
@@ -27,7 +29,7 @@ class SessionTraceTest {
     @Test
     fun aTraceSurvivesPacking() {
         val data = TraceCodec.encode(trace)
-        assertEquals(17 + 3 * 8 + 3, data.size)
+        assertEquals(17 + 3 * 10 + 3, data.size)
         val copy = TraceCodec.decode(data)!!
         assertEquals(trace.points, copy.points)
         assertEquals(trace.roomDb, copy.roomDb)
@@ -43,8 +45,18 @@ class SessionTraceTest {
 
     @Test
     fun tracesOfEarlierBetasAreConverted() {
-        val old = TraceCodec.encode(trace).also { it[0] = 1 }
-        assertEquals(trace.points.map { it.series + 1 }, TraceCodec.decode(old)!!.points.map { it.series })
+        val silent = trace.points.map { it.copy(hearing = null) }
+        assertEquals("Beta 24", silent, TraceCodec.decode(AppTestData.traceBeforeTheNetwork(trace, 3))!!.points)
+        assertEquals(trace.roomDb, TraceCodec.decode(AppTestData.traceBeforeTheNetwork(trace, 3))!!.roomDb)
+        assertEquals("Beta 5", silent.map { it.series + 1 }, TraceCodec.decode(AppTestData.traceBeforeTheNetwork(trace, 1))!!.points.map { it.series })
+        assertEquals("What it says now is stored in the new way", silent, TraceCodec.decode(TraceCodec.encode(TraceCodec.decode(AppTestData.traceBeforeTheNetwork(trace, 2))!!))!!.points)
+    }
+
+    @Test
+    fun whateverTheNetworkSaysIsKept() {
+        val hearings = listOf(null, Hearing(0), Hearing(55), Hearing(100)) + SoundWord.entries.map { Hearing(20 + it.ordinal, it) }
+        val points = hearings.mapIndexed { index, hearing -> TracePoint(start + index * 60_000L, 1f, 10f, 50f, 2, null, hearing = hearing) }
+        assertEquals(points, TraceCodec.decode(TraceCodec.encode(Trace(start, points, emptyList())))!!.points)
     }
 
     @Test

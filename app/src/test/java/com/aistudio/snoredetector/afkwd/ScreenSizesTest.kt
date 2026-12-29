@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd
 
+import androidx.activity.viewModels
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
@@ -19,10 +20,14 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.Hyphens
 import androidx.test.core.app.ActivityScenario
 import com.aistudio.snoredetector.afkwd.data.Gap
-import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.HistoryView
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.dsp.Hearing
+import com.aistudio.snoredetector.afkwd.dsp.SoundWord
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.ui.GUIDE
+import com.aistudio.snoredetector.afkwd.viewmodel.EarController
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.util.Locale
 import org.junit.After
@@ -68,6 +73,11 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         val start = 1_790_000_000_000L - 86_400_000L
         val recordings = SessionRecordingStore.directory(RuntimeEnvironment.getApplication())
         PcmFile(SessionRecordingStore.newRecording(recordings, start), "$start-1200000").write(ShortArray(1600))
+        // The AI has heard the last night, and is gone now. The first night was recorded as a whole, so it can still listen to that
+        FakeNetwork.prepare()
+        AppTestData.hear(3) { if (it.likeness >= 55) Hearing(88) else Hearing(12, SoundWord.COUGHING) }
+        val first = start - 2 * 86_400_000L
+        PcmFile(SessionRecordingStore.newRecording(recordings, first), "$first-28800000").write(ShortArray(1600))
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -75,6 +85,7 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
     fun closeApp() {
         AppTestData.pretendMonitoring(false)
         scenario.close()
+        FakeNetwork.forget(RuntimeEnvironment.getApplication())
         AppTestData.resetDatabase()
         RuntimeEnvironment.setFontScale(1f)
         Locale.setDefault(usualLocale)
@@ -105,7 +116,7 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         compose.onNodeWithTag("history_menu_button").performClick()
         compose.onNodeWithTag("multi_select_toggle_button").performClick()
         compose.onNodeWithTag("select_all_button").performClick()
-        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.selected_count, 25)).assertExists()
+        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.selected_count, 34)).assertExists()
         check("history selecting")
         compose.onNodeWithTag("exit_selection_button").performClick()
         compose.onAllNodes(hasText(text(R.string.analysis)))[0].performClick()
@@ -144,6 +155,7 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
             compose.onNodeWithTag("criterion_${it}_info").performClick()
         }
         check("detection settings")
+        choosesTheAi()
         toggleSection("detection")
         for (section in listOf("microphone", "night", "recordings", "backup")) {
             toggleSection(section)
@@ -168,6 +180,43 @@ class ScreenSizesTest(private val name: String, private val widthDp: Int, privat
         }
 
         assertTrue(problems.joinToString("\n", prefix = "$name, font ${fontScale}x:\n"), problems.isEmpty())
+    }
+
+    /** From the choice of who listens over the download to the hints about nights that the AI has not heard. */
+    private fun choosesTheAi() {
+        lateinit var ear: EarController
+        scenario.onActivity { ear = it.viewModels<SnoreViewModel>().value.ear }
+        val app = RuntimeEnvironment.getApplication()
+        compose.onNodeWithTag("listener_together").performClick()
+        waitFor("get_model_dialog")
+        FakeNetwork.offer(app, "something else".byteInputStream())
+        ear.install(FakeNetwork.CHOSEN)
+        waitFor("model_problem")
+        check("get model")
+        FakeNetwork.offer(app)
+        ear.install(FakeNetwork.CHOSEN)
+        waitFor("about_model_button")
+        waitFor("tried_settings")
+        check("ai chosen")
+        compose.onNodeWithTag("apply_tried_button").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text(R.string.undo))).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("about_model_button").performClick()
+        waitFor("old_nights_button")
+        check("about model")
+        compose.onNodeWithTag("old_nights_button").performClick()
+        waitFor("old_nights_progress")
+        check("about model waiting")
+        compose.onNodeWithTag("old_nights_stop").performClick()
+        compose.onNodeWithText(text(R.string.close)).performClick()
+        open(AppTab.STATISTICS)
+        waitFor("judged_by_classic")
+        check("statistics with a hint")
+        ear.remove()
+        open(AppTab.DASHBOARD)
+        waitFor("model_missing_card")
+        check("dashboard without the model")
+        open(AppTab.SETTINGS)
+        waitFor("section_detection")
     }
 
     private fun text(id: Int): String = RuntimeEnvironment.getApplication().getString(id)

@@ -21,15 +21,18 @@ import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 
 /**
- * The whole detection setup: a preset for most people, and one slider for each criterion.
+ * The whole detection setup: who listens, a preset for most people, and one slider for each criterion.
  *
  * @param roomDb how loud the room was in the last night, if that is known
  */
-fun LazyListScope.detectionCriteria(config: DetectionConfig, roomDb: Int?, onChange: (DetectionConfig) -> Unit) {
+fun LazyListScope.detectionCriteria(ear: EarController, config: DetectionConfig, roomDb: Int?, onChange: (DetectionConfig) -> Unit) {
+    item(key = "listener") { ListenerCard(ear, config, onChange) }
     item(key = "detection_presets") { PresetPicker(config, onChange) }
     item(key = "criterion_loudness") {
         CriterionCard(
@@ -45,7 +48,11 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, roomDb: Int?, onCha
         CriterionCard(
             criterion = Criterion.LIKENESS,
             purpose = stringResource(R.string.likeness_purpose),
-            details = stringResource(R.string.likeness_details),
+            details = when (config.listener) {
+                Listener.CLASSIC -> stringResource(R.string.likeness_details)
+                Listener.TOGETHER -> stringResource(R.string.likeness_together) + "\n\n" + stringResource(R.string.likeness_details)
+                Listener.TRAINED_EAR -> stringResource(R.string.likeness_trained_ear)
+            },
             config = config,
             onChange = onChange
         )
@@ -54,7 +61,11 @@ fun LazyListScope.detectionCriteria(config: DetectionConfig, roomDb: Int?, onCha
         CriterionCard(
             criterion = Criterion.REPETITION,
             purpose = stringResource(R.string.repetition_purpose),
-            details = stringResource(R.string.repetition_details, BREATH_SECONDS),
+            details = when (config.listener) {
+                Listener.CLASSIC -> stringResource(R.string.repetition_details, BREATH_SECONDS)
+                Listener.TOGETHER -> stringResource(R.string.repetition_together, BREATH_SECONDS) + "\n\n" + stringResource(R.string.repetition_details, BREATH_SECONDS)
+                Listener.TRAINED_EAR -> stringResource(R.string.repetition_trained_ear, BREATH_SECONDS)
+            },
             config = config,
             onChange = onChange
         )
@@ -104,7 +115,7 @@ fun PresetChips(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
 @Composable
 private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
     val active = DetectionPreset.of(config)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.testTag("preset_picker"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.criteria_intro),
             style = MaterialTheme.typography.bodyMedium,

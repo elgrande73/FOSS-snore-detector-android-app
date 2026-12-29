@@ -54,16 +54,16 @@ fun LastSoundCard(sound: Sound?, isSeriesOver: Boolean, config: DetectionConfig,
         CriterionResult(Criterion.REPETITION, heard.series.toFloat(), config.minSeries.toFloat()).Row()
         Text(
             // From the same values as the ticks, so that both always say the same
-            verdict(currentResources(), sound.isSnore, sound.missing(config), config.minSeries - sound.series, isSeriesOver),
+            verdict(currentResources(), sound, sound.missing(config), config.minSeries - sound.series, isSeriesOver),
             fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
-private fun verdict(resources: Resources, isSnore: Boolean, missing: Rejection?, moreNeeded: Int, isSeriesOver: Boolean): String = when {
+private fun verdict(resources: Resources, sound: Sound, missing: Rejection?, moreNeeded: Int, isSeriesOver: Boolean): String = when {
     missing == null -> resources.getString(R.string.counted_as_snore)
-    isSnore -> resources.getString(R.string.counted_in_episode)
-    missing != Rejection.NOT_REPEATED -> resources.getString(R.string.not_a_snore_because, resources.getString(missing.text).afterColon())
+    sound.isSnore -> resources.getString(R.string.counted_in_episode)
+    missing != Rejection.NOT_REPEATED -> resources.getString(R.string.not_a_snore_because, resources.getString(missing.textFor(sound)).afterColon())
     isSeriesOver -> resources.getString(R.string.could_have_been_snore, BREATH_SECONDS)
     else -> resources.getQuantityString(R.plurals.could_be_snore, moreNeeded, moreNeeded, BREATH_SECONDS)
 }
