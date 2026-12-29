@@ -45,11 +45,18 @@ class NightTrace private constructor(
     val points: List<TracePoint> = stretches.flatMap { it.sounds }.sortedBy { it.startMillis }
     val snoreCount: Int = points.count { it.isSnore }
 
-    /** Whether the network can judge this night. */
+    /** Whether the network has heard all sessions of this night. */
     val isHeardByNetwork: Boolean = stretches.all { it.isHeard }
+
+    /** Whether it has heard at least one of them, so that there is something to compare. */
+    val isPartlyHeard: Boolean = stretches.any { it.isHeard && it.sounds.isNotEmpty() }
 
     /** Whether there is a sound that somebody has to judge. */
     val hasSounds: Boolean get() = points.isNotEmpty()
+
+    /** Whether the opinion of the network counts for [sound]. */
+    fun isHeard(sound: TracePoint): Boolean =
+        sound.hearing != null && stretches.any { stretch -> stretch.isHeard && stretch.sounds.any { it.startMillis == sound.startMillis } }
 
     /** How loud [sound] was, in dB. */
     fun level(sound: TracePoint): Float = room.at(sound.startMillis) + sound.loudness

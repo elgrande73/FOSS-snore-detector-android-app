@@ -29,6 +29,7 @@ import com.aistudio.snoredetector.afkwd.data.BackupContent
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.EntrySound
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
@@ -60,6 +61,7 @@ import com.aistudio.snoredetector.afkwd.data.quietBetween
 import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
@@ -90,8 +92,23 @@ import kotlinx.coroutines.withContext
 /** The analysis of sessions of one night. [focus] is what to look at first, or null for everything. */
 data class OpenedAnalysis(val sessionIds: List<Long>, val focus: LongRange? = null)
 
-/** What "Apply" did: [nights] are counted with other settings than [before]. Those of version 1 stay as they were. */
-data class AppliedSettings(val nights: Int, val hasOlderNights: Boolean, val before: DetectionConfig)
+/**
+ * What "Apply" did: [nights] are counted with other settings than [before]. Those of version 1 stay as they were.
+ *
+ * @property lacksModel whether the AI was chosen but is not on this phone, so that Classic still judges
+ * @property judges null unless the AI has a say
+ */
+data class AppliedSettings(val nights: Int, val hasOlderNights: Boolean, val before: DetectionConfig, val lacksModel: Boolean = false, val judges: AppliedJudges? = null)
+
+/**
+ * Who judges the nights so far.
+ *
+ * @property heard nights that the chosen [listener] judges
+ * @property waiting nights that the AI is going to listen to
+ * @property left nights that stay with Classic
+ * @property isNew whether the AI only listens to them because of these settings
+ */
+data class AppliedJudges(val listener: Listener, val heard: Int, val waiting: Int, val left: Int, val isNew: Boolean)
 
 /** What keys can do with the player of a night. */
 interface NightPlayerKeys {
@@ -423,13 +440,27 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         useDetection(config) {
             val sessions = withContext(Dispatchers.IO) { repository.getAllSessions() }.filter { it.hasResult && it.id != SnoreDetectionService.activeSessionId.value }
             val (counted, older) = NightStats.groupIntoNights(sessions, { it.startTime }, { it.endTime }).partition { night -> night.any { it.usesHearingScale } }
-            _applied.value = AppliedSettings(counted.size, older.isNotEmpty(), before)
+            val lacksModel = config.listener.usesNetwork && ear.state.value !is EarState.Ready
+            val judges = if (config.listener.usesNetwork && !lacksModel) findJudges(config, before) else null
+            _applied.value = AppliedSettings(counted.size, older.isNotEmpty(), before, lacksModel, judges)
         }
+    }
+
+    /** Whoever chooses the AI wants it for all nights. So it starts to listen to those that it can still hear. */
+    private suspend fun findJudges(config: DetectionConfig, before: DetectionConfig): AppliedJudges {
+        val (nights, isPlanned) = ear.survey()
+        // With the same listener as before, the user can have stopped it
+        val isNew = !isPlanned && nights.waiting > 0 && config.listener != before.listener
+        if (isNew) ear.listenToOldNights()
+        val waiting = if (isPlanned || isNew) nights.waiting else 0
+        return AppliedJudges(config.listener, nights.heard, waiting, nights.all - nights.heard - waiting, isNew)
     }
 
     /** The settings from before "Apply" are in use again. */
     fun undoApply() {
-        _applied.value?.let { useDetection(it.before) }
+        val applied = _applied.value ?: return
+        if (applied.judges?.isNew == true) ear.stopListening()
+        useDetection(applied.before)
     }
 
     fun keepApplied() {

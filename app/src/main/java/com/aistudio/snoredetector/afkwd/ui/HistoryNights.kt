@@ -47,6 +47,7 @@ import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreIntensity
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
+import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,6 +64,7 @@ fun NightHeader(
     showDivider: Boolean,
     intensities: Map<Int, SnoreIntensity>,
     isRunning: Boolean,
+    ear: EarController,
     onToggle: () -> Unit,
     /** Null if nobody knows what was heard in it, or if there is another way to it. */
     onAnalyse: (() -> Unit)? = null,
@@ -100,7 +102,7 @@ fun NightHeader(
                     for (line in nightLines(context, resources, night, intensities, isRunning)) SettingText(line)
                     LongGaps(night)
                     if (night.tracedSessions.isNotEmpty()) RoomText(trace?.room, isShort = !isOpen)
-                    if (isOpen && !isRunning) JudgedByClassic(night)
+                    if (!isRunning) NightOrigin(night, ear, isOpen)
                 }
                 if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = { onSelect() }, enabled = canBeSelected, modifier = Modifier.testTag("select_night_$start"))
                 IconButton(onClick = onToggle, modifier = Modifier.testTag("toggle_night_$start")) {
@@ -113,12 +115,6 @@ fun NightHeader(
             EntryActions(Triple(stringResource(R.string.analysis), "open_analysis_${night.sessions.last { it.recorded != null }.recorded!!.id}", onAnalyse))
         }
     }
-}
-
-/** For nights that the AI has not heard although it has a say. */
-@Composable
-fun JudgedByClassic(night: HistoryNight) {
-    if (night.summary?.lacksNetwork == true) SettingText(stringResource(R.string.judged_by_classic), Modifier.testTag("night_by_classic"))
 }
 
 /** "Last night", or its date. */

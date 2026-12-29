@@ -76,6 +76,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     val pausesForMedia by viewModel.pausesForMedia.collectAsState()
     val microphone by viewModel.selectedAudioInputName.collectAsState()
     val recording by viewModel.recording.collectAsState()
+    val ear by viewModel.ear.state.collectAsState()
     val keep by viewModel.keepRecordings.collectAsState()
     val alerts by viewModel.notifyOnSnore.collectAsState()
     val schedule by viewModel.scheduleSettings.collectAsState()
@@ -149,7 +150,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 item(key = "reliability") { MonitoringReliabilityCard() }
             }
             section(SettingsSection.RECORDINGS, recordingsState) {
-                item(key = "recording_mode") { RecordingModeCard(recording, viewModel::updateRecording) }
+                item(key = "recording_mode") { RecordingModeCard(recording, ear, viewModel::updateRecording) }
                 item(key = "keep_recordings") { KeepRecordingsCard(viewModel) }
             }
             section(SettingsSection.BACKUP, backupState) {
@@ -173,7 +174,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             title = night?.summary?.let { stringResource(R.string.not_applied_in, nightTitle(currentResources(), it)) }.orEmpty(),
             before = remember(night, trace, detection) { trace?.let { night?.with(it.with(detection)) } },
             after = remember(night, trace, tried) { trace?.let { night?.with(it.with(shown)) } },
-            isHeard = trace?.isHeardByNetwork != false
+            isHeard = trace?.isPartlyHeard != false
         )
     }
 }

@@ -66,12 +66,14 @@ On the screens the network is called "AI", because "network" could be mistaken f
 5. The analysis shows both opinions for every sound, and how much snoring each of the three finds in that night. That is how people find out what fits them.
 6. If a sound is not enough like a snore and the network clearly hears something else, the reason says what it sounds like: talking, breathing, coughing or sneezing, steady noise, or movement. Each of these words has its own limit, at which it was right in about four of five cases in tests. Otherwise the reason stays as it is, and with Classic it is always the one of its rules. There is no word for animals, because the network can take quiet snoring for a purring cat. The words only explain. They never decide whether a sound counts.
 
-Some nights the network has not heard: those from before the model was there, and those in which it did not work.
+As long as the model is on the phone, the network hears every night, whatever is recorded. It has not heard the nights from before, and those in which it did not work.
 
-1. Classic judges them, and they say so. A session counts as heard if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise it judges all of them, so that no night is measured in two ways.
-2. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
-3. The network can still listen to a night that was recorded as a whole. After that it is a night like any other. The analysis of such a night offers it, and so does the window about the model. It goes on while the phone is charging, and can be stopped. What is done stays done.
-4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed.
+1. Every session has one judge. It is the chosen one if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise Classic judges all of them, so that no session is measured in two ways.
+2. In History, every night says who judged it and what was recorded of it, for example "Judged by Together, whole night recorded". If its sessions differ, it names everybody who judged, and once it is open, every session with its time. The dashboard only says so if it was not the chosen one. As long as the AI plays no role on a phone, only the recording is mentioned. A session of less than a minute without snoring is left out, because there was nothing to judge.
+3. The network can still listen to a session that was recorded as a whole. After that it is a session like any other. "Apply" starts this, because whoever chooses Together or Trained ear wants it for all nights. It goes on while the phone is charging, and can be stopped and started again. What is done stays done.
+4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed. In a test night with 26 minutes of light snoring, 11 would have been left of the 19 that Classic had found. From the recording of the whole night, it finds 22.
+5. The app says this before it matters: where people choose what is recorded, before they load the model, and after "Apply". The settings show how many nights the network has heard, how many it can still listen to, and how many stay with Classic.
+6. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
 
 The model is one file, and it is always the same one, because other networks need the sound prepared in other ways.
 
@@ -103,7 +105,7 @@ The words are the same everywhere. While it lasts, the dashboard and the notific
 
 ## What can be heard
 
-The recording mode only decides what can be played. Nothing else depends on it.
+The recording mode decides what can be played, and whether the network can still listen to a night that it has [not heard](#who-listens). Nothing else depends on it.
 
 A recording belongs to a time, not to an episode. So it stays when the settings change, and what can be heard of an episode is what was recorded in its time.
 
@@ -115,6 +117,8 @@ A recording belongs to a time, not to an episode. So it stays when the settings 
 
 With other settings, an episode can be longer than what was recorded, or have no recording. And time that does not count any more can still be heard.
 
+What was recorded of a night is read from what is there: the whole night, only episodes, a part of it, or nothing. So it is still true after recordings were deleted or came from a backup.
+
 A backup has what the user chooses: no recordings, what can be heard of every episode, or everything, including whole nights. Each choice says how large it is. With the second one, an episode of a whole night becomes a recording of its own.
 
 When an episode is deleted, its sound goes too. Only the recording of a whole night stays as it is.
@@ -124,7 +128,7 @@ When an episode is deleted, its sound goes too. Only the recording of a whole ni
 A night is one chart from its start to its end. The height shows how loud it was, the colour what it was. It looks like the waveform of a recording but needs none: how loud every sound was is always stored. So it looks the same in every recording mode.
 
 - **Dashboard**: the last night.
-- **History**: every night, the newest one first, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
+- **History**: every night with its judge and its recording, the newest one first, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
 - **Analysis**: why a sound counted or not, and what other settings would find.
 
 A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play, analyse, share, save or delete it.

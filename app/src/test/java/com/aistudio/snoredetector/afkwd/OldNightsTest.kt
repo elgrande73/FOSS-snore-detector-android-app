@@ -10,22 +10,13 @@ import com.aistudio.snoredetector.afkwd.audio.TrainedEar
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.EarModel
-import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.OldNights
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
-import com.aistudio.snoredetector.afkwd.data.SessionTrace
-import com.aistudio.snoredetector.afkwd.data.SnoreEvent
-import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
-import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.dsp.Ear
 import com.aistudio.snoredetector.afkwd.dsp.Listener
-import com.aistudio.snoredetector.afkwd.dsp.SnoreEpisode
-import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
-import com.aistudio.snoredetector.afkwd.dsp.Sound
 import com.aistudio.snoredetector.afkwd.dsp.Yamnet
 import com.aistudio.snoredetector.afkwd.schedule.OldNightsJob
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
@@ -61,7 +52,7 @@ class OldNightsTest {
     private val active = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
     private val db get() = AppDatabase.getDatabase(app)
     private val nights get() = OldNights(app)
-    private val start = 1_790_000_000_000L
+    private val start = RecordedNight.START
 
     @Before
     fun setUp() {
@@ -79,45 +70,11 @@ class OldNightsTest {
         AppTestData.resetDatabase()
     }
 
-    /** Snoring that Classic doesn't find, because it is much too uneven, and some that it does. */
-    private val samples by lazy {
-        val uneven = TestSounds(240.0).snoring(12.0, 60.0)
-        for (i in 0 until 12) uneven.snore(80.0 + i * 5, seconds = if (i % 2 == 0) 0.6 else 1.9, level = 44.0 + i % 3)
-        uneven.snoring(150.0, 200.0).speech(205.0, 225.0).samples()
-    }
+    private val samples get() = RecordedNight.samples
+    private val sounds get() = RecordedNight.sounds
 
-    private class Listened(val sounds: List<Sound>, val episodes: List<SnoreEpisode>)
-
-    private fun listen(ear: Ear? = null): Listened {
-        val monitor = SnoreMonitor(DetectionConfig(), recordsEpisodes = false, ear = ear)
-        val buffer = ShortArray(1024)
-        val sounds = ArrayList<Sound>()
-        val episodes = ArrayList<SnoreEpisode>()
-        for (from in 0..samples.size - 1024 step 1024) {
-            monitor.process(samples.copyInto(buffer, 0, from, from + 1024), 1024, start + (from + 1024) / 16L)
-            episodes += monitor.takeEpisodes().filter { it.isFinished }.map { it.episode }
-            sounds += monitor.takeSounds()
-        }
-        episodes += monitor.takeEpisodes(all = true).map { it.episode }
-        return Listened(sounds + monitor.takeSounds(), episodes)
-    }
-
-    private val listened by lazy { listen() }
-    private val sounds get() = listened.sounds
-
-    /** A night of four minutes that nobody but Classic has heard. @param parts in seconds, what was recorded of it */
-    private fun night(parts: List<Pair<Int, Int>> = listOf(0 to 120, 120 to 240), isWhole: Boolean = true, later: Long = 0): Long = runBlocking {
-        val begin = start + later
-        val id = db.sessionDao().insertSession(MonitoringSession(startTime = begin, endTime = begin + 240_000, monitoredMinutes = 4.0, detectionSettings = DetectionConfig().toSnapshot(), backgroundDb = 30f))
-        val points = sounds.map { TracePoint.of(it, DetectionConfig()) }.map { it.copy(startMillis = it.startMillis + later) }
-        db.traceDao().save(SessionTrace(id, TraceCodec.encode(Trace(begin, points, List(4) { 30f }))))
-        for (episode in listened.episodes) db.snoreDao().insertEvent(SnoreEvent(timestamp = episode.startMillis + later, durationSeconds = episode.seconds, maxDb = 40f, sessionId = id))
-        for ((from, until) in parts) {
-            PcmFile(SessionRecordingStore.newRecording(directory, begin, isWhole), "${begin + from * 1000L}-${(until - from) * 1000L}").write(samples.copyOfRange(from * 16_000, until * 16_000))
-        }
-        NightCounter(app).update()
-        id
-    }
+    /** @param parts in seconds, what was recorded of it */
+    private fun night(parts: List<Pair<Int, Int>> = listOf(0 to 120, 120 to 240), isWhole: Boolean = true, later: Long = 0): Long = RecordedNight.save(start + later, parts, isWhole)
 
     private fun points(id: Long): List<TracePoint> = runBlocking { TraceCodec.decode(db.traceDao().get(id)!!.data)!!.points }
     private fun session(id: Long) = runBlocking { db.sessionDao().getSession(id)!! }
@@ -140,7 +97,7 @@ class OldNightsTest {
 
         // Here, the night goes by much faster than a network on another thread could answer
         val network = FakeNetwork()
-        val live = listen { windows -> CompletableFuture.completedFuture(Yamnet.hearing(TrainedEar.highest(network, windows))) }.sounds
+        val live = RecordedNight.listen { windows -> CompletableFuture.completedFuture(Yamnet.hearing(TrainedEar.highest(network, windows))) }.sounds
         val now = points(id)
         assertEquals(live.map { it.startMillis / 100 }, now.map { it.startMillis / 100 })
         val across = now.count { it.hearing == null }
@@ -314,5 +271,29 @@ class OldNightsTest {
         SoundReader.read(wav) { _, _, _ -> ++pieces < 3 }
         assertEquals("As soon as nobody wants more, it ends", 3, pieces)
         SoundReader.read(wav, fromMillis = 60_000) { _, _, _ -> error("There is nothing") }
+    }
+
+    /** What the settings say about the nights so far. Every night is in one of the three groups, also one with several sessions. */
+    @Test
+    fun theSurveyCountsEveryNightOnce(): Unit = runBlocking {
+        val day = 24 * 3_600_000L
+        suspend fun survey() = nights.survey().let { listOf(it.heard, it.waiting, it.left) }
+        assertEquals(listOf(0, 0, 0), survey())
+        night(parts = emptyList())
+        night(parts = RecordedNight.episodes, isWhole = false, later = day)
+        val whole = night(later = 2 * day)
+        // Two sessions of the same night: a short test, and later the night
+        night(parts = emptyList(), later = 3 * day)
+        val second = night(later = 3 * day + 20 * 60_000)
+        assertEquals(listOf(0, 2, 2), survey())
+        assertEquals(listOf(second, whole), nights.find().map { it.session.id })
+
+        nights.listenTo(nights.find().first(), FakeNetwork()) {}
+        assertEquals("It has heard a part of that night", listOf(1, 1, 2), survey())
+        nights.listenTo(nights.find().single(), FakeNetwork()) {}
+        assertEquals(listOf(2, 0, 2), survey())
+        // One that is still going on is no night so far
+        active.value = whole
+        assertEquals(listOf(1, 0, 2), survey())
     }
 }

@@ -36,7 +36,7 @@ fun NightCharts(viewModel: SnoreViewModel, history: History, state: LazyListStat
             val isRunning = night.sessions.any { it.isRunning(runningId) }
             val header: @Composable () -> Unit = {
                 NightHeader(
-                    night, trace, isOpen, showDivider = false, history.intensities, isRunning,
+                    night, trace, isOpen, showDivider = false, history.intensities, isRunning, viewModel.ear,
                     onToggle = { viewModel.toggleNight(night) },
                     canBeSelected = night.sessions.any { !it.isRunning(runningId) },
                     // Leads to the list, where the others can be ticked too

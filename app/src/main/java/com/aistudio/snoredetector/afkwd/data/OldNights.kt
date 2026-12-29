@@ -43,6 +43,25 @@ class OldNight(val session: MonitoringSession, val parts: List<SoundPart>, priva
 }
 
 /**
+ * How well the network knows the nights so far. Each of them is counted once.
+ *
+ * @property audible the sessions that it can still listen to, newest first
+ * @property waiting how many nights they belong to
+ * @property heard nights that it has heard, or at least a part of them
+ * @property left nights that stay with Classic, because they were not recorded as a whole
+ */
+class NightsSoFar(val audible: List<OldNight>, val waiting: Int, val heard: Int, val left: Int) {
+    val all: Int get() = waiting + heard + left
+
+    /** What there is to do, see [OldNight.work]. */
+    val work: Int = audible.sumOf { it.work }
+    private val ids = audible.map { it.session.id }.toSet()
+
+    /** Whether it can still listen to one of these [sessions]. */
+    fun canHear(sessions: List<Long>): Boolean = sessions.any(ids::contains)
+}
+
+/**
  * Lets the network listen to nights from before it was on this phone, as far as they were recorded as a whole. After
  * that they are nights like any other. See "Who listens" in CONCEPT.md.
  *
@@ -58,13 +77,28 @@ class OldNights(
     private val model = EarModel(context)
 
     /** Newest first. Not the one that is going on. */
-    suspend fun find(): List<OldNight> {
+    suspend fun find(): List<OldNight> = find(sessions())
+
+    suspend fun survey(): NightsSoFar {
+        val sessions = sessions()
+        val audible = find(sessions)
+        val ids = audible.map { it.session.id }.toSet()
+        val (waiting, others) = NightStats.groupIntoNights(sessions.filter { it.hasResult }, { it.startTime }, { it.endTime }).partition { night -> night.any { it.id in ids } }
+        val heard = others.count { night -> night.worthJudging().any { it.isHeardByNetwork } }
+        return NightsSoFar(audible, waiting.size, heard, others.size - heard)
+    }
+
+    /** Those whose sounds are known, without the one that is going on. */
+    private suspend fun sessions(): List<MonitoringSession> {
+        val running = listOf(SnoreDetectionService.activeSessionId.value, RunningSessionStore(context).activeSession()?.rowId)
+        return database.sessionDao().getAllSessionsOnce().filter { it.usesHearingScale && it.id !in running }
+    }
+
+    private suspend fun find(sessions: List<MonitoringSession>): List<OldNight> {
         val recordings = SessionRecordingStore.list(SessionRecordingStore.directory(context)).filter { it.isWhole }
         if (recordings.isEmpty()) return emptyList()
-        val running = listOf(SnoreDetectionService.activeSessionId.value, RunningSessionStore(context).activeSession()?.rowId)
         val left = model.inaudible
-        return database.sessionDao().getAllSessionsOnce()
-            .filter { it.usesHearingScale && !it.isHeardByNetwork && it.id !in running && it.id.toString() !in left }
+        return sessions.filter { !it.isHeardByNetwork && it.id.toString() !in left }
             .mapNotNull { session ->
                 val parts = recordings.filter { SessionRecordingStore.isOf(session, it) }.flatMap { it.parts }.sortedBy { it.startMillis }
                 if (parts.isEmpty()) null else points(session.id)?.let { OldNight(session, parts, it) }?.takeIf { it.isAudible }

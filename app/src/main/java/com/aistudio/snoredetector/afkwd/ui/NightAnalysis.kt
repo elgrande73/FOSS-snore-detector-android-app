@@ -117,7 +117,7 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                         SettingText(historyTitle(LocalContext.current, night) + visible?.let { ", " + shownTimes(it) }.orEmpty(), Modifier.testTag("shown_times"))
                     }
                 }
-                if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night.sound, shown, counted, config, visible, isWide, viewport)
+                if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     night.sound?.takeIf { it.isWholeNight }?.let { SaveButton(viewModel, it, visible) }
                     // What is still being recorded would lose its session
@@ -128,7 +128,7 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                 }
             }
             // Not the stored night, because one that is going on is counted as a whole only when it is over
-            if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isHeardByNetwork != false)
+            if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isPartlyHeard != false)
         }
     }
 }
@@ -139,14 +139,14 @@ private fun shownTimes(visible: VisiblePart): String {
     return "${time(visible.window.first)} – ${time(visible.window.last)}"
 }
 
-/** @param shown the night as the settings in [config] see it, and [night] every sound of it */
+/** @param stored the night as it is stored, [shown] as the settings in [config] see it, and [night] every sound of it */
 @Composable
 private fun AnalysisCard(
-    viewModel: SnoreViewModel, recording: NightSound?, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp
+    viewModel: SnoreViewModel, stored: HistoryNight, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp
 ) {
     val onTry = viewModel::tryDetection
     val ear by viewModel.ear.state.collectAsState()
-    val line = rememberPlayLine(viewModel, recording, night.limits)
+    val line = rememberPlayLine(viewModel, stored.sound, night.limits)
     val window = rememberChartWindow(visible, line)
     val selection = remember(viewModel, night, shown, line, window) { SoundSelection(viewModel, night, shown, line, window) }
     DisposableEffect(selection) {
@@ -199,13 +199,13 @@ private fun AnalysisCard(
             selection, sound, config,
             note = listOfNotNull(
                 sound?.let { levelText(currentResources(), night.room.at(it.startMillis), it.loudness) + "." },
-                sound?.takeIf { hasCharts && night.isHeardByNetwork }?.let { opinions(currentResources(), it) },
+                sound?.takeIf { hasCharts && night.isPartlyHeard }?.let { if (night.isHeard(it)) opinions(currentResources(), it) else stringResource(R.string.judged_by_classic) },
                 episode?.takeIf { hasCharts }?.let { aboutEpisode(it, night, config.maxBreak) }
             ).joinToString("\n").ifEmpty { null }
         )
         if (hasCharts && night.hasSounds) {
-            if (night.isHeardByNetwork) ListenerFindings(shown, night, config, onTry)
-            else if (config.listener.usesNetwork || ear is EarState.Ready) NightNotHeard(viewModel.ear, shown.tracedSessions)
+            if (night.isPartlyHeard) ListenerFindings(shown, night, config, onTry)
+            else if (ear is EarState.Ready) NotHeard(viewModel.ear, stored.tracedSessions, isAll = true, stored.recording)
         }
         Found(shown, night)
         PresetChips(config, onTry)

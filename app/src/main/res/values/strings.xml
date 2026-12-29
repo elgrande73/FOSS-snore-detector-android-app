@@ -224,8 +224,33 @@
     <string name="like_coughing">Sounds like coughing or sneezing</string>
     <string name="like_noise">Sounds like steady noise</string>
     <string name="like_movement">Sounds like movement</string>
-    <!-- A night that the AI has not heard -->
-    <string name="judged_by_classic">Judged by Classic</string>
+    <!-- A sound -->
+    <string name="judged_by_classic">Judged by Classic, because the AI has not heard it.</string>
+    <!-- A night, for example "Judged by Together and Classic, whole night recorded" -->
+    <string name="judged_and_recorded">Judged by %1$s, %2$s</string>
+    <!-- Classic, Together or Trained ear in a sentence. Quotation marks, if your language needs them -->
+    <string name="judge_name">%1$s</string>
+    <!-- After "Judged by": the rules of a version before 2.0 -->
+    <string name="older_version">an older version</string>
+    <string name="one_and_other">%1$s and %2$s</string>
+    <!-- The next four go on after "Judged by Classic,", or stand alone -->
+    <string name="whole_night_recorded">whole night recorded</string>
+    <string name="episodes_recorded">only episodes recorded</string>
+    <string name="partly_recorded">partly recorded</string>
+    <string name="no_recording">no recording</string>
+    <!-- Of a part of the night -->
+    <string name="all_recorded">everything recorded</string>
+    <!-- For example "10:40 PM – 10:43 PM: Classic, no recording" -->
+    <string name="part_of_night">%1$s: %2$s, %3$s</string>
+    <!-- In the text before this one, instead of Classic -->
+    <string name="older_version_short">older version</string>
+    <string name="night_never_heard">The AI has not heard this night. It could only judge it now if the whole night had been recorded.</string>
+    <!-- With a button -->
+    <string name="night_can_be_heard">The AI has not heard this night yet. The whole night was recorded, so it can still listen to it.</string>
+    <string name="night_will_be_heard">The AI will listen to this night as soon as the phone is charging.</string>
+    <string name="night_hardly_heard">The AI could not hear enough of this night in its recording.</string>
+    <!-- Below what each of the three finds in a night -->
+    <string name="night_partly_heard">The AI has not heard all of this night. Classic judges the rest, whoever you choose.</string>
     <!-- Back to the settings in use -->
     <string name="reset">Reset</string>
     <string name="no_sounds">Nothing stood out from the room.</string>
@@ -266,9 +291,6 @@
     <string name="two_opinions">%1$s %2$s: AI %3$s, Classic %4$s</string>
     <!-- Above Classic, Together and Trained ear with minutes -->
     <string name="each_listener_finds">What each of them finds in this night</string>
-    <string name="night_not_heard">The AI has not heard this night, so Classic judges it.</string>
-    <!-- After the text before it, with a button -->
-    <string name="night_can_be_heard">It was recorded completely, so the AI can still listen to it.</string>
     <string name="play_position">Position of playback</string>
     <string name="previous_episode">Previous episode</string>
     <string name="next_episode">Next episode</string>
@@ -286,6 +308,11 @@
     <string name="tried_no_change">The result is the same.</string>
     <string name="tried_not_heard">Nothing changes here, because the AI has not heard this night.</string>
     <string name="settings_in_use">These settings are in use now.</string>
+    <!-- After "Apply", if the AI has not heard any night yet. %1$s is Together or Trained ear -->
+    <string name="judges_new_nights">%1$s judges every new night.</string>
+    <!-- After "Apply". Can go on with "The AI will listen to 3 older nights" and one of the texts on what Classic judges -->
+    <string name="judges_some_nights">%1$s judges %2$d of %3$d nights now.</string>
+    <string name="classic_judges_rest">Classic judges the rest.</string>
     <string name="counting_nights">Counting your nights again…</string>
 
     <!-- Problems -->
@@ -493,8 +520,17 @@
     <string name="model_battery">Battery per night</string>
     <string name="model_battery_low" formatted="false">under 1%</string>
     <string name="model_battery_value">about %1$d%%</string>
+    <string name="nights_so_far">Your nights so far</string>
+    <!-- With a number behind it, like the next two -->
+    <string name="nights_heard">The AI has heard</string>
+    <string name="nights_audible">It can still listen to</string>
+    <string name="nights_left">Stay with Classic</string>
+    <!-- For example "about 21 min" -->
+    <string name="old_nights_duration">That takes about %1$s.</string>
+    <string name="only_whole_nights">The AI can only judge a night afterwards if the whole night was recorded.</string>
+    <string name="model_from_then_on">From then on, the AI listens along every night, whatever is recorded.</string>
     <string name="old_nights_button">Listen to older nights</string>
-    <string name="old_nights_waiting">Goes on as soon as the phone is charging.</string>
+    <string name="old_nights_waiting">Waits until the phone is charging.</string>
     <string name="old_nights_progress">Listening to night %1$d of %2$d, %3$d%% done.</string>
     <string name="remove_model">Remove</string>
     <string name="remove_model_question">Remove the AI model?</string>
@@ -575,6 +611,8 @@
     <string name="record_nights_text">Everything from start to stop, also speech. In the chart you can listen from any moment of the night. A night of 8 hours takes about %1$s.</string>
     <string name="record_nothing">Nothing</string>
     <string name="record_nothing_text">The app only keeps when, how long and how loud you snored.</string>
+    <string name="record_with_ai">The AI on this phone listens along every night, whatever you choose here.</string>
+    <string name="record_without_ai">The AI (see \"Snore detection\") can only judge a night afterwards if the whole night was recorded. Once it is on this phone, it listens along every night, whatever you choose here.</string>
     <!-- What is recorded and for how long, for example "Whole nights, kept for 1 month" -->
     <string name="recordings_state">%1$s, kept for %2$s</string>
     <string name="recordings_state_always">%1$s, kept for good</string>
@@ -719,14 +757,6 @@
     <string name="microphone_not_started">The microphone could not be started. Another app may be using it.</string>
 
     <!-- Numbers -->
-    <plurals name="old_nights_text">
-        <item quantity="one">It was recorded completely, so the AI can still listen to it. That takes about %2$s and goes on while the phone is charging.</item>
-        <item quantity="other">They were recorded completely, so the AI can still listen to them. That takes about %2$s in total and goes on while the phone is charging.</item>
-    </plurals>
-    <plurals name="old_night_count">
-        <item quantity="one">%1$d older night</item>
-        <item quantity="other">%1$d older nights</item>
-    </plurals>
     <plurals name="nights_by_classic">
         <item quantity="one">%1$d of %2$d nights was judged by Classic alone. It can find less snoring, so a change can also come from that.</item>
         <item quantity="other">%1$d of %2$d nights were judged by Classic alone. It can find less snoring, so a change can also come from that.</item>
@@ -750,6 +780,26 @@
     <plurals name="night_count">
         <item quantity="one">%1$d night</item>
         <item quantity="other">%1$d nights</item>
+    </plurals>
+    <plurals name="ai_will_listen">
+        <item quantity="one">The AI will listen to %1$d older night while the phone is charging.</item>
+        <item quantity="other">The AI will listen to %1$d older nights while the phone is charging.</item>
+    </plurals>
+    <plurals name="classic_judges_others">
+        <item quantity="one">Classic judges the other one, because the AI has not heard it.</item>
+        <item quantity="other">Classic judges the other %1$d, because the AI has not heard them.</item>
+    </plurals>
+    <plurals name="classic_judges_older">
+        <item quantity="one">Classic still judges your older night, because the AI has not heard it.</item>
+        <item quantity="other">Classic still judges your %1$d older nights, because the AI has not heard them.</item>
+    </plurals>
+    <plurals name="older_nights_audible">
+        <item quantity="one">It can also judge %1$d of your %2$d older nights, because it was recorded as a whole.</item>
+        <item quantity="other">It can also judge %1$d of your %2$d older nights, because they were recorded as a whole.</item>
+    </plurals>
+    <plurals name="older_nights_left">
+        <item quantity="one">Your older night stays with Classic, because it was not recorded as a whole.</item>
+        <item quantity="other">Your %1$d older nights stay with Classic, because they were not recorded as a whole.</item>
     </plurals>
     <plurals name="nights_counted">
         <item quantity="one">The night is counted with these settings now.</item>
@@ -862,7 +912,7 @@
         - Trained ear: Only the AI.\n
         In our tests, both with AI found clearly more of the light snoring. They also took other sounds for snoring less often, Together about three times less often than Classic. But only two of these tests were whole nights, so compare all three on your own: tap \"Try other settings\" below the chart of a night. The analysis shows how much snoring each of them finds, and what the AI and Classic say about every sound.\n
         - AI model: The AI is one file of 4 MB. Your browser loads it once, and you choose it in Settings. After that, everything happens on this phone. While the file is here, the AI always listens along, so you can switch at any time.\n
-        - Older nights: The AI has not heard the nights from before. Classic judges them, and they say so. If a night was recorded completely, the AI can still listen to it: tap \"About the AI model\" in Settings.\n
+        - Older nights: The AI has not heard the nights from before. In History, every night says who judged it and what was recorded of it. If the whole night was recorded, the AI can still listen to it. That starts when you choose Together or Trained ear and tap \"Apply\", and goes on while the phone is charging. If only episodes were recorded, Classic keeps judging the night, because the AI could not find what Classic has missed.\n
         - Other sounds: If a sound doesn\'t count, the AI often says what it sounds like, for example talking or movement. That is right in about four of five cases.
     </string>
     <string name="picture_episode">From single sounds to an episode</string>

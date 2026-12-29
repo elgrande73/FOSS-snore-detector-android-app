@@ -153,7 +153,8 @@ object AudioExportManager {
                     n.status.name,
                     n.appVersion ?: "",
                     "\"${n.detectionSettings ?: ""}\"",
-                    n.judgedBy?.name ?: "",
+                    // For example TOGETHER, or TOGETHER+CLASSIC if the AI has not heard all of it
+                    n.judges.sortedDescending().joinToString("+"),
                     "\"${n.tags.sorted().joinToString("; ").replace("\"", "\"\"")}\""
                 ).joinToString(",")
             ).append('\n')

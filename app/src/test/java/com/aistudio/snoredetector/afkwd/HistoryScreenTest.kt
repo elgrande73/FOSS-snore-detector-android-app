@@ -122,7 +122,9 @@ class HistoryScreenTest {
     private fun shows(text: String) = compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun scrollTo(tag: String) {
-        if (!exists(tag)) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag(tag))
+        // The list prepares what comes next before it is on the screen
+        val isShown = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
+        if (!isShown) compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag(tag))
         compose.waitForIdle()
     }
 

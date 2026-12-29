@@ -18,6 +18,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Listener
+import com.aistudio.snoredetector.afkwd.schedule.OldNightsJob
 import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 
 @get:StringRes
@@ -94,8 +96,12 @@ fun ListenerCard(ear: EarController, config: DetectionConfig, onChange: (Detecti
             // Whoever gets it here has not said yet who shall listen
             else TextButton(onClick = { getModel(config.listener) }, modifier = Modifier.testTag("get_model_button")) { Text(stringResource(R.string.get_model)) }
         }
+        NightsSoFar(ear)
     }
 
+    val progress by OldNightsJob.progress.collectAsState()
+    // Again when a night is done
+    LaunchedEffect(progress?.night) { ear.lookForOldNights() }
     if (isGetting) GetModelDialog(ear, onReady = {
         isGetting = false
         if (wanted != config.listener) onChange(config.copy(listener = wanted))

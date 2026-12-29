@@ -378,7 +378,8 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
         LongGaps(night)
         if (trace != null) RoomText(trace.room)
-        JudgedByClassic(night)
+        // The usual case needs no words here. History always says it
+        if (night.parts.any { it.lacksNetwork }) NightOrigin(night, viewModel.ear, isOpen = true)
         NightDetails(viewModel, history, night, trace, onAnalyse = night.tracedSessions.ifEmpty { null }?.let { ids ->
             { focus ->
                 viewModel.openAnalysis(ids, focus)

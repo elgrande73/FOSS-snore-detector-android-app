@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -290,9 +293,14 @@ class NightChartTest {
         openHistory()
         assertEquals("It is the same night, with the same section", onTheDashboard, section)
         val nights = model.history.value!!.nights
-        assertEquals("The others are small", 2, compose.onAllNodes(hasTestTag("night_glance"), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(1, compose.onAllNodes(hasTestTag("night_chart")).fetchSemanticsNodes().size)
         screenshot("history")
+        fun night(index: Int) = "night_${nights[index].sessions.first().startMillis}"
+        for (index in 1..2) {
+            compose.onNodeWithTag("night_charts").performScrollToNode(hasTestTag(night(index)))
+            compose.onNode(hasTestTag("night_glance") and hasAnyAncestor(hasTestTag(night(index))), useUnmergedTree = true).assertExists("The others are small")
+        }
+        compose.onNodeWithTag("night_charts").performScrollToIndex(0)
 
         // An older night opens with a tap, and keys play what is in it as soon as the line is there
         press("play_night_button")

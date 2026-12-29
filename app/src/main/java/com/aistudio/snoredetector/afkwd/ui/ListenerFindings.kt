@@ -85,6 +85,7 @@ fun ListenerFindings(night: HistoryNight, trace: NightTrace, config: DetectionCo
                 }
             }
         }
+        if (!trace.isHeardByNetwork) SettingText(stringResource(R.string.night_partly_heard), Modifier.testTag("night_partly_heard"))
     }
 }
 

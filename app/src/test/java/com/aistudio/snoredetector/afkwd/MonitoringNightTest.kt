@@ -411,6 +411,22 @@ class MonitoringNightTest {
         assertEquals(emptyList<String>(), db.errorLogDao().getAllLogs().first().map { it.message })
     }
 
+    /** What is recorded only matters for nights from before the network was here. */
+    @Test
+    fun theNetworkHearsEveryNightWhateverIsRecorded(): Unit = runBlocking {
+        val db = AppDatabase.getDatabase(app)
+        FakeNetwork.install(app)
+        val samples = TestSounds(40.0).snoring(8.0, 36.0).samples()
+        for (mode in RecordingMode.entries) {
+            record(samples, mode, DetectionConfig(listener = Listener.TOGETHER), beforeRead = { Thread.sleep(4) })
+            val session = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
+            val points = TraceCodec.decode(db.traceDao().get(session.id)!!.data)!!.points
+            assertTrue("$mode: ${points.map { it.hearing }}", points.size > 5 && points.count { it.hearing != null } >= points.size * 0.9)
+            assertTrue("$mode", session.isHeardByNetwork)
+            begin += 26 * 3_600_000
+        }
+    }
+
     /** What goes wrong in the network must not cost anything that Classic hears. */
     @Test
     fun aNetworkThatFailsDoesNotStopTheNight(): Unit = runBlocking {

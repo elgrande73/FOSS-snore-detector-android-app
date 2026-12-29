@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -125,7 +126,7 @@ fun AppliedSettingsMessage(viewModel: SnoreViewModel, modifier: Modifier = Modif
     val isCounting by viewModel.isCounting.collectAsState()
     val applied by viewModel.applied.collectAsState()
     val counting = stringResource(R.string.counting_nights)
-    val message = applied?.let { appliedText(it) }
+    val message = applied?.let { appliedText(currentResources(), it) }
     val undo = stringResource(R.string.undo)
     if (isCounting) LaunchedEffect(Unit) {
         // Usually it is over before anybody could read this
@@ -139,10 +140,23 @@ fun AppliedSettingsMessage(viewModel: SnoreViewModel, modifier: Modifier = Modif
     SnackbarHost(snackbar, modifier.testTag("applied_settings")) { Snackbar(it, actionOnNewLine = isNarrowForText()) }
 }
 
-@Composable
-private fun appliedText(applied: AppliedSettings): String {
-    if (applied.nights == 0) return stringResource(R.string.settings_in_use)
-    return currentResources().count(if (applied.hasOlderNights) R.plurals.nights_counted_since else R.plurals.nights_counted, applied.nights)
+/** How many nights are counted with the new settings. If the AI has not heard all of them, also who judges the others. */
+private fun appliedText(resources: Resources, applied: AppliedSettings): String {
+    if (applied.nights == 0 || applied.lacksModel) return resources.getString(R.string.settings_in_use)
+    val judges = applied.judges?.takeIf { it.waiting + it.left > 0 }
+        ?: return resources.count(if (applied.hasOlderNights) R.plurals.nights_counted_since else R.plurals.nights_counted, applied.nights)
+    val name = judges.listener.nameIn(resources)
+    val all = judges.heard + judges.waiting + judges.left
+    return listOfNotNull(
+        if (judges.heard > 0) resources.getString(R.string.judges_some_nights, name, judges.heard, all) else resources.getString(R.string.judges_new_nights, name),
+        if (judges.waiting > 0) resources.count(R.plurals.ai_will_listen, judges.waiting) else null,
+        when {
+            judges.left == 0 -> null
+            judges.waiting > 0 -> resources.getString(R.string.classic_judges_rest)
+            judges.left == all -> resources.count(R.plurals.classic_judges_older, all)
+            else -> resources.count(R.plurals.classic_judges_others, judges.left)
+        }
+    ).joinToString(" ")
 }
 
 private const val COUNTING_DELAY_MILLIS = 700L

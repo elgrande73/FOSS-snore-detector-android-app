@@ -87,6 +87,22 @@ class HistoryNight(
 
     val events: List<SnoreEvent> get() = entries.mapNotNull { (it as? NightEntry.Snoring)?.event }
 
+    /** Its sessions, with who judged them and what was recorded of them, as far as there was something to judge. */
+    val parts: List<NightPart> by lazy {
+        val worth = sessions.mapNotNull { it.recorded }.worthJudging().toSet()
+        sessions.mapNotNull { session ->
+            session.recorded?.takeIf { it in worth }?.let { NightPart(it.id, session.startMillis, session.endMillis, it.judge, it.lacksNetwork, recordingOf(session, sound)) }
+        }
+    }
+
+    /** What was recorded of all of it. */
+    val recording: Recorded
+        get() {
+            // Entries that belong to no session
+            if (parts.isEmpty()) return if (sound == null) Recorded.NOTHING else Recorded.EPISODES
+            return parts.map { it.recording }.distinct().singleOrNull() ?: Recorded.PARTLY
+        }
+
     /**
      * What the night was at [millis]. The recording of an episode begins a second before it and ends a
      * second after it, and the times of entries are rounded, so what is that close belongs to the episode.

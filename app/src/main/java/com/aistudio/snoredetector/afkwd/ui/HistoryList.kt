@@ -137,7 +137,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                 when (row) {
                     is HistoryRow.Night -> NightHeader(
                         row.night, loadTrace(viewModel, row.night.sessions), row.isOpen, showDivider = index > 0, intensities,
-                        isRunning = row.night.sessions.any { it.isRunning(runningId) },
+                        isRunning = row.night.sessions.any { it.isRunning(runningId) }, ear = viewModel.ear,
                         onToggle = { viewModel.toggleNight(row.night) },
                         onAnalyse = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openAnalysis(ids) } },
                         isSelected = selected?.contains(row.night, runningId),

@@ -192,7 +192,23 @@
     <string name="like_coughing">Klingt nach Husten oder Niesen</string>
     <string name="like_noise">Klingt nach gleichmäßigem Rauschen</string>
     <string name="like_movement">Klingt nach Bewegung</string>
-    <string name="judged_by_classic">Von „Klassisch“ beurteilt</string>
+    <string name="judged_by_classic">Von „Klassisch“ beurteilt, weil die KI es nicht gehört hat.</string>
+    <string name="judged_and_recorded">Von %1$s beurteilt, %2$s</string>
+    <string name="judge_name">„%1$s“</string>
+    <string name="older_version">einer älteren Version</string>
+    <string name="one_and_other">%1$s und %2$s</string>
+    <string name="whole_night_recorded">ganze Nacht aufgenommen</string>
+    <string name="episodes_recorded">nur Schnarchphasen aufgenommen</string>
+    <string name="partly_recorded">teilweise aufgenommen</string>
+    <string name="no_recording">keine Aufnahme</string>
+    <string name="all_recorded">alles aufgenommen</string>
+    <string name="part_of_night">%1$s: %2$s, %3$s</string>
+    <string name="older_version_short">ältere Version</string>
+    <string name="night_never_heard">Die KI hat diese Nacht nicht gehört. Nachträglich kann sie nur Nächte beurteilen, die ganz aufgenommen wurden.</string>
+    <string name="night_can_be_heard">Die KI hat diese Nacht noch nicht gehört. Die ganze Nacht wurde aufgenommen, also kann sie das nachholen.</string>
+    <string name="night_will_be_heard">Die KI hört diese Nacht an, sobald das Smartphone lädt.</string>
+    <string name="night_hardly_heard">Die KI konnte in der Aufnahme dieser Nacht nicht genug hören.</string>
+    <string name="night_partly_heard">Die KI hat nicht die ganze Nacht gehört. Den Rest beurteilt „Klassisch“, egal wen du auswählst.</string>
     <string name="reset">Zurücksetzen</string>
     <string name="no_sounds">Kein Geräusch war deutlich lauter als die Umgebung.</string>
     <string name="delete_night">Diese Nacht löschen</string>
@@ -219,8 +235,6 @@
     <string name="not_counted_because">Zählt nicht: %1$s.</string>
     <string name="two_opinions">%1$s %2$s: KI %3$s, Klassisch %4$s</string>
     <string name="each_listener_finds">Was alle drei in dieser Nacht finden</string>
-    <string name="night_not_heard">Die KI hat diese Nacht nicht gehört. Deshalb beurteilt „Klassisch“ sie.</string>
-    <string name="night_can_be_heard">Sie wurde vollständig aufgenommen. Deshalb kann die KI sie noch anhören.</string>
     <string name="play_position">Wiedergabeposition</string>
     <string name="previous_episode">Vorherige Schnarchphase</string>
     <string name="next_episode">Nächste Schnarchphase</string>
@@ -234,6 +248,9 @@
     <string name="tried_no_change">Das Ergebnis bleibt gleich.</string>
     <string name="tried_not_heard">Hier ändert sich nichts, weil die KI diese Nacht nicht gehört hat.</string>
     <string name="settings_in_use">Diese Einstellungen gelten jetzt.</string>
+    <string name="judges_new_nights">%1$s beurteilt jede neue Nacht.</string>
+    <string name="judges_some_nights">%1$s beurteilt jetzt %2$d von %3$d Nächten.</string>
+    <string name="classic_judges_rest">Den Rest beurteilt „Klassisch“.</string>
     <string name="counting_nights">Deine Nächte werden neu ausgewertet…</string>
 
     <!-- Problems -->
@@ -428,8 +445,15 @@
     <string name="model_battery">Akku pro Nacht</string>
     <string name="model_battery_low" formatted="false">unter 1 %</string>
     <string name="model_battery_value">etwa %1$d %%</string>
+    <string name="nights_so_far">Deine bisherigen Nächte</string>
+    <string name="nights_heard">Von der KI gehört</string>
+    <string name="nights_audible">Kann sie noch anhören</string>
+    <string name="nights_left">Bleiben bei „Klassisch“</string>
+    <string name="old_nights_duration">Das dauert etwa %1$s.</string>
+    <string name="only_whole_nights">Nachträglich kann die KI nur Nächte beurteilen, die ganz aufgenommen wurden.</string>
+    <string name="model_from_then_on">Von da an hört die KI jede Nacht mit, egal was aufgenommen wird.</string>
     <string name="old_nights_button">Ältere Nächte anhören</string>
-    <string name="old_nights_waiting">Es geht weiter, sobald das Smartphone lädt.</string>
+    <string name="old_nights_waiting">Wartet, bis das Smartphone lädt.</string>
     <string name="old_nights_progress">Nacht %1$d von %2$d wird angehört, %3$d %% sind fertig.</string>
     <string name="remove_model">Entfernen</string>
     <string name="remove_model_question">KI-Modell entfernen?</string>
@@ -507,6 +531,8 @@
     <string name="record_nights_text">Alles vom Start bis zum Ende, auch Gesprochenes. Im Diagramm kannst du jede Stelle der Nacht anhören. Eine Nacht von 8 Stunden belegt etwa %1$s.</string>
     <string name="record_nothing">Nichts</string>
     <string name="record_nothing_text">Die App speichert nur, wann, wie lange und wie laut du geschnarcht hast.</string>
+    <string name="record_with_ai">Die KI auf diesem Smartphone hört jede Nacht mit, egal was du hier auswählst.</string>
+    <string name="record_without_ai">Die KI (siehe „Schnarcherkennung“) kann eine Nacht nur dann nachträglich beurteilen, wenn die ganze Nacht aufgenommen wurde. Sobald sie auf diesem Smartphone ist, hört sie jede Nacht mit, egal was du hier auswählst.</string>
     <string name="recordings_state">%1$s, %2$s lang</string>
     <string name="recordings_state_always">%1$s, unbegrenzt</string>
     <string name="keep_recordings">Aufnahmen aufbewahren</string>
@@ -645,14 +671,6 @@
     <string name="microphone_not_started">Das Mikrofon konnte nicht gestartet werden. Möglicherweise wird es von einer anderen App verwendet.</string>
 
     <!-- Numbers -->
-    <plurals name="old_nights_text">
-        <item quantity="one">Sie wurde vollständig aufgenommen. Deshalb kann die KI sie noch anhören. Das dauert etwa %2$s und läuft, während das Smartphone lädt.</item>
-        <item quantity="other">Sie wurden vollständig aufgenommen. Deshalb kann die KI sie noch anhören. Das dauert insgesamt etwa %2$s und läuft, während das Smartphone lädt.</item>
-    </plurals>
-    <plurals name="old_night_count">
-        <item quantity="one">%1$d ältere Nacht</item>
-        <item quantity="other">%1$d ältere Nächte</item>
-    </plurals>
     <plurals name="nights_by_classic">
         <item quantity="one">%1$d von %2$d Nächten hat „Klassisch“ allein beurteilt. Dabei wird manchmal weniger Schnarchen gefunden. Eine Veränderung kann also auch daran liegen.</item>
         <item quantity="other">%1$d von %2$d Nächten hat „Klassisch“ allein beurteilt. Dabei wird manchmal weniger Schnarchen gefunden. Eine Veränderung kann also auch daran liegen.</item>
@@ -676,6 +694,26 @@
     <plurals name="night_count">
         <item quantity="one">%1$d Nacht</item>
         <item quantity="other">%1$d Nächte</item>
+    </plurals>
+    <plurals name="ai_will_listen">
+        <item quantity="one">Die KI hört %1$d ältere Nacht an, während das Smartphone lädt.</item>
+        <item quantity="other">Die KI hört %1$d ältere Nächte an, während das Smartphone lädt.</item>
+    </plurals>
+    <plurals name="classic_judges_others">
+        <item quantity="one">Die andere beurteilt „Klassisch“, weil die KI sie nicht gehört hat.</item>
+        <item quantity="other">Die anderen %1$d beurteilt „Klassisch“, weil die KI sie nicht gehört hat.</item>
+    </plurals>
+    <plurals name="classic_judges_older">
+        <item quantity="one">Deine ältere Nacht beurteilt weiterhin „Klassisch“, weil die KI sie nicht gehört hat.</item>
+        <item quantity="other">Deine %1$d älteren Nächte beurteilt weiterhin „Klassisch“, weil die KI sie nicht gehört hat.</item>
+    </plurals>
+    <plurals name="older_nights_audible">
+        <item quantity="one">Auch %1$d deiner %2$d älteren Nächte kann sie noch beurteilen, weil sie ganz aufgenommen wurde.</item>
+        <item quantity="other">Auch %1$d deiner %2$d älteren Nächte kann sie noch beurteilen, weil sie ganz aufgenommen wurden.</item>
+    </plurals>
+    <plurals name="older_nights_left">
+        <item quantity="one">Deine ältere Nacht bleibt bei „Klassisch“, weil sie nicht ganz aufgenommen wurde.</item>
+        <item quantity="other">Deine %1$d älteren Nächte bleiben bei „Klassisch“, weil sie nicht ganz aufgenommen wurden.</item>
     </plurals>
     <plurals name="nights_counted">
         <item quantity="one">Die Nacht ist jetzt mit diesen Einstellungen ausgewertet.</item>
@@ -788,7 +826,7 @@
         - Geschultes Ohr: Nur die KI.\n
         In unseren Tests fanden beide mit KI deutlich mehr leises Schnarchen. Sie hielten auch seltener andere Geräusche für Schnarchen, „Gemeinsam“ etwa dreimal seltener als „Klassisch“. Nur zwei dieser Tests waren aber ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen: Tippe unter dem Diagramm einer Nacht auf „Andere Einstellungen testen“. Die Analyse zeigt, wie viel Schnarchen alle drei finden und was KI und „Klassisch“ zu jedem Geräusch sagen.\n
         - KI-Modell: Die KI ist eine Datei mit 4 MB. Dein Browser lädt sie einmal herunter, und du wählst sie in den Einstellungen aus. Danach geschieht alles auf diesem Smartphone. Solange die Datei da ist, hört die KI immer mit. Deshalb kannst du jederzeit wechseln.\n
-        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. „Klassisch“ beurteilt sie, und das steht auch dabei. Wurde eine Nacht vollständig aufgenommen, kann die KI sie noch anhören: Tippe in den Einstellungen auf „Über das KI-Modell“.\n
+        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. Im Verlauf steht bei jeder Nacht, wer sie beurteilt hat und was aufgenommen wurde. Wurde die ganze Nacht aufgenommen, kann die KI sie noch anhören. Das beginnt, wenn du „Gemeinsam“ oder „Geschultes Ohr“ auswählst und „Übernehmen“ antippst, und läuft, während das Smartphone lädt. Wurden nur Schnarchphasen aufgenommen, bleibt die Nacht bei „Klassisch“, denn die KI könnte nicht finden, was „Klassisch“ überhört hat.\n
         - Andere Geräusche: Wenn ein Geräusch nicht zählt, sagt die KI oft, wonach es klingt, zum Beispiel nach Sprechen oder Bewegung. In etwa vier von fünf Fällen stimmt das.
     </string>
     <string name="picture_episode">Vom einzelnen Geräusch zur Schnarchphase</string>

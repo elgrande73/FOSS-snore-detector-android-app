@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -63,9 +65,13 @@ fun recordingsState(recording: RecordingMode, keep: KeepRecordings): String {
     }
 }
 
-/** What is recorded. Only one at a time, because each of them already has what the one before it has. */
+/**
+ * What is recorded. Only one at a time, because each of them already has what the one before it has.
+ *
+ * @param ear whether the AI is here. The choice only matters to it for nights that it has not heard
+ */
 @Composable
-fun RecordingModeCard(recording: RecordingMode, onChange: (RecordingMode) -> Unit) {
+fun RecordingModeCard(recording: RecordingMode, ear: EarState, onChange: (RecordingMode) -> Unit) {
     SettingCard("recording_mode_card") {
         SettingTitle(stringResource(R.string.record_what))
         Column(Modifier.selectableGroup()) {
@@ -87,6 +93,10 @@ fun RecordingModeCard(recording: RecordingMode, onChange: (RecordingMode) -> Uni
                     }
                 }
             }
+        }
+        if (ear != EarState.Unsupported) {
+            HorizontalDivider()
+            SettingText(stringResource(if (ear is EarState.Ready) R.string.record_with_ai else R.string.record_without_ai), Modifier.testTag("recordings_and_ai"))
         }
     }
 }

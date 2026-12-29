@@ -44,8 +44,6 @@ class OldNightsJob : JobService() {
                 report(e)
             } catch (e: LinkageError) {
                 report(e)
-            } finally {
-                _progress.value = null
             }
             jobFinished(params, false)
         }
@@ -95,12 +93,16 @@ class OldNightsJob : JobService() {
             val found = nights.find()
             if (found.isEmpty()) return
             EarModel(context).openNetwork()?.use { network ->
-                for ((index, night) in found.withIndex()) {
-                    fun tell(done: Float) {
-                        _progress.value = OldNightsProgress(index + 1, found.size, done)
+                try {
+                    for ((index, night) in found.withIndex()) {
+                        fun tell(done: Float) {
+                            _progress.value = OldNightsProgress(index + 1, found.size, done)
+                        }
+                        tell(0f)
+                        nights.listenTo(night, network, ::tell)
                     }
-                    tell(0f)
-                    nights.listenTo(night, network, ::tell)
+                } finally {
+                    _progress.value = null
                 }
             }
         }
