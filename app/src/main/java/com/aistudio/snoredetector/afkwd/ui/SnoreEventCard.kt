@@ -56,6 +56,9 @@ fun SnoreEventCard(
     onSave: () -> Unit,
     /** Null while its night is still going on. */
     onDelete: (() -> Unit)?,
+    /** What the user has written about it. */
+    note: String? = null,
+    onNote: () -> Unit = {},
     /** Null if nobody knows what else was heard. */
     onAnalyse: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
@@ -96,10 +99,12 @@ fun SnoreEventCard(
         },
         details = {
             SnoreEventDetails(event, intensity)
+            if (note != null) NoteText(note)
             val actions = listOfNotNull(
                 onAnalyse?.let { Triple(stringResource(R.string.analysis), "show_in_analysis_${event.id}", it) },
                 if (hasAudio) Triple(stringResource(R.string.share), "share_audio_button_${event.id}", onShare) else null,
                 if (hasAudio) Triple(stringResource(R.string.save), "export_audio_button_${event.id}", onSave) else null,
+                Triple(stringResource(R.string.note), "note_button_${event.id}", onNote),
                 onDelete?.let { Triple(stringResource(R.string.delete), "delete_button_${event.id}", it) }
             )
             EntryActions(*actions.toTypedArray())
@@ -119,6 +124,7 @@ fun SnoreEventCard(
             if (intensity != null) {
                 IntensityBadge(intensity.grade, Modifier.align(Alignment.CenterVertically).testTag("intensity_${event.id}"))
             }
+            if (note != null) NoteSign(Modifier.align(Alignment.CenterVertically))
         }
         SettingText(
             listOfNotNull(

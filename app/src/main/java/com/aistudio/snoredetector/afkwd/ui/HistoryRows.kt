@@ -1,7 +1,7 @@
 package com.aistudio.snoredetector.afkwd.ui
 
+import com.aistudio.snoredetector.afkwd.data.EntryFilter
 import com.aistudio.snoredetector.afkwd.data.History
-import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -30,11 +30,11 @@ sealed interface HistoryRow {
 }
 
 /** The newest comes first, also within a night. See "The newest first" in CONCEPT.md. */
-fun historyRows(history: History, filter: HistoryFilter, chosen: Map<String, Boolean>, isSelecting: Boolean = false): List<HistoryRow> = buildList {
+fun historyRows(history: History, filter: EntryFilter, chosen: Map<String, Boolean>, isSelecting: Boolean = false): List<HistoryRow> = buildList {
     for (night in history.nights) {
-        val shown = night.entries.withIndex().filter { (_, entry) -> filter.shows(entry) }.asReversed()
+        val shown = night.entries.withIndex().filter { (_, entry) -> filter.shows(night, entry) }.asReversed()
         if (shown.isEmpty()) continue
-        val isOpen = history.isOpen(night, chosen)
+        val isOpen = history.isOpen(night, chosen, filter.isSearching)
         add(HistoryRow.Night(night, isOpen))
         if (!isOpen) continue
         var last: SnoreSession? = null

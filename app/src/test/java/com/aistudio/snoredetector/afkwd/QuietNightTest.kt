@@ -137,7 +137,7 @@ class QuietNightTest {
         launch()
         waitForHint(whatToDo + toHear)
         compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
-        assertEquals("No snoring, 8 h, not recorded", compose.onNodeWithTag("section_text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace('\u00A0', ' '))
+        assertEquals("No snoring, 8 h, not recorded\nUnlike a snore", compose.onNodeWithTag("section_text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace('\u00A0', ' '))
         screenshot("dashboard")
         // To tune it at once, without any recording
         compose.onNodeWithTag("try_settings_button").performScrollTo().performClick()

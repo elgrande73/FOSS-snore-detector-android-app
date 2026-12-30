@@ -9,6 +9,7 @@ import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.Note
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
@@ -280,6 +281,23 @@ class DatabaseMigrationTest {
             }
             fill(db)
             db.version = version
+        }
+    }
+
+    /** Beta 27 had no notes, and did not store what was heard without snoring. The next count of the nights does. */
+    @Test
+    fun migrate11To12_keepsTheNights(): Unit = runBlocking {
+        createDatabase(11) { db ->
+            db.execSQL("INSERT INTO monitoring_sessions (id, startTime, endTime, monitoredMinutes, snoreEventCount, totalSnoreMinutes, longestEpisodeSeconds, isBackfilled, detectionSettings, isHeardByNetwork, soundCount) VALUES (5, 1000, 90000, 1.5, 2, 0.5, 20.0, 0, 'minLoudness=7.0', 1, 30)")
+        }
+        val db = openDatabase()
+        try {
+            val expected = MonitoringSession(5, 1_000, 90_000, 1.5, 2, 0.5, 20.0, detectionSettings = "minLoudness=7.0", isHeardByNetwork = true, soundCount = 30, heard = null)
+            assertEquals(expected, db.sessionDao().getAllSessionsOnce().single())
+            db.noteDao().insert(listOf(Note(startMillis = 2_000, endMillis = 3_000, text = "cat")))
+            assertEquals(listOf("cat"), db.noteDao().getAllOnce().map { it.text })
+        } finally {
+            db.close()
         }
     }
 

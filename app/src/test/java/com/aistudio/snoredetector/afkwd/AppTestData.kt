@@ -26,6 +26,7 @@ import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.data.parseDetectionSnapshot
 import com.aistudio.snoredetector.afkwd.data.toSnapshot
+import com.aistudio.snoredetector.afkwd.data.withHeard
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Hearing
 import com.aistudio.snoredetector.afkwd.dsp.LiveReading
@@ -98,6 +99,7 @@ object AppTestData {
             // The rest follows from the times, as in the app
             val gaps = if (night == NIGHTS - 1) listOf(pause(start)) else emptyList()
             db.sessionDao().refreshSession(session, SessionProgress(start + 8 * hour, gaps, 31f, NightCounter.markOf(DetectionConfig())))
+            db.sessionDao().updateSession(db.sessionDao().getSession(session)!!.withHeard(db.sessionDao().getEventsForSession(session), night(start, night).points))
         }
         db.errorLogDao().insertLog(
             ErrorLog(

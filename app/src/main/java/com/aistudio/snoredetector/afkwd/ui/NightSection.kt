@@ -35,6 +35,7 @@ import com.aistudio.snoredetector.afkwd.data.ToDelete
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import java.util.Locale
 
 /** A night as a chart, and below it the section that is selected. The same wherever a night is shown. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -84,13 +85,14 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
     SelectionBox(
         view, "section", sectionTimes(section), text, NightColor.of(section), isProblem = section.isProblem,
         arrows = if (view.hasOthersLike(section)) NightColor.of(section).let { it.previous to it.next } else null, arrowsTo = "episode",
-        note = if (isPause) stringResource(R.string.steady_sounds_hint) else null
+        note = if (isPause) stringResource(R.string.steady_sounds_hint) else null, written = view.night.noteOf(section)
     ) {
         if (onAnalyse != null) SelectionAction(R.string.analysis, "analyse_section_button") { onAnalyse(section.startMillis..section.endMillis) }
         if (view.canPlay(section)) {
             SelectionAction(R.string.share, "share_section_button") { actions.share(piece) }
             SelectionAction(R.string.save, "save_section_button") { actions.save(piece) }
         }
+        if (section.canBeSelected) SelectionAction(R.string.note, "note_section_button") { actions.note(piece) }
         if (view.night.canDelete(section, runningId)) SelectionAction(R.string.delete, "delete_section_button") { actions.delete(piece) }
         SelectionAction(R.string.mark_part, "mark_part_button") { view.visible.mark(view.night.exactTimes(section)) }
         if (isPause) SelectionAction(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updatePausesForMedia(false) }
@@ -129,7 +131,8 @@ private fun sectionText(view: NightChartState, entry: NightEntry): String {
     val passed by remember(view, canPlay) { derivedStateOf { view.passedSeconds.takeIf { canPlay } } }
     val length = passed?.let { positionText(it, entry.seconds.toLong()) } ?: formatDuration(entry.seconds)
     val text = entryText(resources, entry, (entry as? NightEntry.Snoring)?.let { view.history.intensities[it.event.id]?.grade }, length)
-    return if (canPlay || entry is NightEntry.NotMonitored) text else resources.getString(R.string.not_recorded_at, text)
+    val whole = if (canPlay || entry is NightEntry.NotMonitored) text else resources.getString(R.string.not_recorded_at, text)
+    return listOfNotNull(whole, heardText(resources, entry)?.replaceFirstChar { it.titlecase(Locale.getDefault()) }).joinToString("\n")
 }
 
 /** For example "0:12 of 2:46". No line ends in the middle of it. */
@@ -137,23 +140,28 @@ private fun sectionText(view: NightChartState, entry: NightEntry): String {
 fun positionText(passedSeconds: Long, seconds: Long): String = stringResource(R.string.position_of, formatClock(passedSeconds), formatClock(seconds)).replace(' ', '\u00A0')
 
 /** What can be done with a piece of a night, in the list as well as below the chart. */
-class SectionActions(val share: (NightPiece) -> Unit, val save: (NightPiece) -> Unit, val delete: (NightPiece) -> Unit)
+class SectionActions(val share: (NightPiece) -> Unit, val save: (NightPiece) -> Unit, val delete: (NightPiece) -> Unit, val note: (NightPiece) -> Unit)
 
-/** Asks where to save, and what to delete. @param onDelete when that was chosen */
+/** Asks where to save, what to delete and what to note. @param onDelete when that was chosen */
 @Composable
 fun rememberSectionActions(viewModel: SnoreViewModel, onDelete: () -> Unit = {}): SectionActions {
     val context = LocalContext.current
     fun say(@StringRes text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     var toSave by remember { mutableStateOf<NightPiece?>(null) }
     var toDelete by remember { mutableStateOf<NightPiece?>(null) }
+    var toNote by remember { mutableStateOf<NightPiece?>(null) }
     val chooseFile = rememberFilePicker(CreateRecording()) { uri ->
         val piece = toSave
         if (uri != null && piece != null) viewModel.exportRecording(piece, uri) { isSaved -> say(if (isSaved) R.string.recording_saved else R.string.recording_not_saved) }
         toSave = null
     }
+    toNote?.let { piece ->
+        val note = piece.entry?.let(piece.night::noteOf).orEmpty()
+        NoteDialog(subjectText(piece), note, viewModel.history.value?.labels.orEmpty(), onSave = { viewModel.setNote(piece, it) }, onDismiss = { toNote = null })
+    }
     toDelete?.let { piece ->
         val what = remember(piece) { ToDelete.of(piece) }
-        val subject = listOfNotNull(piece.entry?.let { entryText(currentResources(), it) }, timesText(piece.times)).joinToString(", ")
+        val subject = subjectText(piece)
         DeleteDialog(
             what, subject,
             onChoose = {
@@ -169,6 +177,11 @@ fun rememberSectionActions(viewModel: SnoreViewModel, onDelete: () -> Unit = {})
             toSave = piece
             viewModel.recordingName(piece)?.let(chooseFile)
         },
-        delete = { toDelete = it }
+        delete = { toDelete = it },
+        note = { toNote = it }
     )
 }
+
+/** What a dialog is about, for example "Snoring, 1 min 24 s, 23:31:05 – 23:32:29". */
+@Composable
+private fun subjectText(piece: NightPiece): String = listOfNotNull(piece.entry?.let { entryText(currentResources(), it) }, timesText(piece.times)).joinToString(", ")

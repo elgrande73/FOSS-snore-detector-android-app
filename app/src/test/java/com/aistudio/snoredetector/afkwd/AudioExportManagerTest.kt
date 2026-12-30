@@ -8,6 +8,7 @@ import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.CreateRecording
+import com.aistudio.snoredetector.afkwd.data.EntryFilter
 import com.aistudio.snoredetector.afkwd.data.EntrySound
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.History
@@ -98,7 +99,7 @@ class AudioExportManagerTest {
         }
 
         // Only what is ticked, and without the tables
-        val onlyQuiet = history.toExport(Selection.all(history.nights.takeLast(1), null, HistoryFilter.QUIET))
+        val onlyQuiet = history.toExport(Selection.all(history.nights.takeLast(1), null, EntryFilter(HistoryFilter.QUIET)))
         assertEquals(2, AudioExportManager.exportZipArchiveToUri(app, onlyQuiet, Uri.fromFile(file), includeTables = false).exportedAudioCount)
         ZipFile(file).use { zip -> assertEquals(listOf(names[2], names[0]), zip.entries().asSequence().map { it.name }.toList()) }
         assertEquals("Without a selection, all episodes", listOf(episode), history.toExport(null).entries.map { (it.entry as NightEntry.Snoring).event })
@@ -150,7 +151,7 @@ class AudioExportManagerTest {
 
         val lines = AudioExportManager.generateCsvContent(exported(testEvents)).trim().lines()
         assertEquals(
-            "Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start",
+            "Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start,Heard,Note",
             lines[0]
         )
         val new = lines.single { it.startsWith("1771372800000") }

@@ -26,6 +26,10 @@ fun entryText(resources: Resources, entry: NightEntry, grade: IntensityGrade? = 
     if (entry is NightEntry.NotMonitored) notMonitoredText(resources, entry.reason, length)
     else listOfNotNull(resources.getString(NightColor.of(entry).label), grade?.let { resources.getString(it.title).afterColon() }, length).joinToString(", ").withWholeNumbers()
 
+/** The same for a row of the list, with what was heard instead of snoring: "No snoring, 19 min: talking". */
+fun rowText(resources: Resources, entry: NightEntry): String =
+    entryText(resources, entry).let { text -> heardText(resources, entry)?.let { resources.getString(R.string.title_with_limit, text, it) } ?: text }
+
 /** @param reason null if monitoring was switched off for a while */
 private fun notMonitoredText(resources: Resources, reason: Gap?, length: String): String = resources.getString(
     R.string.section_because, "${resources.getString(NightColor.NOT_MONITORED.label)}, $length".withWholeNumbers(),

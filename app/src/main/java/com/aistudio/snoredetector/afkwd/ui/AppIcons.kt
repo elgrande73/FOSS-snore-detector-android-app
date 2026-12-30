@@ -50,6 +50,14 @@ object AppIcons {
         }
     }
 
+    /** "label" from the Material icons, Apache License 2.0. */
+    val Label: ImageVector by lazy {
+        icon("Label") {
+            moveTo(17.63f, 5.84f); curveTo(17.27f, 5.33f, 16.67f, 5f, 16f, 5f); lineTo(5f, 5.01f); curveTo(3.9f, 5.01f, 3f, 5.9f, 3f, 7f); verticalLineToRelative(10f)
+            curveToRelative(0f, 1.1f, 0.9f, 1.99f, 2f, 1.99f); lineTo(16f, 19f); curveToRelative(0.67f, 0f, 1.27f, -0.33f, 1.63f, -0.84f); lineTo(22f, 12f); close()
+        }
+    }
+
     /** "mic" from the Material icons, Apache License 2.0. */
     val Microphone: ImageVector by lazy {
         icon("Microphone") {

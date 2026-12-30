@@ -15,10 +15,10 @@ import androidx.room.withTransaction
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
+import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
-import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
@@ -298,6 +298,7 @@ object BackupManager {
                     database.errorLogDao().getAllLogsOnce().forEach { snapshot.errorLogDao().insertLog(it) }
                     sessions.forEach { snapshot.sessionDao().insertSession(it) }
                     copyTraces(sessions, database, snapshot)
+                    snapshot.noteDao().insert(database.noteDao().getAllOnce())
                 }
                 events
             }
@@ -373,10 +374,12 @@ object BackupManager {
                     database.errorLogDao().deleteAllLogs()
                     database.sessionDao().deleteSessionsExcept(null)
                     database.traceDao().deleteOrphans()
+                    database.noteDao().deleteAll()
                     restoredEvents.forEach { database.snoreDao().insertEvent(it) }
                     logs.forEach { database.errorLogDao().insertLog(it) }
                     sessions.forEach { database.sessionDao().insertSession(it) }
                     copyTraces(sessions, staged, database)
+                    database.noteDao().insert(staged.noteDao().getAllOnce())
                 }
             } finally {
                 staged.close()

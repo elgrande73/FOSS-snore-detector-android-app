@@ -195,7 +195,7 @@ What is framed is what is played, shared, saved and deleted. That is true with b
 Every time without snoring says what was heard in it, in the list as well as below the chart.
 
 1. First comes what the network [recognizes](#who-listens): talking, breathing, coughing or sneezing, steady noise, movement. All of them are named, the longest first.
-2. If it recognizes nothing, it is the reason why most sounds did not count: too quiet, unlike a snore, or not repeated.
+2. If it recognizes nothing, it is the reason that fits most of what was heard: too quiet, like a voice, unlike a snore, or single sounds.
 3. If nothing stood out from the room, it was silent.
 
 ## Notes

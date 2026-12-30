@@ -29,6 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -181,7 +185,11 @@ private fun snoringShare(resources: Resources, night: HistoryNight): String {
     return (if (percent < 1) "<" else "") + resources.getString(R.string.percent, percent.roundToInt().coerceAtLeast(1))
 }
 
-/** Time without snoring or without listening. It is less important than the episodes around it, so it takes less room. */
+/**
+ * Time without snoring or without listening. It is less important than the episodes around it, so it takes less room.
+ *
+ * @param details what a tap opens below it, or null if it leads to the analysis instead
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SectionRow(
@@ -198,8 +206,12 @@ fun SectionRow(
     isSelected: Boolean? = null,
     onSelect: () -> Unit = {},
     /** Null if it can't be selected. */
-    onStartSelecting: (() -> Unit)? = null
+    onStartSelecting: (() -> Unit)? = null,
+    hasNote: Boolean = false,
+    details: (@Composable () -> Unit)? = null
 ) {
+    var isExpanded by rememberSaveable(entry.startMillis) { mutableStateOf(false) }
+    val showsDetails = isExpanded && details != null && isSelected == null
     val time = entryTime(entry)
     val sound = (entry as? NightEntry.Quiet)?.sound
     val color = if (entry.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
@@ -212,28 +224,34 @@ fun SectionRow(
                 .then(
                     if (isSelected != null) Modifier.toggleable(isSelected, role = Role.Checkbox) { onSelect() }.testTag("select_quiet_${entry.startMillis}")
                     else Modifier.combinedClickable(
-                        enabled = onOpen != null || onStartSelecting != null, onClickLabel = stringResource(R.string.show_in_analysis),
+                        enabled = details != null || onOpen != null,
+                        onClickLabel = stringResource(if (details == null) R.string.show_in_analysis else if (isExpanded) R.string.hide_details else R.string.show_details),
                         onLongClick = onStartSelecting, onLongClickLabel = stringResource(R.string.select)
-                    ) { onOpen?.invoke() }
+                    ) { if (details != null) isExpanded = !isExpanded else onOpen?.invoke() }
                 )
                 .heightIn(min = 44.dp)
                 .padding(start = 20.dp, end = 4.dp)
         ) {
-            EntryTexts(time, entryText(currentResources(), entry), color, Modifier.weight(1f), swatch = NightColor.NOT_MONITORED.takeIf { entry is NightEntry.NotMonitored })
-            if (sound != null && onOpen != null) IconButton(onClick = onPlay, modifier = Modifier.testTag("play_quiet_${entry.startMillis}")) {
+            EntryTexts(time, rowText(currentResources(), entry), color, Modifier.weight(1f), swatch = NightColor.NOT_MONITORED.takeIf { entry is NightEntry.NotMonitored }, hasNote = hasNote)
+            if (sound != null && isSelected == null) IconButton(onClick = onPlay, modifier = Modifier.testTag("play_quiet_${entry.startMillis}")) {
                 Icon(
                     if (isPlaying) AppIcons.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.play_recording_of, time),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            if (onOpen != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+            if (details != null && isSelected == null) Icon(
+                if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(12.dp)
+            )
+            else if (onOpen != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
             // Below those of the episodes
             if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp, end = 60.dp))
         }
         if (sound != null && playPosition != null) Column(Modifier.padding(start = 20.dp, end = 16.dp)) {
             EntryPlayer(sound.startMillis..sound.endMillis, playPosition, isPlaying, onDrag, onMove)
         }
+        if (showsDetails) Column(Modifier.padding(start = 20.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { details() }
     }
 }
 
@@ -242,7 +260,7 @@ private fun entryTime(entry: NightEntry): String = android.text.format.DateForma
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryTexts(time: String, text: String, color: Color, modifier: Modifier = Modifier, swatch: NightColor? = null) {
+private fun EntryTexts(time: String, text: String, color: Color, modifier: Modifier = Modifier, swatch: NightColor? = null, hasNote: Boolean = false) {
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(time, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color, modifier = Modifier.align(Alignment.CenterVertically))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.align(Alignment.CenterVertically)) {
@@ -250,6 +268,7 @@ private fun EntryTexts(time: String, text: String, color: Color, modifier: Modif
             if (swatch != null) NightSwatch(swatch, Modifier.padding(top = 4.dp))
             Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = color)
         }
+        if (hasNote) NoteSign(Modifier.align(Alignment.CenterVertically))
     }
 }
 

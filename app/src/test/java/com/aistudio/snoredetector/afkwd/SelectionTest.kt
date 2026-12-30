@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.EntryFilter
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
@@ -303,12 +304,12 @@ class SelectionTest {
     fun onlyWhatIsOnTheScreenIsTicked() {
         for (night in listOf(minute(isRecorded = true), minute(isRecorded = false))) {
             val quiet = Selection(quiet = setOf(0L, 25_000L, 45_000L))
-            assertEquals(quiet, Selection.all(listOf(night), running = null, HistoryFilter.QUIET))
-            assertEquals(quiet, Selection().toggle(night, null, HistoryFilter.QUIET))
-            assertTrue("The night looks ticked nevertheless", quiet.contains(night, null, HistoryFilter.QUIET))
-            assertFalse(quiet.contains(night, null, HistoryFilter.ALL))
-            assertEquals(Selection(), quiet.toggle(night, null, HistoryFilter.QUIET))
-            assertEquals(Selection(setOf(1, 2)), Selection().toggle(night, null, HistoryFilter.SNORING))
+            assertEquals(quiet, Selection.all(listOf(night), running = null, EntryFilter(HistoryFilter.QUIET)))
+            assertEquals(quiet, Selection().toggle(night, null, EntryFilter(HistoryFilter.QUIET)))
+            assertTrue("The night looks ticked nevertheless", quiet.contains(night, null, EntryFilter(HistoryFilter.QUIET)))
+            assertFalse(quiet.contains(night, null, EntryFilter(HistoryFilter.ALL)))
+            assertEquals(Selection(), quiet.toggle(night, null, EntryFilter(HistoryFilter.QUIET)))
+            assertEquals(Selection(setOf(1, 2)), Selection().toggle(night, null, EntryFilter(HistoryFilter.SNORING)))
             assertTrue(quiet.canExport && quiet.canDelete)
         }
         val paused = HistoryNight.of(listOf(SnoreSession(emptyList(), MonitoringSession(id = 1, startTime = 0, endTime = 60_000, monitoredMinutes = 0.0, gaps = "0-60000 MEDIA"))), emptyList())

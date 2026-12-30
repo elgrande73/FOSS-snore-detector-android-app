@@ -216,6 +216,18 @@
     <string name="previous_sound">Previous sound</string>
     <string name="next_sound">Next sound</string>
     <string name="unlike_a_snore">Not enough like a snore</string>
+    <!-- What was heard while nobody snored, for example "No snoring, 19 min: talking" -->
+    <string name="heard_talking">talking</string>
+    <string name="heard_breathing">breathing</string>
+    <string name="heard_coughing">coughing or sneezing</string>
+    <string name="heard_noise">steady noise</string>
+    <string name="heard_movement">movement</string>
+    <string name="heard_too_quiet">too quiet</string>
+    <string name="heard_voice">like a voice</string>
+    <string name="heard_unlike">unlike a snore</string>
+    <string name="heard_single">single sounds</string>
+    <!-- Nothing stood out from the room -->
+    <string name="heard_silence">silent</string>
     <!-- What the AI hears instead of a snore. Goes on after "Not counted:" -->
     <string name="like_talking">Sounds like talking</string>
     <string name="like_a_breath">Sounds like breathing</string>
@@ -306,6 +318,15 @@
     <string name="next_quiet">Next time without snoring</string>
     <string name="previous_gap">Previous time that was not monitored</string>
     <string name="next_gap">Next time that was not monitored</string>
+    <!-- What the user writes about an entry -->
+    <string name="note">Note</string>
+    <string name="note_hint">To find it again. Commas make several labels.</string>
+    <string name="has_note">With a note</string>
+    <string name="search">Search</string>
+    <string name="close_search">Close the search</string>
+    <string name="search_hint">Notes and sounds</string>
+    <string name="clear_search">Empty the field</string>
+    <string name="nothing_found">Nothing found.</string>
     <string name="not_recorded_at">%1$s, not recorded</string>
     <!-- Where a recording is being played: "0:07 of 5:02" -->
     <string name="position_of">%1$s of %2$s</string>
@@ -972,6 +993,7 @@
         - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background, which is lighter where no snore came for ten seconds or more. Tap a sound to see its values, or go from sound to sound with the arrows.\n
         - Trying other settings: The slider below each chart moves its dashed line, and you see at once what that finds in this night. Below them you choose a preset, and when an episode is over. Settings show the same values, and nothing changes until you tap \"Apply\". Then all nights are counted again. \"Undo\" takes that back, and \"Reset\" ends the trial.\n
         - Looking closer: Choose how much of the night the analysis shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the charts to move through the night, or tap a place in the small chart above them.\n
+        - No snoring: Says what was heard instead. With the AI, that can be talking, breathing, coughing or sneezing, steady noise or movement. Otherwise it is the reason why most sounds didn\'t count, for example that they were too quiet.\n
         - Marking a part: \"Mark a part\" below a chart puts two borders into it. Drag them, or move them by a second with the arrows below. You play, share, save or delete exactly what is between them.\n
         - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there. If you leave the app or change the tab, playback pauses, and you can go on from the line later.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n
@@ -1037,6 +1059,7 @@
     <string name="guide_features">More features</string>
     <string name="guide_features_text">
         - Autoplay: Plays the recordings in the list of History one after another, the newest first. In the chart, playback follows the course of the night.\n
+        - Notes: Write something about an entry to find it again, for example \"cat, funny\". The list then shows a small sign next to it. The magnifying glass above the list finds notes and what was heard, and offers the most common ones as buttons.\n
         - Deleting: You choose what goes. \"Only the recording\" leaves the entry with all its values. \"Recording and entry\" leaves nothing: this time is then \"Not monitored (deleted)\" and counts nowhere. \"It was no snoring\" is for a false alarm. To delete several at once, hold an entry in the list, or choose \"Select entries\" in the menu. Then tick single entries or whole nights.\n
         - Exporting: Choose \"Export\" in the menu of History for all episodes, or select some entries first. You get a table, the recordings or both. Time without snoring can be selected too.\n
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n

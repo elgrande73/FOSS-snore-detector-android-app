@@ -35,7 +35,8 @@ data class ExportedEntry(
     val sessionStart: Long,
     /** Null for time without snoring. */
     val grade: IntensityGrade?,
-    val sound: EntrySound?
+    val sound: EntrySound?,
+    val note: String? = null
 )
 
 /** See [History.toExport]. */
@@ -97,12 +98,12 @@ object AudioExportManager {
      * References the deterministic audio filename in the AudioClip column.
      * Session_Start holds the start of the entry's session: comment lines are not part of the
      * CSV format and break many parsers, while a column lets tools filter or group by session.
-     * Time without snoring has no snores, and "No snoring" as its intensity.
+     * Time without snoring has no snores, and "No snoring" as its intensity. Heard says what there was instead.
      */
     fun generateCsvContent(entries: List<ExportedEntry>): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val csvBuilder = StringBuilder()
-        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start\n")
+        csvBuilder.append("Timestamp,Datetime,Duration_Seconds,dB_Level,Loudest_dB,Above_Room_dB,Likeness_Percent,Snores,Intensity,AudioClip,Session_Start,Heard,Note\n")
 
         fun decimal(value: Float?) = value?.let { String.format(Locale.US, "%.1f", it) } ?: ""
 
@@ -113,7 +114,9 @@ object AudioExportManager {
                 listOf(
                     start, "\"${sdf.format(Date(start))}\"", event?.durationSeconds ?: exported.entry.seconds, decimal(event?.maxDb), decimal(event?.loudestDb),
                     decimal(event?.aboveRoomDb), decimal(event?.likeness), if (event == null) 0 else event.snoreCount ?: "",
-                    if (event == null) "No snoring" else exported.grade?.label ?: "", "\"${name ?: "None"}\"", "\"${sdf.format(Date(exported.sessionStart))}\""
+                    if (event == null) "No snoring" else exported.grade?.label ?: "", "\"${name ?: "None"}\"", "\"${sdf.format(Date(exported.sessionStart))}\"",
+                    (exported.entry as? NightEntry.Quiet)?.heard.orEmpty().joinToString("; ") { it.name.lowercase().replace('_', ' ') },
+                    exported.note?.let { "\"${it.replace("\"", "\"\"")}\"" } ?: ""
                 ).joinToString(",")
             ).append('\n')
         }

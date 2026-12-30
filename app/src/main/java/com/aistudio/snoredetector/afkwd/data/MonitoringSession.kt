@@ -38,7 +38,8 @@ data class MonitoringSession(
     val microphoneGapMinutes: Double? = null,  // No sound from the microphone. The app itself only reads gaps
     val gaps: String? = null,                  // When the app was not listening and why, see SessionGap
     @ColumnInfo(defaultValue = "0") val isHeardByNetwork: Boolean = false, // Otherwise Classic judges it, see "Who listens" in CONCEPT.md
-    val soundCount: Int? = null                // Whatever stood out from the room, snoring or not. Null if nobody noted the sounds
+    val soundCount: Int? = null,               // Whatever stood out from the room, snoring or not. Null if nobody noted the sounds
+    val heard: String? = null                  // What was heard while nobody snored, see QuietTime. Null until the session is counted
 )
 
 /** Values the service knows about a running session; event summaries come from the database. */
@@ -64,6 +65,10 @@ fun MonitoringSession.withSummary(events: List<SnoreEvent>): MonitoringSession {
         microphoneGapMinutes = entries.gapSeconds(Gap.MICROPHONE) / 60
     )
 }
+
+/** What was heard while nobody snored. @param sounds judged as in these [events] */
+fun MonitoringSession.withHeard(events: List<SnoreEvent>, sounds: List<TracePoint>): MonitoringSession =
+    copy(heard = QuietTime.encode(NightEntry.of(this, events).filterIsInstance<NightEntry.Quiet>().map { QuietTime.of(it, sounds) }))
 
 /** Longer episodes count more. */
 private fun averageAboveRoom(events: List<SnoreEvent>): Float? {

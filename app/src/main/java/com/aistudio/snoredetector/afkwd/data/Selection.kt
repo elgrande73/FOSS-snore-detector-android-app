@@ -25,11 +25,11 @@ data class Selection(
     fun isWhole(session: SnoreSession): Boolean = session.recorded?.let { it.id in sessions } == true
 
     /** Whether everything that [filter] shows of [session] is ticked. */
-    fun contains(night: HistoryNight, session: SnoreSession, filter: HistoryFilter = HistoryFilter.ALL): Boolean =
+    fun contains(night: HistoryNight, session: SnoreSession, filter: EntryFilter = EntryFilter()): Boolean =
         if (canBeWhole(session, filter)) isWhole(session) else night.shown(session, filter).let { it.isNotEmpty() && it.all(::contains) }
 
     /** @param running the session that is going on, which has to stay */
-    fun contains(night: HistoryNight, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Boolean =
+    fun contains(night: HistoryNight, running: Long?, filter: EntryFilter = EntryFilter()): Boolean =
         night.sessions.filterNot { it.isRunning(running) }.let { it.isNotEmpty() && it.all { session -> contains(night, session, filter) } }
 
     /** How many entries are ticked. A session counts as one if none of its entries is, for example if there was nothing but a pause. */
@@ -41,12 +41,12 @@ data class Selection(
     fun toggle(night: HistoryNight, entry: NightEntry): Selection =
         if (contains(entry)) minus(listOf(entry), night.sessionAt(entry.startMillis)) else plus(listOf(entry))
 
-    fun toggle(night: HistoryNight, session: SnoreSession, filter: HistoryFilter = HistoryFilter.ALL): Selection {
+    fun toggle(night: HistoryNight, session: SnoreSession, filter: EntryFilter = EntryFilter()): Selection {
         val entries = night.shown(session, filter)
         return if (contains(night, session, filter)) minus(entries, session) else plus(entries, session.takeIf { canBeWhole(it, filter) })
     }
 
-    fun toggle(night: HistoryNight, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Selection {
+    fun toggle(night: HistoryNight, running: Long?, filter: EntryFilter = EntryFilter()): Selection {
         val isTicked = contains(night, running, filter)
         return night.sessions.filter { !it.isRunning(running) && contains(night, it, filter) == isTicked }.fold(this) { all, session -> all.toggle(night, session, filter) }
     }
@@ -59,16 +59,16 @@ data class Selection(
 
     companion object {
         /** Whatever [filter] shows and can be ticked. */
-        fun all(nights: List<HistoryNight>, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Selection =
+        fun all(nights: List<HistoryNight>, running: Long?, filter: EntryFilter = EntryFilter()): Selection =
             nights.flatMap { night -> night.sessions.filterNot { it.isRunning(running) }.map { night to it } }
                 .fold(Selection()) { all, (night, session) -> all.plus(night.shown(session, filter), session.takeIf { canBeWhole(it, filter) }) }
 
         fun of(entry: NightEntry?): Selection = Selection().plus(listOfNotNull(entry))
 
         /** Nobody wants to delete what they don't see. */
-        private fun canBeWhole(session: SnoreSession, filter: HistoryFilter) = filter == HistoryFilter.ALL && session.recorded != null
-        private fun HistoryNight.shown(session: SnoreSession, filter: HistoryFilter) =
-            entries.filter { it.canBeSelected && filter.shows(it) && sessionAt(it.startMillis) === session }
+        private fun canBeWhole(session: SnoreSession, filter: EntryFilter) = filter.isAll && session.recorded != null
+        private fun HistoryNight.shown(session: SnoreSession, filter: EntryFilter) =
+            entries.filter { it.canBeSelected && filter.shows(this, it) && sessionAt(it.startMillis) === session }
 
         private fun List<NightEntry>.events(): Set<Int> = mapNotNullTo(HashSet()) { (it as? NightEntry.Snoring)?.event?.id }
         private fun List<NightEntry>.quiet(): Set<Long> = mapNotNullTo(HashSet()) { (it as? NightEntry.Quiet)?.startMillis }

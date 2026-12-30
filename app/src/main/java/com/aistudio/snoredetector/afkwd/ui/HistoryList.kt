@@ -53,7 +53,7 @@ private val FILTERS = listOf(HistoryFilter.ALL to R.string.filter_all, HistoryFi
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow>, listState: LazyListState, onExport: () -> Unit, onDeleteSelected: () -> Unit, modifier: Modifier = Modifier) {
+fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow>, listState: LazyListState, isSearchOpen: Boolean, onExport: () -> Unit, onDeleteSelected: () -> Unit, modifier: Modifier = Modifier) {
     val intensities = history.intensities
     val sounds = history.sounds
     val filter by viewModel.historyFilter.collectAsState()
@@ -76,13 +76,13 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
     BackHandler(enabled = selected != null, onBack = viewModel::clearSelection)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((kind, label) in FILTERS) FilterChip(
-            selected = filter == kind,
+            selected = filter.kind == kind,
             onClick = { viewModel.showInHistory(kind) },
             label = { Text(stringResource(label)) },
             modifier = Modifier.testTag("filter_${kind.name.lowercase()}")
         )
         // The last one, so that the others stay in their place when there is nothing to play
-        if (selected == null && sounds.isNotEmpty() && filter != HistoryFilter.QUIET) FilterChip(
+        if (selected == null && sounds.isNotEmpty() && filter.kind != HistoryFilter.QUIET) FilterChip(
             selected = isAutoplaying,
             onClick = {
                 val shown = listState.layoutInfo.visibleItemsInfo.mapNotNull { rows.getOrNull(it.index)?.event }
@@ -93,6 +93,10 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
             leadingIcon = { Icon(if (isAutoplaying) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = null) },
             modifier = Modifier.testTag("autoplay_button")
         )
+    }
+    if (isSearchOpen) SearchPanel(history, filter) { text, heard ->
+        viewModel.searchHistory(text, heard)
+        listState.requestScrollToItem(0)
     }
     if (selected != null) {
         val isEverything = selected == Selection.all(history.nights, runningId, filter)
@@ -125,6 +129,8 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
             onShare = { actions.share(NightPiece(night, entry)) },
             onSave = { actions.save(NightPiece(night, entry)) },
             onDelete = if (canDelete) ({ actions.delete(NightPiece(night, entry)) }) else null,
+            note = night.noteOf(entry),
+            onNote = { actions.note(NightPiece(night, entry)) },
             onAnalyse = onAnalyse,
             isSelected = if (canDelete) selected?.contains(entry) else null,
             onSelect = { viewModel.toggleSelected(night, entry) },
@@ -166,15 +172,16 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                                     entry, onAnalyse, isPlaying = isPlaying && isPlayed, onPlay = { entry.sound?.let(viewModel::togglePlayback) },
                                     playPosition = playPosition.takeIf { isPlayed }, onDrag = viewModel::dragPlayLine, onMove = viewModel::movePlayLine,
                                     isSelected = if (canDelete) selected?.contains(entry) else null, onSelect = { viewModel.toggleSelected(row.night, entry) },
-                                    onStartSelecting = if (canDelete && selected == null) ({ viewModel.startSelecting(entry) }) else null
-                                )
+                                    onStartSelecting = if (canDelete && selected == null) ({ viewModel.startSelecting(entry) }) else null,
+                                    hasNote = row.night.noteOf(entry) != null
+                                ) { QuietDetails(NightPiece(row.night, entry), actions, onAnalyse, canDelete) }
                             }
                             is NightEntry.NotMonitored -> SectionRow(entry, onAnalyse)
                         }
                     }
                 }
             }
-            if (rows.isEmpty()) item { SettingText(stringResource(R.string.no_snoring_detected)) }
+            if (rows.isEmpty()) item { SettingText(stringResource(if (filter.isSearching) R.string.nothing_found else R.string.no_snoring_detected), Modifier.testTag("nothing_found")) }
         }
         if (isAutoplaying && !autoplayScroll.isFollowing) {
             Button(
@@ -186,6 +193,23 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
             ) { Text(stringResource(R.string.back_to_current)) }
         }
     }
+}
+
+/** What a tap opens below time without snoring, like the details of an episode. */
+@Composable
+private fun QuietDetails(piece: NightPiece, actions: SectionActions, onAnalyse: (() -> Unit)?, canDelete: Boolean) {
+    val start = piece.times.first
+    val note = piece.entry?.let(piece.night::noteOf)
+    if (note != null) NoteText(note)
+    EntryActions(
+        *listOfNotNull(
+            onAnalyse?.let { Triple(stringResource(R.string.analysis), "show_in_analysis_$start", it) },
+            if (piece.sound != null) Triple(stringResource(R.string.share), "share_quiet_$start") { actions.share(piece) } else null,
+            if (piece.sound != null) Triple(stringResource(R.string.save), "save_quiet_$start") { actions.save(piece) } else null,
+            Triple(stringResource(R.string.note), "note_quiet_$start") { actions.note(piece) },
+            if (canDelete) Triple(stringResource(R.string.delete), "delete_quiet_$start") { actions.delete(piece) } else null
+        ).toTypedArray()
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

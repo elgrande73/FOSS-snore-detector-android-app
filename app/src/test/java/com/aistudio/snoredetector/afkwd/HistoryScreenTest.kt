@@ -295,7 +295,9 @@ class HistoryScreenTest {
         launch()
         openHistory()
         val quiet = nights.first().entries.filterIsInstance<NightEntry.Quiet>()[1]
+        // What can be done with it opens below it, as with an episode
         tap("quiet_${quiet.startMillis}")
+        tap("show_in_analysis_${quiet.startMillis}")
         waitFor("chart_likeness")
         val window = model.openedAnalysis.value!!.focus!!
         assertEquals(quiet.startMillis..quiet.endMillis, window)

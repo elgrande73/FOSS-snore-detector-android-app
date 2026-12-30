@@ -32,11 +32,13 @@ import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.Deletion
 import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EarState
+import com.aistudio.snoredetector.afkwd.data.EntryFilter
 import com.aistudio.snoredetector.afkwd.data.EntrySound
 import com.aistudio.snoredetector.afkwd.data.Eraser
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.Heard
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryExport
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
@@ -299,7 +301,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _historyView = MutableStateFlow(loadHistoryView())
     val historyView = _historyView.asStateFlow()
 
-    private val _historyFilter = MutableStateFlow(HistoryFilter.ALL)
+    private val _historyFilter = MutableStateFlow(EntryFilter())
+    /** What the list shows. */
     val historyFilter = _historyFilter.asStateFlow()
 
     private val _openNights = MutableStateFlow<Map<String, Boolean>>(emptyMap())
@@ -309,9 +312,9 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val database = AppDatabase.getDatabase(context)
         repository = SnoreRepository(
-            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.traceDao()
+            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.traceDao(), database.noteDao()
         )
-        
+
         // Expose error log stream to view (empty during normal, error-free operation)
         errorLogs = repository.allErrorLogs.stateIn(
             scope = viewModelScope,
@@ -319,7 +322,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
-        history = combine(repository.allEvents, repository.allSessions, deletions) { events, sessions, _ -> History.of(events, sessions, SessionRecordingStore.list(nightRecordings)) }
+        history = combine(repository.allEvents, repository.allSessions, repository.allNotes, deletions) { events, sessions, notes, _ -> History.of(events, sessions, SessionRecordingStore.list(nightRecordings), notes) }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -585,7 +588,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private fun hasSound(event: SnoreEvent) = history.value?.sounds?.containsKey(event.id) == true
 
     /** As they follow each other in the History list. */
-    private val listed get() = history.value?.events.orEmpty()
+    private val listed: List<SnoreEvent>
+        get() {
+            val history = history.value ?: return emptyList()
+            val filter = _historyFilter.value
+            return if (!filter.isSearching) history.events else history.nights.flatMap { night -> night.entries.asReversed().filter { filter.shows(night, it) } }.mapNotNull { (it as? NightEntry.Snoring)?.event }
+        }
 
     /** The recording [step] places further down the History list. */
     private fun neighbourOf(id: Int?, step: Int = 1) = PlaybackOrder.neighbour(listed, id, step, ::hasSound)
@@ -655,7 +663,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** Nobody should hear something and not find it in the list. */
     private fun showNightOf(event: SnoreEvent) {
         val history = history.value ?: return
-        history.nights.firstOrNull { night -> night.events.any { it.id == event.id } }?.takeIf { !history.isOpen(it, _openNights.value) }?.let(::toggleNight)
+        history.nights.firstOrNull { night -> night.events.any { it.id == event.id } }?.takeIf { !history.isOpen(it, _openNights.value, _historyFilter.value.isSearching) }?.let(::toggleNight)
     }
 
     private fun onEventFinished(id: Int) {
@@ -875,16 +883,30 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         if (view == HistoryView.CHART) clearSelection()
     }
 
-    fun showInHistory(filter: HistoryFilter) {
-        _historyFilter.value = filter
+    fun showInHistory(kind: HistoryFilter) = filterHistory { it.copy(kind = kind) }
+
+    /** @param heard what the app calls like [text] */
+    fun searchHistory(text: String, heard: Set<Heard> = emptySet()) = filterHistory { it.copy(text = text, heard = heard) }
+
+    private fun filterHistory(change: (EntryFilter) -> EntryFilter) {
+        _historyFilter.update(change)
+        if (!_historyFilter.value.isSearching) _openNights.update { nights -> nights.filterKeys { !it.startsWith(History.FOUND) } }
         // What is ticked must be on the screen
         if (_selection.value != null) startSelecting()
     }
 
+    /** What the user writes about an entry. Without a text, there is no note any more. */
+    fun setNote(piece: NightPiece, text: String) {
+        val entry = piece.entry ?: return
+        viewModelScope.launch(Dispatchers.IO) { repository.setNote(piece.night.notesOf(entry), piece.night.exactTimes(entry), text) }
+    }
+
     /** Shows or hides the entries of [night]. */
     fun toggleNight(night: HistoryNight) {
-        val isOpen = history.value?.isOpen(night, _openNights.value) ?: return
-        _openNights.update { it + (night.key to !isOpen) }
+        val history = history.value ?: return
+        val isSearching = _historyFilter.value.isSearching
+        val isOpen = history.isOpen(night, _openNights.value, isSearching)
+        _openNights.update { it + (history.keyOf(night, isSearching) to !isOpen) }
     }
 
     // --- KEEPING RECORDINGS ---

@@ -10,12 +10,14 @@ import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.Deletion
 import com.aistudio.snoredetector.afkwd.data.Eraser
 import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.Heard
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.NightPiece
+import com.aistudio.snoredetector.afkwd.data.Note
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -243,6 +245,38 @@ class EraserTest {
         assertEquals("The call is a reason of its own", listOf("quiet 0-100", "deleted 100-140", "call 140-170", "quiet 170-300"), entries().subList(0, 4))
         delete(NightPiece(night(), start + 130_000..start + 160_000), Deletion.ENTRY)
         assertEquals("What was marked is deleted, whatever it was", listOf("quiet 0-100", "deleted 100-160", "call 160-170", "quiet 170-300"), entries().subList(0, 4))
+    }
+
+    @Test
+    fun notesGoWithTheTimeTheyAreAbout(): Unit = runBlocking {
+        session()
+        val quiet = night().entries[2]
+        val times = listOf(night().entries[1], quiet).map(night()::exactTimes) + listOf(start + 400_000..start + 500_000)
+        db.noteDao().insert(times.mapIndexed { i, time -> Note(startMillis = time.first, endMillis = time.last, text = listOf("loud", "talking about trains", "cat")[i]) })
+        suspend fun notes() = db.noteDao().getAllOnce().map { it.text }
+        delete(NightPiece(night(), quiet), Deletion.RECORDING)
+        assertEquals("The entry stays with its note", listOf("loud", "talking about trains", "cat"), notes())
+        delete(NightPiece(night(), quiet), Deletion.ENTRY)
+        assertEquals(listOf("loud", "cat"), notes())
+        delete(NightPiece(night(), night().entries[1]), Deletion.FALSE_ALARM)
+        delete(NightPiece(night(), start + 390_000..start + 440_000), Deletion.ENTRY)
+        assertEquals("Most of its time is still there", listOf("loud", "cat"), notes())
+        delete(NightPiece(night(), start + 440_000..start + 460_000), Deletion.ENTRY)
+        assertEquals(listOf("loud"), notes())
+        eraser.delete(ToDelete.of(history(), Selection.all(history().nights, null)), Deletion.ENTRY)
+        assertEquals(emptyList<String>(), notes())
+    }
+
+    @Test
+    fun whatWasHeardFollowsFromWhatIsLeft(): Unit = runBlocking {
+        val id = session()
+        suspend fun heard() = night().entries.map { (it as? NightEntry.Quiet)?.heard }
+        assertEquals(listOf(listOf(Heard.SILENCE), null, listOf(Heard.LIKE_A_VOICE), null, listOf(Heard.SILENCE)), heard())
+        delete(NightPiece(night(), night().entries[1]), Deletion.FALSE_ALARM)
+        assertEquals("Two times without snoring have become one", listOf(listOf(Heard.LIKE_A_VOICE), null, listOf(Heard.SILENCE)), heard())
+        delete(NightPiece(night(), start + 190_000..start + 210_000), Deletion.ENTRY)
+        assertEquals(listOf(listOf(Heard.SILENCE), null, listOf(Heard.SILENCE), null, listOf(Heard.SILENCE)), heard())
+        assertTrue("LIKE_A_VOICE" !in db.sessionDao().getSession(id)!!.heard!!)
     }
 
     @Test

@@ -95,13 +95,13 @@ class SnoreSessionsTest {
 
         val lines = AudioExportManager.generateCsvContent(History.of(events, emptyList()).toExport(null).entries).trim().lines()
 
-        assertTrue(lines[0].endsWith(",AudioClip,Session_Start"))
+        assertTrue(lines[0].endsWith(",AudioClip,Session_Start,Heard,Note"))
         assertEquals(4, lines.size)
         // As in the list, the newest first
         assertEquals(listOf(nextNight + hour, nextNight, night).map { "$it" }, lines.drop(1).map { it.substringBefore(",") })
         assertEquals(
             listOf(secondNight, secondNight, firstNight),
-            lines.drop(1).map { it.substringAfterLast(",") }
+            lines.drop(1).map { it.split(",")[10] }
         )
         val columns = lines[0].split(",").size
         assertTrue(lines.drop(1).all { line -> line.split(",").size == columns })

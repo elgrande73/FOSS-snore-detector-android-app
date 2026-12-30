@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.data.EntryFilter
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
@@ -89,12 +90,12 @@ class CompleteHistoryTest {
         assertEquals("$name: the nights of the statistics", NightStats.summarize(sessions), history.nights.asReversed().map { it.summary })
         // Every filter shows its part, and together they show everything
         val everything = history.nights.associate { it.key to true }
-        fun entries(filter: HistoryFilter) = historyRows(history, filter, everything).filterIsInstance<HistoryRow.Entry>().map { it.entry }
+        fun entries(filter: HistoryFilter) = historyRows(history, EntryFilter(filter), everything).filterIsInstance<HistoryRow.Entry>().map { it.entry }
         val all = entries(HistoryFilter.ALL)
         assertEquals("$name: the newest first", history.nights.flatMap { it.entries.asReversed() }, all)
         assertEquals(name, all.filter { it !is NightEntry.NotMonitored }.toSet(), entries(HistoryFilter.SNORING).toSet() + entries(HistoryFilter.QUIET))
         for (filter in HistoryFilter.entries) for (selecting in listOf(false, true)) {
-            val rows = historyRows(history, filter, everything, selecting)
+            val rows = historyRows(history, EntryFilter(filter), everything, selecting)
             assertEquals("$name: the list needs different keys", rows.size, rows.map { it.key }.toSet().size)
         }
     }
@@ -155,13 +156,13 @@ class CompleteHistoryTest {
     fun theNewestIsAlwaysAtTheTop() {
         val history = twoNights()
         assertEquals(2, history.nights.size)
-        val rows = historyRows(history, HistoryFilter.ALL, emptyMap())
+        val rows = historyRows(history, EntryFilter(HistoryFilter.ALL), emptyMap())
         assertEquals(listOf("night open", "quiet", "episode 4", "quiet", "break", "quiet", "episode 3", "quiet", "episode 2", "quiet", "night"), rows.map(::describe))
-        assertEquals(listOf("night open", "episode 4", "episode 3", "episode 2", "night"), historyRows(history, HistoryFilter.SNORING, emptyMap()).map(::describe))
-        assertEquals(listOf("night", "night open", "quiet", "quiet"), historyRows(history, HistoryFilter.QUIET, mapOf(history.nights[0].key to false, history.nights[1].key to true)).map(::describe))
+        assertEquals(listOf("night open", "episode 4", "episode 3", "episode 2", "night"), historyRows(history, EntryFilter(HistoryFilter.SNORING), emptyMap()).map(::describe))
+        assertEquals(listOf("night", "night open", "quiet", "quiet"), historyRows(history, EntryFilter(HistoryFilter.QUIET), mapOf(history.nights[0].key to false, history.nights[1].key to true)).map(::describe))
         assertEquals(
             "With a break, every part can be ticked", listOf("night open", "session 3", "episode 4", "session 2", "episode 3", "episode 2", "night"),
-            historyRows(history, HistoryFilter.SNORING, emptyMap(), isSelecting = true).map(::describe)
+            historyRows(history, EntryFilter(HistoryFilter.SNORING), emptyMap(), isSelecting = true).map(::describe)
         )
         assertEquals("Autoplay goes on in the same order", listOf(4, 3, 2, 1), history.events.map { it.id })
         assertEquals(6, rows.indexOfEvent(3))
@@ -173,9 +174,9 @@ class CompleteHistoryTest {
     fun nightsWithoutSnoringOnlyAppearWhereTheyFit() {
         val quiet = MonitoringSession(9, base, base + 8 * HOUR, 0.0).withSummary(emptyList())
         val history = History.of(emptyList(), listOf(quiet))
-        assertEquals(listOf("night open", "quiet"), historyRows(history, HistoryFilter.ALL, emptyMap()).map(::describe))
-        assertEquals(listOf("night open", "quiet"), historyRows(history, HistoryFilter.QUIET, emptyMap()).map(::describe))
-        assertEquals(emptyList<String>(), historyRows(history, HistoryFilter.SNORING, emptyMap()).map(::describe))
+        assertEquals(listOf("night open", "quiet"), historyRows(history, EntryFilter(HistoryFilter.ALL), emptyMap()).map(::describe))
+        assertEquals(listOf("night open", "quiet"), historyRows(history, EntryFilter(HistoryFilter.QUIET), emptyMap()).map(::describe))
+        assertEquals(emptyList<String>(), historyRows(history, EntryFilter(HistoryFilter.SNORING), emptyMap()).map(::describe))
     }
 
     @Test
@@ -215,8 +216,8 @@ class CompleteHistoryTest {
         val night: HistoryNight = nights.first()
         fun quiet(vararg of: HistoryNight) = of.flatMap { it.entries }.filterIsInstance<NightEntry.Quiet>().map { it.startMillis }.toSet()
         assertEquals(Selection(setOf(1, 2, 3, 4), setOf(1L, 2L, 3L), quiet(*nights.toTypedArray())), Selection.all(nights, running = null))
-        assertEquals("The nights stay", Selection(setOf(1, 2, 3, 4)), Selection.all(nights, null, HistoryFilter.SNORING))
-        assertEquals("All of them had snoring", Selection(quiet = quiet(*nights.toTypedArray())), Selection.all(nights, null, HistoryFilter.QUIET))
+        assertEquals("The nights stay", Selection(setOf(1, 2, 3, 4)), Selection.all(nights, null, EntryFilter(HistoryFilter.SNORING)))
+        assertEquals("All of them had snoring", Selection(quiet = quiet(*nights.toTypedArray())), Selection.all(nights, null, EntryFilter(HistoryFilter.QUIET)))
 
         val ticked = Selection().toggle(night, running = null)
         assertEquals(Selection(setOf(2, 3, 4), setOf(2L, 3L), quiet(night)), ticked)

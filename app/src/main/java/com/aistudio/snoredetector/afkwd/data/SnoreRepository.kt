@@ -12,12 +12,14 @@ class SnoreRepository(
     private val snoreDao: SnoreDao,
     private val errorLogDao: ErrorLogDao? = null,
     private val sessionDao: SessionDao? = null,
-    private val traceDao: TraceDao? = null
+    private val traceDao: TraceDao? = null,
+    private val noteDao: NoteDao? = null
 ) {
 
     val allEvents: Flow<List<SnoreEvent>> = snoreDao.getAllEvents()
     val allErrorLogs: Flow<List<ErrorLog>> = errorLogDao?.getAllLogs() ?: emptyFlow()
     val allSessions: Flow<List<MonitoringSession>> = sessionDao?.getAllSessions() ?: emptyFlow()
+    val allNotes: Flow<List<Note>> = noteDao?.getAll() ?: emptyFlow()
 
     suspend fun addEvent(event: SnoreEvent): Int = snoreDao.insertEvent(event).toInt()
 
@@ -44,6 +46,13 @@ class SnoreRepository(
         sessionDao?.deleteSessionsExcept(activeSessionId)
         if (activeSessionId != null) sessionDao?.refreshSession(activeSessionId, null)
         traceDao?.deleteOrphans()
+        noteDao?.deleteAll()
+    }
+
+    /** Writes [text] about these [times] instead of [before], or nothing if it is empty. */
+    suspend fun setNote(before: List<Note>, times: LongRange, text: String) {
+        noteDao?.delete(before.map { it.id })
+        Note.clean(text)?.let { noteDao?.insert(listOf(Note(startMillis = times.first, endMillis = times.last, text = it))) }
     }
 
     suspend fun getTrace(sessionId: Long): Trace? = traceDao?.get(sessionId)?.let { TraceCodec.decode(it.data) }

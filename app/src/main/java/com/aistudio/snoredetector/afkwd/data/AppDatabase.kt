@@ -26,22 +26,24 @@ import java.util.TimeZone
  * - v9: - snore_events.snoringSeconds, because an episode is snoring from its start to its end
  * - v10: + whether the network has heard a session, in monitoring_sessions
  * - v11: + how many sounds a session had, in monitoring_sessions
+ * - v12: + notes, and what was heard without snoring in monitoring_sessions
  *
  * Every schema change must bump [version] and add a [Migration] to [ALL_MIGRATIONS], or an [AutoMigration].
  * There is deliberately no destructive fallback: a missing migration fails loudly
  * instead of silently wiping the user's snoring history.
  */
 @Database(
-    entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, SessionTrace::class],
-    version = 11,
+    entities = [SnoreEvent::class, ErrorLog::class, MonitoringSession::class, SessionTrace::class, Note::class],
+    version = 12,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 8, to = 9, spec = AppDatabase.WithoutSnoringSeconds::class), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)]
+    autoMigrations = [AutoMigration(from = 8, to = 9, spec = AppDatabase.WithoutSnoringSeconds::class), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12)]
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun snoreDao(): SnoreDao
     abstract fun errorLogDao(): ErrorLogDao
     abstract fun sessionDao(): SessionDao
     abstract fun traceDao(): TraceDao
+    abstract fun noteDao(): NoteDao
 
     @DeleteColumn(tableName = "snore_events", columnName = "snoringSeconds")
     class WithoutSnoringSeconds : AutoMigrationSpec

@@ -36,6 +36,7 @@ class Eraser(context: Context, private val database: AppDatabase = AppDatabase.g
     private suspend fun delete(session: MonitoringSession) {
         deleteRecordings(session)
         deleteEvents(sessionDao.getEventsForSession(session.id))
+        deleteNotes(listOf(session.startTime..session.endTime))
         sessionDao.deleteSessionById(session.id)
         database.traceDao().deleteOrphans()
     }
@@ -58,6 +59,8 @@ class Eraser(context: Context, private val database: AppDatabase = AppDatabase.g
         database.withTransaction {
             val changed = finished().filter { session -> times.any { it.overlaps(session.startTime - EDGE_MILLIS..session.endTime + EDGE_MILLIS) } }
             changed.forEach { deleteTimes(it, times) }
+            // Also with what was deleted earlier
+            deleteNotes(sessionDao.getAllSessionsOnce().flatMap { SessionGap.decode(it.gaps) }.filter { it.reason == Gap.DELETED }.map { it.startMillis..it.endMillis } + times)
             // Of versions that knew no sessions
             deleteEvents(database.snoreDao().getAllEventsOnce().filter { it.sessionId == null && it.isIn(times) })
             deleteEmptyNights(changed.map { it.id }.toSet())
@@ -86,7 +89,8 @@ class Eraser(context: Context, private val database: AppDatabase = AppDatabase.g
         deleteEvents(cut)
         database.snoreDao().insertEvents(rests)
         if (trace != null) database.traceDao().save(SessionTrace(session.id, TraceCodec.encode(trace)))
-        sessionDao.updateSession(changed.withSummary(sessionDao.getEventsForSession(session.id)))
+        val left = sessionDao.getEventsForSession(session.id)
+        sessionDao.updateSession(changed.withSummary(left).let { if (trace == null) it else it.withHeard(left, trace.points) })
     }
 
     /** What is left of episodes, with the values of what is left of them. Without a snore, there is none left. */
@@ -95,6 +99,15 @@ class Eraser(context: Context, private val database: AppDatabase = AppDatabase.g
         return mapNotNull { rest ->
             night.episodes.first { it.range == rest.timestamp..rest.endMillis }.takeIf { it.snores.isNotEmpty() }?.toEvent(night, session.id)?.copy(id = rest.id)
         }
+    }
+
+    /** Those about a time of which most is gone. */
+    private suspend fun deleteNotes(times: List<LongRange>) {
+        val gone = database.noteDao().getAllOnce().filter { note ->
+            val whole = note.startMillis..note.endMillis
+            whole.without(times).sumOf { it.last - it.first } * 2 <= whole.last - whole.first
+        }
+        for (part in gone.chunked(MOST_VALUES)) database.noteDao().delete(part.map { it.id })
     }
 
     /** They would only say that they were deleted. */

@@ -23,6 +23,8 @@
 - The room in every chart of the loudness: it is the grey ground, and the limit above it goes with it. A tapped sound says how loud it was and how far above the room, and every night says how loud the room was and when faint snores can be missing because of it.
 - If no snoring was detected, the dashboard says how to find out why. The analysis shows what was heard instead, and there you can try other settings, whatever was recorded. Nights without snoring count in the score and the averages.
 - Export just what you select in the list in History: single entries, whole nights or parts of them. A long press starts the selection.
+- Time without snoring says what was heard instead: talking, coughing, noise and more if the AI listens, otherwise the reason why the sounds did not count.
+- Notes for single entries, for example "cat, funny". The list only shows a small sign, and a discreet search above it finds notes and what was heard.
 - Mark any part of a night: two borders in the chart, on the dashboard, in History and in the analysis. You can drag them or move them by a second. What is between them can be played, shared, saved as one file or deleted.
 - Go through the time without snoring as quickly as through the episodes: tap "No snoring" below the chart, and the arrows lead from one to the next.
 - Delete what you want, and nothing else: only the recording of an entry, or the entry with it. Its time is then "Not monitored (deleted)" and counts nowhere. That works for snoring and for time without it, one by one or several at once. If an episode was a false alarm, you can say that it was no snoring.

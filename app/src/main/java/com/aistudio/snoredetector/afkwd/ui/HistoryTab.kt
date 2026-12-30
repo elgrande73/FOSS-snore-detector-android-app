@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -126,6 +128,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     var asksToDeleteAll by remember { mutableStateOf(false) }
     var asksToDeleteSelected by remember { mutableStateOf(false) }
     var asksForExport by remember { mutableStateOf(false) }
+    var isSearchOpen by rememberSaveable { mutableStateOf(filter.isSearching) }
     val chooseProblemFile = rememberFilePicker(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val problem = problemToSave
         if (uri != null && problem != null) {
@@ -145,6 +148,18 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             },
             onProblems = if (problems.isEmpty()) null else ({ wantsProblems = true }),
             menu = {
+                if (!showsProblems && shown == HistoryView.LIST && nights.isNotEmpty()) IconButton(
+                    onClick = {
+                        if (isSearchOpen) viewModel.searchHistory("")
+                        isSearchOpen = !isSearchOpen
+                    },
+                    modifier = Modifier.testTag("search_button")
+                ) {
+                    Icon(
+                        Icons.Default.Search, contentDescription = stringResource(if (isSearchOpen) R.string.close_search else R.string.search),
+                        tint = if (isSearchOpen) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                    )
+                }
                 if (!showsProblems && selection == null && nights.isNotEmpty()) HistoryMenu(
                     onExport = { asksForExport = true },
                     onSelect = { viewModel.startSelecting() },
@@ -169,7 +184,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             known == null -> Unit
             nights.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { SettingText(stringResource(R.string.nothing_recorded)) }
             shown == HistoryView.CHART -> NightCharts(viewModel, known, chartState, Modifier.weight(1f))
-            else -> NightList(viewModel, known, rows, listState, onExport = { asksForExport = true }, onDeleteSelected = { asksToDeleteSelected = true }, Modifier.weight(1f))
+            else -> NightList(viewModel, known, rows, listState, isSearchOpen, onExport = { asksForExport = true }, onDeleteSelected = { asksToDeleteSelected = true }, Modifier.weight(1f))
         }
     }
 

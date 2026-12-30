@@ -122,7 +122,8 @@ class NightChartTest {
     private val length get() = night.entries.last().endMillis - start
 
     private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString().replace(Regex("[\u202f\u00a0]"), " ")
-    private val section get() = text("section_text")
+    /** What it was and how long. The line below it says what was heard instead of snoring. */
+    private val section get() = text("section_text").substringBefore('\n')
 
     private fun press(tag: String) {
         compose.onNodeWithTag(tag).performScrollTo().performClick()
@@ -155,7 +156,7 @@ class NightChartTest {
 
         // Where there is room, what was tapped is meant
         tap(episodes.last().endMillis + 20 * 60_000)
-        assertEquals("No snoring, 1 h, not recorded", section)
+        assertEquals("No snoring, 1 h, not recorded\nUnlike a snore", text("section_text"))
         compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
         assertTrue(exists("delete_section_button"))
         assertFalse("There is nothing to save", exists("save_section_button"))

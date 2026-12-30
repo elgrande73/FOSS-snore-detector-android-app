@@ -71,6 +71,8 @@ fun SelectionBox(
     arrowsTo: String = kind,
     isProblem: Boolean = false,
     note: String? = null,
+    /** What the user has noted about it. */
+    written: String? = null,
     /** At the place of the arrows. */
     trailing: @Composable () -> Unit = {},
     /** What moves something in the chart, in lines of its own. */
@@ -114,6 +116,7 @@ fun SelectionBox(
                     trailing()
                 }
                 if (note != null) SettingText(note, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                if (written != null) NoteText(written, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
             controls()
             FlowRow {

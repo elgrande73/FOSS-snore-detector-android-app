@@ -7,8 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.Gap
+import com.aistudio.snoredetector.afkwd.data.Heard
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.QuietTime
 import com.aistudio.snoredetector.afkwd.data.SessionGap
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
@@ -103,6 +105,8 @@ class NightCounterTest {
         val (first, second) = events(id)
         assertEquals("They are still the same episodes", ids, listOf(first.id, second.id))
         assertEquals(listOf(100L to 129L, 300L to 329L), listOf(first, second).seconds())
+        val heard = QuietTime.decode(db.sessionDao().getSession(id)!!.heard)
+        assertEquals("What was heard in every time without snoring", listOf(0L to emptyMap(), 129L to mapOf(Heard.LIKE_A_VOICE to 5), 329L to emptyMap()), heard.map { (it.startMillis - start) / 1000 to it.seconds })
         assertEquals(listOf(8, 45f, 45f, 15f, 80f), listOf(first.snoreCount, first.maxDb, first.peakDb, first.aboveRoomDb, first.likeness))
         assertEquals("Loudest and average", listOf(44f, 42.875f), listOf(second.peakDb, second.maxDb))
 
@@ -115,11 +119,13 @@ class NightCounterTest {
         assertEquals(listOf(2, 96 / 60.0, 67.0), listOf(session.snoreEventCount, session.totalSnoreMinutes, session.longestEpisodeSeconds))
         assertEquals("The time without snoring is what is left", 10.0, session.monitoredMinutes, 0.0)
         assertTrue("The analysis says the same", trace(id).points.all { it.isSnore })
+        assertEquals("Nothing was heard between the snores", setOf(emptyMap<Heard, Int>()), QuietTime.decode(session.heard).map { it.seconds }.toSet())
 
         use(DetectionConfig(minLoudness = 20f))
         assertEquals(emptyList<SnoreEvent>(), events(id))
         assertEquals(0.0, db.sessionDao().getSession(id)!!.totalSnoreMinutes, 0.0)
         assertTrue(trace(id).points.all { it.rejection == Rejection.TOO_QUIET })
+        assertEquals("One time without snoring", listOf(mapOf(Heard.TOO_QUIET to 21)), QuietTime.decode(db.sessionDao().getSession(id)!!.heard).map { it.seconds })
     }
 
     @Test

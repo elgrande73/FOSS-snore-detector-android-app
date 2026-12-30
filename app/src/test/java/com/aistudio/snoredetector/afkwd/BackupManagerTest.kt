@@ -17,6 +17,7 @@ import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.Note
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
@@ -234,7 +235,13 @@ class BackupManagerTest {
     @Test
     fun restoredBackup_canBeBackedUpAndRestoredAgain() = runBlocking {
         seedOriginalData()
-        assertTrue(restore(backupBytes()).success)
+        val note = Note(id = 7, startMillis = 1_000, endMillis = 2_000, text = "cat, funny")
+        db.noteDao().insert(listOf(note))
+        val first = backupBytes()
+        db.noteDao().deleteAll()
+        db.noteDao().insert(listOf(Note(startMillis = 5, endMillis = 6, text = "not in the backup")))
+        assertTrue(restore(first).success)
+        assertEquals("Notes too, instead of those on this phone", listOf(note), db.noteDao().getAllOnce())
 
         val second = backupBytes()
         assertEquals(setOf("database.db", "audio/snore_1.wav", "backup.json"), entriesOf(second).keys)
