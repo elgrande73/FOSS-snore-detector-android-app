@@ -114,6 +114,13 @@ class ClipStorageTest {
     }
 
     @Test
+    fun recordingsOfWholeNightsAlsoStayUntilTheUserChooses(): Unit = runBlocking {
+        addSession(daysAgo = 3)
+        storage.chooseDefault()
+        assertEquals(KeepRecordings.ALWAYS, storage.keep)
+    }
+
+    @Test
     fun allRecordingsOfAnOldNightGoTogether(): Unit = runBlocking {
         val old = addSession(daysAgo = 8)
         val recent = addSession(daysAgo = 3)
