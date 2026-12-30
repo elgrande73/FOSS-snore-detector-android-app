@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
@@ -28,9 +29,16 @@ import com.aistudio.snoredetector.afkwd.dsp.SoundWord
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -96,6 +104,32 @@ class NightCounterTest {
     private suspend fun events(session: Long) = db.sessionDao().getEventsForSession(session).sortedBy { it.timestamp }
     private suspend fun trace(session: Long) = TraceCodec.decode(db.traceDao().get(session)!!.data)!!
     private fun List<SnoreEvent>.seconds() = map { (it.timestamp - start) / 1000 to (it.endMillis - start) / 1000 }
+
+    /**
+     * The app can open while nights are counted, for example after an update. Whoever begins to look right then must hear of the
+     * result as well. With Room 2.7, some of several queries that began at once missed it.
+     */
+    @Test
+    fun whoeverLooksDuringTheCountingSeesItsResult(): Unit = runBlocking {
+        val database = AppDatabase.getDatabase(app)
+        val repository = SnoreRepository(database.snoreDao(), sessionDao = database.sessionDao(), noteDao = database.noteDao())
+        val id = database.sessionDao().insertSession(MonitoringSession(startTime = start, endTime = start + 600_000, monitoredMinutes = 10.0))
+        for (round in 1..40) {
+            val hasBegun = CompletableDeferred<Unit>()
+            val counting = launch(Dispatchers.IO) {
+                database.withTransaction {
+                    database.sessionDao().updateSession(database.sessionDao().getSession(id)!!.copy(detectionSettings = "$round"))
+                    hasBegun.complete(Unit)
+                    delay(20)
+                }
+            }
+            hasBegun.await()
+            // As History does
+            val shown = combine(repository.allEvents, repository.allSessions, repository.allNotes) { _, sessions, _ -> sessions.single().detectionSettings }.flowOn(Dispatchers.IO)
+            assertEquals("Round $round", "$round", withTimeoutOrNull(5_000) { shown.first { it == "$round" } })
+            counting.join()
+        }
+    }
 
     @Test
     fun aNightIsCountedWithTheSettingsInUse(): Unit = runBlocking {
