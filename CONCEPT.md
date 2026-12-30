@@ -8,7 +8,7 @@ A night is everything that was monitored between evening and morning, with all i
 
 - **Snoring**: an episode, from its first to its last snore.
 - **No snoring**: the app listened, and there was no episode.
-- **Not monitored**, with the reason: paused for media, paused for a call, switched off for a while, no sound from the microphone, or the app was not running.
+- **Not monitored**, with the reason: paused for media, paused for a call, switched off for a while, no sound from the microphone, the app was not running, or [deleted](#deleting).
 
 So all durations add up, and every screen shows the same ones.
 
@@ -47,7 +47,7 @@ So nights can be compared with each other, whenever the settings were changed, a
 
 All other settings take effect at once. They only say what happens from now on.
 
-Deleting an episode says "this was no snoring". That is stored as a time in which nothing counts, whatever the settings are.
+Whoever says about an episode that it [was no snoring](#deleting) is right, whatever the settings are. That is stored as a time in which nothing counts.
 
 ## Who listens
 
@@ -70,7 +70,7 @@ As long as the model is on the phone, the network hears every night, whatever is
 
 1. Every session has one judge. It is the chosen one if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise Classic judges all of them, so that no session is measured in two ways.
 2. In History, every night says who judged it and what was recorded of it, for example "Judged by Together, whole night recorded". If its sessions differ, it names everybody who judged, and once it is open, every session with its time. The dashboard only says so if it was not the chosen one. As long as the AI plays no role on a phone, only the recording is mentioned. A session without a single sound is left out, because there was nothing to judge.
-3. The network can still listen to a session that was recorded as a whole. After that it is a session like any other. "Apply" starts this, because whoever chooses Together or Trained ear wants it for all nights. It goes on while the phone is charging, and can be stopped and started again. What is done stays done.
+3. The network can still listen to a session that was recorded as a whole. After that it is a session like any other. See [Listening to older nights](#listening-to-older-nights).
 4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed. In a test night with 26 minutes of light snoring, 11 would have been left of the 19 that Classic had found. From the recording of the whole night, it finds 22.
 5. The app says this before it matters: where people choose what is recorded, before they load the model, and after "Apply". The settings show how many nights the network has heard, how many it can still listen to, and how many stay with Classic.
 6. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
@@ -80,6 +80,16 @@ The model is one file, and it is always the same one, because other networks nee
 1. The browser loads it, and the user chooses it in the app. So the app needs no internet permission. The app checks that it is the right file, and measures how long this phone needs for a night.
 2. How loudly a phone records must not matter. So the sound for the network is first brought to the same level, measured by the room.
 3. Without the model the choice stays, Classic judges, and the dashboard says that the model is missing. If the model is removed, the opinions it has given stay.
+
+### Listening to older nights
+
+"Apply" starts this, because whoever chooses Together or Trained ear wants it for all nights. It can be stopped and started again.
+
+1. It needs the charger. Without power it waits, says so, and goes on by itself when the phone is charging again.
+2. What was heard is stored once a minute. So it goes on from there after Android has ended it, after the app was closed and after the phone was restarted. Only after "Force stop" Android waits until the app is opened again.
+3. A night that is being measured comes first. Both can go on at the same time, because most phones only charge at night, but the network always listens to the sounds of this night before it goes on with an older one. Monitoring is never switched off for it.
+4. The dashboard and the settings say how much is done, in percent of all there is to do.
+5. How long it still takes is only said after it was measured in this work, because in the background a phone is several times slower than while somebody uses it. Before that, the app only says how many nights there are and how much was recorded of them.
 
 ## How loud it was
 
@@ -109,6 +119,8 @@ The recording mode decides what can be played, and whether the network can still
 
 A recording belongs to a time, not to an episode. So it stays when the settings change, and what can be heard of an episode is what was recorded in its time.
 
+A new installation records whole nights and keeps them for a week, because Classic judges at first and only then the network can still listen to them later. Nothing else changes this setting: no update, and no other choice of who listens.
+
 | Recordings | Snoring | No snoring | Not monitored |
 | :--- | :--- | :--- | :--- |
 | Only episodes | all of it, with the settings of that night | nothing | nothing |
@@ -121,7 +133,22 @@ What was recorded of a night is read from what is there: the whole night, only e
 
 A backup has what the user chooses: no recordings, what can be heard of every episode, or everything, including whole nights. Each choice says how large it is. With the second one, an episode of a whole night becomes a recording of its own.
 
-When an episode is deleted, its sound goes too. Only the recording of a whole night stays as it is.
+## Deleting
+
+Whoever deletes something chooses what. It is the same choice for an episode, for time without snoring, for a [marked part](#marking-a-part) and for everything that is ticked in the list.
+
+| Choice | The recording | The entry | Its time |
+| :--- | :--- | :--- | :--- |
+| Only the recording | is gone | stays, with all its values | counts as before |
+| Recording and entry | is gone | is gone | not monitored (deleted), counts nowhere |
+| It was no snoring | stays | becomes time without snoring | counts as time without snoring |
+
+The last one is only there for episodes. It corrects a false alarm and deletes nothing.
+
+1. With the entry, everything goes that was noted about this time: every sound, how loud the room was, and [notes](#notes). That can't be undone. All numbers, charts and statistics follow at once.
+2. Next to a part that was deleted, everything stays what it was until the night is counted again, for example with other settings. So the rest of an episode is still snoring, unless no snore is left in it.
+3. Whole sessions and nights disappear completely, as if they had never been. So does a night of which nothing else is left.
+4. The night that is going on can only be deleted when it is over.
 
 ## Playing
 
@@ -135,6 +162,14 @@ A recording only plays while it is on the screen. So nobody has to wonder where 
 
 Playing skips what was not recorded.
 
+### How loud it plays
+
+A phone records snoring 25 to 40 dB weaker than music is, because it lies in a quiet room and not in a studio. So its recordings are raised when they are played, shared or saved.
+
+1. The recording itself stays as the microphone heard it, also in a backup. What the network hears and every dB in the app come from that.
+2. The room is raised until it is a soft hiss, at most by 40 dB, and everything else goes with it. Only what would get too loud is raised less, slowly and a few seconds before it comes.
+3. So snoring still sounds louder than breathing, and strong snoring louder than light snoring. How loud it really was is only said by the dB.
+
 ## The chart
 
 A night is one chart from its start to its end. The height shows how loud it was, the colour what it was. It looks like the waveform of a recording but needs none: how loud every sound was is always stored. So it looks the same in every recording mode.
@@ -143,9 +178,33 @@ A night is one chart from its start to its end. The height shows how loud it was
 - **History**: every night with its judge and its recording, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
 - **Analysis**: why a sound counted or not, and what other settings would find.
 
-A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play, analyse, share, save or delete it.
+A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play, analyse, share, save, note or delete it.
+
+The arrows lead to the next section of the same kind: from episode to episode, or from one time without snoring to the next. The legend says which kind that is, and a tap on another kind in it changes that. In the list, the filter does the same.
 
 What is selected is always what the play line stands at. There is only one play line in the app, so the dashboard, History and the analysis show the same moment, and nothing can get out of step.
+
+### Marking a part
+
+"Mark a part" puts two borders into the chart, at first around what is selected. They can be dragged, or moved by a second with buttons. It is the same in every chart: dashboard, History and analysis.
+
+What is framed is what is played, shared, saved and deleted. That is true with borders and without them, so nobody has to guess what a button is about.
+
+## What was heard without snoring
+
+Every time without snoring says what was heard in it, in the list as well as below the chart.
+
+1. First comes what the network [recognizes](#who-listens): talking, breathing, coughing or sneezing, steady noise, movement. All of them are named, the longest first.
+2. If it recognizes nothing, it is the reason why most sounds did not count: too quiet, unlike a snore, or not repeated.
+3. If nothing stood out from the room, it was silent.
+
+## Notes
+
+Every episode and every time without snoring can have a note, to find it again. It is one short text. Commas make several labels of it.
+
+1. Like a recording, a note belongs to a time. So it stays when the settings change, and it is shown at the entry that has most of its time.
+2. The list only shows a small sign next to such an entry. The text is there when the entry is open, and below the chart.
+3. One text field finds notes and [what was heard](#what-was-heard-without-snoring). Below it are the most common ones, to choose them with a tap. All of that is behind one button, so nobody sees it who doesn't look for something.
 
 ## The newest first
 
@@ -157,8 +216,8 @@ Only charts are different. In them, time runs from left to right. So playing in 
 
 In the list, several entries can be ticked, to export or to delete them.
 
-1. Every episode can be ticked, and time without snoring if it can be heard. A session or a night is ticked with all its entries that are shown.
+1. Every episode and every time without snoring can be ticked. A session or a night is ticked with all its entries that are shown.
 2. What is ticked is exported, and nothing else. Every entry is a row in the table, and what was recorded of it is a file whose name says when it was and whether it was snoring. If nothing is ticked, all episodes are exported.
-3. The analysis saves what was recorded of the part that it shows as one file.
+3. A [marked part](#marking-a-part) is saved as one file. So the borders can also be around a whole night.
 4. A saved file has what can be heard, one piece after the other. What was not recorded is left out, as in playing.
-5. Episodes and whole sessions can be deleted. Time without snoring can't, because a night has every moment from its start to its end.
+5. What is ticked can also be [deleted](#deleting).
