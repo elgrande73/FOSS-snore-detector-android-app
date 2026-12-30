@@ -64,7 +64,8 @@ class BackupChoiceTest {
         val sizes = runBlocking { AppDatabase.getDatabase(app).let { ClipStorage(app, it.snoreDao(), it.sessionDao()) }.backupBytes() }
         val (episodes, everything) = listOf(BackupContent.EPISODES, BackupContent.EVERYTHING).map(sizes::getValue)
         assertTrue("$sizes", episodes in 50_001 until everything)
-        compose.waitUntil(10_000) { "MB" in text("backup_episodes") }
+        // Each card gets them on its own
+        compose.waitUntil(10_000) { listOf("backup_episodes", "weekly_backup_episodes").all { "MB" in text(it) } }
         assertEquals(
             listOf("No recordings", "Episodes (${formatSize(episodes)})", "Everything, including whole nights (${formatSize(everything)})"),
             listOf("backup_no_recordings", "backup_episodes", "backup_everything").map(::text)
