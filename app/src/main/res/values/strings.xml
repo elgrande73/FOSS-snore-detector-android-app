@@ -257,7 +257,7 @@
     <string name="night_never_heard">The AI has not heard this night. It could only judge it now if the whole night had been recorded.</string>
     <!-- With a button -->
     <string name="night_can_be_heard">The AI has not heard this night yet. The whole night was recorded, so it can still listen to it.</string>
-    <string name="night_will_be_heard">The AI will listen to this night as soon as the phone is charging.</string>
+    <string name="night_will_be_heard">The AI will listen to this night when the phone is charging.</string>
     <string name="night_hardly_heard">The AI could not hear enough of this night in its recording.</string>
     <!-- Below what each of the three finds in a night -->
     <string name="night_partly_heard">The AI has not heard all of this night. Classic judges the rest, whoever you choose.</string>
@@ -565,8 +565,8 @@
     <string name="only_whole_nights">The AI can only judge a night afterwards if the whole night was recorded.</string>
     <string name="model_from_then_on">From then on, the AI listens along every night, whatever is recorded.</string>
     <string name="old_nights_button">Listen to older nights</string>
-    <string name="old_nights_waiting">Older nights: %1$d%% done. It goes on as soon as the phone is charging.</string>
-    <string name="old_nights_will_start">The AI listens to the older nights as soon as the phone is charging.</string>
+    <string name="old_nights_waiting">Older nights: %1$d%% done. It goes on when the phone is charging.</string>
+    <string name="old_nights_will_start">The AI listens to the older nights when the phone is charging.</string>
     <string name="old_nights_progress">The AI is listening to older nights: %1$d%% done.</string>
     <string name="old_nights_progress_left">The AI is listening to older nights: %1$d%% done, about %2$s left.</string>
     <string name="remove_model">Remove</string>

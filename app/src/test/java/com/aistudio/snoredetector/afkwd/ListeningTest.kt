@@ -137,8 +137,43 @@ class ListeningTest {
             val night = Night(SnoreMonitor(DetectionConfig(listener = Listener.TOGETHER), ear = ear), ear).play(samples)
             assertEquals(name, snores, night.sounds.filter { it.isSnore }.map { it.startMillis })
             assertTrue(name, night.sounds.all { it.hearing == null })
-            assertTrue("$name, but the dashboard doesn't wait for long: ${night.delays.max()}", night.delays.max() < 6.5)
+            val longest = if (name == "It never answers") 21.5 else 2.0
+            assertTrue("$name, but the dashboard doesn't wait for long: ${night.delays.max()}", night.delays.max() < longest)
         }
+    }
+
+    /** One sound after the other, with [stepsPerWindow] for each window. */
+    private class SlowEar(private val stepsPerWindow: Int) : Ear {
+        private val asked = ArrayDeque<Pair<FutureTask<Hearing?>, Int>>()
+        private var steps = 0
+
+        override fun listen(windows: List<FloatArray>): Future<Hearing?> = FutureTask<Hearing?> { Hearing(80) }.also { asked += it to windows.size * stepsPerWindow }
+
+        fun next() {
+            while (asked.firstOrNull()?.first?.isCancelled == true) asked.removeFirst()
+            val (answer, needed) = asked.firstOrNull() ?: return
+            if (++steps < needed) return
+            steps = 0
+            asked.removeFirst()
+            answer.run()
+        }
+    }
+
+    /** It needs 12 seconds for the longest sound here. Meanwhile, the next ones wait. */
+    @Test
+    fun aSlowPhoneHearsEverySound() {
+        val ear = SlowEar(stepsPerWindow = 16)
+        val monitor = SnoreMonitor(DetectionConfig(listener = Listener.TOGETHER), ear = ear)
+        val sounds = ArrayList<Sound>()
+        val night = TestSounds(130.0).hum(10.0, 6.0).snoring(20.0, 110.0).samples()
+        val buffer = ShortArray(1024)
+        for (from in 0..night.size - 1024 step 1024) {
+            monitor.process(night.copyInto(buffer, 0, from, from + 1024), 1024, (from + 1024) / 16L)
+            ear.next()
+            sounds += monitor.takeSounds()
+        }
+        assertTrue("${sounds.size}", sounds.size > 15)
+        assertEquals(emptyList<Long>(), sounds.filter { it.hearing == null }.map { it.startMillis })
     }
 
     /** A computer that sleeps for a moment must not cost the last sounds of the night. */

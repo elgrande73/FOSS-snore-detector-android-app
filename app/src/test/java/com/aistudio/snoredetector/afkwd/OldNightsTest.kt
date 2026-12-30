@@ -1,6 +1,7 @@
 package com.aistudio.snoredetector.afkwd
 
 import android.app.Application
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -13,6 +14,7 @@ import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.OldNight
 import com.aistudio.snoredetector.afkwd.data.OldNights
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
@@ -36,9 +38,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,8 +50,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 
 /** The network listens to nights that were recorded before it was there. */
@@ -98,10 +104,10 @@ class OldNightsTest {
 
         val found = nights.find().single()
         assertEquals(id, found.session.id)
-        assertTrue("Every sound, and the reading: ${found.work} for ${sounds.size}", found.work in sounds.size + 120..3 * sounds.size + 120)
-        val progress = ArrayList<Float>()
+        assertTrue("Every sound, and the reading: ${found.work} for ${sounds.size}", found.work in sounds.size + 100..3 * sounds.size + 120)
+        val progress = ArrayList<Int>()
         nights.listenTo(found, FakeNetwork(), onProgress = progress::add)
-        assertTrue("$progress", progress.last() == 1f && 0.5f in progress && progress == progress.sorted())
+        assertTrue("$progress", progress.last() == 0 && OldNight.workFor(found.unheardIn(found.parts[1])) in progress && progress == progress.sortedDescending())
 
         // Here, the night goes by much faster than a network on another thread could answer
         val network = FakeNetwork()
@@ -143,9 +149,10 @@ class OldNightsTest {
     @Test
     fun whatIsDoneStaysDone(): Unit = runBlocking {
         val id = night()
-        val all = nights.find().single().work
+        val all = nights.find().single()
+        val sounds2 = all.unheardIn(all.parts[1])
         val network = FakeNetwork()
-        val job = async(Dispatchers.Default) { nights.listenTo(nights.find().single(), network) { if (it == 0.5f) coroutineContext.cancel() } }
+        val job = async(Dispatchers.Default) { nights.listenTo(all, network) { if (it == OldNight.workFor(sounds2)) coroutineContext.cancel() } }
         try {
             job.await()
             error("It goes on")
@@ -155,14 +162,15 @@ class OldNightsTest {
         assertTrue("${heard.size} of ${sounds.size}", heard.isNotEmpty() && heard.size < sounds.size && heard.all { it.startMillis < start + 120_000 })
         assertEquals("Half a night is judged by Classic", false, session(id).isHeardByNetwork)
         val rest = nights.find().single()
-        assertTrue("${rest.work} of $all", rest.work in 60 until all - 60)
+        assertEquals("What was told is what is left", OldNight.workFor(sounds2), rest.work)
+        assertTrue("${rest.work} of ${all.work}", rest.work in 60 until all.work - 60)
         // Other settings in between don't forget it
         DetectionSettings.save(prefs, DetectionConfig(minLikeness = 40f, listener = Listener.TOGETHER))
         NightCounter(app).update()
         assertEquals(rest.work, nights.find().single().work)
         val second = FakeNetwork()
         nights.listenTo(nights.find().single(), second) {}
-        assertEquals("Only the second part", rest.work - 60, second.windows)
+        assertEquals("Only the second part", rest.work - (sounds2.last().endMillis - sounds2.first().startMillis) / 2_000, second.windows.toLong())
         assertTrue(session(id).isHeardByNetwork)
     }
 
@@ -193,8 +201,11 @@ class OldNightsTest {
         val once = night()
         val often = night(later = 86_400_000)
         nights.listenTo(nights.find().last(), FakeNetwork()) {}
-        val steps = ArrayList<Float>()
-        OldNights(app, stepMillis = 0).listenTo(nights.find().single(), FakeNetwork(), onProgress = steps::add)
+        val steps = ArrayList<Int>()
+        OldNights(app, stepMillis = 0).listenTo(nights.find().single(), FakeNetwork()) {
+            steps += it
+            assertEquals("Whoever begins again now has as much to do as was told", it, runBlocking { nights.find().single().work })
+        }
         assertEquals("Stored after every sound", points(often).count { it.hearing != null }, steps.distinct().size)
         assertEquals(points(once).map { it.hearing }, points(often).map { it.hearing })
         assertEquals(session(once).totalSnoreMinutes, session(often).totalSnoreMinutes, 0.0)
@@ -258,12 +269,25 @@ class OldNightsTest {
         // Until the first of the two nights is done
         nights.listenTo(nights.find().first(), FakeNetwork()) {}
         val left = nights.find().sumOf { it.work }
-        assertEquals("The percentage counts everything that there was", (100 * (1 - left / all.toFloat())).toInt(), OldNightsJob.percentDone(left.toFloat(), model.allWork(left)))
-        assertTrue("$left of $all", OldNightsJob.percentDone(left.toFloat(), model.allWork(left)) in 40..60)
-        assertEquals("With what was measured", 12, OldNightsJob.minutesFor(115f, 10f))
+        assertEquals("The percentage counts everything that there was", (100 * (1 - left / all.toFloat())).toInt(), OldNightsJob.percentDone(left, model.allWork(left)))
+        assertTrue("$left of $all", OldNightsJob.percentDone(left, model.allWork(left)) in 40..60)
+        assertEquals("With what was measured", 12, OldNightsJob.minutesFor(115, 10f))
         assertTrue(OldNightsJob.listenToAll(app))
         assertEquals("Then nobody has to wait for anything any more", false, model.wantsOldNights)
-        assertEquals("And the next ones begin at zero", 0, OldNightsJob.percentDone(50f, model.allWork(50)))
+        assertEquals("And the next ones begin at zero", 0, OldNightsJob.percentDone(50, model.allWork(50)))
+    }
+
+    /** Android starts the next one before the service of the last one is gone, and tells the last one to stop, although that has just ended. */
+    @Test
+    fun theNextJobWorksInTheSameService(): Unit = runBlocking {
+        val id = night()
+        val service = Robolectric.buildService(OldNightsJob::class.java).create()
+        val params = Shadow.newInstanceOf(JobParameters::class.java)
+        assertTrue(service.get().onStartJob(params))
+        assertTrue("If Android stops it, it goes on later", service.get().onStopJob(params))
+        assertTrue(service.get().onStartJob(params))
+        withTimeout(30_000) { while (!session(id).isHeardByNetwork) delay(20) }
+        service.destroy()
     }
 
     /** "Force stop" also takes the job away. */

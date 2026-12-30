@@ -11,7 +11,6 @@ import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
-import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
@@ -35,9 +34,11 @@ interface Network : Closeable {
  * not wait for it. If the network fails, there are no answers any more, and Classic goes on alone.
  *
  * @param open is called on that thread, because it takes a while
+ * @param startsWithinMillis a sound that has waited for longer is left out. Otherwise a phone that can't keep up would finish
+ * every answer when nobody waits for it any more
  * @param onFailure for the first failure
  */
-class TrainedEar(private val open: () -> Network, private val onFailure: (Throwable) -> Unit) : Ear, Closeable {
+class TrainedEar(private val open: () -> Network, private val startsWithinMillis: Long = 10_000, private val onFailure: (Throwable) -> Unit) : Ear, Closeable {
     private val executor = Executors.newSingleThreadExecutor { lowPriorityThread("TrainedEar", it) }
     private val unanswered = AtomicInteger()
     private var network: Network? = null
@@ -47,14 +48,16 @@ class TrainedEar(private val open: () -> Network, private val onFailure: (Throwa
         if (windows.isEmpty() || executor.isShutdown || unanswered.get() >= MAX_UNANSWERED) return NO_ANSWER
         unanswered.incrementAndGet()
         live.incrementAndGet()
-        return executor.submit(Callable {
-            try {
-                hear(windows)
-            } finally {
-                unanswered.decrementAndGet()
-                live.decrementAndGet()
-            }
-        })
+        val asked = System.nanoTime()
+        return Question { if (System.nanoTime() - asked > startsWithinMillis * 1_000_000) null else hear(windows) }.also(executor::execute)
+    }
+
+    private inner class Question(answer: () -> Hearing?) : FutureTask<Hearing?>(answer) {
+        /** Also comes when nobody waits for the answer any more, and the network is not even asked. */
+        override fun done() {
+            unanswered.decrementAndGet()
+            live.decrementAndGet()
+        }
     }
 
     private fun hear(windows: List<FloatArray>): Hearing? {

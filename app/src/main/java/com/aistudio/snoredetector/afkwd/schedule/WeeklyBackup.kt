@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 
 /** What the Settings card shows about automatic backups. [folder] is null while they are off. */
@@ -181,8 +182,9 @@ class WeeklyBackupJob : JobService() {
         return true
     }
 
+    /** Only ends what is going on, because Android can start the next job in the same service. */
     override fun onStopJob(params: JobParameters): Boolean {
-        scope.cancel()
+        scope.coroutineContext.cancelChildren()
         return true
     }
 

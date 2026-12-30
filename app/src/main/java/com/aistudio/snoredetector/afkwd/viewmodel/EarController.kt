@@ -79,8 +79,8 @@ class EarController(private val context: Context, private val scope: CoroutineSc
     suspend fun survey(): OldNightsPlan {
         val nights = withContext(Dispatchers.IO) { OldNights(context).survey() }
         val isPlanned = model.wantsOldNights && nights.waiting > 0
-        val percent = if (isPlanned) OldNightsJob.percentDone(nights.work.toFloat(), model.allWork(nights.work)) else 0
-        return OldNightsPlan(nights, isPlanned, percent, OldNightsJob.minutesFor(nights.work.toFloat(), model.workPerMinute)).also { _oldNights.value = it }
+        val percent = if (isPlanned) OldNightsJob.percentDone(nights.work, model.allWork(nights.work)) else 0
+        return OldNightsPlan(nights, isPlanned, percent, OldNightsJob.minutesFor(nights.work, model.workPerMinute)).also { _oldNights.value = it }
     }
 
     /** The AI listens to all older nights that it can still hear, while the phone is charging. */

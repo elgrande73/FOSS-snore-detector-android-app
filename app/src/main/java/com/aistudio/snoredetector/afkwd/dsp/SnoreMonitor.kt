@@ -193,7 +193,7 @@ class SnoreMonitor(
     private fun finishAsking() {
         if (waiting.isEmpty()) return
         waiting.forEach(::ask)
-        val end = System.nanoTime() + PATIENCE_MILLIS * 1_000_000
+        val end = System.nanoTime() + LAST_PATIENCE_MILLIS * 1_000_000
         while (waiting.isNotEmpty()) accept(waiting.removeFirst().answered((end - System.nanoTime()) / 1_000_000))
         judge()
     }
@@ -329,8 +329,14 @@ class SnoreMonitor(
         /** The longest sound and some time before it is handed over. */
         private const val EAR_SECONDS = 15
 
-        /** How long the network can take for an answer. It usually needs less than a tenth of a second. */
-        private const val PATIENCE_MILLIS = 5_000L
+        /**
+         * How long the network can take for an answer. It usually needs less than a tenth of a second. But a slow phone can
+         * need many seconds for a long sound, and those behind it have to wait as well.
+         */
+        private const val PATIENCE_MILLIS = 20_000L
+
+        /** The same when monitoring ends, because then somebody waits for the result. */
+        private const val LAST_PATIENCE_MILLIS = 5_000L
 
         /** Before the first and after the last snore, so that a recording does not cut them. */
         const val MARGIN_MILLIS = 1_000L

@@ -10,12 +10,14 @@ import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.dsp.EarWindows
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -134,7 +136,7 @@ class EarModelTest {
         val failures = ArrayList<Throwable>()
         var windows = 0
         val network = FakeNetwork { if (++windows == 3) error("broken") else mapOf(FakeNetwork.SNORING to 1f) }
-        val ear = TrainedEar({ network }, failures::add)
+        val ear = TrainedEar({ network }, onFailure = failures::add)
         assertEquals(listOf(100, 100, null, null, null), List(5) { ear.listen(window).get()?.likeness })
         assertEquals(3, windows)
         assertEquals(listOf("broken"), failures.map { it.message })
@@ -159,6 +161,34 @@ class EarModelTest {
         isBusy.countDown()
         assertEquals(List(20) { 100 } + List(10) { null }, answers.map { it.get()?.likeness })
         assertEquals("Afterwards it listens again", 100, ear.listen(window).get()?.likeness)
+        ear.close()
+    }
+
+    /** Otherwise it would be behind for the rest of the night, and every answer would come too late. */
+    @Test
+    fun aPhoneThatIsTooSlowLeavesSomeSoundsOut() {
+        val network = FakeNetwork { Thread.sleep(100); mapOf(FakeNetwork.SNORING to 1f) }
+        val ear = TrainedEar({ network }, startsWithinMillis = 250) { throw it }
+        val heard = List(10) { ear.listen(window) }.map { it.get()?.likeness }
+        assertTrue("$heard", heard.first() == 100 && heard.last() == null && heard.count { it == 100 } in 1..3)
+        assertEquals("The next one gets its answer", 100, ear.listen(window).get()?.likeness)
+        ear.close()
+    }
+
+    /** Whoever has waited for too long goes on without an answer. That must not count as a question for the rest of the night. */
+    @Test
+    fun questionsThatNobodyWaitsForBlockNothing() {
+        val isBusy = CountDownLatch(1)
+        val network = FakeNetwork { isBusy.await(10, TimeUnit.SECONDS); mapOf(FakeNetwork.SNORING to 1f) }
+        val ear = TrainedEar({ network }) { throw it }
+        List(30) { ear.listen(window) }.forEach { it.cancel(false) }
+        val answer = ear.listen(window)
+        assertFalse("It waits in line like any other", answer.isDone)
+        isBusy.countDown()
+        assertEquals(100, answer.get()?.likeness)
+        assertTrue("The others are left out, except for the one that it was listening to: ${network.windows}", network.windows <= 2)
+        // Older nights go on as well
+        CompletableFuture.runAsync { TrainedEar.letLiveSoundsGoFirst() }.get(10, TimeUnit.SECONDS)
         ear.close()
     }
 }

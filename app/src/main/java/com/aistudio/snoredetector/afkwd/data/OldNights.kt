@@ -24,21 +24,24 @@ class OldNight(val session: MonitoringSession, val parts: List<SoundPart>, priva
     /** The sounds that [part] holds as a whole and the network has not heard. */
     fun unheardIn(part: SoundPart): List<TracePoint> = points.filter { it.hearing == null && it in part }
 
-    /** What there is to do, in windows of the network. A part has to be read as well, and that takes about as long. */
-    val work: Int = parts.sumOf { part ->
-        val sounds = unheardIn(part)
-        if (sounds.isEmpty()) 0
-        else sounds.sumOf { EarWindows.starts(0, (it.seconds * SAMPLE_RATE).toLong()).size } + ((part.endMillis - part.startMillis) / READ_MILLIS_PER_WINDOW).toInt()
-    }
+    /** What there is to do, in windows of the network. */
+    val work: Int = parts.sumOf { workFor(unheardIn(it)) }
 
     /** One that was only recorded in part would stay with Classic anyway. */
     val isAudible: Boolean get() = points.isNotEmpty() && points.count { point -> point.hearing != null || parts.any { point in it } } * 10 >= points.size * 9
 
     private operator fun SoundPart.contains(point: TracePoint) = point.startMillis >= startMillis && point.endMillis <= endMillis
 
-    private companion object {
+    companion object {
         /** How much of a recording a phone reads while the network listens to one window. Estimated, because it depends on the phone. */
-        const val READ_MILLIS_PER_WINDOW = 2_000L
+        private const val READ_MILLIS_PER_WINDOW = 2_000L
+
+        /** What there is to do for these [sounds] of one part, in windows of the network. All that lies between them has to be read as well. */
+        fun workFor(sounds: List<TracePoint>): Int {
+            if (sounds.isEmpty()) return 0
+            val windows = sounds.sumOf { EarWindows.starts(0, (it.seconds * SAMPLE_RATE).toLong()).size }
+            return windows + ((sounds.last().endMillis - sounds.first().startMillis) / READ_MILLIS_PER_WINDOW).toInt()
+        }
     }
 }
 
@@ -115,14 +118,16 @@ class OldNights(
      * Listens to one night, on the thread of the caller. What is done stays, also if this is cancelled.
      *
      * @param isOver whether it is time to stop. What is left is there again in [find]
-     * @param onProgress how much of the night is done, from 0 to 1
+     * @param onProgress what is left to do, in the unit of [OldNight.work]
      * @return whether all of it is done
      */
-    suspend fun listenTo(night: OldNight, network: Network, isOver: () -> Boolean = { false }, onProgress: (Float) -> Unit): Boolean {
+    suspend fun listenTo(night: OldNight, network: Network, isOver: () -> Boolean = { false }, onProgress: (Int) -> Unit): Boolean {
         val job = currentCoroutineContext()
         val id = night.session.id
-        for ((index, part) in night.parts.withIndex()) {
+        var later = night.work
+        for (part in night.parts) {
             val points = night.unheardIn(part)
+            later -= OldNight.workFor(points)
             var next = 0
             var failures = 0
             // It can be deleted in the meantime
@@ -144,9 +149,9 @@ class OldNights(
                     }
                     delay(pause)
                 }
-                onProgress((index + next.toFloat() / points.size) / night.parts.size)
+                onProgress(later + OldNight.workFor(points.drop(next)))
             }
-            onProgress((index + 1f) / night.parts.size)
+            onProgress(later)
         }
         countAgain(id)
         if (database.sessionDao().getSession(id)?.isHeardByNetwork == false) model.inaudible += id.toString()

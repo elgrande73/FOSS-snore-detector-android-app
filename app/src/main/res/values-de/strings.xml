@@ -214,7 +214,7 @@
     <string name="older_version_short">ältere Version</string>
     <string name="night_never_heard">Die KI hat diese Nacht nicht gehört. Nachträglich kann sie nur Nächte beurteilen, die ganz aufgenommen wurden.</string>
     <string name="night_can_be_heard">Die KI hat diese Nacht noch nicht gehört. Die ganze Nacht wurde aufgenommen, also kann sie das nachholen.</string>
-    <string name="night_will_be_heard">Die KI hört diese Nacht an, sobald das Smartphone lädt.</string>
+    <string name="night_will_be_heard">Die KI hört diese Nacht an, wenn das Smartphone lädt.</string>
     <string name="night_hardly_heard">Die KI konnte in der Aufnahme dieser Nacht nicht genug hören.</string>
     <string name="night_partly_heard">Die KI hat nicht die ganze Nacht gehört. Den Rest beurteilt „Klassisch“, egal wen du auswählst.</string>
     <string name="reset">Zurücksetzen</string>
@@ -483,8 +483,8 @@
     <string name="only_whole_nights">Nachträglich kann die KI nur Nächte beurteilen, die ganz aufgenommen wurden.</string>
     <string name="model_from_then_on">Von da an hört die KI jede Nacht mit, egal was aufgenommen wird.</string>
     <string name="old_nights_button">Ältere Nächte anhören</string>
-    <string name="old_nights_waiting">Ältere Nächte: %1$d %% fertig. Es geht weiter, sobald das Smartphone lädt.</string>
-    <string name="old_nights_will_start">Die KI hört die älteren Nächte an, sobald das Smartphone lädt.</string>
+    <string name="old_nights_waiting">Ältere Nächte: %1$d %% fertig. Es geht weiter, wenn das Smartphone lädt.</string>
+    <string name="old_nights_will_start">Die KI hört die älteren Nächte an, wenn das Smartphone lädt.</string>
     <string name="old_nights_progress">Die KI hört ältere Nächte an: %1$d %% fertig.</string>
     <string name="old_nights_progress_left">Die KI hört ältere Nächte an: %1$d %% fertig, noch etwa %2$s.</string>
     <string name="remove_model">Entfernen</string>

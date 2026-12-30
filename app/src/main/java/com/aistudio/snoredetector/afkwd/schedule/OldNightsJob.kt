@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -65,9 +66,14 @@ class OldNightsJob : JobService() {
     private fun report(e: Throwable) =
         ErrorLogger.log(applicationContext, "OLD_NIGHTS_FAILED", getString(R.string.old_nights_failed), e, component = "OldNightsJob")
 
-    /** @return that it goes on as soon as it can */
+    /**
+     * Only ends what is going on. Android can start the next job in the same service, and it also stops one that has just
+     * ended by itself.
+     *
+     * @return that it goes on as soon as it can
+     */
     override fun onStopJob(params: JobParameters): Boolean {
-        scope.cancel()
+        scope.coroutineContext.cancelChildren()
         return true
     }
 
@@ -123,13 +129,13 @@ class OldNightsJob : JobService() {
             try {
                 for ((index, night) in found.withIndex()) {
                     val rest = found.drop(index + 1).sumOf { it.work }
-                    fun tell(done: Float) {
-                        val left = rest + night.work * (1 - done)
+                    fun tell(leftOfNight: Int) {
+                        val left = rest + leftOfNight
                         val passed = System.nanoTime() - start
                         if (passed >= LONG_ENOUGH_NANOS && left < before) model.workPerMinute = (before - left) / (passed / 60_000_000_000f)
                         _progress.value = OldNightsProgress(found.size - index, percentDone(left, all), minutesFor(left, model.workPerMinute))
                     }
-                    tell(0f)
+                    tell(night.work)
                     if (!nights.listenTo(night, network, isOver = { System.nanoTime() >= untilNanos }, onProgress = ::tell)) return false
                 }
                 return true
@@ -138,8 +144,8 @@ class OldNightsJob : JobService() {
             }
         }
 
-        fun percentDone(left: Float, all: Int): Int = if (all <= 0) 0 else (100 * (1 - left / all)).toInt().coerceIn(0, 100)
+        fun percentDone(left: Int, all: Int): Int = if (all <= 0) 0 else (100 * (1 - left / all.toFloat())).toInt().coerceIn(0, 100)
 
-        fun minutesFor(work: Float, perMinute: Float?): Int? = perMinute?.let { ceil(work / it).toInt() }
+        fun minutesFor(work: Int, perMinute: Float?): Int? = perMinute?.let { ceil(work / it).toInt() }
     }
 }

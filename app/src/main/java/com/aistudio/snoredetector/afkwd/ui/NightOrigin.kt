@@ -164,8 +164,8 @@ private fun OldNightsAction(ear: EarController, plan: OldNightsPlan) {
 fun OldNightsLine(ear: EarController) {
     val plan = ear.oldNights.collectAsState().value ?: return
     val progress by OldNightsJob.progress.collectAsState()
-    // Again when a night is done, and when nothing is left
-    LaunchedEffect(progress?.nights) { ear.lookForOldNights() }
+    // So it says the same when it has to wait, and is gone when nothing is left
+    LaunchedEffect(progress?.nights, progress?.percent) { ear.lookForOldNights() }
     Column(Modifier.testTag("old_nights_line"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SettingText(oldNightsText(plan, progress))
         LinearProgressIndicator(progress = { (progress?.percent ?: plan.percent) / 100f }, modifier = Modifier.fillMaxWidth())
@@ -183,6 +183,6 @@ private fun oldNightsText(plan: OldNightsPlan, progress: OldNightsProgress?): St
 /** Nobody can know it to the minute. */
 @Composable
 private fun roughly(minutes: Int): String {
-    val step = if (minutes < 10) 1 else if (minutes < 60) 5 else 30
-    return formatDuration((minutes + step - 1) / step * step * 60.0)
+    val step = if (minutes < 10) 1 else if (minutes < 60) 5 else if (minutes < 180) 15 else 30
+    return formatDuration((minutes + step / 2) / step * step * 60.0)
 }
