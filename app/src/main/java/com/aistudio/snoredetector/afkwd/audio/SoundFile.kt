@@ -100,7 +100,9 @@ interface SoundFile {
         }
 
         /** A copy of all of [file] that is loud enough, and in which every moment is where it was. */
-        fun raise(file: File, copy: File) = copy.outputStream().buffered().use { join(listOf(SoundPart(file, 0, millis(file))), it, isForPeople = true) }
+        fun raise(file: File, copy: File) =
+            if (file.extension == AAC) copy.writeBytes(Adts.raised(file.readBytes()))
+            else copy.outputStream().buffered().use { join(listOf(SoundPart(file, 0, millis(file))), it, isForPeople = true) }
 
         /** How loud every block of [file] is, for [Volume.plan]. */
         private fun levels(file: File): FloatArray {
@@ -227,24 +229,47 @@ object Adts {
         val levels = ArrayList<Float>()
         val start = ByteArray(2)
         forEachFrame(file) { input, _, length ->
-            val gain = if (length >= start.size && input.fill(start)) gainOf(start) else null
-            levels += if (gain == null) Volume.SILENT else gain * Volume.STEP_DB - GAIN_AT_FULL_SCALE
+            levels += if (length >= start.size && input.fill(start)) level(start, 0) else Volume.SILENT
             length < start.size || input.skipAll(length - start.size.toLong())
         }
         return levels.toFloatArray()
     }
 
-    /** The eight bits after the kind of the block and its number. Null if it begins with something else than one channel, or is silent. */
-    private fun gainOf(block: ByteArray): Int? =
-        if (block[0].toInt() and 0xE0 != 0 || block[0] == SILENCE[0] && block[1] == SILENCE[1]) null
-        else (block[0].toInt() and 1 shl 7) or (block[1].toInt() and 0xFF shr 1)
+    private fun level(bytes: ByteArray, at: Int): Float = gainOf(bytes, at)?.let { it * Volume.STEP_DB - GAIN_AT_FULL_SCALE } ?: Volume.SILENT
 
-    private fun raise(block: ByteArray, steps: Int) {
-        val gain = (gainOf(block) ?: return) + steps
+    /**
+     * The eight bits after the kind of the block and its number. Null if it begins with something else than one channel, or is silent.
+     * @param at where the block begins in [bytes]
+     */
+    private fun gainOf(bytes: ByteArray, at: Int): Int? =
+        if (bytes[at].toInt() and 0xE0 != 0 || bytes[at] == SILENCE[0] && bytes[at + 1] == SILENCE[1]) null
+        else (bytes[at].toInt() and 1 shl 7) or (bytes[at + 1].toInt() and 0xFF shr 1)
+
+    private fun raise(bytes: ByteArray, at: Int, steps: Int) {
+        val gain = (gainOf(bytes, at) ?: return) + steps
         if (gain > 0xFF) return
-        block[0] = (block[0].toInt() and 0xFE or (gain shr 7)).toByte()
-        block[1] = (gain and 0x7F shl 1 or (block[1].toInt() and 1)).toByte()
+        bytes[at] = (bytes[at].toInt() and 0xFE or (gain shr 7)).toByte()
+        bytes[at + 1] = (gain and 0x7F shl 1 or (bytes[at + 1].toInt() and 1)).toByte()
     }
+
+    /** All blocks of a file in the memory, where they change. That takes a fifth of the time, because somebody waits until they can listen. */
+    fun raised(recording: ByteArray): ByteArray {
+        val starts = ArrayList<Int>()
+        var at = 0
+        while (at + HEADER <= recording.size && recording[at] == 0xFF.toByte()) {
+            val length = lengthOf(recording, at)
+            if (length < HEADER || at + length > recording.size) break
+            if (length >= HEADER + 2) starts += at + HEADER
+            at += length
+        }
+        val gains = Volume.plan(FloatArray(starts.size) { level(recording, starts[it]) })
+        for (i in starts.indices) raise(recording, starts[i], gains[i])
+        return recording
+    }
+
+    /** With the header, which says so. */
+    private fun lengthOf(bytes: ByteArray, at: Int): Int =
+        (bytes[at + 3].toInt() and 3 shl 11) or (bytes[at + 4].toInt() and 0xFF shl 3) or (bytes[at + 5].toInt() and 0xFF shr 5)
 
     /** Copies the blocks that lie between two moments of [file]. @param gains by how many steps they are raised, from the first one of the file on */
     fun copy(file: File, output: OutputStream, fromMillis: Long, untilMillis: Long, gains: IntArray? = null) {
@@ -255,7 +280,7 @@ object Adts {
             if (isWanted) {
                 val content = ByteArray(length)
                 input.fill(content)
-                if (gains != null && length >= 2) raise(content, gains.getOrElse((frame - 1).toInt()) { 0 })
+                if (gains != null && length >= 2) raise(content, 0, gains.getOrElse((frame - 1).toInt()) { 0 })
                 output.write(header)
                 output.write(content)
             } else {
@@ -271,7 +296,7 @@ object Adts {
         FileInputStream(file).buffered(1 shl 16).use { input ->
             val header = ByteArray(HEADER)
             while (input.fill(header) && header[0] == 0xFF.toByte()) {
-                val length = (header[3].toInt() and 3 shl 11) or (header[4].toInt() and 0xFF shl 3) or (header[5].toInt() and 0xFF shr 5)
+                val length = lengthOf(header, 0)
                 rest -= length
                 if (length < HEADER || rest < 0 || !action(input, header, length - HEADER)) return
             }

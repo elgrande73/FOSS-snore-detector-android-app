@@ -3,6 +3,7 @@ package com.aistudio.snoredetector.afkwd
 import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.audio.Volume
+import com.aistudio.snoredetector.afkwd.data.SoundPart
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.sin
@@ -79,6 +80,8 @@ class VolumeTest {
         assertEquals("Every moment is where it was", file.length(), copy.length())
         val expected = aac("expected", blocks.mapIndexed { i, it -> if (it === other) it else block((if (i % 62 < 16) 150 else 140) + steps[i]) })
         assertArrayEquals("Only the eight bits of the gain change, and nothing in a block of another kind", expected.readBytes(), copy.readBytes())
+        val saved = File(folder.root, "saved.aac").apply { outputStream().use { SoundFile.join(listOf(SoundPart(file, 0, SoundFile.millis(file))), it, isForPeople = true) } }
+        assertArrayEquals("A saved recording is as loud as a played one", expected.readBytes(), saved.readBytes())
     }
 
     @Test
