@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # The Android versions that the tests run on. Without this, every run loads them again, and fails if that fails
+      - name: Keep Android for the tests
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Run unit tests and lint
+        run: chmod +x ./gradlew && ./gradlew testDebugUnitTest lintDebug --no-daemon
+
+      # Gradle leaves out what another test has left behind, which is what matters if a test only fails sometimes
+      - name: Say what is behind a failure
+        if: failure()
+        run: grep -rhE -A 15 "(Suppressed|Caused by):" app/build/test-results --include='*.xml' | head -200 || true
+
+      # Room rewrites app/schemas during the build, so a difference here means the database
+      # changed without committing the schema (and adding a migration).
+      - name: Check the exported Room schema
+        run: |
+          if [ -n "$(git status --porcelain -- app/schemas)" ]; then
+            git status --short -- app/schemas
+            git diff -- app/schemas
+            echo "::error::The Room schema changed. Bump the database version, add a migration and commit app/schemas."
+            exit 1
+          fi

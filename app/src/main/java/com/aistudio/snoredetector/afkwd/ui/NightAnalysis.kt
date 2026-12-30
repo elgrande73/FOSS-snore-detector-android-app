@@ -1,0 +1,385 @@
+package com.aistudio.snoredetector.afkwd.ui
+
+import android.content.res.Resources
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.EarState
+import com.aistudio.snoredetector.afkwd.data.HeardEpisode
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightTrace
+import com.aistudio.snoredetector.afkwd.data.TracePoint
+import com.aistudio.snoredetector.afkwd.dsp.Criterion
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+
+/** With less room, a slider is below its chart instead of next to it. */
+private val WIDE = 600.dp
+private val FULL_PANEL = 96.dp
+private val LOWEST_PANEL = 48.dp
+
+/** The line stands this much before a sound that was selected, so that its beginning can be heard. */
+private const val LEAD_MILLIS = 250L
+
+/** Without anything closer to the line, no sound is selected. */
+private const val REACH_MILLIS = 5_000L
+
+/**
+ * Why a sound counted or not, and what other settings would find: every sound of a night with its values
+ * for the three criteria, and below each chart the slider that moves its dashed line. The values don't
+ * depend on the settings, so this works for a night that is over, and needs no recording. The same settings are
+ * tried here as in Settings, see [TriedSettingsBar].
+ *
+ * @param focus the part of the night to look at first, or null for all of it
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRange?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val trace = loadTrace(viewModel, night.sessions)
+    val visible = trace?.let { rememberVisiblePart(night.key, it.limits, focus) }
+    val inUse by viewModel.detection.collectAsState()
+    val tried by viewModel.tried.collectAsState()
+    val config = tried ?: inUse
+    val counted = remember(trace, config) { trace?.with(config) }
+    val shown = remember(night, counted) { counted?.let(night::with) }
+    BackHandler(onBack = onBack)
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val isWide = maxWidth >= WIDE
+        val viewport = maxHeight
+        Column {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .testTag("night_analysis"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("analysis_back_button")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                    Column {
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            SettingTitle(stringResource(R.string.analysis))
+                            // Here and no higher than the title, so that the charts and the result stay together. Compose makes the area for a finger larger
+                            if (shown != null && visible?.marked == null) Text(
+                                stringResource(R.string.mark_part), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                                    visible?.mark(shown.partAt(viewModel.playPosition.value?.takeIf { it in visible.window } ?: visible.middle))
+                                }
+                                    .padding(horizontal = 12.dp, vertical = 2.dp).testTag("mark_part_button")
+                            )
+                        }
+                        SettingText(historyTitle(LocalContext.current, night) + visible?.let { ", " + shownTimes(it) }.orEmpty(), Modifier.testTag("shown_times"))
+                    }
+                }
+                if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport)
+            }
+            // Not the stored night, because one that is going on is counted as a whole only when it is over
+            if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isPartlyHeard != false)
+        }
+    }
+}
+
+@Composable
+private fun shownTimes(visible: VisiblePart): String {
+    val time = rememberTimeFormat(visible.window.length)
+    return "${time(visible.window.first)} – ${time(visible.window.last)}"
+}
+
+/** @param stored the night as it is stored, [shown] as the settings in [config] see it, and [night] every sound of it */
+@Composable
+private fun AnalysisCard(
+    viewModel: SnoreViewModel, stored: HistoryNight, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp
+) {
+    val onTry = viewModel::tryDetection
+    val ear by viewModel.ear.state.collectAsState()
+    val line = rememberPlayLine(viewModel, stored.sound, night.limits)
+    val window = rememberChartWindow(visible, line)
+    val markedPart = remember(viewModel, stored, window) { MarkedPart(viewModel, stored, window) }
+    val selection = remember(viewModel, night, shown, line, window, markedPart) { SoundSelection(viewModel, night, shown, line, window, markedPart) }
+    DisposableEffect(selection) {
+        viewModel.nightPlayers += selection
+        onDispose { viewModel.nightPlayers -= selection }
+    }
+    val sound by remember(selection) { derivedStateOf { selection.sound } }
+    val episode by remember(selection) { derivedStateOf { selection.episode } }
+    val data = ChartData(night.points, visible.window, config, sound, night.gaps, night.episodes, episode, visible.marked, night.room, night.loudest)
+
+    // The charts get what the rest leaves of the screen. Only once: they must not move because a text needs another line.
+    // What people can scroll to appears after that, so that it doesn't make the charts smaller
+    val density = LocalDensity.current
+    var panelHeight by remember(viewport, density) { mutableStateOf<Dp?>(null) }
+    val fitting = Modifier.onSizeChanged { size ->
+        if (panelHeight == null) {
+            val rest = with(density) { size.height.toDp() } - LOWEST_PANEL * Criterion.entries.size + HEADER
+            panelHeight = ((viewport - rest) / Criterion.entries.size).coerceIn(LOWEST_PANEL, FULL_PANEL)
+        }
+    }
+
+    SettingCard("analysis_card", fitting) {
+        if (visible.levels.isNotEmpty()) ZoomLevels(visible) { level ->
+            window.change { if (level == null) showAll() else zoomTo(level, line.place?.takeIf { it in visible.window } ?: middle) }
+        }
+        NightOverview(shown, night.points, visible, rememberTimeFormat(visible.window.length), onMove = { at ->
+            window.change { if (isAll) levels.firstOrNull()?.let { zoomTo(it, at) } else center(at) }
+        })
+        for (criterion in Criterion.entries) {
+            val chart: @Composable (Modifier) -> Unit = { place ->
+                Column(place.movesChart(window)) {
+                    CriterionPanel(
+                        criterion, data, panelHeight ?: LOWEST_PANEL,
+                        line = line, onTap = selection::tap, onDoubleTap = { at -> window.change { zoomToNextLevel(at) } }
+                    )
+                    if (criterion == Criterion.entries.last()) TimeAxis(visible.window, rememberTimeFormat(visible.window.length))
+                }
+            }
+            val slider: @Composable (Modifier) -> Unit = { place -> CriterionSlider(criterion, config, onTry, "try_${criterion.name.lowercase()}", place) }
+            if (isWide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                chart(Modifier.weight(3f))
+                slider(Modifier.weight(2f))
+            } else Column {
+                chart(Modifier)
+                slider(Modifier)
+            }
+        }
+        val hasCharts = panelHeight != null
+        if (visible.marked != null) MarkedPartBox(viewModel, markedPart, visible) else SelectedSound(
+            selection, sound, config,
+            note = listOfNotNull(
+                sound?.let { levelText(currentResources(), night.room.at(it.startMillis), it.loudness) + "." },
+                sound?.takeIf { hasCharts && night.isPartlyHeard }?.let { if (night.isHeard(it)) opinions(currentResources(), it) else stringResource(R.string.judged_by_classic) },
+                episode?.takeIf { hasCharts }?.let { aboutEpisode(it, night, config.maxBreak) }
+            ).joinToString("\n").ifEmpty { null }
+        )
+        if (hasCharts && night.hasSounds) {
+            if (night.isPartlyHeard) ListenerFindings(shown, night, config, onTry)
+            else if (ear is EarState.Ready) NotHeard(viewModel.ear, stored.tracedSessions, isAll = true, stored.recording)
+        }
+        Found(shown, night)
+        PresetChips(config, onTry)
+        if (hasCharts) BreakChips(config, onTry)
+    }
+}
+
+/** What is above the card. */
+private val HEADER = 56.dp
+
+/** The sound at the play line, and the ways to another one. */
+@Stable
+private class SoundSelection(
+    private val viewModel: SnoreViewModel, private val night: NightTrace, private val shown: HistoryNight, val line: PlayLine, val window: ChartWindow,
+    private val markedPart: MarkedPart
+) : ChartSelection {
+    private val sounds get() = night.points
+    val hasSounds: Boolean get() = sounds.isNotEmpty()
+    override val hasLine: Boolean get() = line.hasLine
+    override val isPlaying: Boolean get() = line.isPlaying
+    private val isMarking: Boolean get() = window.visible.marked != null
+    override val canPlay: Boolean get() = if (isMarking) markedPart.canPlay else gap == null && line.place?.let { line.sound?.covers(it) } == true
+
+    /** The first sound that begins after [millis]. */
+    private fun after(millis: Long): Int = sounds.binarySearchBy(millis + 1) { it.startMillis }.let { if (it < 0) -it - 1 else it }
+
+    /** The last sound that had begun at [millis]. */
+    private fun begunAt(millis: Long): TracePoint? = sounds.getOrNull(after(millis + 50) - 1)
+
+    /**
+     * Set if the app did not listen where the line is. Then there is no sound to select. The times of a section
+     * are whole seconds, so a sound next to it can begin just inside of it. That was heard, and comes first.
+     */
+    val gap: NightEntry.NotMonitored?
+        get() {
+            val at = (line.place?.takeIf { hasLine } ?: return null) + LEAD_MILLIS
+            if (begunAt(at)?.let { at <= it.endMillis } == true) return null
+            return shown.entries.firstOrNull { it is NightEntry.NotMonitored && at >= it.startMillis && at < it.endMillis } as? NightEntry.NotMonitored
+        }
+
+    /** While playing, the last one that began. Otherwise the one that is closest to the line. */
+    val sound: TracePoint?
+        get() {
+            val at = (line.place ?: return null) + LEAD_MILLIS
+            if (!hasLine || gap != null) return null
+            val last = begunAt(at)
+            if (line.isPlaying || last != null && at <= last.endMillis) return last
+            return listOfNotNull(last, sounds.getOrNull(after(at + 50))).minByOrNull { abs(it.startMillis - at) }?.takeIf { abs(it.startMillis - at) <= REACH_MILLIS }
+        }
+
+    /** The one that the selected sound is in, or the line if there is none. */
+    val episode: HeardEpisode? get() = if (!hasLine || gap != null) null else (sound?.startMillis ?: line.place?.plus(LEAD_MILLIS))?.let(night::episodeAt)
+
+    fun select(sound: TracePoint) {
+        val at = (sound.startMillis - LEAD_MILLIS).coerceIn(night.limits)
+        viewModel.movePlayLine(at, line.sound)
+        if (at !in window.visible.window) window.change { center(at) }
+    }
+
+    /** Selects the sound that was tapped, or puts the line where the finger was. */
+    fun tap(at: Long, nearest: TracePoint?, reachMillis: Long) = if (nearest != null) select(nearest) else line.release(at, reachMillis)
+
+    /** Counted from where the selected sound begins, not from the line before it. Otherwise the next one could be the same again. */
+    private fun neighbour(step: Int): TracePoint? {
+        val from = sound?.startMillis ?: line.place?.plus(LEAD_MILLIS) ?: window.visible.window.first
+        return if (step > 0) sounds.getOrNull(after(from)) else sounds.getOrNull(after(from - 1) - 1)
+    }
+
+    override fun canSkip(step: Int): Boolean = neighbour(step) != null
+
+    override fun skip(step: Int) {
+        neighbour(step)?.let(::select)
+    }
+
+    override fun playOrPause() {
+        if (line.isPlaying) viewModel.stopAudio() else if (isMarking) markedPart.playOrPause() else if (canPlay) line.sound?.let { viewModel.playNight(it, line.place ?: it.start) }
+    }
+}
+
+/**
+ * Whether the sound at the play line counted and why, or why the app did not listen there.
+ *
+ * @param note how loud it was, and what there is to say about the episode it belongs to
+ */
+@Composable
+private fun SelectedSound(selection: SoundSelection, sound: TracePoint?, config: DetectionConfig, note: String?) {
+    val line = selection.line
+    val time = rememberTimeFormat(0)
+    val second by remember(line) { derivedStateOf { line.place?.let { it / 1000 * 1000 } } }
+    val canPlay by remember(selection) { derivedStateOf { selection.canPlay } }
+    val gap by remember(selection) { derivedStateOf { selection.gap } }
+    val isOutside by remember(selection) { derivedStateOf { line.hasLine && line.place?.let { it in selection.window.visible.window } == false } }
+    val title = if (sound != null) stringResource(R.string.sound_title, time(sound.startMillis), sound.seconds) else second?.let(time)
+    val pause = gap
+    SelectionBox(
+        selection, "sound",
+        title = if (pause != null) sectionTimes(pause) else if (title != null && !canPlay) stringResource(R.string.not_recorded_at, title) else title,
+        text = when {
+            pause != null -> entryText(currentResources(), pause)
+            sound != null -> verdict(currentResources(), sound, config)
+            else -> stringResource(if (selection.hasSounds) R.string.analysis_hint else R.string.no_sounds)
+        },
+        color = pause?.let(NightColor::of) ?: sound?.let { if (it.isSnore) NightColor.SNORING else NightColor.QUIET },
+        arrows = R.string.previous_sound to R.string.next_sound, isProblem = pause?.isProblem == true, note = note
+    ) {
+        if (isOutside) SelectionAction(R.string.show_line, "show_line_button", selection.window::showLine)
+    }
+}
+
+/**
+ * How an episode came about: "Episode 23:31 – 23:40, 9 min 4 s: 109 snores and 5 breaks, the longest 18 s.
+ * After it, no snore came for 30 s."
+ */
+@Composable
+private fun aboutEpisode(episode: HeardEpisode, night: NightTrace, maxBreak: Int): String {
+    val resources = currentResources()
+    val time = rememberTimeFormat(Long.MAX_VALUE)
+    val times = listOf(episode.range.first, episode.range.last).map(time).distinct().joinToString(" – ")
+    val length = formatDuration((episode.range.last - episode.range.first) / 1000.0)
+    // Version 1 did not note the sounds
+    if (episode.snores.isEmpty()) return resources.getString(R.string.about_episode, times, length).withWholeNumbers()
+    val snores = resources.count(R.plurals.snore_count, episode.snores.size)
+    val longest = episode.breaks.maxOfOrNull { it.last - it.first }?.let { formatDuration(it / 1000.0) }
+    val content = when (episode.breaks.size) {
+        0 -> resources.getString(R.string.snores_without_break, snores)
+        1 -> resources.getString(R.string.snores_and_break, snores, longest)
+        else -> resources.getString(R.string.snores_and_breaks, snores, episode.breaks.size, longest)
+    }
+    val end = if (night.isCut(episode, maxBreak)) resources.getString(R.string.episode_cut) else resources.getString(R.string.episode_over, maxBreak)
+    return "${resources.getString(R.string.about_episode_with, times, length, content)} $end".withWholeNumbers()
+}
+
+private fun verdict(resources: Resources, sound: TracePoint, config: DetectionConfig): String =
+    if (sound.rejection != null) resources.getString(R.string.not_counted_because, resources.getString(sound.rejection.textFor(sound)).afterColon())
+    else resources.getString(if (sound.series < config.minSeries) R.string.counted_in_episode else R.string.counted_as_snore)
+
+/** What the night adds up to with the settings that are shown. */
+@Composable
+private fun Found(shown: HistoryNight, night: NightTrace) {
+    val resources = currentResources()
+    val time = resources.getString(R.string.of_snoring, formatDuration(shown.snoringSeconds))
+    val counts = resources.count(R.plurals.episode_count, shown.events.size) + ", " + resources.count(R.plurals.snore_count, night.snoreCount)
+    Text(
+        "$time\n$counts".withWholeNumbers(),
+        fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag("found_text")
+    )
+}
+
+/** From the whole night to a minute with one tap each. Two fingers get everything in between. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ZoomLevels(visible: VisiblePart, onChoose: (Long?) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = visible.isAll,
+            onClick = { onChoose(null) },
+            label = { Text(stringResource(R.string.zoom_all)) },
+            modifier = Modifier.testTag("zoom_all")
+        )
+        for (level in visible.levels) FilterChip(
+            selected = visible.window.length == level,
+            onClick = { onChoose(level) },
+            label = { Text(formatDuration(level / 1000.0)) },
+            modifier = Modifier.testTag("zoom_${level / 60_000}")
+        )
+    }
+}
+
+@Composable
+fun rememberTimeFormat(windowMillis: Long): (Long) -> String {
+    val context = LocalContext.current
+    val hasSeconds = windowMillis < 6 * 60_000L
+    return remember(context, hasSeconds) {
+        val hours = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+        val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.getDefault(), if (hasSeconds) hours + "s" else hours), Locale.getDefault());
+        { time: Long -> format.format(Date(time)) }
+    }
+}

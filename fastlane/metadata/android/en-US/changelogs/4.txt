@@ -1,0 +1,9 @@
+All nights and recordings stay. For your own copy, before you update: History, share icon, "Complete Package".
+
+* New detection that adapts to your bedroom and filters out far more noise. Your old detection settings don't fit it and are reset
+* Optional AI for light snoring, still without internet access
+* Every night as one chart, with an analysis
+* Snore score, trends, tags
+* Decibels as the ear hears them
+* Backup, schedule, quick start, keyboard
+* All screen sizes, large fonts, German

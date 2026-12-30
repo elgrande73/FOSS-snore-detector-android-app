@@ -1,3 +1,1073 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every text of the app. To translate it, copy this file to values-xx, xx being the language code,
+    and translate the texts. Missing ones appear in English. %1$s and the like stand for what the app
+    fills in. They can change places but must all stay.
+-->
 <resources>
-    <string name="app_name">Snore Detector</string>
+    <string name="app_name" translatable="false">Snore Detector</string>
+
+    <!-- General -->
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="save">Save</string>
+    <string name="share">Share</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="ok">OK</string>
+    <string name="stop">Stop</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="off">Off</string>
+    <string name="none">None</string>
+    <string name="show_details">Show details</string>
+    <string name="hide_details">Hide details</string>
+    <string name="apply">Apply</string>
+    <string name="undo">Undo</string>
+    <string name="phone_microphone">Phone microphone</string>
+    <!-- A part of a whole, for example "52 min of 8 h" -->
+    <string name="value_of">%1$s of %2$s</string>
+    <string name="decibels">%1$d dB</string>
+    <string name="percent">%1$d%%</string>
+    <string name="now">now</string>
+    <string name="minutes_ago">%1$d min ago</string>
+
+    <!-- Navigation. The labels have to be short: five of them share the width of the screen -->
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_history">History</string>
+    <string name="tab_statistics">Stats</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_guide">Guide</string>
+
+    <!-- First start and messages -->
+    <string name="permission_title">Allow the microphone</string>
+    <string name="permission_text">Snore Detector listens for snoring while you sleep, so it needs the microphone. Everything stays on this phone: the app has no internet access.</string>
+    <string name="continue_button">Continue</string>
+    <string name="open_settings">Open the settings of the app</string>
+    <string name="allow_microphone_first">Allow the microphone first</string>
+    <string name="monitoring_started">Monitoring started</string>
+    <string name="monitoring_stopped">Monitoring stopped</string>
+
+    <!-- Dashboard -->
+    <string name="start_monitoring_button">START MONITORING</string>
+    <string name="stop_button">STOP</string>
+    <string name="status_no_sound">No sound</string>
+    <string name="status_snoring">Snoring</string>
+    <!-- While music, a podcast or a video plays. Short, because it stands next to the name of the app -->
+    <string name="paused_media">Paused for media</string>
+    <!-- Short, because it stands next to the name of the app -->
+    <string name="paused_call">Paused for a call</string>
+    <string name="status_monitoring">Monitoring</string>
+    <string name="starting">Starting</string>
+    <!-- Below the current level in the dial -->
+    <string name="dial_room">dB, room %1$d</string>
+    <string name="figure_monitored">monitored</string>
+    <string name="figure_snoring">snoring</string>
+    <string name="figure_score">snore score</string>
+    <string name="recording_with">Recording with: %1$s</string>
+    <string name="microphone_fallback">%1$s is not available. Recording with: %2$s</string>
+    <string name="microphone_silent_title">The microphone delivers no sound</string>
+    <string name="microphone_silent_text">Another app may be using it, or the microphone is blocked in Android\'s quick settings. The app keeps trying.</string>
+    <string name="paused_media_text">Nothing is measured or recorded until the music or video ends. Then monitoring goes on by itself. If you sleep with steady sounds such as rain, switch this pause off: the app gets used to them.</string>
+    <string name="paused_call_text">Nothing is measured or recorded until the call ends. Then monitoring goes on by itself.</string>
+    <!-- In the dial during a pause, where the level of the room is otherwise -->
+    <string name="microphone_off">microphone off</string>
+    <string name="steady_sounds_hint">If you sleep with steady sounds such as rain, switch the pause off: the app gets used to them.</string>
+    <string name="listen_all_the_time">Switch the pause off</string>
+    <string name="last_two_minutes">Last two minutes</string>
+    <string name="live_chart_text">Every dot is a sound. It turns red when it reaches all three dashed lines.</string>
+    <!-- Microphone, who listens with the preset, and what is recorded, for example "Phone microphone. Detection: together, balanced. Recording: whole nights, kept for 1 week" -->
+    <string name="start_summary">%1$s. Detection: %2$s. Recording: %3$s</string>
+    <string name="no_nights_title">No nights yet</string>
+    <string name="no_nights_text">Put the phone near your bed, connect it to power and start monitoring before you go to sleep. In the morning you\'ll see here how the night was.</string>
+    <string name="last_night">Last night</string>
+    <string name="last_session">Last session</string>
+    <string name="night_of">Night of %1$s</string>
+    <string name="no_snoring_detected">No snoring was detected.</string>
+    <string name="no_snoring_analysis">The analysis shows why, and you can try other settings there.</string>
+    <string name="no_snoring_record">To hear the sounds too, choose “Whole nights” in Settings under “Recordings”.</string>
+    <!-- How loud the bedroom was most of the night, for example "Room: 33 dB, quiet" -->
+    <string name="night_room">Room: %1$d dB, %2$s</string>
+    <string name="room_quiet">quiet</string>
+    <string name="room_some_noise">some noise</string>
+    <string name="room_loud">loud</string>
+    <!-- Two times of day and a level -->
+    <string name="room_loud_from">From %1$s to %2$s the room was loud, up to %3$d dB. Faint snores can be missing there.</string>
+    <!-- A length of time and a level -->
+    <string name="room_loud_for">The room was loud for %1$s, up to %2$d dB. Faint snores can be missing there.</string>
+    <!-- How much of a night was snoring, for example "12% of the time" -->
+    <string name="share_of_time">%1$s of the time</string>
+    <!-- The longest episode of a night -->
+    <string name="longest_stretch">up to %1$s at a stretch</string>
+    <!-- For example "3 very strong and 4 strong episodes" -->
+    <string name="very_strong_and">%1$d very strong and %2$s</string>
+    <string name="loudest_snore">Loudest snore</string>
+
+    <!-- How a sound does on the criteria. After a colon, the first letter of limits and reasons is made lower case -->
+    <string name="loudness">Loudness</string>
+    <string name="likeness">Snore likeness</string>
+    <string name="repetition">Repetition</string>
+    <!-- A criterion with its value or limit, for example "Loudness: at least 7 dB above the room" -->
+    <string name="title_with_limit">%1$s: %2$s</string>
+    <string name="above_room">%1$d dB above the room</string>
+    <string name="in_a_row">%1$d in a row</string>
+    <!-- How loud a sound was. The last two numbers add up to the first one -->
+    <string name="level_and_room">%1$d dB, %2$d dB above the room (%3$d dB)</string>
+    <string name="at_least_above_room">At least %1$d dB above the room</string>
+    <string name="at_least_percent">At least %1$d%%</string>
+    <string name="at_least_in_a_row">At least %1$d in a row</string>
+    <string name="single_sounds_count">Single sounds count</string>
+    <!-- For example "Needs at least 7 dB above the room" -->
+    <string name="needs">Needs %1$s</string>
+    <string name="too_quiet">Too quiet compared with the room</string>
+    <string name="unsteady">Changes too much, like speech or movement</string>
+    <string name="voice">Has a clear pitch, like a voice or a hum</string>
+    <string name="wrong_length">Too long or too short for a breath</string>
+    <string name="like_breathing">Quiet and not deep, like breathing</string>
+    <string name="not_repeated">Too few similar sounds in a row</string>
+    <string name="last_sound">Last sound</string>
+    <string name="no_sound_yet">Nothing has stood out from the room yet.</string>
+    <string name="counted_as_snore">Counted as a snore.</string>
+    <!-- For example: Episode 23:31 – 23:40, 9 min 4 s. -->
+    <string name="about_episode">Episode %1$s, %2$s.</string>
+    <!-- For example: Episode 23:31 – 23:40, 9 min 4 s: 109 snores and 5 breaks, the longest 18 s. -->
+    <string name="about_episode_with">Episode %1$s, %2$s: %3$s.</string>
+    <string name="snores_without_break">%1$s without a break</string>
+    <string name="snores_and_break">%1$s and a break of %2$s</string>
+    <string name="snores_and_breaks">%1$s and %2$d breaks, the longest %3$s</string>
+    <string name="episode_over">After it, no snore came for %1$d s.</string>
+    <string name="episode_cut">It ended because the app stopped listening.</string>
+    <string name="counted_in_episode">Counted as a snore, because it belongs to an episode.</string>
+    <string name="episode_deleted">You said that it was no snoring</string>
+    <string name="not_a_snore_because">Not a snore: %1$s.</string>
+    <string name="could_have_been_snore">Could have been a snore, but no similar sound came within %1$d s.</string>
+    <string name="met">Met</string>
+    <string name="not_met">Not met</string>
+
+    <!-- Charts -->
+    <string name="chart_of_every_sound">%1$s of every sound</string>
+    <string name="chart_level_description">Loudness of the last two minutes</string>
+    <string name="legend_not_listening">Not monitored</string>
+
+    <!-- History -->
+    <string name="episodes">Episodes</string>
+    <string name="problems">Problems</string>
+    <string name="nothing_recorded">Nothing recorded yet. Start monitoring on the Dashboard before you go to sleep. In the morning, you find the night here.</string>
+    <!-- How History shows the nights -->
+    <string name="view_chart">Chart</string>
+    <!-- How History shows the nights -->
+    <string name="view_list">List</string>
+    <string name="filter_all">All</string>
+    <string name="filter_snoring">Snoring</string>
+    <!-- For example: 22:52 - 06:21, 7 h 29 min monitored -->
+    <string name="span_monitored">%1$s, %2$s monitored</string>
+    <!-- Two lengths of time that add up to the time that was monitored, and the share of the first one -->
+    <string name="snoring_and_without">%1$s of snoring (%2$s), %3$s without</string>
+    <!-- For example: 22:52 - 06:21, 35 min switched off. For so long, there was no monitoring in between -->
+    <string name="switched_off_for">%1$s, %2$s switched off</string>
+    <string name="show_entries">Open this night</string>
+    <string name="hide_entries">Close this night</string>
+    <string name="show_in_analysis">Show in the analysis</string>
+    <string name="select_night">Select the whole night</string>
+    <!-- With the time from its start to its end -->
+    <string name="whole_session">Whole session, %1$s</string>
+    <string name="of_snoring">%1$s of snoring</string>
+    <string name="still_running">%1$s, still running</string>
+    <string name="autoplay">Autoplay</string>
+    <string name="stop_autoplay">Stop autoplay</string>
+    <string name="back_to_current">Back to current</string>
+    <string name="export">Export</string>
+    <string name="more_actions">More actions</string>
+    <string name="select_episodes">Select entries</string>
+    <string name="stop_selecting">Stop selecting</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="select_all">All</string>
+    <string name="select">Select</string>
+    <string name="both_of">%1$s and %2$s</string>
+    <string name="delete_history">Delete the history</string>
+    <string name="delete_history_question">Delete the whole history?</string>
+    <string name="delete_history_text">This deletes all nights with their episodes and recordings. It can\'t be undone.</string>
+    <string name="playing">Playing</string>
+    <string name="play_recording_of">Play the recording of %1$s</string>
+    <string name="recording_saved">Recording saved</string>
+    <string name="recording_not_saved">The recording could not be saved</string>
+    <string name="recording_gone">The recording is no longer there</string>
+    <string name="share_recording">Share the recording</string>
+    <string name="share_text">Snoring on %1$s, up to %2$d dB, recorded with Snore Detector.</string>
+    <string name="share_text_quiet">Time without snoring on %1$s, recorded with Snore Detector.</string>
+    <string name="share_text_part">Sound from %1$s, recorded with Snore Detector.</string>
+    <string name="light">Light</string>
+    <string name="moderate">Moderate</string>
+    <string name="strong">Strong</string>
+    <string name="very_strong">Very strong</string>
+    <string name="intensity_description">Intensity: %1$s, %2$d of %3$d</string>
+    <string name="snores">Snores</string>
+    <!-- From the start of an episode to its end -->
+    <string name="time">Time</string>
+    <string name="average_level">Average level</string>
+    <string name="loudest_moment">Loudest moment</string>
+    <string name="louder_than_room_by">Louder than the room by</string>
+    <string name="grade_text">The grade depends on how far the snoring rises above the room, how long it goes on, and how it compares with your other snoring of this and recent nights.</string>
+
+    <!-- Analysis of a night -->
+    <!-- Shows why the sounds of a night counted or not, and what other settings would find -->
+    <string name="analysis">Analysis</string>
+    <string name="analysis_hint">Tap a sound to see why it counted or not.</string>
+    <string name="previous_sound">Previous sound</string>
+    <string name="next_sound">Next sound</string>
+    <string name="unlike_a_snore">Not enough like a snore</string>
+    <!-- What was heard while nobody snored, for example "No snoring, 19 min: talking" -->
+    <string name="heard_talking">talking</string>
+    <string name="heard_breathing">breathing</string>
+    <string name="heard_coughing">coughing or sneezing</string>
+    <string name="heard_noise">steady noise</string>
+    <string name="heard_movement">movement</string>
+    <string name="heard_too_quiet">too quiet</string>
+    <string name="heard_voice">like a voice</string>
+    <string name="heard_unlike">unlike a snore</string>
+    <string name="heard_single">single sounds</string>
+    <!-- Nothing stood out from the room -->
+    <string name="heard_silence">silent</string>
+    <!-- What the AI hears instead of a snore. Goes on after "Not counted:" -->
+    <string name="like_talking">Sounds like talking</string>
+    <string name="like_a_breath">Sounds like breathing</string>
+    <string name="like_coughing">Sounds like coughing or sneezing</string>
+    <string name="like_noise">Sounds like steady noise</string>
+    <string name="like_movement">Sounds like movement</string>
+    <!-- A sound -->
+    <string name="judged_by_classic">Judged by Classic, because the AI has not heard it.</string>
+    <!-- A night, for example "Judged by Classic with AI and Classic, whole night recorded" -->
+    <string name="judged_and_recorded">Judged by %1$s, %2$s</string>
+    <!-- Classic, Classic with AI or AI in a sentence. Quotation marks, if your language needs them -->
+    <string name="judge_name">\"%1$s\"</string>
+    <!-- After "Judged by": the rules of a version before 2.0 -->
+    <string name="older_version">an older version</string>
+    <string name="one_and_other">%1$s and %2$s</string>
+    <!-- The next four go on after "Judged by Classic,", or stand alone -->
+    <string name="whole_night_recorded">whole night recorded</string>
+    <string name="episodes_recorded">only episodes recorded</string>
+    <string name="partly_recorded">partly recorded</string>
+    <string name="no_recording">no recording</string>
+    <!-- Of a part of the night -->
+    <string name="all_recorded">everything recorded</string>
+    <!-- For example "10:40 PM – 10:43 PM: Classic, no recording" -->
+    <string name="part_of_night">%1$s: %2$s, %3$s</string>
+    <!-- In the text before this one, instead of Classic -->
+    <string name="older_version_short">older version</string>
+    <string name="night_never_heard">The AI has not heard this night. It could only judge it now if the whole night had been recorded.</string>
+    <!-- With a button -->
+    <string name="night_can_be_heard">The AI has not heard this night yet. The whole night was recorded, so it can still listen to it.</string>
+    <string name="night_will_be_heard">The AI will listen to this night when the phone is charging.</string>
+    <string name="night_hardly_heard">The AI could not hear enough of this night in its recording.</string>
+    <!-- Below what each of the three finds in a night -->
+    <string name="night_partly_heard">The AI has not heard all of this night. Classic judges the rest, whoever you choose.</string>
+    <!-- Back to the settings in use -->
+    <string name="reset">Reset</string>
+    <string name="no_sounds">Nothing stood out from the room.</string>
+    <!-- Shows the whole night, next to "1 h" and "10 min" -->
+    <string name="zoom_all">All</string>
+    <!-- Next to a time that lies outside of the chart. Moves the chart there -->
+    <string name="show_line">Show</string>
+    <string name="night_overview">Overview of the whole night</string>
+    <string name="night_chart">Chart of the night</string>
+    <!-- What a part of the night was: the app listened, and there was no snoring -->
+    <string name="section_quiet">No snoring</string>
+    <!-- For example: Not monitored, 40 min (paused for a call) -->
+    <string name="section_because">%1$s (%2$s)</string>
+    <!-- Why the app did not listen, in brackets after "Not monitored, 40 min" -->
+    <string name="because_media">paused for media</string>
+    <!-- In brackets after "Not monitored, 40 min" -->
+    <string name="because_call">paused for a call</string>
+    <!-- In brackets after "Not monitored, 40 min": there was no monitoring in between -->
+    <string name="because_switched_off">switched off</string>
+    <!-- In brackets after "Not monitored, 40 min" -->
+    <string name="because_microphone">no sound from the microphone</string>
+    <!-- In brackets after "Not monitored, 40 min" -->
+    <string name="because_interrupted">the app was not running</string>
+    <!-- In brackets after "Not monitored, 40 min": the user deleted this time -->
+    <string name="because_deleted">deleted</string>
+    <string name="delete_what">What should be deleted?</string>
+    <string name="delete_recording_text">This time can no longer be heard. Entries stay, with all their values. That frees %1$s.</string>
+    <string name="delete_entry_text">This time is then \"Not monitored (deleted)\" and no longer counts anywhere.</string>
+    <string name="delete_sessions_text">Whole sessions disappear completely.</string>
+    <string name="false_alarm">It was no snoring</string>
+    <string name="false_alarm_text">A false alarm: this time counts as time without snoring. Recordings stay.</string>
+    <string name="delete_final">What is deleted can\'t be restored.</string>
+    <string name="mark_part">Mark a part</string>
+    <string name="marked_part">Marked part</string>
+    <string name="stop_marking">Remove the borders</string>
+    <string name="part_start">Start</string>
+    <string name="part_end">End</string>
+    <string name="start_earlier">Start one second earlier</string>
+    <string name="start_later">Start one second later</string>
+    <string name="end_earlier">End one second earlier</string>
+    <string name="end_later">End one second later</string>
+    <!-- Shows all of the night again after a part of it was enlarged -->
+    <string name="whole_night">Whole night</string>
+    <!-- Time and length of a sound -->
+    <string name="sound_title">%1$s: %2$.1f s</string>
+    <string name="not_counted_because">Not counted: %1$s.</string>
+    <!-- What both say about a sound, for example "Snore likeness 80%: AI 96%, Classic 50%" and "Repetition 7: AI 10, Classic 1" -->
+    <string name="two_opinions">%1$s %2$s: AI %3$s, Classic %4$s</string>
+    <!-- Above Classic, Classic with AI and AI with minutes -->
+    <string name="each_listener_finds">What each of them finds in this night</string>
+    <string name="play_position">Position of playback</string>
+    <string name="previous_episode">Previous episode</string>
+    <string name="next_episode">Next episode</string>
+    <string name="previous_quiet">Previous time without snoring</string>
+    <string name="next_quiet">Next time without snoring</string>
+    <string name="previous_gap">Previous time that was not monitored</string>
+    <string name="next_gap">Next time that was not monitored</string>
+    <!-- What the user writes about an entry -->
+    <string name="note">Note</string>
+    <string name="note_hint">To find it again. Commas make several labels.</string>
+    <string name="has_note">With a note</string>
+    <string name="search">Search</string>
+    <string name="close_search">Close the search</string>
+    <string name="search_hint">Notes and sounds</string>
+    <string name="clear_search">Empty the field</string>
+    <string name="nothing_found">Nothing found.</string>
+    <string name="not_recorded_at">%1$s, not recorded</string>
+    <!-- Where a recording is being played: "0:07 of 5:02" -->
+    <string name="position_of">%1$s of %2$s</string>
+    <string name="try_button">Try other settings</string>
+    <!-- Other settings are tried. The next two go on with what they find in a night -->
+    <string name="not_applied">Not applied yet.</string>
+    <string name="not_applied_here">Not applied yet. In this night:</string>
+    <!-- For example "Not applied yet. Last night:" -->
+    <string name="not_applied_in">Not applied yet. %1$s:</string>
+    <!-- What the tried settings find compared with those in use: "23 episodes instead of 30" -->
+    <string name="try_result">%1$s instead of %2$s</string>
+    <string name="tried_no_change">The result is the same.</string>
+    <string name="tried_not_heard">Nothing changes here, because the AI has not heard this night.</string>
+    <string name="settings_in_use">These settings are in use now.</string>
+    <!-- After "Apply", if the AI has not heard any night yet. %1$s is Classic with AI or AI -->
+    <string name="judges_new_nights">%1$s judges every new night.</string>
+    <!-- After "Apply". Can go on with "The AI will listen to 3 older nights" and one of the texts on what Classic judges -->
+    <string name="judges_some_nights">%1$s judges %2$d of %3$d nights now.</string>
+    <string name="classic_judges_rest">Classic judges the rest.</string>
+    <string name="counting_nights">Counting your nights again…</string>
+
+    <!-- Problems -->
+    <string name="problems_intro">Things that went wrong while the app was working. They stay on this phone. If you report a problem, share its details.</string>
+    <string name="delete_all">Delete all</string>
+    <string name="delete_problems_question">Delete all problem reports?</string>
+    <string name="delete_problems_text">Your snoring history is not affected.</string>
+    <string name="details_saved">Details saved</string>
+    <string name="details_not_saved">The details could not be saved</string>
+    <string name="share_problem">Share the details</string>
+
+    <!-- Export -->
+    <string name="export_everything">Everything (.zip)</string>
+    <!-- What to export. The size of the recordings is in brackets, such as "118 MB" -->
+    <string name="export_everything_text">Tables of the entries and their nights, and the recordings (%1$s)</string>
+    <string name="export_recordings">Recordings (.zip)</string>
+    <string name="export_recordings_text">Only the sound files (%1$s)</string>
+    <string name="export_table">Table (.csv)</string>
+    <string name="export_table_text">The entries with their values, for a spreadsheet</string>
+    <string name="share_table">Share the table</string>
+    <string name="share_table_text">Sends the table with another app</string>
+    <string name="export_privacy">The files go where you choose. The app itself never sends anything.</string>
+    <string name="exporting">Exporting</string>
+    <string name="export_finished">Export finished</string>
+    <string name="export_failed">Export failed</string>
+    <string name="table_saved">Table saved</string>
+    <string name="table_not_saved">The table could not be saved</string>
+    <string name="file_not_written">The file could not be written.</string>
+    <string name="writing_files">Writing the files…</string>
+    <string name="exporting_recording">Recording %1$d of %2$d…</string>
+
+    <!-- Statistics -->
+    <string name="statistics">Statistics</string>
+    <string name="no_statistics">No nights yet. Your score appears here after a night of monitoring.</string>
+    <string name="score_caption">Snore score, 0 to 100. Lower is better.</string>
+    <string name="snoring">Snoring</string>
+    <string name="tags">Tags</string>
+    <string name="add_tags">Add tags</string>
+    <string name="edit_tags">Edit tags</string>
+    <string name="tags_for">Tags for %1$s</string>
+    <string name="own_tag">Your own tag</string>
+    <string name="score_question">How is the score calculated?</string>
+    <string name="score_time">The score is the part of the night in which you snored, in percent. Here: %1$s%%.</string>
+    <string name="score_loudness">How loud it was counts as well: faint snoring half, very loud snoring one and a half times. Here: %1$d dB above the room, so %2$s times.</string>
+    <string name="score_disclaimer">The score only sums up recorded sound. It is not a medical diagnosis and cannot detect sleep apnea.</string>
+    <string name="too_short">Too short for a reliable score</string>
+    <string name="no_score">No score, because the monitored time was not recorded</string>
+    <string name="score_over_time">Score over time</string>
+    <string name="week">Week</string>
+    <string name="month">Month</string>
+    <string name="three_months">3 months</string>
+    <string name="year">Year</string>
+    <string name="score_chart_empty">Snore score chart: no nights in this period.</string>
+    <string name="each_night">Each night</string>
+    <string name="average_of_days">%1$d-day average</string>
+    <!-- Mark in the chart for an app update. One letter, explained by marker_key -->
+    <string name="marker_app">A</string>
+    <string name="marker_key">A: app updated.</string>
+    <string name="include_short_nights">Include short nights</string>
+    <string name="short_nights_text">Nights under %1$d hours say little.</string>
+    <string name="last_days">Last %1$d days</string>
+    <string name="days_before">The %1$d days before</string>
+    <string name="no_days_before">There are no nights from the %1$d days before to compare with.</string>
+    <string name="average_score">Average score</string>
+    <string name="no_change">No change</string>
+    <!-- For example "23 (5 nights)" -->
+    <string name="score_of_nights">%1$d (%2$s)</string>
+    <string name="tag_comparison">Average score with and without your tags</string>
+    <string name="with_tag">With</string>
+    <string name="without_tag">Without</string>
+    <string name="tag_comparison_text">A few nights can differ by chance, and a difference doesn\'t show what caused it.</string>
+    <string name="recent_nights">Recent nights</string>
+    <string name="tap_for_tags">Tap a night to add tags.</string>
+    <string name="export_nights">Export all nights as a table (.csv)</string>
+    <string name="nights_saved">The nights were saved</string>
+    <string name="nights_not_saved">The nights could not be saved</string>
+
+    <!-- Settings -->
+    <string name="section_microphone">Microphone</string>
+    <string name="section_detection">Snore detection</string>
+    <string name="section_night">During the night</string>
+    <string name="section_recordings">Recordings</string>
+    <string name="section_backup">Backup</string>
+    <string name="section_app">Appearance, keyboard and automation</string>
+    <string name="section_open">Open</string>
+    <string name="section_closed">Closed</string>
+    <string name="own_values">Your own values</string>
+    <!-- After what is set in "Snore detection" -->
+    <string name="state_not_applied">%1$s, not applied yet</string>
+    <string name="night_alerts_on">Alerts on, %1$s</string>
+    <string name="night_alerts_off">Alerts off, %1$s</string>
+    <string name="stops_by_hand">stops by hand</string>
+    <string name="stops_at">stops at %1$s</string>
+    <string name="stops_after">stops after %1$s</string>
+    <string name="every_week">Every week</string>
+    <string name="no_automatic_backup">No automatic backup</string>
+    <string name="theme">Theme</string>
+    <string name="theme_state">%1$s theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="wallpaper_colors">Colors of the wallpaper</string>
+    <string name="wallpaper_colors_text">Uses the colors Android derives from your wallpaper.</string>
+    <string name="restore_defaults">Restore default settings</string>
+    <string name="restore_defaults_question">Restore default settings?</string>
+    <string name="restore_defaults_text">All settings go back to their defaults, including the microphone. Your history and recordings stay, and all nights are counted with these settings.</string>
+    <string name="restore">Restore</string>
+    <string name="version">Snore Detector %1$s. Free and open source, without internet access.</string>
+
+    <!-- Settings: test of the setup -->
+    <string name="test_title">Test your setup</string>
+    <string name="test_intro">Listens for %1$d seconds with the selected microphone. First stay quiet, then snore from where you sleep. Nothing is saved.</string>
+    <string name="test_stop_first">Stop monitoring on the Dashboard to run the test.</string>
+    <string name="test_start">Start the test</string>
+    <string name="test_again">Test again</string>
+    <string name="test_quiet">Stay quiet: measuring the room</string>
+    <string name="test_snore">Now snore six times, about every three seconds, and breathe out quietly in between</string>
+    <string name="test_seconds_left">%1$d s left</string>
+    <string name="test_seconds_left_heard">%1$d s left, sounds heard: %2$d</string>
+    <string name="test_room_quiet">Your room: about %1$d dB, quiet</string>
+    <string name="test_room_some_noise">Your room: about %1$d dB, some noise</string>
+    <string name="test_room_loud">Your room: about %1$d dB, loud. Faint snores will be missed</string>
+    <string name="test_detected">Your test sounds count as snores.</string>
+    <string name="test_not_detected">Your test sounds don\'t count as snores.</string>
+    <string name="test_not_detected_because">Your test sounds don\'t count as snores: %1$s.</string>
+    <string name="test_nothing_heard">Nothing stood out from the room. Try again louder or closer to the microphone.</string>
+    <string name="test_silence">The microphone only delivered silence. Check the selected microphone in Settings and that microphone access isn\'t turned off in the system privacy settings.</string>
+    <string name="test_media">Media is playing. Monitoring pauses then, and so does this test. Stop playback and test again, or play the test sound from another device.</string>
+    <string name="test_call">There is a call. Monitoring pauses then, and so does this test. Test again when it is over.</string>
+    <string name="test_suggestion">Only one thing was missing. With a lower limit your test sounds would count, but also more sounds that aren\'t snores.</string>
+    <!-- With a limit: "Try at least 40%" -->
+    <string name="try_limit">Try %1$s</string>
+    <string name="test_needs_microphone">The test needs the microphone.</string>
+    <string name="test_while_monitoring">The test can\'t run while monitoring is active.</string>
+    <string name="test_unavailable">The microphone isn\'t available. It may be in use by another app.</string>
+
+    <!-- Settings: microphone -->
+    <string name="microphone_text">The same detection settings fit every microphone. Music on a headset keeps playing.</string>
+    <string name="microphone_not_connected">\"%1$s\" is not connected, so the phone\'s microphone is used.</string>
+    <string name="microphone_in_use">In use now: %1$s</string>
+    <string name="microphone_connect_hint">To use a headset, connect it first. Bluetooth headsets are connected in Android\'s settings.</string>
+    <string name="bluetooth_permission">A Bluetooth microphone needs the Nearby devices permission</string>
+    <string name="type_bluetooth">Bluetooth</string>
+    <string name="type_wired">With a cable</string>
+    <string name="type_usb">USB</string>
+
+    <!-- Settings: snore detection -->
+    <string name="criteria_intro">A sound counts as a snore when it meets all three criteria below. If you change one, you first see what that does to your last night.</string>
+    <string name="sensitive">Sensitive</string>
+    <string name="sensitive_text">Also finds quiet and irregular snoring, but counts other sounds more often.</string>
+    <string name="balanced">Balanced</string>
+    <string name="balanced_text">Finds most snoring and fits most bedrooms.</string>
+    <string name="loud_only">Loud only</string>
+    <string name="loud_only_text">Counts loud and regular snoring only. Good for noisy nights or a shared room.</string>
+    <string name="own_values_text">Your own values. Choose a preset to go back.</string>
+
+    <!-- Settings: who listens. The three names appear everywhere, also inside of sentences -->
+    <string name="who_listens">Who listens?</string>
+    <!-- Fixed rules, without a neural network -->
+    <string name="classic">Classic</string>
+    <!-- Classic and the neural network judge together -->
+    <string name="together">Classic with AI</string>
+    <!-- The neural network judges alone -->
+    <string name="trained_ear">AI</string>
+    <string name="classic_text">Clear rules, without a download. Can miss light or uneven snoring.</string>
+    <string name="together_text">Both judge every sound, and the AI counts double. Made the fewest mistakes in our tests.</string>
+    <string name="trained_ear_text">Only the neural network (AI) decides. Found slightly more light snoring, but coughing or a purring cat can fool it.</string>
+    <string name="listeners_and_limits">All three use the same limits.</string>
+    <string name="which_listener">Which one fits you? The analysis of a night shows what each of them finds.</string>
+    <string name="likeness_together">The AI says how much a sound is like the snoring it has learned from. That counts for two thirds, and the rules of Classic for one third:</string>
+    <string name="likeness_trained_ear">The AI says how much a sound is like the snoring it has learned from.</string>
+    <string name="repetition_together">The AI counts all sounds in a row that it takes for snoring, each starting within %1$d seconds of the one before. That counts for two thirds, and the count of Classic for one third:</string>
+    <string name="repetition_trained_ear">The AI counts all sounds in a row that it takes for snoring. Each has to start within %1$d seconds of the one before. As soon as there are enough, all of them count, the first ones too.</string>
+
+    <!-- Settings: the AI model, that is the file with the neural network -->
+    <string name="model_is_here">AI model: on this phone</string>
+    <!-- For example 4.1 MB -->
+    <string name="model_is_missing">AI model: not on this phone yet, one download of %1$s</string>
+    <string name="model_unsupported">The AI doesn\'t work with the processor of this phone.</string>
+    <string name="about_model">About the AI model</string>
+    <string name="get_model">Get the AI model</string>
+    <string name="get_model_text">\"Classic with AI\" and \"AI\" need it. It is a single file, YAMNet by Google, under a free license. What the app hears stays on this phone, as always.</string>
+    <string name="model_step_download">Download it</string>
+    <string name="model_step_download_text">Your browser loads the file once, %1$s. Snore Detector itself still has no internet access.</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="model_step_choose">Choose the file</string>
+    <!-- The name of the file -->
+    <string name="model_step_choose_text">It is called %1$s, and most browsers put it into \"Downloads\". The app checks it and tries it out.</string>
+    <string name="model_checking">Checking the file…</string>
+    <string name="model_not_read">The file could not be read. Please download it again.</string>
+    <!-- The name of the file and its size -->
+    <string name="model_wrong_file">This is another file, or the download was not complete. The right one is called %1$s and has %2$s.</string>
+    <string name="model_not_working">The AI doesn\'t work on this phone. Classic works on every phone.</string>
+    <string name="model_too_slow">This phone is too slow for the AI. Classic works on every phone.</string>
+    <string name="about_model_text">YAMNet by Google, a free neural network that knows 521 kinds of sounds. It works on this phone, without internet, and always listens along. So you can switch at any time.</string>
+    <string name="model_storage">Storage</string>
+    <string name="model_memory">Memory while listening</string>
+    <string name="model_memory_value">about 25 MB</string>
+    <string name="model_computing">Computing per night</string>
+    <string name="model_computing_usual">about 4 to 7 min</string>
+    <!-- For example "about 4 min" -->
+    <string name="model_computing_here">about %1$s</string>
+    <string name="model_battery">Battery per night</string>
+    <string name="model_battery_low" formatted="false">under 1%</string>
+    <string name="model_battery_value">about %1$d%%</string>
+    <string name="nights_so_far">Your nights so far</string>
+    <!-- With a number behind it, like the next two -->
+    <string name="nights_heard">The AI has heard</string>
+    <string name="nights_audible">It can still listen to</string>
+    <string name="nights_left">Stay with Classic</string>
+    <!-- For example "about 21 min" -->
+    <string name="old_nights_duration">That takes about %1$s on the charger.</string>
+    <!-- %1$s is a time, for example "22 h" -->
+    <string name="old_nights_effort">%1$s were recorded of them. Depending on the phone, the AI often needs 10 to 60 minutes for a night, and the phone has to be charging. Please be patient.</string>
+    <string name="only_whole_nights">The AI can only judge a night afterwards if the whole night was recorded.</string>
+    <string name="model_from_then_on">From then on, the AI listens along every night, whatever is recorded.</string>
+    <string name="old_nights_button">Listen to older nights</string>
+    <string name="old_nights_waiting">Older nights: %1$d%% done. It goes on when the phone is charging.</string>
+    <string name="old_nights_will_start">The AI listens to the older nights when the phone is charging.</string>
+    <string name="old_nights_progress">The AI is listening to older nights: %1$d%% done.</string>
+    <string name="old_nights_progress_left">The AI is listening to older nights: %1$d%% done, about %2$s left.</string>
+    <string name="remove_model">Remove</string>
+    <string name="remove_model_question">Remove the AI model?</string>
+    <string name="remove_model_text">What the AI has heard so far stays. From now on, Classic judges new nights.</string>
+    <!-- On the dashboard, if one of the two is chosen that need it -->
+    <string name="model_gone">The AI model is missing on this phone. Until it is there, Classic judges alone.</string>
+    <string name="model_failed">The AI stopped working. Since then, Classic has judged alone.</string>
+    <string name="old_nights_failed">The AI could not listen to an older night.</string>
+    <string name="loudness_purpose">How far a sound has to stand out from the room.</string>
+    <string name="loudness_details">The app compares every sound with how loud your room is. So the same value fits a silent room, a room with a fan and a phone farther away.</string>
+    <!-- Below "At least 7 dB above the room" -->
+    <string name="loudness_last_night">In your latest night, that was from %1$d dB on.</string>
+    <string name="likeness_purpose">How much a single sound has to be like a snore.</string>
+    <string name="likeness_details" formatted="false">Every sound starts at 100% and loses points for what speaks against a snore:\n• Loudness and tone jump around, as in speech or movement: up to 100\n• A clear pitch, as in a voice or a hum: up to 60\n• Much longer than a breath: up to 80, or much shorter: up to 40\n• Quiet and without deep sound, as in breathing: up to 60</string>
+    <string name="repetition_purpose">How many similar sounds have to come in a row.</string>
+    <string name="repetition_details">Snores come back with every breath, and a cough or a word doesn\'t. Each sound has to start within %1$d seconds of the one before. As soon as there are enough, all of them count, and everything close by that is like a snore.\n\nWith each step more, about four times fewer other sounds get through.</string>
+    <string name="episode_end">When an episode is over</string>
+    <string name="episode_end_text">Without a snore for this long, an episode is over. This changes how many episodes there are, but hardly how many snores count.</string>
+    <!-- Above a choice of 10, 20, 30 and 60 s -->
+    <string name="episode_over_after">An episode is over after</string>
+    <string name="seconds">%1$d s</string>
+    <string name="default_value">Default</string>
+    <string name="details_with_default">%1$s\n\nDefault: %2$s</string>
+    <string name="stricter_than_default">Stricter than default</string>
+    <string name="more_sensitive_than_default">More sensitive than default</string>
+    <string name="more_about">More about %1$s</string>
+    <string name="hide_information">Hide information about %1$s</string>
+    <string name="slider_description">%1$s, right is stricter</string>
+    <string name="slider_state">%1$s, %2$s</string>
+    <string name="finds_more">◀ Finds more</string>
+    <string name="stricter">Stricter ▶</string>
+
+    <!-- Settings: during the night -->
+    <string name="snore_alerts">Snore alerts</string>
+    <string name="snore_alerts_text">Sends a notification when snoring starts, which a smartwatch can pass on. It comes a few breaths later.</string>
+    <string name="snore_alerts_warning">⚠ May disturb your sleep. Alerts can wake you or your partner. This is not a treatment for snoring.</string>
+    <string name="alerts_need_permission">Alerts need the notification permission. You can allow it in Android\'s settings.</string>
+    <string name="media_switch">Pause while media plays</string>
+    <string name="media_switch_text">While music, a podcast or a video plays, the microphone is off. During calls, it always is.</string>
+    <string name="reminder_switch">Remind me to start monitoring</string>
+    <string name="reminder_text">You get a notification at this time. Tap it and monitoring starts. Android doesn\'t let apps switch on the microphone by themselves.</string>
+    <string name="reminder_time">Reminder time</string>
+    <string name="every_day">Every day</string>
+    <string name="no_days">No days selected, so no reminder will be sent.</string>
+    <string name="next_reminder">Next reminder: %1$s</string>
+    <string name="reminder_no_notifications">Notifications are turned off for this app, so the reminder can\'t be shown. Allow them in the system settings.</string>
+    <string name="reminder_inexact">Exact alarms aren\'t allowed, so the reminder can arrive later than the set time.</string>
+    <string name="allow_exact_alarms">Allow exact alarms</string>
+    <string name="auto_stop_switch">Stop monitoring automatically</string>
+    <string name="auto_stop_text">Also ends sessions that you start by hand.</string>
+    <string name="at_set_time">At a set time</string>
+    <string name="after_duration">After a duration</string>
+    <string name="stop_time">Stop time</string>
+    <string name="stop_after">Stop after %1$s</string>
+    <string name="session_limit">Every session ends after 12 hours at the latest.</string>
+    <string name="quick_start">Start with one tap</string>
+    <string name="quick_start_text">Hold the app icon for a shortcut, or add the tile \"%1$s\" to Android\'s quick settings.</string>
+    <string name="quick_start_text_old">Hold the app icon for a shortcut, or add the tile \"%1$s\" to Android\'s quick settings: pull them down, tap the pencil and drag the tile up.</string>
+    <string name="add_tile">Add the tile</string>
+    <string name="keep_running">Keep running all night</string>
+    <string name="battery_ok">Battery optimization is off for this app, as it should be. Some phones have extra limits.</string>
+    <string name="battery_on">Battery optimization is on, so Android may stop the app at night. In Battery settings, show all apps, choose Snore Detector and select \"Don\'t optimize\".</string>
+    <string name="battery_hint">Android may stop the app at night to save power. In Battery settings, show all apps, choose Snore Detector and select \"Don\'t optimize\".</string>
+    <string name="battery_settings">Battery settings</string>
+    <string name="vendor_tips">Tips for this phone</string>
+    <string name="not_now">Not now</string>
+    <string name="updated_title">Updated to 2.0</string>
+    <string name="updated_text">All your nights and recordings are still here. Snore detection is new, so your old detection settings were reset to Balanced.</string>
+    <string name="no_app_for_this">No app available to open this</string>
+    <string name="no_file_picker">This phone has no app for choosing files</string>
+    <string name="interrupted_title">Monitoring was interrupted</string>
+    <string name="interrupted_text">%1$s Snoring during that time was not recorded. Details are in History under Problems.</string>
+    <string name="dismiss">Dismiss</string>
+
+    <!-- Settings: recordings -->
+    <string name="record_what">What to record</string>
+    <string name="record_episodes">Only episodes</string>
+    <string name="record_episodes_text">From the first to the last snore, also speech in between. About %1$s for an hour of sound.</string>
+    <string name="record_nights">Whole nights</string>
+    <string name="record_nights_text">Everything, also speech. You can listen from any moment. About %1$s for 8 hours.</string>
+    <string name="record_nothing">Nothing</string>
+    <string name="record_nothing_text">The app only keeps when, how long and how loud you snored.</string>
+    <string name="record_with_ai">The AI on this phone listens along every night, whatever you choose here.</string>
+    <string name="record_without_ai">The AI can only judge a night afterwards if the whole night was recorded.</string>
+    <!-- What is recorded and for how long, for example "Whole nights, kept for 1 month" -->
+    <string name="recordings_state">%1$s, kept for %2$s</string>
+    <string name="recordings_state_always">%1$s, kept for good</string>
+    <string name="keep_recordings">Keep recordings for</string>
+    <string name="keep_week">1 week</string>
+    <string name="keep_month">1 month</string>
+    <string name="keep_quarter">3 months</string>
+    <string name="keep_always">Always</string>
+    <string name="recordings_size">They take up %1$s now, and %2$s are free. The history always stays.</string>
+    <string name="delete_old_text">They are older than %1$s. Their entries in History stay.</string>
+
+    <!-- Settings: backup -->
+    <string name="backup_text">Saves your history, your settings and the recordings you choose here to a file. It is not encrypted, so keep it somewhere private.</string>
+    <!-- What a backup has. The next two are followed by a size -->
+    <string name="backup_no_recordings">No recordings</string>
+    <string name="backup_episodes">Episodes</string>
+    <string name="backup_everything">Everything, including whole nights</string>
+    <!-- For example "Episodes (480 MB)" -->
+    <string name="with_size">%1$s (%2$s)</string>
+    <!-- For example "Episodes (1.9 GB for 4 backups)" -->
+    <string name="size_of_backups">%1$s for %2$d backups</string>
+    <string name="save_backup">Save a backup</string>
+    <string name="restore_backup">Restore a backup</string>
+    <string name="restore_stop_first">Stop monitoring to restore a backup.</string>
+    <string name="start_after_restore">A backup is being restored. Start monitoring when it is done.</string>
+    <string name="restore_question">Restore a backup?</string>
+    <string name="restore_text">A valid backup replaces your current history, recordings, problem reports and settings. Recordings that aren\'t in the backup are deleted. The file is checked first, and nothing changes if it can\'t be used. Your choice of microphone is kept.</string>
+    <string name="choose_file">Choose a file</string>
+    <string name="backup_progress_title">Backup</string>
+    <string name="weekly_backup">Backup every week</string>
+    <string name="weekly_backup_text">Saves a backup once a week to a folder you pick and keeps the newest %1$d. Nothing is uploaded, unless another app syncs that folder.</string>
+    <string name="weekly_backup_on">Weekly backup is on. The first one is saved.</string>
+    <string name="no_weekly_backup_yet">No weekly backup saved yet.</string>
+    <string name="last_backup">Last saved: %1$s</string>
+    <string name="backup_failed_retry">The last attempt failed: %1$s. The app tries again every day.</string>
+    <string name="change_folder">Change folder</string>
+    <string name="saving_first_backup">Saving the first weekly backup…</string>
+    <string name="creating_backup">Creating the backup…</string>
+    <string name="backup_progress">Saving the recordings: %1$d%%</string>
+    <!-- Below the progress of saving or restoring a backup -->
+    <string name="backup_keep_open">Keep the app open until it is done.</string>
+    <string name="checking_backup">Checking the backup…</string>
+    <!-- How much was read so far, for example "1.2 GB" -->
+    <string name="restore_progress">Reading the recordings: %1$s</string>
+    <string name="folder_unusable">This folder can\'t be used</string>
+    <string name="no_backup_folder">No backup folder is chosen</string>
+    <string name="backup_folder_gone">The backup folder is not available</string>
+    <string name="backup_interrupted">Android stopped the backup before it was complete</string>
+    <string name="backup_not_written">The backup could not be written</string>
+    <string name="backup_no_space_there">There is not enough space for the backup</string>
+    <string name="backup_no_space_here">This phone does not have enough space for the recordings in the backup.</string>
+    <string name="weekly_backup_failed">The weekly backup was not saved: %1$s</string>
+    <string name="backup_unreadable">The file could not be read. Your data was not changed.</string>
+    <string name="backup_rejected">%1$s Your data was not changed.</string>
+    <string name="backup_misses_recordings">This backup is incomplete: recordings are missing.</string>
+    <string name="backup_misses_entries">This backup is incomplete: history entries are missing.</string>
+    <string name="backup_damaged">This backup is damaged.</string>
+    <string name="backup_damaged_or_foreign">This file is damaged or is not a Snore Detector backup.</string>
+    <string name="backup_foreign">This file is not a Snore Detector backup.</string>
+    <string name="backup_newer">This backup was made by a newer version of the app. Update the app first.</string>
+    <string name="backup_invalid_settings">This backup contains invalid settings.</string>
+
+    <!-- Settings: keyboard. Key names as they are printed on keyboards of the country -->
+    <string name="keyboard">Keyboard</string>
+    <string name="keyboard_text">With a keyboard connected, you can use the whole app without touching the screen, while it is open.</string>
+    <string name="start_or_stop">Start or stop monitoring</string>
+    <string name="change_shortcut">Change shortcut</string>
+    <string name="show_shortcuts">Show all shortcuts</string>
+    <string name="shortcut_title">Start/stop shortcut</string>
+    <string name="shortcut_prompt">Press the new shortcut on your keyboard: Ctrl or Alt with a letter or Space, or one of F1 to F12.</string>
+    <string name="shortcut_rejected">That key can\'t be used. A single letter would start monitoring by accident, and some combinations are taken by Android.</string>
+    <string name="use_default">Use default</string>
+    <string name="shortcuts_title">Keyboard shortcuts</string>
+    <string name="everywhere">Everywhere</string>
+    <string name="key_ctrl">Ctrl</string>
+    <string name="key_alt">Alt</string>
+    <string name="key_shift">Shift</string>
+    <string name="key_space">Space</string>
+    <string name="key_enter">Enter</string>
+    <string name="keys_move">Tab, arrows</string>
+    <string name="keys_tabs">%1$s+1 … %1$s+5</string>
+    <string name="move_between_controls">Move between controls</string>
+    <string name="press_control">Press the outlined control</string>
+    <string name="this_list">This list</string>
+    <string name="play_or_pause">Play or pause</string>
+    <string name="keys_left_right">Left, right</string>
+    <string name="move_play_line">In the night chart: next section. On the play line: 5 seconds</string>
+    <string name="next_recording">Next episode. In the analysis: next sound</string>
+    <string name="previous_recording">Previous episode. In the analysis: previous sound</string>
+    <string name="autoplay_on_off">Autoplay on or off in History</string>
+    <string name="shortcuts_note">Android gives no app the keyboard while another one is open. To start monitoring from anywhere, turn on Automation in Settings and let a key-mapping app send its start and stop commands.</string>
+
+    <!-- Settings: automation -->
+    <string name="automation">Automation</string>
+    <string name="automation_text">Lets apps such as Tasker or MacroDroid start and stop monitoring with your settings. While this is on, any app on this phone can do the same.</string>
+    <string name="automation_intent">Send an intent with the target set to Activity:</string>
+    <string name="automation_package">Package</string>
+    <string name="automation_class">Class</string>
+    <string name="automation_start">Start action</string>
+    <string name="automation_stop">Stop action</string>
+    <string name="automation_overlay">The automation app needs the \"Display over other apps\" permission, otherwise Android blocks the request. Starting from a sleeping phone turns the screen on for a moment.</string>
+    <string name="automation_off">Automation is off. Turn it on in the settings of Snore Detector.</string>
+    <string name="automation_no_microphone">Open Snore Detector and allow the microphone first.</string>
+
+    <!-- Notifications, quick settings tile and app shortcut -->
+    <string name="channel_monitoring">Monitoring</string>
+    <string name="channel_monitoring_text">Shows that the app is listening, and the result of the night</string>
+    <string name="channel_alerts_text">When snoring starts, if you have switched this on</string>
+    <string name="channel_reminder">Reminder</string>
+    <string name="channel_reminder_text">At the time you chose, to start monitoring with a tap</string>
+    <string name="listening">Listening</string>
+    <string name="no_microphone_sound">No sound from the microphone</string>
+    <string name="you_are_snoring">You are snoring</string>
+    <string name="new_episode">A new episode has started.</string>
+    <string name="tap_to_start">Tap to start monitoring</string>
+    <string name="start_monitoring">Start monitoring</string>
+    <string name="your_night">Your night</string>
+    <string name="night_without_snoring">No snoring was detected in %1$s.</string>
+    <string name="night_with_snoring">%1$s of snoring in %2$s. Snore score: %3$d.</string>
+    <string name="ended_at_limit">%1$s Monitoring ended after 12 hours, the longest a session can last.</string>
+
+    <!-- Interruptions and errors. Times such as 02:15 -->
+    <string name="interrupted">Monitoring interrupted %1$s–%2$s.</string>
+    <string name="interrupted_resumed">Monitoring interrupted %1$s–%2$s, then resumed.</string>
+    <string name="microphone_interrupted">The microphone delivered no sound %1$s–%2$s. Then it worked again.</string>
+    <string name="restart_refused">Monitoring stopped at %1$s. Android did not allow it to restart.</string>
+    <string name="silent_after_restart">Monitoring stopped at %1$s. Android kept the microphone silent after a restart.</string>
+    <string name="episode_not_saved">An episode could not be saved</string>
+    <string name="listening_interrupted">Listening was interrupted for a moment</string>
+    <string name="session_not_saved">A part of the session could not be saved</string>
+    <string name="playback_failed">A recording could not be played</string>
+    <string name="recordings_need_storage">Snoring was not recorded, because less than %1$s of storage is free</string>
+    <string name="night_recording_skipped">The whole night was not recorded, because less than %1$s of storage is free</string>
+    <string name="night_recording_stopped">Recording the whole night ended early, because less than %1$s of storage is free</string>
+    <string name="nights_not_counted">The nights could not be counted with your settings. Free some storage and open the app again</string>
+    <string name="not_deleted">Something could not be deleted. It is still there, so please try it again.</string>
+    <string name="night_recording_failed">Recording the whole night ended early</string>
+    <string name="stopped_unexpectedly">Monitoring stopped unexpectedly</string>
+    <string name="start_not_allowed">Android did not allow monitoring to start. Open the app and try again.</string>
+    <string name="start_failed">Monitoring could not be started.</string>
+    <string name="microphone_unsupported">This phone does not support recording from the microphone.</string>
+    <string name="microphone_not_allowed">Allow the microphone for Snore Detector first.</string>
+    <string name="microphone_not_opened">The microphone could not be opened. Another app may be using it.</string>
+    <string name="microphone_not_started">The microphone could not be started. Another app may be using it.</string>
+
+    <!-- Numbers -->
+    <plurals name="nights_by_classic">
+        <item quantity="one">%1$d of %2$d nights was judged by Classic alone. It can find less snoring, so a change can also come from that.</item>
+        <item quantity="other">%1$d of %2$d nights were judged by Classic alone. It can find less snoring, so a change can also come from that.</item>
+    </plurals>
+    <plurals name="episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="strong_episode_count">
+        <item quantity="one">%1$d strong episode</item>
+        <item quantity="other">%1$d strong episodes</item>
+    </plurals>
+    <plurals name="very_strong_episode_count">
+        <item quantity="one">%1$d very strong episode</item>
+        <item quantity="other">%1$d very strong episodes</item>
+    </plurals>
+    <plurals name="snore_count">
+        <item quantity="one">%1$d snore</item>
+        <item quantity="other">%1$d snores</item>
+    </plurals>
+    <plurals name="night_count">
+        <item quantity="one">%1$d night</item>
+        <item quantity="other">%1$d nights</item>
+    </plurals>
+    <plurals name="ai_will_listen">
+        <item quantity="one">The AI will listen to %1$d older night while the phone is charging.</item>
+        <item quantity="other">The AI will listen to %1$d older nights while the phone is charging.</item>
+    </plurals>
+    <plurals name="classic_judges_others">
+        <item quantity="one">Classic judges the other one, because the AI has not heard it.</item>
+        <item quantity="other">Classic judges the other %1$d, because the AI has not heard them.</item>
+    </plurals>
+    <plurals name="classic_judges_older">
+        <item quantity="one">Classic still judges your older night, because the AI has not heard it.</item>
+        <item quantity="other">Classic still judges your %1$d older nights, because the AI has not heard them.</item>
+    </plurals>
+    <plurals name="older_nights_audible">
+        <item quantity="one">It can also judge %1$d of your %2$d older nights, because it was recorded as a whole.</item>
+        <item quantity="other">It can also judge %1$d of your %2$d older nights, because they were recorded as a whole.</item>
+    </plurals>
+    <plurals name="older_nights_left">
+        <item quantity="one">Your older night stays with Classic, because it was not recorded as a whole.</item>
+        <item quantity="other">Your %1$d older nights stay with Classic, because they were not recorded as a whole.</item>
+    </plurals>
+    <plurals name="nights_counted">
+        <item quantity="one">The night is counted with these settings now.</item>
+        <item quantity="other">All %1$d nights are counted with these settings now.</item>
+    </plurals>
+    <plurals name="nights_counted_since">
+        <item quantity="one">The night since version 2.0 is counted with these settings now.</item>
+        <item quantity="other">All %1$d nights since version 2.0 are counted with these settings now.</item>
+    </plurals>
+    <plurals name="figure_snores">
+        <item quantity="one">snore</item>
+        <item quantity="other">snores</item>
+    </plurals>
+    <plurals name="figure_episodes">
+        <item quantity="one">episode</item>
+        <item quantity="other">episodes</item>
+    </plurals>
+    <plurals name="could_be_snore">
+        <item quantity="one">Could be a snore. It counts with %1$d more like it within %2$d s.</item>
+        <item quantity="other">Could be a snore. It counts with %1$d more like it, each within %2$d s.</item>
+    </plurals>
+    <plurals name="export_question">
+        <item quantity="one">Export %1$d episode</item>
+        <item quantity="other">Export %1$d episodes</item>
+    </plurals>
+    <plurals name="export_entries_question">
+        <item quantity="one">Export %1$d entry</item>
+        <item quantity="other">Export %1$d entries</item>
+    </plurals>
+    <plurals name="exported_recordings">
+        <item quantity="one">%1$d recording exported.</item>
+        <item quantity="other">%1$d recordings exported.</item>
+    </plurals>
+    <plurals name="delete_recordings_question">
+        <item quantity="one">Delete %1$d recording?</item>
+        <item quantity="other">Delete %1$d recordings?</item>
+    </plurals>
+    <plurals name="unscored_nights">
+        <item quantity="one">%1$d earlier night has no score, because older versions didn\'t record how long monitoring ran.</item>
+        <item quantity="other">%1$d earlier nights have no score, because older versions didn\'t record how long monitoring ran.</item>
+    </plurals>
+    <plurals name="score_chart">
+        <item quantity="one">Snore score chart: %1$d night, average %2$d out of 100.</item>
+        <item quantity="other">Snore score chart: %1$d nights, average %2$d out of 100.</item>
+    </plurals>
+    <plurals name="points_better">
+        <item quantity="one">%1$d point better</item>
+        <item quantity="other">%1$d points better</item>
+    </plurals>
+    <plurals name="points_worse">
+        <item quantity="one">%1$d point worse</item>
+        <item quantity="other">%1$d points worse</item>
+    </plurals>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved with %1$d episode</item>
+        <item quantity="other">Backup saved with %1$d episodes</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Backup restored with %1$d episode</item>
+        <item quantity="other">Backup restored with %1$d episodes</item>
+    </plurals>
+    <plurals name="whole_session_count">
+        <item quantity="one">%1$d whole session</item>
+        <item quantity="other">%1$d whole sessions</item>
+    </plurals>
+    <plurals name="entry_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="entries_without_recording">
+        <item quantity="one">%1$d entry had none.</item>
+        <item quantity="other">%1$d entries had none.</item>
+    </plurals>
+    <plurals name="delete_recording">
+        <item quantity="one">Only the recording</item>
+        <item quantity="other">Only the recordings</item>
+    </plurals>
+    <plurals name="delete_recording_and_entry">
+        <item quantity="one">Recording and entry</item>
+        <item quantity="other">Recordings and entries</item>
+    </plurals>
+    <plurals name="delete_entry">
+        <item quantity="one">The entry</item>
+        <item quantity="other">The entries</item>
+    </plurals>
+
+    <!-- Offered as tags for a night -->
+    <string-array name="suggested_tags">
+        <item>Alcohol</item>
+        <item>Side sleeping</item>
+        <item>Mouth guard</item>
+        <item>Nasal spray</item>
+        <item>Cold</item>
+    </string-array>
+
+    <!-- Guide. A line that starts with "- " becomes a bullet, and what comes before its first colon is set in bold -->
+    <string name="guide_title">How to use Snore Detector</string>
+    <string name="guide_intro">The app listens at night and tells you when, how long and how strongly you snored. Everything happens on this phone. It is not a medical device.</string>
+    <string name="guide_first_steps">First steps</string>
+    <string name="guide_first_steps_text">
+        - Place: Put the phone near the head of your bed, about an arm\'s length away, uncovered and not under the pillow.\n
+        - Power: Connect it to the charger.\n
+        - Test: \"Test your setup\" in Settings tells you whether snores from your bed are recognized.\n
+        - Evening: Tap START MONITORING. You can switch the screen off.\n
+        - Morning: Tap STOP. The Dashboard shows how the night was, and in History you can listen to it.\n
+        During calls, and while music or a video plays, the app pauses and goes on by itself. If you stop and go on later, it is still one night.\n
+        A single night says little. Leave the phone in the same place and compare several.
+    </string>
+    <string name="guide_results">Reading the results</string>
+    <string name="guide_results_text">
+        - Night chart: The height shows how loud it was, the color what it was: red for snoring, grey for no snoring, hatched for not monitored. Tap a section to see what it was and what you can do with it. The arrows lead to the next one of the same kind, and a tap on \"Snoring\" or \"No snoring\" below the chart changes the kind. Tap twice or use two fingers to look closer.\n
+        - Listening: The line in a chart is the moment you hear. Drag it or tap somewhere else. If you leave the app or change the tab, playback pauses.\n
+        - Marking a part: \"Mark a part\" puts two borders into the chart. You play, share, save or delete exactly what is between them.\n
+        - History: The newest night is at the top. \"List\" shows the same nights as rows. There you can show only the snoring or only the time without it, play all recordings, and select several entries.\n
+        - Episodes: From the first to the last snore. After 30 seconds without one, an episode is over. How much of the night was snoring says more than how many episodes there were.\n
+        - No snoring: Says what was heard instead, for example talking with the AI, or why most sounds didn\'t count.\n
+        - Not monitored: The microphone was off, for example during a call. This time doesn\'t count for the score. If the reason is red, something went wrong.\n
+        - Intensity: From light to very strong, compared with the room and with your other snoring of recent nights.\n
+        - Snore score: From 0 (none) to 100 (heavy), by how much of the night you snored and how loud. Stats shows the calculation.\n
+        - Tags: Add \"Alcohol\" or the like to a night in Stats, and the app compares nights with and without it. A difference is a hint, not proof.\n
+        - Analysis: Shows why a sound counted or not. Each dot is a sound, the dashed line is the limit, and red ones count. Tap a dot to see its values.
+    </string>
+    <string name="guide_recognition">How snoring is recognized</string>
+    <string name="guide_recognition_text">
+        A sound counts as a snore when it meets three criteria:\n
+        - Loudness: It stands out from the room. A fan or a distant phone makes little difference.\n
+        - Snore likeness: It is steady and about as long as a breath, unlike speech, humming or movement.\n
+        - Repetition: Three similar sounds come in a row, as they do with every breath. Then all three count, and so does everything close by that is like a snore.\n
+        In Settings, Snore detection you choose \"Sensitive\", \"Balanced\" or \"Loud only\", or set each criterion yourself. \"Try other settings\" below the chart of a night shows at once what they would find.\n
+        All nights share one set of settings. When you tap \"Apply\", all of them are counted again, and \"Undo\" takes that back. Nights from before version 2.0 stay as they are.
+    </string>
+    <string name="picture_episode">From single sounds to an episode</string>
+    <string name="picture_near">Sounds that are like a snore belong together if each of them starts within 10 seconds of the one before.</string>
+    <string name="picture_repeated">Three similar ones in a row are snoring. Then all of them count, these first ones too.</string>
+    <string name="picture_break">A break. If it is shorter than 30 seconds, the episode goes on.</string>
+    <string name="picture_over">After 30 seconds without a snore, the episode is over. In Settings you can choose another time.</string>
+    <string name="guide_listeners">Classic, Classic with AI or AI</string>
+    <string name="guide_listeners_text">
+        In Settings, Snore detection you choose who judges the sounds:\n
+        - Classic: The clear rules described above, without a download.\n
+        - Classic with AI: Both, and the AI counts double. The AI is a neural network that has learned from many recordings what snoring sounds like.\n
+        - AI: The AI alone.\n
+        In our tests, the two with AI found clearly more light snoring, and \"Classic with AI\" made the fewest mistakes. Only two of these tests were whole nights, so compare all three on your own nights: the analysis shows what each of them finds.\n
+        - AI model: One file of 4 MB, which your browser loads once. Everything happens on this phone. While the file is here, the AI hears every night, so you can switch at any time.\n
+        - Older nights: The AI can still listen to nights that were recorded as a whole. That starts with \"Apply\", needs the charger and often takes 10 to 60 minutes for a night. It goes on by itself after an interruption, and you can monitor at the same time. All other nights stay with Classic.
+    </string>
+    <string name="guide_recordings">Recordings</string>
+    <string name="guide_recordings_text">
+        In Settings, Recordings you choose what is recorded and for how long it is kept:\n
+        - Only episodes: The snoring, with everything in between.\n
+        - Whole nights: Everything except for pauses, about 120 MB for 8 hours. You can listen from any moment, and the AI can judge the night later.\n
+        - Nothing: Only times and values.\n
+        A new installation starts with whole nights and keeps them for a week. The history always stays.\n
+        Recordings are played louder than they were made, because a phone records snoring much weaker than music is. How loud it really was is only said by the dB.\n
+        Snoring that is only found after you changed the settings has no recording, unless the whole night was recorded.
+    </string>
+    <string name="guide_tuning">Too little or too much found?</string>
+    <string name="guide_tuning_text">
+        If snoring is missing:\n
+        - Run \"Test your setup\" in Settings. It says what is in the way.\n
+        - Move the phone closer and uncover it.\n
+        - Tap \"Try other settings\" below the chart of that night.\n
+        - If your snoring is light or uneven, try \"Classic with AI\" or \"AI\".\n
+        If other sounds are counted:\n
+        - Listen to them in History. For false alarms, choose \"Delete\" and then \"It was no snoring\".\n
+        - Raise Repetition: each step lets about four times fewer through. Or try \"Classic with AI\".\n
+        The app can\'t tell people apart. A partner or a dog that snores counts too.
+    </string>
+    <string name="guide_decibels">Decibels</string>
+    <string name="guide_decibels_text">
+        The app shows loudness as the ear hears it, dB(A).\n
+        - The room: What is always there, such as a fan, rain or a CPAP device. In the charts it is the grey ground. A sound has to be louder than the room by a certain number of dB.\n
+        - A loud room: From about 46 dB on, faint snores don\'t stand out any more, and a night looks quieter than it was. The app tells you when that was the case.\n
+        The values can be off by about 5 dB, because phones differ. Snore detection doesn\'t depend on that, because it only compares sounds with your room.
+    </string>
+    <string name="picture_decibels">What the numbers mean</string>
+    <string name="picture_30">a quiet bedroom at night</string>
+    <string name="picture_40">whispering, light snoring</string>
+    <string name="picture_50">quiet talking, clear snoring</string>
+    <string name="picture_60">a conversation, loud snoring</string>
+    <string name="picture_twice">Ten more sound twice as loud. That is how long the bars are.</string>
+    <string name="guide_headsets">Headsets, sleep masks and breathing masks</string>
+    <string name="guide_headsets_text">
+        - Headsets: Choose the microphone in Settings. The same detection settings fit, and music keeps playing.\n
+        - Bluetooth: Many headsets are made for calls and remove everything that isn\'t speech, sometimes snoring too. Try yours with \"Test your setup\". The phone\'s own microphone usually hears more.\n
+        - Breathing masks: The steady sound of a CPAP device becomes part of the room. Keep the phone out of the air stream of the mask.
+    </string>
+    <string name="guide_advice">What can help against snoring</string>
+    <string name="guide_advice_text">
+        What helps differs from person to person. There is evidence for these:\n
+        - Sleeping position: Many people snore more on their back.\n
+        - Alcohol: Drinking in the hours before bed can make snoring worse.\n
+        - Weight: Losing weight can help if you are overweight.\n
+        - Nose: A blocked nose can add to snoring. See a doctor if it lasts.\n
+        - Exercise: Regular activity is part of the usual advice for sleep-related breathing problems.\n
+        There is still little evidence from studies for these, but they are worth a try:\n
+        - Eating: Try intermittent fasting, eat nothing right before bed, or choose a low-carb or anti-inflammatory diet. If you are pregnant or have a health condition, ask a doctor before you fast.\n
+        - Drinking: Drink more water during the day.\n
+        - Bedroom: Choose natural materials, for example for your bedding, or use an air purifier.\n
+        - Throat: Do exercises for your tongue and throat.\n
+        Change one thing at a time, tag those nights and compare several of them. Less recorded snoring is an observation, not proof of a medical effect.
+    </string>
+    <string name="guide_doctor">When to see a doctor</string>
+    <string name="guide_doctor_text">
+        How loud you snore doesn\'t show whether it is harmful. Some quiet snorers have sleep apnea, and some loud ones don\'t. See a doctor if you snore and one of these applies:\n
+        - Somebody has noticed pauses in your breathing\n
+        - You wake up choking or gasping\n
+        - You are very sleepy during the day, or often have headaches in the morning\n
+        - You have high blood pressure\n
+        - The snoring is severe or doesn\'t go away\n
+        If you are sleepy during the day, take particular care when driving.\n
+        The app only hears sounds. It can\'t tell whether you have sleep apnea, whether your breathing stopped, how much oxygen is in your blood, which sleep stage you are in or how serious your snoring is. A night without entries doesn\'t rule out a problem.
+    </string>
+    <string name="guide_features">More features</string>
+    <string name="guide_features_text">
+        - Notes: Write something about an entry, for example \"cat, funny\". The magnifying glass above the list finds notes and what was heard.\n
+        - Deleting: \"Only the recording\" keeps the entry. \"Recording and entry\" leaves nothing, and the time no longer counts. \"It was no snoring\" is for a false alarm. To delete several at once, hold an entry in the list.\n
+        - Exporting: \"Export\" in the menu of History gives you a table, the recordings or both, for all episodes or for the entries you select.\n
+        - Autoplay: Plays the recordings in the list one after another.\n
+        - One tap: Start with the shortcut on the app icon or with a tile in Android\'s quick settings.\n
+        - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
+        - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n
+        - Backup: Saves the history and the settings to a file, by hand or every week, with or without recordings.\n
+        - Keyboard: Ctrl+M starts and stops, and ? shows all shortcuts.\n
+        - Automation: Apps such as Tasker can start and stop monitoring if you allow it.
+    </string>
+    <string name="guide_privacy">Privacy and license</string>
+    <string name="guide_privacy_text">
+        The app has no internet access, no account and no advertising. Recordings and history stay on this phone unless you share, export or back them up. If you want the AI, your browser loads its file, not the app.\n
+        Snore Detector is free and open source software under the Apache License 2.0. The AI model YAMNet and LiteRT, which runs it, have the same license. The source code is at github.com/elgrande73/FOSS-snore-detector-android-app.
+    </string>
 </resources>

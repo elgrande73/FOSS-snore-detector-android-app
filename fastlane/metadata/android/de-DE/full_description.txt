@@ -1,0 +1,26 @@
+Snore Detector erkennt dein Schnarchen, während du schläfst, und zeigt dir, wann, wie lange und wie stark du geschnarcht hast. Alles geschieht auf deinem Smartphone. Die App hat keinen Internetzugriff, braucht kein Konto und zeigt keine Werbung.
+
+<b>Erkennung, die du nachvollziehen kannst</b>
+Ein Geräusch zählt als Schnarchen, wenn es deutlich lauter als die Umgebung ist, nach Schnarchen klingt und sich ähnlich wie ein Atemzug wiederholt. Sprache, Summen, Bewegungen und Fernseher werden aussortiert. Für jedes Geräusch siehst du, wie es bei diesen drei Kriterien abschneidet, und jedes Kriterium lässt sich anpassen. Die App stellt sich auf dein Schlafzimmer ein und funktioniert mit dem internen Mikrofon, mit Headsets und über Bluetooth.
+
+Wenn du leise oder ungleichmäßig schnarchst, kann auch eine KI zuhören, zusammen mit diesen Regeln oder allein. Du lädst ihre Datei einmal mit deinem Browser herunter, und sie arbeitet auf deinem Smartphone. Die App zeigt dir an deinen eigenen Nächten, was sie mit und ohne KI findet.
+
+<b>Die Nacht auf einen Blick</b>
+* Schnarch-Score, Schnarchdauer und die lauteste Stelle
+* Die ganze Nacht als ein Diagramm: Tippe auf das Schnarchen, um zu sehen, wie stark es war, und um es anzuhören
+* Analyse aller Geräusche, bis hin zu einer einzelnen Minute. Teste andere Einstellungen und sieh sofort, was sie finden. Wenn du sie übernimmst, werden alle Nächte neu ausgewertet
+* Schnarchphasen in Stufen von leicht bis sehr stark. Ohne Schnarchen siehst du, was stattdessen zu hören war
+* Entwicklung über Wochen und Monate, und Einflüsse wie „Alkohol“ zum Vergleichen der Nächte
+
+<b>Gemacht für echte Nächte</b>
+* Startet mit einem Tippen, erinnert dich am Abend und beendet die Messung am Morgen automatisch
+* Läuft nach Unterbrechungen weiter und zeigt dir, wenn ein Teil der Nacht fehlt
+* Pausiert bei Anrufen und auf Wunsch, solange Musik oder Videos laufen
+* Nimmt nur die Schnarchphasen auf oder die ganze Nacht. Du bestimmst, wie lange Aufnahmen aufbewahrt werden
+
+<b>Deine Daten gehören dir</b>
+* Markiere einen beliebigen Teil einer Nacht, um ihn anzuhören, zu speichern oder zu löschen
+* Export als Tabelle und Audiodateien, Sicherung von Hand oder jede Woche
+* Bedienbar mit Tastatur, auf Tablets, mit großer Schrift und über Automatisierungs-Apps
+
+Snore Detector ist kein Medizinprodukt und kann keine Schlafapnoe erkennen. Lass dich ärztlich untersuchen, wenn du nachts Atemaussetzer hast oder tagsüber sehr müde bist.

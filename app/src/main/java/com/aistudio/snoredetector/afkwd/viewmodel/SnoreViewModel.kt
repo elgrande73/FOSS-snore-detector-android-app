@@ -1,43 +1,132 @@
 package com.aistudio.snoredetector.afkwd.viewmodel
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.audio.AudioInputManager
+import com.aistudio.snoredetector.afkwd.audio.AudioRecordSetupCheckSource
+import com.aistudio.snoredetector.afkwd.audio.SetupCheckController
+import com.aistudio.snoredetector.afkwd.audio.SoundPlayer
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
+import com.aistudio.snoredetector.afkwd.data.BackupContent
+import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.BackupResult
+import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.Deletion
+import com.aistudio.snoredetector.afkwd.data.EarModel
+import com.aistudio.snoredetector.afkwd.data.EarState
+import com.aistudio.snoredetector.afkwd.data.EntryFilter
+import com.aistudio.snoredetector.afkwd.data.EntrySound
+import com.aistudio.snoredetector.afkwd.data.Eraser
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.Heard
+import com.aistudio.snoredetector.afkwd.data.History
+import com.aistudio.snoredetector.afkwd.data.HistoryExport
+import com.aistudio.snoredetector.afkwd.data.HistoryFilter
+import com.aistudio.snoredetector.afkwd.data.HistoryNight
+import com.aistudio.snoredetector.afkwd.data.HistoryView
+import com.aistudio.snoredetector.afkwd.data.KeepRecordings
+import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightPiece
+import com.aistudio.snoredetector.afkwd.data.NightSound
+import com.aistudio.snoredetector.afkwd.data.NightStats
+import com.aistudio.snoredetector.afkwd.data.NightSummary
+import com.aistudio.snoredetector.afkwd.data.NightTrace
+import com.aistudio.snoredetector.afkwd.data.PlaybackOrder
+import com.aistudio.snoredetector.afkwd.data.RecordingMode
+import com.aistudio.snoredetector.afkwd.data.RecordingSpace
+import com.aistudio.snoredetector.afkwd.data.Selection
+import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
-import com.aistudio.snoredetector.afkwd.dsp.AmplitudePoint
+import com.aistudio.snoredetector.afkwd.data.SnoreSession
+import com.aistudio.snoredetector.afkwd.data.SoundPart
+import com.aistudio.snoredetector.afkwd.data.ToDelete
+import com.aistudio.snoredetector.afkwd.data.UpdateNote
+import com.aistudio.snoredetector.afkwd.data.hasResult
+import com.aistudio.snoredetector.afkwd.data.soundIn
+import com.aistudio.snoredetector.afkwd.data.upToDate
+import com.aistudio.snoredetector.afkwd.data.usesHearingScale
+import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
+import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
+import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
+import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+import com.aistudio.snoredetector.afkwd.service.MonitorControl
+import com.aistudio.snoredetector.afkwd.service.MonitoringInterruptions
+import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+
+/** The analysis of sessions of one night. [focus] is what to look at first, or null for everything. */
+data class OpenedAnalysis(val sessionIds: List<Long>, val focus: LongRange? = null)
+
+/**
+ * What "Apply" did: [nights] are counted with other settings than [before]. Those of version 1 stay as they were.
+ *
+ * @property lacksModel whether the AI was chosen but is not on this phone, so that Classic still judges
+ * @property judges null unless the AI has a say
+ */
+data class AppliedSettings(val nights: Int, val hasOlderNights: Boolean, val before: DetectionConfig, val lacksModel: Boolean = false, val judges: AppliedJudges? = null)
+
+/**
+ * Who judges the nights so far.
+ *
+ * @property heard nights that the chosen [listener] judges
+ * @property waiting nights that the AI is going to listen to
+ * @property left nights that stay with Classic
+ * @property isNew whether the AI only listens to them because of these settings
+ */
+data class AppliedJudges(val listener: Listener, val heard: Int, val waiting: Int, val left: Int, val isNew: Boolean)
+
+/** What keys can do with the player of a night. */
+interface NightPlayerKeys {
+    /** Whether the play line stands in this night. */
+    val hasLine: Boolean
+
+    fun playOrPause()
+    fun skip(step: Int)
+}
 
 /**
  * Android Architecture ViewModel managing user interactions, configurations, data exports, and audio playbacks.
@@ -45,22 +134,63 @@ import java.util.Locale
 class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     private val context = application.applicationContext
-    private val prefs = context.getSharedPreferences("snore_detector_preferences", Context.MODE_PRIVATE)
+    // A new setting must also be added to the lists in BackupManager to survive a backup.
+    private val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).also { RecordingMode.chooseAtFirstStart(context, it) }
+    private val _showsUpdateNote = MutableStateFlow(UpdateNote.isDue(prefs))
+    val showsUpdateNote: StateFlow<Boolean> = _showsUpdateNote.asStateFlow()
     private val repository: SnoreRepository
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
-    // Central state synchronization of DB SnoreEvents & ErrorLogs
-    val hLogs: StateFlow<List<SnoreEvent>>
     val errorLogs: StateFlow<List<ErrorLog>>
+    /** Null while it is being worked out, which takes a moment after a year of nights. */
+    val history: StateFlow<History?>
+    val nights: StateFlow<List<NightSummary>>
 
     // Media Player state
-    private var mediaPlayer: MediaPlayer? = null
+    private val player = SoundPlayer(context) { stopAudio() }
+    private var positionJob: Job? = null
+    private var lastPlayedEventId: Int? = null
+
+    /** What the playback keys work on: the list in History, or the nights on the screen that have a player. */
+    var isEpisodeListOpen = false
+    val nightPlayers = ArrayList<NightPlayerKeys>()
+    private val nightPlayer get() = nightPlayers.firstOrNull { it.hasLine } ?: nightPlayers.firstOrNull()
+    val hasPlaybackKeys get() = isEpisodeListOpen || nightPlayers.isNotEmpty()
     private val _playingEventId = MutableStateFlow<Int?>(null)
     val playingEventId = _playingEventId.asStateFlow()
 
-    // Multi-Selection state for selective export
-    private val _isMultiSelectMode = MutableStateFlow(false)
-    val isMultiSelectMode = _isMultiSelectMode.asStateFlow()
+    private val _playPosition = MutableStateFlow<Long?>(null)
+    /** The moment of the night at which the play line stands. It stays there when playback stops. */
+    val playPosition = _playPosition.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying = _isPlaying.asStateFlow()
+
+    private val _playedQuiet = MutableStateFlow<Long?>(null)
+    /** The time without snoring that was played last from the list in History, by its start. Null if it was something else. */
+    val playedQuiet = _playedQuiet.asStateFlow()
+
+    /** What is being played at the moment, so that it can go on from somewhere else. */
+    private var played: Playback? = null
+
+    /** Where the play line stands and what was chosen from the list, for the time after Android has closed the app in the background. */
+    val place: LongArray? get() = _playPosition.value?.let { longArrayOf(it, _playedQuiet.value ?: -1, lastPlayedEventId?.toLong() ?: -1) }
+
+    fun restorePlace(place: LongArray) {
+        // After turning the phone, everything is still here
+        if (_playPosition.value != null) return
+        val (position, quiet, event) = place
+        _playPosition.value = position
+        _playedQuiet.value = quiet.takeIf { it >= 0 }
+        lastPlayedEventId = event.toInt().takeIf { it >= 0 }
+    }
+
+    private val _isAutoplaying = MutableStateFlow(false)
+    val isAutoplaying = _isAutoplaying.asStateFlow()
+
+    private val _selection = MutableStateFlow<Selection?>(null)
+    /** What is ticked in History, or null if nothing is being selected. */
+    val selection = _selection.asStateFlow()
 
     // Audio Input Device selection state
     private val _availableInputDevices = MutableStateFlow<List<AudioInputDevice>>(listOf(AudioInputDevice.PHONE_MIC))
@@ -85,9 +215,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     } else null
 
-    private val _selectedEventIds = MutableStateFlow<Set<Int>>(emptySet())
-    val selectedEventIds = _selectedEventIds.asStateFlow()
-
     // Export progress & status state
     private val _exportInProgress = MutableStateFlow(false)
     val exportInProgress = _exportInProgress.asStateFlow()
@@ -98,51 +225,54 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _exportSummary = MutableStateFlow<ExportSummary?>(null)
     val exportSummary = _exportSummary.asStateFlow()
 
-    // Threshold Config State flows
-    // Amplitude dB criterion is mandatory and always active (cannot be disabled)
-    private val _useRms = MutableStateFlow(true)
-    val useRms = _useRms.asStateFlow()
+    // Full backup & restore progress; the Settings tab blocks input while this is non-null
+    private val _backupProgressText = MutableStateFlow<String?>(null)
+    val backupProgressText = _backupProgressText.asStateFlow()
 
-    private val _rmsDbThreshold = MutableStateFlow(prefs.getFloat("rmsDbThreshold", 55.0f))
-    val rmsDbThreshold = _rmsDbThreshold.asStateFlow()
+    private val _detection = MutableStateFlow(DetectionSettings.load(prefs))
+    /** The settings in use, with which all nights are counted. See "One set of settings" in CONCEPT.md. */
+    val detection = _detection.asStateFlow()
 
-    private val _useZcr = MutableStateFlow(prefs.getBoolean("useZcr", true))
-    val useZcr = _useZcr.asStateFlow()
+    private val _tried = MutableStateFlow<DetectionConfig?>(null)
+    /** Other settings that the user tries, the same ones on every screen. Null if there are none. */
+    val tried = _tried.asStateFlow()
 
-    private val _zcrThreshold = MutableStateFlow(prefs.getFloat("zcrThreshold", 0.15f))
-    val zcrThreshold = _zcrThreshold.asStateFlow()
+    private val nightCounter = NightCounter(context)
+    private var counting: Job? = null
+    private val _isCounting = MutableStateFlow(false)
+    /** While the nights are counted with new settings. */
+    val isCounting = _isCounting.asStateFlow()
+    private val _applied = MutableStateFlow<AppliedSettings?>(null)
+    /** Until the user has seen it. */
+    val applied = _applied.asStateFlow()
 
-    private val _useBandEnergy = MutableStateFlow(prefs.getBoolean("useBandEnergy", true))
-    val useBandEnergy = _useBandEnergy.asStateFlow()
+    private val _pausesForMedia = MutableStateFlow(MonitorControl.pausesForMedia(prefs))
+    val pausesForMedia: StateFlow<Boolean> = _pausesForMedia.asStateFlow()
 
-    private val _bandEnergyThreshold = MutableStateFlow(prefs.getFloat("bandEnergyThreshold", 0.015f))
-    val bandEnergyThreshold = _bandEnergyThreshold.asStateFlow()
-
-    private val _useLowFreqRatio = MutableStateFlow(prefs.getBoolean("useLowFreqRatio", true))
-    val useLowFreqRatio = _useLowFreqRatio.asStateFlow()
-
-    private val _lowFreqRatioThreshold = MutableStateFlow(prefs.getFloat("lowFreqRatioThreshold", 0.65f))
-    val lowFreqRatioThreshold = _lowFreqRatioThreshold.asStateFlow()
-
-    private val _minDurationSeconds = MutableStateFlow(prefs.getFloat("minDurationSeconds", 1.0f))
-    val minDurationSeconds = _minDurationSeconds.asStateFlow()
-
-    private val _saveAudioClips = MutableStateFlow(prefs.getBoolean("saveAudioClips", true))
-    val saveAudioClips = _saveAudioClips.asStateFlow()
+    private val _recording = MutableStateFlow(RecordingMode.load(prefs))
+    val recording = _recording.asStateFlow()
 
     private val _notifyOnSnore = MutableStateFlow(prefs.getBoolean("notifyOnSnore", false))
     val notifyOnSnore = _notifyOnSnore.asStateFlow()
 
-    private val _ignoreDuringMediaPlayback = MutableStateFlow(prefs.getBoolean("ignoreDuringMediaPlayback", true))
-    val ignoreDuringMediaPlayback = _ignoreDuringMediaPlayback.asStateFlow()
+    private val _weeklyBackup = MutableStateFlow(WeeklyBackup.state(context))
+    val weeklyBackup = _weeklyBackup.asStateFlow()
+
+    private val _monitoringShortcut = MutableStateFlow(loadMonitoringShortcut())
+    val monitoringShortcut = _monitoringShortcut.asStateFlow()
+
+    private val _scheduleSettings = MutableStateFlow(ScheduleSettings.load(prefs))
+    val scheduleSettings = _scheduleSettings.asStateFlow()
+    private val _automationControlEnabled = MutableStateFlow(prefs.getBoolean(MonitorControl.PREF_AUTOMATION_ENABLED, false))
+    val automationControlEnabled = _automationControlEnabled.asStateFlow()
 
     // Material 3 / Material You Theme Preferences
     private val savedThemeModeStr = prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"
     private val _themeMode = MutableStateFlow(
         try {
-            com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.valueOf(savedThemeModeStr)
+            ThemeMode.valueOf(savedThemeModeStr)
         } catch (e: Exception) {
-            com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.SYSTEM
+            ThemeMode.SYSTEM
         }
     )
     val themeMode = _themeMode.asStateFlow()
@@ -150,22 +280,43 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamicColor", true))
     val dynamicColor = _dynamicColor.asStateFlow()
 
-    // Last measurement timeline persistent cache
-    private val _lastSavedTimeline = MutableStateFlow<List<AmplitudePoint>>(emptyList())
-    val lastSavedTimeline = _lastSavedTimeline.asStateFlow()
+    private val clipStorage: ClipStorage
+    private val _keepRecordings = MutableStateFlow(KeepRecordings.MONTH)
+    val keepRecordings = _keepRecordings.asStateFlow()
+    private val _recordingSpace = MutableStateFlow(RecordingSpace())
+    val recordingSpace = _recordingSpace.asStateFlow()
 
-    // Combined Live timeline state
-    val timelineDisplayState: StateFlow<List<AmplitudePoint>>
+    private val nightRecordings = SessionRecordingStore.directory(context)
+
+    /** Counts up when files were deleted without a change in the database. */
+    private val deletions = MutableStateFlow(0)
+
+    private val _openedAnalysis = MutableStateFlow<OpenedAnalysis?>(null)
+    /** What History shows instead of the list. */
+    val openedAnalysis = _openedAnalysis.asStateFlow()
+
+    /** Whether monitoring was started since the analysis was opened. */
+    private var hasNewerNight = false
+
+    private val _wantsNewestNight = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Somebody chose History again. */
+    val wantsNewestNight = _wantsNewestNight.asSharedFlow()
+
+    private val _historyView = MutableStateFlow(loadHistoryView())
+    val historyView = _historyView.asStateFlow()
+
+    private val _historyFilter = MutableStateFlow(EntryFilter())
+    /** What the list shows. */
+    val historyFilter = _historyFilter.asStateFlow()
+
+    private val _openNights = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    /** See [History.isOpen]. */
+    val openNights = _openNights.asStateFlow()
 
     init {
         val database = AppDatabase.getDatabase(context)
-        repository = SnoreRepository(database.snoreDao(), database.errorLogDao())
-        
-        // Expose db stream directly to view
-        hLogs = repository.allEvents.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
+        repository = SnoreRepository(
+            database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.traceDao(), database.noteDao()
         )
 
         // Expose error log stream to view (empty during normal, error-free operation)
@@ -174,6 +325,25 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+        history = combine(repository.allEvents, repository.allSessions, repository.allNotes, deletions) { events, sessions, notes, _ -> History.of(events, sessions, SessionRecordingStore.list(nightRecordings), notes) }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+        // Nights for the Statistics tab; a session still recording has no final numbers yet
+        nights = combine(repository.allSessions, SnoreDetectionService.activeSessionId) { sessions, activeId ->
+            NightStats.summarize(sessions.filter { it.id != activeId })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+        // However it was started, the app must not listen to itself
+        viewModelScope.launch {
+            SnoreDetectionService.isServiceRunning.collect { isRunning ->
+                if (isRunning) {
+                    stopAudio()
+                    hasNewerNight = true
+                }
+            }
+        }
 
         // Enumerate currently available audio input sources
         refreshAvailableInputDevices()
@@ -187,66 +357,61 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Load cached last-measurement points from disk if any
-        loadLastSavedTimelineOffline()
+        // The curve of the last session up to 1.1.1. Sessions keep their values in the database now.
+        viewModelScope.launch(Dispatchers.IO) { File(context.filesDir, "last_measurement.txt").delete() }
 
-        // Safely handle/migrate legacy useRms setting: amplitude dB criterion is always enabled
-        if (prefs.contains("useRms")) {
-            prefs.edit().putBoolean("useRms", true).apply()
-        }
+        viewModelScope.launch(Dispatchers.IO) { QuickStart.publishShortcut(context) }
 
-        // Bind timeline state combining either background service data (in-progress) or our saved historical timeline
-        timelineDisplayState = combine(
-            SnoreDetectionService.isServiceRunning,
-            SnoreDetectionService.currentSessionData,
-            _lastSavedTimeline
-        ) { isRunning, liveSession, lastSaved ->
-            if (isRunning) liveSession else lastSaved
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-        // Monitor background service state transitions to cache completed sessions
+        clipStorage = ClipStorage(context, database.snoreDao(), database.sessionDao())
+        val abandoned = MonitoringInterruptions.reportAbandonedSession(context)
         viewModelScope.launch {
-            SnoreDetectionService.isServiceRunning.collect { isRunning ->
-                if (!isRunning) {
-                    val completedSession = SnoreDetectionService.currentSessionData.value
-                    if (completedSession.isNotEmpty()) {
-                        saveTimelineLocally(completedSession)
-                    }
-                }
-            }
+            withContext(Dispatchers.IO) { abandoned?.rowId?.let { repository.extendSession(it, abandoned.lastActiveAt) } }
+            // After an update, or if a session had no end
+            nightCounter.update()
+            clipStorage.cleanUp()
+            refreshClipStorage()
         }
+
+        // Alarms don't survive a force-stop, and no broadcast announces the return from one
+        ScheduleAlarms.reschedule(context)
+
+        DetectionSettings.removeOutdated(prefs)
+    }
+
+    fun closeUpdateNote() {
+        UpdateNote.close(prefs)
+        _showsUpdateNote.value = false
     }
 
     // --- SERVICE CONTROLS ---
 
-    fun startServiceDetection() {
-        val intent = Intent(context, SnoreDetectionService::class.java).apply {
-            putExtra("saveAudioClips", _saveAudioClips.value)
-            putExtra("notifyOnSnore", _notifyOnSnore.value)
-            putExtra("audioInputId", _selectedAudioInputId.value)
-            putExtra("audioInputName", _selectedAudioInputName.value)
-            putExtra("useRms", _useRms.value)
-            putExtra("rmsDbThreshold", _rmsDbThreshold.value)
-            putExtra("useZcr", _useZcr.value)
-            putExtra("zcrThreshold", _zcrThreshold.value)
-            putExtra("useBandEnergy", _useBandEnergy.value)
-            putExtra("bandEnergyThreshold", _bandEnergyThreshold.value)
-            putExtra("useLowFreqRatio", _useLowFreqRatio.value)
-            putExtra("lowFreqRatioThreshold", _lowFreqRatioThreshold.value)
-            putExtra("minDurationSeconds", _minDurationSeconds.value)
-            putExtra("ignoreDuringMediaPlayback", _ignoreDuringMediaPlayback.value)
-        }
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(intent)
-        } else {
-            context.startService(intent)
-        }
-    }
+    // The setup check holds the microphone, so monitoring only starts once it has let go.
+    fun startServiceDetection() = setupCheck.stopThen { MonitorControl.startMonitoring(context) }
 
     fun stopServiceDetection() {
-        val intent = Intent(context, SnoreDetectionService::class.java)
-        context.stopService(intent)
+        MonitorControl.stopMonitoring(context)
+    }
+
+    // --- SETUP CHECK ---
+
+    /** The AI model on this phone. */
+    val ear = EarController(context, viewModelScope)
+
+    val setupCheck = SetupCheckController(
+        scope = viewModelScope,
+        isMonitoring = SnoreDetectionService.isServiceRunning,
+        hasMicPermission = {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        },
+        openSource = {
+            AudioRecordSetupCheckSource.open(context, _selectedAudioInputId.value, _selectedAudioInputName.value, _pausesForMedia.value)
+        },
+        openEar = { EarModel(context).open() }
+    )
+
+    fun startSetupCheck() {
+        setupCheck.start(_tried.value ?: _detection.value)
     }
 
     // --- AUDIO INPUT DEVICE METHODS ---
@@ -254,6 +419,18 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAvailableInputDevices() {
         val devices = AudioInputManager.getAvailableInputDevices(context)
         _availableInputDevices.value = devices
+        followReconnectedInput(devices)
+    }
+
+    /** A headset gets a new ID each time it connects. Its name still tells that it is the chosen one. */
+    private fun followReconnectedInput(devices: List<AudioInputDevice>) {
+        val id = _selectedAudioInputId.value
+        if (id == AudioInputDevice.PHONE_MIC.id || devices.any { it.id == id }) return
+        val match = AudioInputManager.findMatchingDeviceInfo(context, id, _selectedAudioInputName.value) ?: return
+        val device = devices.firstOrNull { it.id == match.id } ?: return
+        _selectedAudioInputId.value = device.id
+        _selectedAudioInputName.value = device.name
+        prefs.edit().putInt("selectedAudioInputId", device.id).putString("selectedAudioInputName", device.name).apply()
     }
 
     fun updateSelectedAudioInput(device: AudioInputDevice) {
@@ -281,91 +458,97 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateUseRms(value: Boolean) {
-        // Amplitude dB criterion is always active
-        _useRms.value = true
-        prefs.edit().putBoolean("useRms", true).apply()
+    /** Shows what [config] would find, without changing anything. */
+    fun tryDetection(config: DetectionConfig) {
+        _tried.value = config.takeIf { it != _detection.value }
+        // The message would be in the way
+        _applied.value = null
     }
 
-    fun updateRmsDbThreshold(value: Float) {
-        _rmsDbThreshold.value = value
-        prefs.edit().putFloat("rmsDbThreshold", value).apply()
-        // If the service is currently running, pass updated configuration intent immediately
+    /** Back to the settings in use. */
+    fun resetTried() {
+        _tried.value = null
+    }
+
+    /** Puts the tried settings to use, for all nights and also for the one that is going on. */
+    fun applyTried() {
+        val config = _tried.value ?: return
+        val before = _detection.value
+        useDetection(config) {
+            val sessions = withContext(Dispatchers.IO) { repository.getAllSessions() }.filter { it.hasResult && it.id != SnoreDetectionService.activeSessionId.value }
+            val (counted, older) = NightStats.groupIntoNights(sessions, { it.startTime }, { it.endTime }).partition { night -> night.any { it.usesHearingScale } }
+            val lacksModel = config.listener.usesNetwork && ear.state.value !is EarState.Ready
+            val judges = if (config.listener.usesNetwork && !lacksModel) findJudges(config, before) else null
+            _applied.value = AppliedSettings(counted.size, older.isNotEmpty(), before, lacksModel, judges)
+        }
+    }
+
+    /** Whoever chooses the AI wants it for all nights. So it starts to listen to those that it can still hear. */
+    private suspend fun findJudges(config: DetectionConfig, before: DetectionConfig): AppliedJudges {
+        val (nights, isPlanned) = ear.survey()
+        // With the same listener as before, the user can have stopped it
+        val isNew = !isPlanned && nights.waiting > 0 && config.listener != before.listener
+        if (isNew) ear.listenToOldNights()
+        val waiting = if (isPlanned || isNew) nights.waiting else 0
+        return AppliedJudges(config.listener, nights.heard, waiting, nights.all - nights.heard - waiting, isNew)
+    }
+
+    /** The settings from before "Apply" are in use again. */
+    fun undoApply() {
+        val applied = _applied.value ?: return
+        if (applied.judges?.isNew == true) ear.stopListening()
+        useDetection(applied.before)
+    }
+
+    fun keepApplied() {
+        _applied.value = null
+    }
+
+    /** @param onCounted when all nights are counted with [config] */
+    private fun useDetection(config: DetectionConfig, onCounted: suspend () -> Unit = {}) {
+        _applied.value = null
+        _tried.value = null
+        _detection.value = config
+        DetectionSettings.save(prefs, config)
+        if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
+        // An episode that is ticked can be gone afterwards
+        clearSelection()
+        counting?.cancel()
+        counting = viewModelScope.launch {
+            _isCounting.value = true
+            nightCounter.update()
+            _isCounting.value = false
+            onCounted()
+        }
+    }
+
+    fun updateRecording(value: RecordingMode) {
+        _recording.value = value
+        value.saveTo(prefs)
+        if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
+    }
+
+    fun updatePausesForMedia(value: Boolean) {
+        _pausesForMedia.value = value
+        prefs.edit().putBoolean(MonitorControl.PAUSE_FOR_MEDIA, value).apply()
+        if (SnoreDetectionService.isServiceRunning.value) startServiceDetection()
+    }
+
+    fun updateScheduleSettings(value: ScheduleSettings) {
+        _scheduleSettings.value = value
+        value.saveTo(prefs)
+        ScheduleAlarms.reschedule(context)
         if (SnoreDetectionService.isServiceRunning.value) {
             startServiceDetection()
         }
     }
 
-    fun updateUseZcr(value: Boolean) {
-        _useZcr.value = value
-        prefs.edit().putBoolean("useZcr", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
+    fun updateAutomationControlEnabled(value: Boolean) {
+        _automationControlEnabled.value = value
+        prefs.edit().putBoolean(MonitorControl.PREF_AUTOMATION_ENABLED, value).apply()
     }
 
-    fun updateZcrThreshold(value: Float) {
-        _zcrThreshold.value = value
-        prefs.edit().putFloat("zcrThreshold", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateUseBandEnergy(value: Boolean) {
-        _useBandEnergy.value = value
-        prefs.edit().putBoolean("useBandEnergy", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateBandEnergyThreshold(value: Float) {
-        _bandEnergyThreshold.value = value
-        prefs.edit().putFloat("bandEnergyThreshold", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateUseLowFreqRatio(value: Boolean) {
-        _useLowFreqRatio.value = value
-        prefs.edit().putBoolean("useLowFreqRatio", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateLowFreqRatioThreshold(value: Float) {
-        _lowFreqRatioThreshold.value = value
-        prefs.edit().putFloat("lowFreqRatioThreshold", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateMinDurationSeconds(value: Float) {
-        _minDurationSeconds.value = value
-        prefs.edit().putFloat("minDurationSeconds", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateSaveAudioClips(value: Boolean) {
-        _saveAudioClips.value = value
-        prefs.edit().putBoolean("saveAudioClips", value).apply()
-    }
-
-    fun updateIgnoreDuringMediaPlayback(value: Boolean) {
-        _ignoreDuringMediaPlayback.value = value
-        prefs.edit().putBoolean("ignoreDuringMediaPlayback", value).apply()
-        if (SnoreDetectionService.isServiceRunning.value) {
-            startServiceDetection()
-        }
-    }
-
-    fun updateThemeMode(mode: com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode) {
+    fun updateThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         prefs.edit().putString("themeMode", mode.name).apply()
     }
@@ -375,104 +558,393 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         prefs.edit().putBoolean("dynamicColor", enabled).apply()
     }
 
-    /**
-     * Restore all DSP detection parameters and app preferences to their source-of-truth default values.
-     */
+    /** Puts every setting back to its default. */
     fun resetAllSettingsToDefaults() {
-        val defaultConfig = com.aistudio.snoredetector.afkwd.dsp.DetectionConfig()
-        updateUseRms(defaultConfig.useRms)
-        updateRmsDbThreshold(defaultConfig.rmsDbThreshold)
-        updateUseZcr(defaultConfig.useZcr)
-        updateZcrThreshold(defaultConfig.zcrThreshold)
-        updateUseBandEnergy(defaultConfig.useBandEnergy)
-        updateBandEnergyThreshold(defaultConfig.bandEnergyThreshold)
-        updateUseLowFreqRatio(defaultConfig.useLowFreqRatio)
-        updateLowFreqRatioThreshold(defaultConfig.lowFreqRatioThreshold)
-        updateMinDurationSeconds(defaultConfig.minDurationSeconds)
-        updateIgnoreDuringMediaPlayback(defaultConfig.ignoreDuringMediaPlayback)
-        updateSaveAudioClips(true)
-        updateNotifyOnSnore(false)
         updateSelectedAudioInput(AudioInputDevice.DEFAULT_DEVICE)
-        updateThemeMode(com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode.SYSTEM)
+        useDetection(DetectionSettings.DEFAULTS)
+        updatePausesForMedia(true)
+        updateRecording(RecordingMode.DEFAULT)
+        updateNotifyOnSnore(false)
+        updateMonitoringShortcut(KeyChord.DEFAULT_MONITORING)
+        updateAutomationControlEnabled(false)
+        updateThemeMode(ThemeMode.SYSTEM)
         updateDynamicColor(true)
+        updateScheduleSettings(ScheduleSettings())
     }
 
     // --- PLAYBACK CONTROLS ---
 
-    fun togglePlayback(event: SnoreEvent) {
-        val path = event.audioFilePath
-        if (path.isNullOrEmpty()) return
+    private class Playback(
+        val parts: List<SoundPart>,
+        /** The episode, if one was chosen from the list. */
+        val eventId: Int? = null,
+        /** When the time without snoring began that is played from the list. */
+        val quiet: Long? = null,
+        val onFinished: () -> Unit
+    ) {
+        val end get() = parts.last().endMillis
+    }
 
-        if (_playingEventId.value == event.id) {
+    /** What can be heard of [event]. The file of a night that is going on gets another name when it is full. */
+    private fun soundOf(event: SnoreEvent): EntrySound? {
+        val sounds = history.value?.sounds
+        val known = if (sounds == null) null else sounds[event.id] ?: return null
+        return if (known != null && known.parts.all { it.file.exists() }) known else event.soundIn(SessionRecordingStore.list(nightRecordings))
+    }
+
+    private fun soundOf(piece: NightPiece): EntrySound? = piece.sound?.upToDate(piece.entry) { SessionRecordingStore.list(nightRecordings) }
+
+    private fun hasSound(event: SnoreEvent) = history.value?.sounds?.containsKey(event.id) == true
+
+    /** As they follow each other in the History list. */
+    private val listed: List<SnoreEvent>
+        get() {
+            val history = history.value ?: return emptyList()
+            val filter = _historyFilter.value
+            return if (!filter.isSearching) history.events else history.nights.flatMap { night -> night.entries.asReversed().filter { filter.shows(night, it) } }.mapNotNull { (it as? NightEntry.Snoring)?.event }
+        }
+
+    /** The recording [step] places further down the History list. */
+    private fun neighbourOf(id: Int?, step: Int = 1) = PlaybackOrder.neighbour(listed, id, step, ::hasSound)
+
+    /** Plays or pauses [event]. During autoplay, choosing another recording continues from there. */
+    fun togglePlayback(event: SnoreEvent) {
+        if (_playingEventId.value == event.id) stopAudio() else playEvent(event, resumes = true)
+    }
+
+    /** Space key: pauses what is playing, or goes on with the night on the screen or the last chosen recording. */
+    fun playOrPause() {
+        val night = nightPlayer
+        when {
+            _isPlaying.value -> stopAudio()
+            night != null -> night.playOrPause()
+            else -> (listed.firstOrNull { it.id == lastPlayedEventId && hasSound(it) } ?: neighbourOf(null))?.let { playEvent(it, resumes = true) }
+        }
+    }
+
+    /** Plays the recording [step] places further down the History list, or the next or previous episode of the night on the screen. */
+    fun playNeighbour(step: Int) {
+        nightPlayer?.skip(step) ?: neighbourOf(lastPlayedEventId, step)?.let(::playEvent)
+    }
+
+    /** Whether the play line waits in the middle of [event]. */
+    fun isPausedIn(event: SnoreEvent): Boolean = soundOf(event)?.let { it.startOr(_playPosition.value) != it.startMillis } == true
+
+    /**
+     * Turns autoplay of the list on or off. It goes on from the recording that is playing, else it starts with
+     * the first one that has audio at or below [startAt], or below the last played one. If the play line waits
+     * in it, it goes on from there.
+     */
+    fun toggleAutoplay(startAt: SnoreEvent? = null) {
+        if (_isAutoplaying.value) {
             stopAudio()
-        } else {
+            return
+        }
+        if (_playingEventId.value != null) {
+            _isAutoplaying.value = true
+            return
+        }
+        val start = startAt ?: listed.firstOrNull { it.id == lastPlayedEventId }
+        val first = start?.takeIf(::hasSound) ?: neighbourOf(start?.id) ?: return
+        _isAutoplaying.value = true
+        playEvent(first, resumes = true)
+    }
+
+    /** @param resumes whether to go on where the play line stands, if that is somewhere in [event]. */
+    private fun playEvent(event: SnoreEvent, resumes: Boolean = false) {
+        val sound = soundOf(event) ?: return
+        lastPlayedEventId = event.id
+        showNightOf(event)
+        play(Playback(sound.parts, event.id) { onEventFinished(event.id) }, sound.startOr(_playPosition.value.takeIf { resumes }))
+    }
+
+    /** Goes on at [position], if that is somewhere in it. */
+    private fun EntrySound.startOr(position: Long?): Long = position?.takeIf { it >= startMillis && it < endMillis - ALMOST_OVER_MILLIS } ?: startMillis
+
+    /** Plays or pauses time without snoring, which can only be heard if the whole night was recorded. */
+    fun togglePlayback(sound: EntrySound) {
+        val isSame = _playedQuiet.value == sound.startMillis
+        if (isSame && _isPlaying.value) return stopAudio()
+        _isAutoplaying.value = false
+        play(Playback(sound.parts, quiet = sound.startMillis) { stopAudio() }, sound.startOr(_playPosition.value.takeIf { isSame }))
+    }
+
+    /** Nobody should hear something and not find it in the list. */
+    private fun showNightOf(event: SnoreEvent) {
+        val history = history.value ?: return
+        history.nights.firstOrNull { night -> night.events.any { it.id == event.id } }?.takeIf { !history.isOpen(it, _openNights.value, _historyFilter.value.isSearching) }?.let(::toggleNight)
+    }
+
+    private fun onEventFinished(id: Int) {
+        val next = if (_isAutoplaying.value) neighbourOf(id) else null
+        // A recording that was deleted meanwhile has no place in the list to go on from
+        if (next == null || listed.none { it.id == id }) stopAudio() else playEvent(next)
+    }
+
+    /** Reads from the disk on another thread. Whoever waits for it on the screen goes on in the main thread. */
+    private suspend fun <T> load(read: suspend () -> T): T = viewModelScope.async { withContext(Dispatchers.IO) { read() } }.await()
+
+    /** What was heard in [sessions], which can be nothing. Null for sessions of versions that did not note it. */
+    suspend fun loadTrace(sessions: List<SnoreSession>): NightTrace? = load {
+        val recorded = sessions.mapNotNull { it.recorded }
+        if (recorded.none { it.usesHearingScale }) null
+        else NightTrace.of(sessions, recorded.mapNotNull { session -> repository.getTrace(session.id)?.let { session.id to it } }.toMap())
+    }
+
+    /** Plays a night from [line] on. What was not recorded is skipped. */
+    fun playNight(night: NightSound, line: Long) {
+        _isAutoplaying.value = false
+        play(Playback(night.parts) { stopAudio() }, night.playFrom(line))
+    }
+
+    /** Plays only what was marked, from the play line on if that is in it. */
+    fun playPart(sound: EntrySound) {
+        _isAutoplaying.value = false
+        play(Playback(sound.parts) { stopAudio() }, sound.startOr(_playPosition.value))
+    }
+
+    /** While a finger holds the play line. [movePlayLine] follows when it lets go. */
+    fun dragPlayLine(to: Long) {
+        positionJob?.cancel()
+        _playPosition.value = to
+    }
+
+    /** Moves the play line in what is being played, which goes on from there. */
+    fun movePlayLine(to: Long) {
+        val playback = played.takeIf { _isPlaying.value }
+        if (playback != null) play(playback, minOf(to, playback.end - 1)) else _playPosition.value = to
+    }
+
+    /** Moves the play line in [night], which is null if nothing was recorded. Playback goes on from there if there is something to hear. */
+    fun movePlayLine(to: Long, night: NightSound?) {
+        if (_isPlaying.value) {
+            if (night?.covers(to) == true) return playNight(night, to)
             stopAudio()
-            try {
-                mediaPlayer = MediaPlayer().apply {
-                    setDataSource(path)
-                    prepare()
-                    setOnCompletionListener {
-                        _playingEventId.value = null
-                        stopAudio()
-                    }
-                    start()
-                }
-                _playingEventId.value = event.id
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Playback failed", e)
-                _playingEventId.value = null
-                ErrorLogger.log(
-                    context = context,
-                    errorType = "PLAYBACK_ERROR",
-                    message = "Audio playback failed for event #${event.id}: ${e.message}",
-                    throwable = e,
-                    component = "MediaPlayer",
-                    additionalDiagnostics = mapOf("FilePath" to path, "EventId" to event.id.toString())
-                )
+        }
+        _playPosition.value = to
+    }
+
+    private fun play(playback: Playback, fromMillis: Long) {
+        played = playback
+        _playedQuiet.value = playback.quiet
+        try {
+            if (player.play(playback.parts, fromMillis) { finish(playback) }) {
+                _playingEventId.value = playback.eventId
+                _isPlaying.value = true
+                followPosition()
+                return
+            }
+        } catch (e: Exception) {
+            Log.e("SnoreVM", "Playback failed", e)
+            ErrorLogger.log(
+                context = context,
+                errorType = "PLAYBACK_ERROR",
+                message = context.getString(R.string.playback_failed),
+                throwable = e,
+                component = "MediaPlayer",
+                additionalDiagnostics = mapOf("Files" to playback.parts.joinToString { it.file.name }.take(500))
+            )
+        }
+        stopAudio()
+    }
+
+    private fun finish(playback: Playback) {
+        // What the player says last can be a little earlier, and ▶ would only play that rest
+        _playPosition.value = playback.end
+        playback.onFinished()
+    }
+
+    private fun followPosition() {
+        positionJob?.cancel()
+        positionJob = viewModelScope.launch {
+            while (true) {
+                player.positionMillis?.let { _playPosition.value = it }
+                delay(POSITION_STEP_MILLIS)
             }
         }
     }
 
-    private fun stopAudio() {
-        mediaPlayer?.let {
-            if (it.isPlaying) {
-                it.stop()
-            }
-            it.release()
-        }
-        mediaPlayer = null
+    fun stopAudio() {
+        positionJob?.cancel()
+        player.stop()
+        _isPlaying.value = false
         _playingEventId.value = null
+        _isAutoplaying.value = false
+    }
+
+    // --- NIGHT TAGS ---
+
+    fun setNightTags(night: NightSummary, tags: Set<String>) {
+        viewModelScope.launch { repository.setTags(night.sessionIds, tags) }
+    }
+
+    // --- WEEKLY BACKUP ---
+
+    fun refreshWeeklyBackup() {
+        _weeklyBackup.value = WeeklyBackup.state(context)
+    }
+
+    /** Switches the weekly backup on and saves the first one straight away, so problems show up now. */
+    fun enableWeeklyBackup(folder: Uri, onComplete: (error: String?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _backupProgressText.value = context.getString(R.string.saving_first_backup)
+            val error = try {
+                WeeklyBackup.enable(context, folder)
+                WeeklyBackup.run(context)
+            } catch (e: SecurityException) {
+                context.getString(R.string.folder_unusable)
+            }
+            refreshWeeklyBackup()
+            _backupProgressText.value = null
+            withContext(Dispatchers.Main) { onComplete(error) }
+        }
+    }
+
+    fun disableWeeklyBackup() {
+        WeeklyBackup.disable(context)
+        refreshWeeklyBackup()
+    }
+
+    fun updateWeeklyBackup(content: BackupContent) {
+        WeeklyBackup.setContent(context, content)
+        refreshWeeklyBackup()
+    }
+
+    // --- KEYBOARD ---
+
+    /** [chord] must be [KeyChord.isAllowedForMonitoring]. */
+    fun updateMonitoringShortcut(chord: KeyChord) {
+        _monitoringShortcut.value = chord
+        prefs.edit().putString(BackupManager.SHORTCUT_SETTING, chord.toString()).apply()
+    }
+
+    fun toggleMonitoring() {
+        if (SnoreDetectionService.isServiceRunning.value) stopServiceDetection() else startServiceDetection()
     }
 
     // --- DELETE LOGS ---
 
-    fun deleteEvent(event: SnoreEvent) {
-        viewModelScope.launch {
-            // Delete associated WAV file if exists on disk
-            event.audioFilePath?.let { path ->
-                try {
-                    val file = File(path)
-                    if (file.exists()) file.delete()
-                } catch (e: Exception) {
-                    Log.e("SnoreVM", "Failed to delete file $path", e)
-                }
+    fun delete(what: ToDelete, how: Deletion) {
+        stopAudio()
+        // The line stands a bit before an episode, but what is left of it is not
+        if (how == Deletion.ENTRY) what.times.singleOrNull()?.let { _playPosition.value = minOf(it.first + 2_000, (it.first + it.last) / 2) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                Eraser(context).delete(what, how)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Whatever could not be deleted is still there, so it can be tried again
+                ErrorLogger.log(context, "NOT_DELETED", context.getString(R.string.not_deleted), e, component = "Eraser")
             }
-            repository.deleteEventById(event.id)
+            deletions.update { it + 1 }
+            refreshClipStorage()
         }
     }
 
+    /** @param what is ticked in History */
+    fun deleteSelected(what: ToDelete, how: Deletion) {
+        delete(what, how)
+        clearSelection()
+    }
+
     fun clearAllHistory() {
+        stopAudio()
+        viewModelScope.launch(Dispatchers.IO) {
+            File(context.filesDir, "snore_clips").deleteRecursively()
+            // While monitoring, the recording of the whole night goes on
+            SessionRecordingStore.deleteAll(nightRecordings, before = SnoreDetectionService.sessionStartTime.value.takeIf { it > 0 } ?: Long.MAX_VALUE)
+            repository.clearHistory(SnoreDetectionService.activeSessionId.value)
+            refreshClipStorage()
+        }
+    }
+
+    // --- ANALYSIS ---
+
+    /** @param focus what to look at first, otherwise everything */
+    fun openAnalysis(sessionIds: List<Long>, focus: LongRange? = null) {
+        // What somebody wants to look at is also what is selected
+        if (focus != null && !_isPlaying.value && _playPosition.value?.let { it in focus } != true) _playPosition.value = focus.first
+        _openedAnalysis.value = OpenedAnalysis(sessionIds, focus)
+        hasNewerNight = false
+    }
+
+    /** Back to the nights. */
+    fun closeAnalysis() {
+        _openedAnalysis.value = null
+    }
+
+    /** History is as it was, but the analysis of an older night is not what people want to see after a new one. */
+    fun comeBackToHistory() {
+        if (hasNewerNight) closeAnalysis()
+    }
+
+    /** Back from an analysis to the nights, and from there to the newest one. */
+    fun toNewestNight() {
+        if (_openedAnalysis.value != null) closeAnalysis() else _wantsNewestNight.tryEmit(Unit)
+    }
+
+    // --- WHAT HISTORY SHOWS ---
+
+    /** At first the charts, except for whoever has the screen read out. */
+    private fun loadHistoryView(): HistoryView {
+        val hears = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+        return HistoryView.entries.firstOrNull { it.name == prefs.getString(HistoryView.KEY, null) } ?: if (hears) HistoryView.LIST else HistoryView.CHART
+    }
+
+    fun showHistoryAs(view: HistoryView) {
+        _historyView.value = view
+        prefs.edit().putString(HistoryView.KEY, view.name).apply()
+        // Several can only be selected in the list
+        if (view == HistoryView.CHART) clearSelection()
+    }
+
+    fun showInHistory(kind: HistoryFilter) = filterHistory { it.copy(kind = kind) }
+
+    /** @param heard what the app calls like [text] */
+    fun searchHistory(text: String, heard: Set<Heard> = emptySet()) = filterHistory { it.copy(text = text, heard = heard) }
+
+    private fun filterHistory(change: (EntryFilter) -> EntryFilter) {
+        _historyFilter.update(change)
+        if (!_historyFilter.value.isSearching) _openNights.update { nights -> nights.filterKeys { !it.startsWith(History.FOUND) } }
+        // What is ticked must be on the screen
+        if (_selection.value != null) startSelecting()
+    }
+
+    /** What the user writes about an entry. Without a text, there is no note any more. */
+    fun setNote(piece: NightPiece, text: String) {
+        val entry = piece.entry ?: return
+        viewModelScope.launch(Dispatchers.IO) { repository.setNote(piece.night.notesOf(entry), piece.night.exactTimes(entry), text) }
+    }
+
+    /** Shows or hides the entries of [night]. */
+    fun toggleNight(night: HistoryNight) {
+        val history = history.value ?: return
+        val isSearching = _historyFilter.value.isSearching
+        val isOpen = history.isOpen(night, _openNights.value, isSearching)
+        _openNights.update { it + (history.keyOf(night, isSearching) to !isOpen) }
+    }
+
+    // --- KEEPING RECORDINGS ---
+
+    fun refreshClipStorage() {
+        viewModelScope.launch(Dispatchers.IO) {
+            clipStorage.keep?.let { _keepRecordings.value = it }
+            _recordingSpace.value = RecordingSpace(clipStorage.usedBytes(), clipStorage.backupBytes(), context.filesDir.usableSpace)
+        }
+    }
+
+    /** How many recordings would be deleted at once by choosing [keep]. */
+    suspend fun countRecordingsOlderThan(keep: KeepRecordings): Int = load { clipStorage.countOlder(keep) }
+
+    fun updateKeepRecordings(keep: KeepRecordings) {
+        clipStorage.setKeep(keep)
+        _keepRecordings.value = keep
+        stopAudio()
         viewModelScope.launch {
-            // Clear directory files first
-            try {
-                val dir = File(context.filesDir, "snore_clips")
-                if (dir.exists()) {
-                    dir.deleteRecursively()
-                }
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Failed to clear audio files", e)
-            }
-            repository.clearHistory()
+            clipStorage.cleanUp()
+            deletions.value++
+            refreshClipStorage()
         }
     }
 
@@ -497,7 +969,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             putExtra(Intent.EXTRA_SUBJECT, "Snore Detector Error Log - ${log.errorType}")
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        return Intent.createChooser(shareIntent, "Share Error Log")
+        return Intent.createChooser(shareIntent, context.getString(R.string.share_problem))
     }
 
     fun exportErrorLogToUri(log: ErrorLog, targetUri: Uri, onComplete: (Boolean) -> Unit) {
@@ -509,36 +981,31 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- MULTI-SELECTION FOR EXPORT ---
+    // --- SELECTING ENTRIES IN HISTORY ---
 
-    fun toggleMultiSelectMode(enable: Boolean? = null) {
-        val newMode = enable ?: !_isMultiSelectMode.value
-        _isMultiSelectMode.value = newMode
-        if (!newMode) {
-            _selectedEventIds.value = emptySet()
-        }
+    /** @param entry the first one to be ticked */
+    fun startSelecting(entry: NightEntry? = null) {
+        _selection.value = Selection.of(entry)
     }
 
-    fun toggleEventSelection(eventId: Int) {
-        val current = _selectedEventIds.value
-        _selectedEventIds.value = if (current.contains(eventId)) {
-            current - eventId
-        } else {
-            current + eventId
-        }
-        if (_selectedEventIds.value.isNotEmpty() && !_isMultiSelectMode.value) {
-            _isMultiSelectMode.value = true
-        }
+    fun toggleSelected(night: HistoryNight, entry: NightEntry) = _selection.update { it?.toggle(night, entry) }
+
+    fun toggleSelected(night: HistoryNight, session: SnoreSession) = _selection.update { it?.toggle(night, session, _historyFilter.value) }
+
+    fun toggleSelected(night: HistoryNight) = _selection.update { it?.toggle(night, SnoreDetectionService.activeSessionId.value, _historyFilter.value) }
+
+    fun startSelecting(night: HistoryNight) {
+        startSelecting()
+        toggleSelected(night)
     }
 
-    fun selectAllEvents(events: List<SnoreEvent>) {
-        _selectedEventIds.value = events.map { it.id }.toSet()
-        _isMultiSelectMode.value = true
+    /** Everything that History shows at the moment. */
+    fun selectAll() {
+        _selection.value = Selection.all(history.value?.nights.orEmpty(), SnoreDetectionService.activeSessionId.value, _historyFilter.value)
     }
 
     fun clearSelection() {
-        _selectedEventIds.value = emptySet()
-        _isMultiSelectMode.value = false
+        _selection.value = null
     }
 
     fun dismissExportSummary() {
@@ -547,68 +1014,64 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- AUDIO & CSV EXPORT ENGINE ---
 
-    /**
-     * Share a single snore event audio file via standard Android ACTION_SEND.
-     */
-    fun getShareSingleAudioIntent(event: SnoreEvent): Intent? {
-        return AudioExportManager.createShareAudioIntent(context, event)
+    /** Prepares the recording of an entry for another app. [onReady] gets null if it is not there any more. */
+    fun shareRecording(piece: NightPiece, onReady: (Intent?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val intent = soundOf(piece)?.let { AudioExportManager.createShareAudioIntent(context, piece, it) }
+            withContext(Dispatchers.Main) { onReady(intent) }
+        }
     }
 
-    /**
-     * Export a single audio recording directly to a user-chosen Document Uri.
-     */
-    fun exportSingleAudio(sourcePath: String, targetUri: Uri, onComplete: (Boolean) -> Unit) {
+    /** The name to offer for the recording of [piece]. */
+    fun recordingName(piece: NightPiece): String? = soundOf(piece)?.let { AudioExportManager.formatAudioFileName(piece.entry, it) }
+
+    /** Saves the recording of [piece] to a file that the user has chosen. */
+    fun exportRecording(piece: NightPiece, targetUri: Uri, onComplete: (Boolean) -> Unit) =
+        exportAudio(if (piece.entry == null) "part" else "entry", onComplete) { soundOf(piece)?.let { AudioExportManager.exportEntryToUri(context, it, targetUri) } == true }
+
+    private fun exportAudio(source: String, onComplete: (Boolean) -> Unit, export: () -> Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
-            _exportProgressText.value = "Exporting audio recording..."
-            val result = try {
-                AudioExportManager.exportSingleAudioToUri(context, sourcePath, targetUri)
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Single audio export failed", e)
+            _exportProgressText.value = context.getString(R.string.writing_files)
+            val isSaved = export()
+            if (!isSaved) {
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_AUDIO_ERROR",
-                    message = "Failed to export audio to selected URI: ${e.message}",
-                    throwable = e,
+                    message = context.getString(R.string.recording_not_saved),
                     component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("SourcePath" to sourcePath)
-                )
-                false
-            }
-            if (!result) {
-                ErrorLogger.log(
-                    context = context,
-                    errorType = "EXPORT_AUDIO_IO_FAILURE",
-                    message = "Output stream could not be written for $sourcePath",
-                    component = "AudioExportManager"
+                    additionalDiagnostics = mapOf("Source" to source)
                 )
             }
             withContext(Dispatchers.Main) {
                 _exportInProgress.value = false
                 _exportProgressText.value = null
-                onComplete(result)
+                onComplete(isSaved)
             }
         }
     }
 
+    /** The same, wherever the files are by now. */
+    private fun HistoryExport.withPresentFiles() = HistoryExport(entries.map { it.copy(sound = it.sound?.upToDate(it.entry) { SessionRecordingStore.list(nightRecordings) }) }, nights)
+
     /**
      * Export CSV file directly to a user-chosen Document Uri.
      */
-    fun exportCsv(events: List<SnoreEvent>, targetUri: Uri, onComplete: (Boolean) -> Unit) {
+    fun exportCsv(export: HistoryExport, targetUri: Uri, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
-            _exportProgressText.value = "Exporting CSV log..."
+            _exportProgressText.value = context.getString(R.string.writing_files)
             val result = try {
-                AudioExportManager.exportCsvToUri(context, events, targetUri)
+                AudioExportManager.exportCsvToUri(context, export.withPresentFiles().entries, targetUri)
             } catch (e: Exception) {
                 Log.e("SnoreVM", "CSV export failed", e)
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_CSV_ERROR",
-                    message = "Failed to write CSV export: ${e.message}",
+                    message = context.getString(R.string.table_not_saved),
                     throwable = e,
                     component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("EventCount" to events.size.toString())
+                    additionalDiagnostics = mapOf("EntryCount" to export.entries.size.toString())
                 )
                 false
             }
@@ -621,126 +1084,144 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Export audio recordings or full bundle (CSV + audio) into a ZIP archive.
+     * Export the one-row-per-night summary to a user-chosen Document Uri, newest first.
      */
-    fun exportZipBundle(
-        events: List<SnoreEvent>,
-        targetUri: Uri,
-        includeCsv: Boolean,
-        includeAudio: Boolean,
-        onComplete: (ExportSummary) -> Unit
-    ) {
+    fun exportNightSummaries(targetUri: Uri, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val sessions = repository.getAllSessions()
+            val result = AudioExportManager.exportNightCsvToUri(context, NightStats.summarize(sessions).asReversed(), targetUri)
+            withContext(Dispatchers.Main) { onComplete(result) }
+        }
+    }
+
+    /**
+     * Export the recordings into a ZIP archive, with the tables if [includeTables] is true.
+     */
+    fun exportZipBundle(export: HistoryExport, targetUri: Uri, includeTables: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
-            _exportProgressText.value = "Preparing export package (0/${events.size})..."
-            
+            _exportProgressText.value = context.getString(R.string.writing_files)
+
             val summary = try {
-                AudioExportManager.exportZipArchiveToUri(
-                    context = context,
-                    events = events,
-                    destinationUri = targetUri,
-                    includeCsv = includeCsv,
-                    includeAudio = includeAudio,
-                    onProgress = { current, total ->
-                        _exportProgressText.value = "Exporting recording $current of $total..."
-                    }
-                )
+                AudioExportManager.exportZipArchiveToUri(context, export.withPresentFiles(), targetUri, includeTables) { current, total ->
+                    _exportProgressText.value = context.getString(R.string.exporting_recording, current, total)
+                }
             } catch (e: Exception) {
                 Log.e("SnoreVM", "ZIP export failed", e)
                 ErrorLogger.log(
                     context = context,
                     errorType = "EXPORT_ZIP_ERROR",
-                    message = "Failed to create ZIP export archive: ${e.message}",
+                    message = context.getString(R.string.export_failed),
                     throwable = e,
                     component = "AudioExportManager",
-                    additionalDiagnostics = mapOf("EventCount" to events.size.toString())
+                    additionalDiagnostics = mapOf("EntryCount" to export.entries.size.toString())
                 )
-                ExportSummary(
-                    success = false,
-                    exportedAudioCount = 0,
-                    missingAudioCount = 0,
-                    totalEventsCount = events.size,
-                    errorMessage = e.message ?: "Failed to create ZIP package"
-                )
+                ExportSummary(success = false, exportedAudioCount = 0, missingAudioCount = 0, errorMessage = context.getString(R.string.file_not_written))
             }
 
             withContext(Dispatchers.Main) {
                 _exportInProgress.value = false
                 _exportProgressText.value = null
                 _exportSummary.value = summary
-                onComplete(summary)
+            }
+        }
+    }
+
+    /** Prepares the table for another app. [onReady] gets null if that did not work. */
+    fun shareTable(export: HistoryExport, onReady: (Intent?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _exportInProgress.value = true
+            _exportProgressText.value = context.getString(R.string.writing_files)
+            val intent = AudioExportManager.createShareTableIntent(context, export.withPresentFiles().entries)
+            withContext(Dispatchers.Main) {
+                _exportInProgress.value = false
+                _exportProgressText.value = null
+                onReady(intent)
+            }
+        }
+    }
+
+    // --- FULL BACKUP & RESTORE ---
+
+    /**
+     * Save a restorable backup of history, error logs, settings and optionally recordings.
+     */
+    fun exportBackup(targetUri: Uri, content: BackupContent, onComplete: (BackupResult) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _backupProgressText.value = context.getString(R.string.creating_backup)
+            val result = BackupManager.exportBackupToUri(context, targetUri, content) { current, total ->
+                _backupProgressText.value = context.getString(R.string.backup_progress, 100 * current / total)
+            }
+            if (!result.success) {
+                ErrorLogger.log(
+                    context = context,
+                    errorType = "BACKUP_ERROR",
+                    message = result.errorMessage ?: context.getString(R.string.backup_not_written),
+                    component = "BackupManager"
+                )
+            }
+            withContext(Dispatchers.Main) {
+                _backupProgressText.value = null
+                onComplete(result)
             }
         }
     }
 
     /**
-     * Generate standard CSV file and retrieve share Intent.
+     * Replace history, error logs, recordings and settings with a backup, if the file is valid.
+     * Refused during detection, because the running session would lose its events and clips.
      */
-    fun getCsvShareIntent(events: List<SnoreEvent>): Intent? {
-        if (events.isEmpty()) return null
-        
-        return try {
-            val csvContent = AudioExportManager.generateCsvContent(events)
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Snore Detector Session Log")
-                putExtra(Intent.EXTRA_TEXT, csvContent)
-            }
-            Intent.createChooser(shareIntent, "Share Snoring Log CSV")
-        } catch (e: Exception) {
-            Log.e("SnoreVM", "Error creating CSV share intent", e)
-            ErrorLogger.log(
-                context = context,
-                errorType = "SHARE_CSV_ERROR",
-                message = "Failed to generate CSV share payload: ${e.message}",
-                throwable = e,
-                component = "AudioExportManager"
-            )
-            null
+    fun restoreBackup(sourceUri: Uri, onComplete: (BackupResult) -> Unit) {
+        if (SnoreDetectionService.isServiceRunning.value) {
+            onComplete(BackupResult(false, errorMessage = context.getString(R.string.restore_stop_first)))
+            return
         }
-    }
-
-    // --- TIMELINE OFFLINE PERSISTENCE ---
-
-    private fun saveTimelineLocally(points: List<AmplitudePoint>) {
-        _lastSavedTimeline.value = points
+        stopAudio()
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val file = File(context.filesDir, "last_measurement.txt")
-                val serialized = points.joinToString("\n") { p ->
-                    "${p.dbValue},${p.isSnore},${p.timestamp}"
-                }
-                file.writeText(serialized)
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Failed to cache timeline", e)
+            _backupProgressText.value = context.getString(R.string.checking_backup)
+            val result = BackupManager.restoreBackupFromUri(context, sourceUri) { bytes ->
+                _backupProgressText.value = context.getString(R.string.restore_progress, SessionRecordingStore.formatSize(bytes))
+            }
+            if (!result.success) {
+                ErrorLogger.log(
+                    context = context,
+                    errorType = "RESTORE_ERROR",
+                    message = result.errorMessage ?: context.getString(R.string.backup_unreadable),
+                    component = "BackupManager"
+                )
+            }
+            if (result.success) {
+                withContext(Dispatchers.Main) { reloadSettingsFromPrefs() }
+                // A backup of a beta can have other settings for some nights
+                nightCounter.update()
+            }
+            withContext(Dispatchers.Main) {
+                _backupProgressText.value = null
+                onComplete(result)
             }
         }
     }
 
-    private fun loadLastSavedTimelineOffline() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val file = File(context.filesDir, "last_measurement.txt")
-                if (file.exists()) {
-                    val points = file.readLines().mapNotNull { line ->
-                        val parts = line.split(",")
-                        if (parts.size == 3) {
-                            AmplitudePoint(
-                                dbValue = parts[0].toFloatOrNull() ?: 0.0f,
-                                isSnore = parts[1].toBooleanStrictOrNull() ?: false,
-                                timestamp = parts[2].toLongOrNull() ?: System.currentTimeMillis()
-                            )
-                        } else null
-                    }
-                    withContext(Dispatchers.Main) {
-                        _lastSavedTimeline.value = points
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("SnoreVM", "Failed to read cached timeline", e)
-            }
-        }
+    private fun reloadSettingsFromPrefs() {
+        _detection.value = DetectionSettings.load(prefs)
+        _tried.value = null
+        _applied.value = null
+        _pausesForMedia.value = MonitorControl.pausesForMedia(prefs)
+        _recording.value = RecordingMode.load(prefs)
+        _notifyOnSnore.value = prefs.getBoolean("notifyOnSnore", false)
+        _themeMode.value = ThemeMode.valueOf(
+            prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"
+        )
+        _historyView.value = loadHistoryView()
+        _dynamicColor.value = prefs.getBoolean("dynamicColor", true)
+        _monitoringShortcut.value = loadMonitoringShortcut()
+        _scheduleSettings.value = ScheduleSettings.load(prefs)
+        ScheduleAlarms.reschedule(context)
     }
+
+    private fun loadMonitoringShortcut(): KeyChord =
+        KeyChord.parse(prefs.getString(BackupManager.SHORTCUT_SETTING, null))?.takeIf { it.isAllowedForMonitoring }
+            ?: KeyChord.DEFAULT_MONITORING
 
     override fun onCleared() {
         stopAudio()
@@ -753,5 +1234,11 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         }
         super.onCleared()
     }
-}
 
+    private companion object {
+        const val POSITION_STEP_MILLIS = 50L
+
+        /** Closer to the end than this, playing starts over. */
+        const val ALMOST_OVER_MILLIS = 300L
+    }
+}

@@ -20,3 +20,5 @@ debug.keystore.base64
 *.keystore
 *.jks
 keystore.properties
+/e2e-result
+__pycache__

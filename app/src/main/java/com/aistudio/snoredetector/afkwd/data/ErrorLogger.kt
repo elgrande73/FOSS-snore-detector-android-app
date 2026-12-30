@@ -132,8 +132,7 @@ object ErrorLogger {
                 context.contentResolver.openOutputStream(destinationUri, "wt")?.use { outputStream ->
                     outputStream.write(textContent.toByteArray(Charsets.UTF_8))
                     outputStream.flush()
-                }
-                true
+                } != null
             } catch (e: Throwable) {
                 Log.e(TAG, "Failed to write error log to target URI", e)
                 false
