@@ -89,7 +89,7 @@ object AudioExportManager {
 
     /** Copies a recording of its own, and cuts out a piece of a whole night. */
     private fun write(sound: EntrySound, output: OutputStream) =
-        SoundFile.join(sound.parts, output, keepsTimes = false)
+        SoundFile.join(sound.parts, output, isForPeople = true)
 
     /**
      * Generates standard CSV text for entries of the history.
@@ -230,7 +230,7 @@ object AudioExportManager {
 
     /** Saves what was recorded of a night in [range] as one file. The rest of the time is left out, as in playing. */
     fun exportNightToUri(context: Context, parts: List<SoundPart>, range: LongRange, destinationUri: Uri): Boolean =
-        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(parts, it, range.first, range.last, keepsTimes = false); it.flush() } }
+        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(parts, it, range.first, range.last, isForPeople = true); it.flush() } }
 
     /** The name to offer for it. It says when the first sound in the file was. */
     fun nightFileName(parts: List<SoundPart>, range: LongRange): String {

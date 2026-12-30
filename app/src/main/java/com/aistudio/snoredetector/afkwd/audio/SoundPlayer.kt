@@ -11,8 +11,11 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.data.SoundPart
+import java.io.File
+import java.io.IOException
 
 /**
  * Plays what was recorded of a night, one part after the other, and knows which moment of the night
@@ -32,6 +35,9 @@ class SoundPlayer(
     /** Until the player has arrived there, its own position is an old one. */
     private var seekingTo: Int? = null
     private var holdsFocus = false
+
+    /** For the copy of what is playing that is loud enough. It must not be left over, because recordings can be deleted. */
+    private val copies = File(context.cacheDir, "playing").apply { deleteRecursively() }
     private val watch = Handler(Looper.getMainLooper())
 
     /** The moment of the night that can be heard right now. */
@@ -102,7 +108,7 @@ class SoundPlayer(
         mediaPlayer = player
         part = next
         player.setAudioAttributes(attributes)
-        player.setDataSource(next.file.path)
+        player.setDataSource(louder(next.file).path)
         player.prepare()
         fun end() = goOn(parts, index + 1, next.endMillis, onFinished)
         player.setOnCompletionListener { end() }
@@ -121,6 +127,28 @@ class SoundPlayer(
         }, WATCH_MILLIS)
     }
 
+    /**
+     * See "How loud it plays" in CONCEPT.md. The copy takes a moment and no more space than a part of a night. The whole nights
+     * of early betas are too large for it.
+     */
+    private fun louder(file: File): File {
+        val copy = File(copies, file.name)
+        // Whoever moves the play line needs it again
+        if (copy.isFile && copy.lastModified() >= file.lastModified()) return copy
+        if (file.length() > MOST_BYTES) return file
+        return try {
+            copies.deleteRecursively()
+            copies.mkdirs()
+            SoundFile.raise(file, copy)
+            copy
+        } catch (e: IOException) {
+            // Better quiet than not at all
+            Log.w("SoundPlayer", "No space for a copy", e)
+            copy.delete()
+            file
+        }
+    }
+
     /** With the next part that can be played. A damaged one must not end the night. */
     private fun goOn(parts: List<SoundPart>, from: Int, playedUntil: Long, onFinished: () -> Unit) {
         for (index in from until parts.size) {
@@ -137,6 +165,7 @@ class SoundPlayer(
 
     fun stop() {
         release()
+        copies.deleteRecursively()
         if (holdsFocus) {
             holdsFocus = false
             abandonFocus()
@@ -171,5 +200,6 @@ class SoundPlayer(
 
     private companion object {
         const val WATCH_MILLIS = 50L
+        const val MOST_BYTES = 50_000_000L
     }
 }

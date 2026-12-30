@@ -15,6 +15,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.log10
 
 /**
  * A recording that grows piece by piece. What was written so far can always be played, also after a
@@ -66,44 +67,67 @@ interface SoundFile {
         /**
          * Writes what [parts] have between two moments as one file.
          *
-         * @param keepsTimes whether silence fills what is missing between them, so that a moment in the file is
-         *     still the same moment of the night. The app needs that, but nobody wants to listen to it.
+         * @param isForPeople whether somebody listens to it outside of the app. Then it is raised, see [Volume], and what is
+         *     missing between the parts is left out. Otherwise silence fills that, so that a moment in the file is still the
+         *     same moment of the night.
          */
         fun join(
             parts: List<SoundPart>, output: OutputStream, fromMillis: Long = parts.first().startMillis, untilMillis: Long = parts.last().endMillis,
-            keepsTimes: Boolean = true
+            isForPeople: Boolean = false
         ) {
             val type = typeOf(parts)
             val pieces = parts.filter { it.startMillis < untilMillis && it.endMillis > fromMillis }
                 .map { it to maxOf(fromMillis, it.startMillis)..minOf(untilMillis, it.endMillis) }
-            val gaps = pieces.zipWithNext { (_, range), (_, next) -> if (keepsTimes) next.first - range.last else 0L } + 0L
+            val gaps = pieces.zipWithNext { (_, range), (_, next) -> if (isForPeople) 0L else next.first - range.last } + 0L
             if (type == WAV) {
                 val length = pieces.sumOf { (_, range) -> bytes(range.last - range.first) } + gaps.sumOf { bytes(it) }
                 WavWriter.writeHeader(output, 1, SAMPLE_RATE, 16, length.toInt())
             }
+            val plans = HashMap<File, IntArray>()
             for ((piece, gap) in pieces zip gaps) {
                 val (part, range) = piece
                 val from = range.first - part.fileStartMillis
                 val until = range.last - part.fileStartMillis
+                val gains = if (isForPeople) plans.getOrPut(part.file) { Volume.plan(levels(part.file)) } else null
                 if (type == WAV) {
-                    copySamples(part.file, from, until, output::write)
+                    copySamples(part.file, from, until, gains, output::write)
                     copy(null, bytes(gap), output::write)
                 } else {
-                    if (part.file.extension == AAC) Adts.copy(part.file, output, from, until) else compress(part.file, output, from, until)
+                    if (part.file.extension == AAC) Adts.copy(part.file, output, from, until, gains) else compress(part.file, output, from, until, gains)
                     Adts.writeSilence(output, gap)
                 }
             }
         }
 
+        /** A copy of all of [file] that is loud enough, and in which every moment is where it was. */
+        fun raise(file: File, copy: File) = copy.outputStream().buffered().use { join(listOf(SoundPart(file, 0, millis(file))), it, isForPeople = true) }
+
+        /** How loud every block of [file] is, for [Volume.plan]. */
+        private fun levels(file: File): FloatArray {
+            if (file.extension == AAC) return Adts.levels(file)
+            val levels = ArrayList<Float>()
+            FileInputStream(file).buffered().use { input ->
+                input.skipAll(WavWriter.HEADER_SIZE.toLong())
+                val block = ByteArray(Volume.BLOCK * 2)
+                while (input.fill(block)) levels += level(samples(block))
+            }
+            return levels.toFloatArray()
+        }
+
+        private fun level(samples: ShortArray): Float {
+            val power = samples.sumOf { it.toDouble() * it } / samples.size / (32_768.0 * 32_768.0)
+            return if (power == 0.0) Volume.SILENT else (10 * log10(power)).toFloat()
+        }
+
+        private fun samples(bytes: ByteArray): ShortArray = ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
+
         /** For a part of a night during which there was no encoder, so that it fits to the others. */
-        private fun compress(wav: File, output: OutputStream, fromMillis: Long, untilMillis: Long) {
+        private fun compress(wav: File, output: OutputStream, fromMillis: Long, untilMillis: Long, gains: IntArray?) {
             val file = File.createTempFile("part", ".$AAC")
             try {
                 val sound = AacFile(file)
                 try {
-                    copySamples(wav, fromMillis, untilMillis) { bytes ->
-                        sound.write(ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) })
-                    }
+                    copySamples(wav, fromMillis, untilMillis, gains) { sound.write(samples(it)) }
                 } finally {
                     sound.close()
                 }
@@ -113,9 +137,27 @@ interface SoundFile {
             }
         }
 
-        private fun copySamples(wav: File, fromMillis: Long, untilMillis: Long, save: (ByteArray) -> Unit) = FileInputStream(wav).use { input ->
+        private fun copySamples(wav: File, fromMillis: Long, untilMillis: Long, gains: IntArray?, save: (ByteArray) -> Unit) = FileInputStream(wav).use { input ->
             input.skipAll(WavWriter.HEADER_SIZE + bytes(fromMillis))
-            copy(input, bytes(untilMillis - fromMillis), save)
+            var position = bytes(fromMillis) / 2
+            copy(input, bytes(untilMillis - fromMillis)) { bytes ->
+                if (gains != null) raise(bytes, position, gains)
+                position += bytes.size / 2
+                save(bytes)
+            }
+        }
+
+        /** @param position of the first of these samples in the recording */
+        private fun raise(bytes: ByteArray, position: Long, gains: IntArray) {
+            val samples = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            fun factor(block: Long) = Volume.factor(gains.getOrElse(block.toInt()) { gains.lastOrNull() ?: 0 })
+            for (i in 0 until samples.limit()) {
+                val block = (position + i) / Volume.BLOCK
+                // Without steps between the blocks, which would click
+                val passed = (position + i) % Volume.BLOCK / Volume.BLOCK.toFloat()
+                val factor = factor(block) * (1 - passed) + factor(block + 1) * passed
+                samples.put(i, (samples[i] * factor).coerceIn(-32_768f, 32_767f).toInt().toShort())
+            }
         }
 
         private fun bytes(millis: Long): Long = millis.coerceAtLeast(0) * SAMPLE_RATE / 1000 * 2
@@ -146,6 +188,9 @@ object Adts {
     /** A block in which every value is zero. */
     private val SILENCE = byteArrayOf(0x00, 0xC8.toByte(), 0x00, 0x80.toByte(), 0x23, 0x80.toByte())
 
+    /** Of a block that is as loud as it can be, in dB. */
+    private const val GAIN_AT_FULL_SCALE = 268f
+
     /** The header for a block of [size] bytes: 16 kHz, one channel. */
     fun header(size: Int): ByteArray {
         val length = size + HEADER
@@ -174,8 +219,35 @@ object Adts {
         return frames
     }
 
-    /** Copies the blocks that lie between two moments of [file]. */
-    fun copy(file: File, output: OutputStream, fromMillis: Long, untilMillis: Long) {
+    /**
+     * How loud every block of [file] is, in dB below the loudest sound there can be. That is estimated from the gain which
+     * it was compressed with. For two encoders and two nights, it was right by 5 dB.
+     */
+    fun levels(file: File): FloatArray {
+        val levels = ArrayList<Float>()
+        val start = ByteArray(2)
+        forEachFrame(file) { input, _, length ->
+            val gain = if (length >= start.size && input.fill(start)) gainOf(start) else null
+            levels += if (gain == null) Volume.SILENT else gain * Volume.STEP_DB - GAIN_AT_FULL_SCALE
+            length < start.size || input.skipAll(length - start.size.toLong())
+        }
+        return levels.toFloatArray()
+    }
+
+    /** The eight bits after the kind of the block and its number. Null if it begins with something else than one channel, or is silent. */
+    private fun gainOf(block: ByteArray): Int? =
+        if (block[0].toInt() and 0xE0 != 0 || block[0] == SILENCE[0] && block[1] == SILENCE[1]) null
+        else (block[0].toInt() and 1 shl 7) or (block[1].toInt() and 0xFF shr 1)
+
+    private fun raise(block: ByteArray, steps: Int) {
+        val gain = (gainOf(block) ?: return) + steps
+        if (gain > 0xFF) return
+        block[0] = (block[0].toInt() and 0xFE or (gain shr 7)).toByte()
+        block[1] = (gain and 0x7F shl 1 or (block[1].toInt() and 1)).toByte()
+    }
+
+    /** Copies the blocks that lie between two moments of [file]. @param gains by how many steps they are raised, from the first one of the file on */
+    fun copy(file: File, output: OutputStream, fromMillis: Long, untilMillis: Long, gains: IntArray? = null) {
         val frames = fromMillis * SAMPLE_RATE / 1000 / SAMPLES_PER_FRAME until (untilMillis * SAMPLE_RATE / 1000 + SAMPLES_PER_FRAME - 1) / SAMPLES_PER_FRAME
         var frame = 0L
         forEachFrame(file) { input, header, length ->
@@ -183,6 +255,7 @@ object Adts {
             if (isWanted) {
                 val content = ByteArray(length)
                 input.fill(content)
+                if (gains != null && length >= 2) raise(content, gains.getOrElse((frame - 1).toInt()) { 0 })
                 output.write(header)
                 output.write(content)
             } else {

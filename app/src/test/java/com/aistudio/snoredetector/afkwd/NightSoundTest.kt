@@ -109,8 +109,10 @@ class NightSoundTest {
         assertEquals("All of it", 100 * 16_000, cut(-5_000, 200_000).size)
 
         // Nobody wants to wait for the next sound in a file. So it has what playing in the app has
-        fun heard(from: Long, until: Long) = File(folder.root, "heard.wav").also { file -> file.outputStream().use { SoundFile.join(parts, it, from, until, keepsTimes = false) } }.samples()
-        assertEquals(listOf(59, 70), heard(59_000, 71_000).toList().chunked(16_000).map { it.distinct().single().toInt() })
+        fun heard(from: Long, until: Long) = File(folder.root, "heard.wav").also { file -> file.outputStream().use { SoundFile.join(parts, it, from, until, isForPeople = true) } }.samples()
+        val seconds = heard(59_000, 71_000).toList().chunked(16_000).map { it.distinct().single().toFloat() }
+        assertEquals("The last second of the first file and the first one of the second", 2, seconds.size)
+        assertTrue("Loud enough to be listened to, $seconds", seconds[0] > 10 * 59 && seconds[1] > 10 * 70)
         assertEquals("Without the ten seconds that are missing", 90 * 16_000, heard(-5_000, 200_000).size)
     }
 
