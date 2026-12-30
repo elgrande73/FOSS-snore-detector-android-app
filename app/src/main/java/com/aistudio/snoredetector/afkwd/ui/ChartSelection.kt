@@ -71,6 +71,10 @@ fun SelectionBox(
     arrowsTo: String = kind,
     isProblem: Boolean = false,
     note: String? = null,
+    /** At the place of the arrows. */
+    trailing: @Composable () -> Unit = {},
+    /** What moves something in the chart, in lines of its own. */
+    controls: @Composable () -> Unit = {},
     actions: @Composable () -> Unit
 ) {
     val isPlaying by remember(selection) { derivedStateOf { selection.isPlaying } }
@@ -107,9 +111,11 @@ fun SelectionBox(
                         }
                     }
                     if (!isNarrow) arrowButtons()
+                    trailing()
                 }
                 if (note != null) SettingText(note, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
+            controls()
             FlowRow {
                 if (isNarrow) arrowButtons()
                 actions()

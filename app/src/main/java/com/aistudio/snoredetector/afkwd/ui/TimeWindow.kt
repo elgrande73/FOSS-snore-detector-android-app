@@ -47,7 +47,7 @@ private fun LongRange.within(limits: LongRange): LongRange = when {
     else -> this
 }
 
-/** The part of a night that charts show: all of it, or a window that can be moved and zoomed. */
+/** The part of a night that charts show: all of it, or a window that can be moved and zoomed. In it, the user can mark a part. */
 @Stable
 class VisiblePart(limits: LongRange) {
     /** The whole night. Grows while it is going on. */
@@ -91,8 +91,40 @@ class VisiblePart(limits: LongRange) {
         part = window.takeIf { it.length < limits.length }
     }
 
+    /** What lies between two borders that the user has set, or null if nothing is marked. */
+    var marked by mutableStateOf<LongRange?>(null)
+        private set
+
+    /** Puts the borders around [range], and shows it with enough room to move them. */
+    fun mark(range: LongRange) {
+        val from = range.first.coerceIn(limits.first, limits.last - SHORTEST_PART_MILLIS)
+        val whole = from..range.last.coerceIn(from + SHORTEST_PART_MILLIS, limits.last)
+        restoreMarked(whole)
+        if (whole == limits) return showAll()
+        val isEasyToSee = whole.first >= window.first && whole.last <= window.last && whole.length * 5 >= window.length
+        if (!isEasyToSee) show(window.resized(maxOf(whole.length * 2, MINUTE), whole.first, limits)).also { center((whole.first + whole.last) / 2) }
+    }
+
+    fun restoreMarked(range: LongRange?) {
+        marked = range
+    }
+
+    /** The two borders never change their places. */
+    fun moveBorder(border: Border, to: Long) {
+        val range = marked ?: return
+        marked = when (border) {
+            Border.START -> to.coerceIn(minOf(limits.first, range.first), range.last - SHORTEST_PART_MILLIS)..range.last
+            Border.END -> range.first..to.coerceIn(range.first + SHORTEST_PART_MILLIS, maxOf(limits.last, range.last))
+        }
+    }
+
+    fun unmark() {
+        marked = null
+    }
+
     companion object {
         private const val MINUTE = 60_000L
+        private const val SHORTEST_PART_MILLIS = 1_000L
         private val LEVELS = listOf(60 * MINUTE, 10 * MINUTE, MINUTE)
     }
 }
@@ -106,10 +138,14 @@ fun rememberVisiblePart(key: String, limits: LongRange, focus: LongRange? = null
     val visible = rememberSaveable(
         key, focus,
         saver = listSaver<VisiblePart, Any>(
-            save = { listOf(key, focus.toString(), it.isAll, it.window.first, it.window.last) },
+            save = { listOf(key, focus.toString(), it.isAll, it.window.first, it.window.last) + it.marked?.let { part -> listOf(part.first, part.last) }.orEmpty() },
             // The same place on the screen can have another night by then
-            restore = { (of, first, isAll, from, until) ->
-                if (of == key && first == focus.toString()) VisiblePart(limits).apply { if (isAll != true) show((from as Long..until as Long).moved(0, limits)) } else null
+            restore = { saved ->
+                val (of, first, isAll, from, until) = saved
+                if (of == key && first == focus.toString()) VisiblePart(limits).apply {
+                    if (isAll != true) show((from as Long..until as Long).moved(0, limits))
+                    if (saved.size > 5) restoreMarked(saved[5] as Long..saved[6] as Long)
+                } else null
             }
         )
     ) { VisiblePart(limits).apply { focus?.let(::focusOn) } }

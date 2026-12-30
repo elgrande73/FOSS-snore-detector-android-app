@@ -104,9 +104,11 @@ class NightSound private constructor(
         ranges
     }
 
-    /** What can be heard between two moments, or null if there is nothing. */
-    fun between(times: LongRange): EntrySound? =
-        parts.filter { it.startMillis < times.last && it.endMillis > times.first }.map { it.between(times.first, times.last) }.takeIf { it.isNotEmpty() }?.let(::EntrySound)
+    /** What can be heard between two moments, or null if there is nothing. A recording next to them goes on for a moment, which doesn't count. */
+    fun between(times: LongRange): EntrySound? {
+        val heard = ranges.map { maxOf(it.first, times.first)..minOf(it.last, times.last) }.filter { it.last - it.first > EDGE_MILLIS || it.last > it.first && it == times }
+        return parts.filter { part -> heard.any { it.overlaps(part.startMillis..part.endMillis) } }.map { it.between(times.first, times.last) }.takeIf { it.isNotEmpty() }?.let(::EntrySound)
+    }
 
     /** Whether some of it holds everything, not only the episodes. */
     val isWholeNight: Boolean = parts.any { it.isOfWholeNight }

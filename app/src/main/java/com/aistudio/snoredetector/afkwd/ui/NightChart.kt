@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -43,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -218,9 +226,11 @@ fun NightChart(view: NightChartState, sounds: List<TracePoint>, state: String, m
             Canvas(Modifier.matchParentSize().graphicsLayer()) {
                 val scale = TimeScale(window, 0f, size.width)
                 val section = view.section
-                drawFrame(colors.primary, scale.x(section.startMillis), scale.x(section.endMillis), fill = if (isFocused) 0.35f else 0.12f)
+                val marked = view.visible.marked
+                if (marked != null) drawMarked(colors.primary, colors.onPrimary, scale.x(marked.first), scale.x(marked.last))
+                else drawFrame(colors.primary, scale.x(section.startMillis), scale.x(section.endMillis), fill = if (isFocused) 0.35f else 0.12f)
                 val at = view.place
-                if (view.canPlay(section) && at in window) {
+                if (view.canPlay && at in window) {
                     val foot = Offset(scale.x(at), size.height - STRIP_HEIGHT.toPx() / 2)
                     drawLine(colors.primary, Offset(foot.x, 0f), foot, LINE_WIDTH.toPx())
                     drawCircle(colors.surfaceVariant, 7.dp.toPx(), foot)
@@ -238,9 +248,11 @@ fun NightGlance(night: HistoryNight, sounds: List<TracePoint>, modifier: Modifie
     Canvas(modifier.fillMaxWidth().height(GLANCE_HEIGHT).testTag("night_glance").graphicsLayer().smallNightPicture(night, sounds)) {}
 }
 
-/** What a color of the chart stands for. */
-enum class NightColor(@param:StringRes val label: Int) {
-    SNORING(R.string.filter_snoring), QUIET(R.string.section_quiet), NOT_MONITORED(R.string.legend_not_listening);
+/** What a color of the chart stands for. The arrows below it lead from one section to the next one of the same color. */
+enum class NightColor(@param:StringRes val label: Int, @param:StringRes val previous: Int, @param:StringRes val next: Int) {
+    SNORING(R.string.filter_snoring, R.string.previous_episode, R.string.next_episode),
+    QUIET(R.string.section_quiet, R.string.previous_quiet, R.string.next_quiet),
+    NOT_MONITORED(R.string.legend_not_listening, R.string.previous_gap, R.string.next_gap);
 
     companion object {
         fun of(entry: NightEntry): NightColor = when (entry) {
@@ -263,14 +275,27 @@ fun NightSwatch(color: NightColor, modifier: Modifier = Modifier) {
     }
 }
 
+/** Says what the colors are, and which of them is selected. A tap leads to the next section of that color, and the arrows go on from there. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NightLegend(night: HistoryNight, modifier: Modifier = Modifier) {
-    val shown = remember(night) { night.entries.map(NightColor::of).toSet() + NightColor.QUIET + NightColor.SNORING }
-    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        for (color in NightColor.entries) if (color in shown) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+fun NightLegend(view: NightChartState, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val known = remember(view.night) { view.night.entries.map(NightColor::of).toSet() }
+    val selected by remember(view) { derivedStateOf { NightColor.of(view.section) } }
+    FlowRow(modifier = modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (color in NightColor.entries) if (color in known || color != NightColor.NOT_MONITORED) Row(
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .selectable(selected == color, enabled = color in known, role = Role.RadioButton) { view.select(color) }
+                .heightIn(min = 48.dp)
+                .padding(vertical = 8.dp)
+                .background(if (selected == color) colors.primaryContainer else Color.Transparent, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp)
+                .testTag("legend_${color.name.lowercase()}")
+        ) {
             NightSwatch(color)
-            Text(stringResource(color.label), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(color.label), fontSize = 13.sp, color = if (selected == color) colors.onPrimaryContainer else colors.onSurfaceVariant)
         }
     }
 }

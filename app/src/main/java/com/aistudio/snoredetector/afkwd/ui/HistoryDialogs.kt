@@ -89,7 +89,7 @@ fun ExportSummaryDialog(summary: ExportSummary, onDismiss: () -> Unit) {
                 if (summary.success) {
                     listOfNotNull(
                         resources.count(R.plurals.exported_recordings, summary.exportedAudioCount),
-                        if (summary.missingAudioCount > 0) resources.count(R.plurals.episodes_without_recording, summary.missingAudioCount) else null
+                        if (summary.missingAudioCount > 0) resources.count(R.plurals.entries_without_recording, summary.missingAudioCount) else null
                     ).joinToString(" ")
                 } else {
                     summary.errorMessage ?: stringResource(R.string.file_not_written)

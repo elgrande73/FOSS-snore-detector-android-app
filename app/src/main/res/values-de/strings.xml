@@ -228,9 +228,16 @@
     <string name="false_alarm">Es war kein Schnarchen</string>
     <string name="false_alarm_text">Ein Fehlalarm: Diese Zeit zählt als Zeit ohne Schnarchen. Aufnahmen bleiben.</string>
     <string name="delete_final">Gelöschtes lässt sich nicht wiederherstellen.</string>
+    <string name="mark_part">Ausschnitt wählen</string>
+    <string name="marked_part">Ausschnitt</string>
+    <string name="stop_marking">Grenzen entfernen</string>
+    <string name="part_start">Anfang</string>
+    <string name="part_end">Ende</string>
+    <string name="start_earlier">Anfang eine Sekunde früher</string>
+    <string name="start_later">Anfang eine Sekunde später</string>
+    <string name="end_earlier">Ende eine Sekunde früher</string>
+    <string name="end_later">Ende eine Sekunde später</string>
     <string name="whole_night">Ganze Nacht</string>
-    <string name="save_recording">Aufnahme speichern</string>
-    <string name="save_visible_part">Ausschnitt speichern</string>
     <string name="sound_title">%1$s: %2$.1f s</string>
     <string name="not_counted_because">Zählt nicht: %1$s.</string>
     <string name="two_opinions">%1$s %2$s: KI %3$s, Klassisch %4$s</string>
@@ -238,6 +245,10 @@
     <string name="play_position">Wiedergabeposition</string>
     <string name="previous_episode">Vorherige Schnarchphase</string>
     <string name="next_episode">Nächste Schnarchphase</string>
+    <string name="previous_quiet">Vorherige Zeit ohne Schnarchen</string>
+    <string name="next_quiet">Nächste Zeit ohne Schnarchen</string>
+    <string name="previous_gap">Vorherige Zeit, die nicht gemessen wurde</string>
+    <string name="next_gap">Nächste Zeit, die nicht gemessen wurde</string>
     <string name="not_recorded_at">%1$s, nicht aufgenommen</string>
     <string name="position_of">%1$s von %2$s</string>
     <string name="try_button">Andere Einstellungen testen</string>
@@ -747,10 +758,6 @@
         <item quantity="one">%1$d Aufnahme exportiert.</item>
         <item quantity="other">%1$d Aufnahmen exportiert.</item>
     </plurals>
-    <plurals name="episodes_without_recording">
-        <item quantity="one">Zu %1$d Schnarchphase gibt es keine.</item>
-        <item quantity="other">Zu %1$d Schnarchphasen gibt es keine.</item>
-    </plurals>
     <plurals name="delete_recordings_question">
         <item quantity="one">%1$d Aufnahme löschen?</item>
         <item quantity="other">%1$d Aufnahmen löschen?</item>
@@ -786,6 +793,10 @@
     <plurals name="entry_count">
         <item quantity="one">%1$d Eintrag</item>
         <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <plurals name="entries_without_recording">
+        <item quantity="one">Zu %1$d Eintrag gibt es keine.</item>
+        <item quantity="other">Zu %1$d Einträgen gibt es keine.</item>
     </plurals>
     <plurals name="delete_recording">
         <item quantity="one">Nur die Aufnahme</item>
@@ -867,13 +878,14 @@
     <string name="picture_twice">Zehn mehr klingen doppelt so laut. So lang sind auch die Balken.</string>
     <string name="guide_results">Die Ergebnisse verstehen</string>
     <string name="guide_results_text">
-        - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende, in der Übersicht die letzte und im Verlauf jede. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächstgelegene Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
+        - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende, in der Übersicht die letzte und im Verlauf jede. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächstgelegene Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit den Pfeilen kommst du zum nächsten Abschnitt derselben Art. Tippe unter dem Diagramm auf „Kein Schnarchen“, um die ganze Zeit ohne Schnarchen durchzugehen. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
         - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, das Neueste oben und lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
         - Schnarchphasen: Eine Schnarchphase dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme. Sie ist zu Ende, wenn 30 Sekunden lang kein Schnarchen mehr kommt, oder nach der Zeit, die du in den Einstellungen wählst. Wie viele es sind, sagt weniger über eine Nacht aus als der Anteil des Schnarchens und die längste Schnarchphase.\n
         - Nicht gemessen: Während Medien laufen und bei Anrufen ist das Mikrofon aus. Dann wird nichts gemessen und nichts aufgenommen. Wenn du auf den Abschnitt tippst, siehst du, wie lange und warum. Für den Score zählt diese Zeit nicht. Ist der Grund rot, hat etwas nicht funktioniert: Das Mikrofon lieferte keinen Ton, oder die App lief nicht.\n
         - Analyse: Zeigt für jeden Teil einer Nacht, warum ein Geräusch zählt oder nicht, auch ohne Aufnahme. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist die Grenze. Rote Geräusche zählen als Schnarchen, und jede Schnarchphase ist rot hinterlegt. Wo zehn Sekunden oder länger kein Schnarchen kam, ist der Hintergrund heller. Tippe auf ein Geräusch, um seine Werte zu sehen, oder gehe mit den Pfeilen von Geräusch zu Geräusch.\n
         - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was damit in dieser Nacht erkannt wird. Darunter wählst du eine Voreinstellung und wann eine Schnarchphase endet. Die Einstellungen zeigen dieselben Werte, und erst wenn du auf „Übernehmen“ tippst, ändert sich etwas. Dann werden alle Nächte neu ausgewertet. „Rückgängig“ macht das ungeschehen, und „Zurücksetzen“ beendet den Test.\n
         - Genauer hinsehen: Wähle, wie viel von der Nacht die Analyse zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe die Diagramme zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle im kleinen Diagramm darüber.\n
+        - Ausschnitt wählen: „Ausschnitt wählen“ unter einem Diagramm setzt zwei Grenzen. Ziehe sie oder verschiebe sie mit den Pfeilen darunter um eine Sekunde. Du hörst, teilst, speicherst oder löschst dann genau das, was dazwischen liegt.\n
         - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören. Wenn du die App verlässt oder zu einem anderen Bereich wechselst, hält die Wiedergabe an, und du kannst später an dieser Stelle weiterhören.\n
         - Intensität: Leicht, mittel, stark oder sehr stark. Sie richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Smartphone an einem anderen Platz liegt.\n
         - Schnarch-Score: Fasst jede Nacht in einer Zahl von 0 (kein Schnarchen) bis 100 (sehr viel) zusammen. Er hängt davon ab, wie viel Zeit der Nacht du geschnarcht hast und wie laut. In der Statistik siehst du die Berechnung. Auch die Zeit ohne Schnarchen zählt, sonst sähe eine Nacht schlechter aus, als sie war.\n
@@ -939,7 +951,7 @@
     <string name="guide_features_text">
         - Alle abspielen: Spielt die Aufnahmen in der Liste des Verlaufs nacheinander ab, die neueste zuerst. Im Diagramm folgt die Wiedergabe dem Ablauf der Nacht.\n
         - Löschen: Du wählst, was wegfällt. „Nur die Aufnahme“ lässt den Eintrag mit allen Werten stehen. „Aufnahme und Eintrag“ lässt nichts übrig: Diese Zeit ist danach „Nicht gemessen (gelöscht)“ und zählt nirgends mit. „Es war kein Schnarchen“ ist für Fehlalarme. Um mehreres auf einmal zu löschen, halte einen Eintrag in der Liste gedrückt oder wähle „Einträge auswählen“ im Menü. Hake dann einzelne Einträge oder ganze Nächte an.\n
-        - Exportieren: Wähle im Menü des Verlaufs „Exportieren“ für alle Schnarchphasen, oder markiere vorher einzelne Einträge. Du bekommst eine Tabelle, die Aufnahmen oder beides. Auch Zeit ohne Schnarchen kannst du markieren, wenn sie aufgenommen wurde, zum Beispiel mit „Ganze Nächte“.\n
+        - Exportieren: Wähle im Menü des Verlaufs „Exportieren“ für alle Schnarchphasen, oder markiere vorher einzelne Einträge. Du bekommst eine Tabelle, die Aufnahmen oder beides. Auch Zeit ohne Schnarchen kannst du markieren.\n
         - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen automatisch. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten. Deshalb musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
         - Hinweise: Eine Benachrichtigung oder deine Smartwatch kann dir melden, dass du schnarchst. Das kann dich wecken und ist deshalb zunächst ausgeschaltet.\n

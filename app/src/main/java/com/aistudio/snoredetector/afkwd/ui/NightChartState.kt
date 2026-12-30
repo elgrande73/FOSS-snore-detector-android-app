@@ -37,10 +37,12 @@ class NightChartState(
     val place: Long get() = line.place ?: startOf(episodes.firstOrNull(::canPlay) ?: episodes.firstOrNull() ?: night.entries.first())
     val section: NightEntry get() = night.entryAt(place)
 
-    val hasEpisodes: Boolean get() = episodes.isNotEmpty()
+    /** What the user has marked, if there is something. Then the buttons are about that. */
+    val markedPart = MarkedPart(viewModel, night, window)
+    private val isMarking: Boolean get() = visible.marked != null
 
     fun canPlay(entry: NightEntry): Boolean = soundOf(entry) != null
-    override val canPlay: Boolean get() = canPlay(section)
+    override val canPlay: Boolean get() = if (isMarking) markedPart.canPlay else canPlay(section)
 
     private fun soundOf(entry: NightEntry): EntrySound? = when (entry) {
         is NightEntry.Snoring -> history.sounds[entry.event.id]
@@ -66,6 +68,7 @@ class NightChartState(
      * @param reachMillis the time that a finger covers
      */
     fun tap(millis: Long, reachMillis: Long) {
+        if (isMarking) return moveTo(millis)
         // Nobody knows what was between the episodes of version 1
         val episode = night.episodeNear(millis, if (night.isComplete) reachMillis / 2 else Long.MAX_VALUE)
         val isExact = episode == null || (millis in episode.startMillis..episode.endMillis && episode.endMillis - episode.startMillis >= reachMillis)
@@ -80,9 +83,19 @@ class NightChartState(
         entries.drop(entries.indexOf(section) + 1).firstOrNull { night.entryAt(startOf(it)) == it }?.let { moveTo(startOf(it)) }
     }
 
-    /** The episode that [skip] leads to. While something is playing, only one that can be heard. */
-    private fun neighbour(step: Int): NightEntry.Snoring? {
-        val choices = if (isPlaying) episodes.filter(::canPlay) else episodes
+    /** Whether there is another section of the same color. */
+    fun hasOthersLike(entry: NightEntry): Boolean = night.entries.count { NightColor.of(it) == NightColor.of(entry) } > 1
+
+    /** To the next section of this [color], or to the last one. */
+    fun select(color: NightColor) {
+        val choices = night.entries.filter { NightColor.of(it) == color }
+        if (NightColor.of(section) != color) (choices.firstOrNull { it.startMillis >= section.startMillis } ?: choices.lastOrNull())?.let { moveTo(startOf(it)) }
+    }
+
+    /** The section of the same color that [skip] leads to. While something is playing, only one that can be heard. */
+    private fun neighbour(step: Int): NightEntry? {
+        val color = NightColor.of(section)
+        val choices = night.entries.filter { NightColor.of(it) == color && (!isPlaying || canPlay(it)) }
         val from = section.startMillis
         return if (step > 0) choices.firstOrNull { it.startMillis > from }
         else choices.lastOrNull { it.startMillis < from || (it.startMillis == from && place - startOf(it) > AT_START_MILLIS) }
@@ -97,6 +110,7 @@ class NightChartState(
     /** From the line on, and then whatever was recorded next. */
     override fun playOrPause() {
         if (isPlaying) return viewModel.stopAudio()
+        if (isMarking) return markedPart.playOrPause()
         val own = soundOf(section) ?: return
         viewModel.playNight(night.sound ?: return, place.takeIf { it >= own.startMillis && it < own.endMillis - ALMOST_OVER_MILLIS } ?: own.startMillis)
     }

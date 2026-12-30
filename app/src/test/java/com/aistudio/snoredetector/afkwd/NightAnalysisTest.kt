@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
@@ -210,7 +209,7 @@ class NightAnalysisTest {
         val episode = trace.points.indexOfFirst { it.isSnore }
         scenario.onActivity { model.movePlayLine(trace.points[episode - 4].startMillis - 250, night.sound) }
         compose.waitForIdle()
-        compose.onNodeWithTag("save_night_button").performScrollTo()
+        compose.onNodeWithTag("break_60").performScrollTo()
         fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
         val results = ArrayList<Float>()
         val isInEpisode = HashSet<Boolean>()
@@ -317,31 +316,35 @@ class NightAnalysisTest {
 
     /** Of these nights, only the episodes were recorded, and not all of them. */
     @Test
-    fun whatWasRecordedOfTheVisiblePartCanBeSaved() {
+    fun whatWasRecordedOfTheMarkedPartCanBeSaved() {
         val sounds = night.sounds.values.sortedBy { it.startMillis }
-        compose.onNodeWithTag("save_night_button").assertTextEquals("Save the recording").assertIsEnabled()
+        // Time without snoring after the first episode
+        scenario.onActivity { model.movePlayLine(sounds[0].endMillis + 600_000) }
+        compose.waitForIdle()
+        press("mark_part_button")
+        assertFalse("Nothing was recorded there", exists("save_part_button"))
+        assertTrue("But it can be deleted", exists("delete_part_button"))
+        press("stop_marking_button")
 
-        fun look(at: Long) {
-            compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it((at - trace.startMillis).toFloat()) }
-            compose.waitForIdle()
-        }
-        press("zoom_1")
-        look(sounds[0].endMillis + 600_000)
-        compose.onNodeWithTag("save_night_button").assertTextEquals("Save this part").assertIsNotEnabled()
-
-        // Its end is in the middle of the minute
-        look(sounds[0].endMillis)
-        compose.onNodeWithTag("save_night_button").assertIsEnabled().performScrollTo().performClick()
+        // The episode, and with a drag of its first border only what is left of it
+        scenario.onActivity { model.movePlayLine(sounds[0].startMillis + 5_000) }
+        compose.waitForIdle()
+        press("mark_part_button")
+        screenshot("marked")
+        repeat(3) { press("start_later_button") }
+        repeat(2) { press("end_later_button") }
+        val episode = night.events[0]
+        press("save_part_button")
         val uri = Uri.parse("content://test/part.wav")
         val saved = ByteArrayOutputStream()
         shadowOf(ApplicationProvider.getApplicationContext<Application>().contentResolver).registerOutputStream(uri, saved)
         scenario.onActivity { activity ->
             val request = shadowOf(activity).nextStartedActivityForResult
-            val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(sounds[0].endMillis - 30_000))
-            assertEquals("SnoreDetector_Night_$time.wav", request.intent.getStringExtra(Intent.EXTRA_TITLE))
+            val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(episode.timestamp + 3_000))
+            assertEquals("SnoreDetector_${time}_Part.wav", request.intent.getStringExtra(Intent.EXTRA_TITLE))
             shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
         }
         compose.waitUntil(10_000) { !model.exportInProgress.value && saved.size() > 44 }
-        assertEquals("Half a minute can be heard, and the rest is left out", 30.0, (saved.size() - 44) / 32_000.0, 0.1)
+        assertEquals("One more second was recorded after it, and the rest is left out", episode.durationSeconds - 3 + 1, (saved.size() - 44) / 32_000.0, 0.1)
     }
 }

@@ -70,6 +70,8 @@ class ChartData(
     val episodes: List<HeardEpisode> = emptyList(),
     /** The one that the selected sound is in. */
     val episode: HeardEpisode? = null,
+    /** See [VisiblePart.marked]. */
+    val marked: LongRange? = null,
     val room: RoomCurve = RoomCurve(emptyList()),
     /** The loudest moment of the night, in dB. */
     val loudest: Float = 0f
@@ -199,7 +201,9 @@ fun CriterionPanel(
             // On its own, so that the dots don't have to be drawn again for every step of the line
             if (line != null) Canvas(Modifier.matchParentSize().graphicsLayer()) {
                 val scale = TimeScale(data.window, axis.width.toFloat(), size.width)
-                data.episode?.let { drawFrame(colors.primary, scale.x(it.range.first), scale.x(it.range.last), left = axis.width.toFloat()) }
+                val marked = data.marked
+                if (marked != null) drawMarked(colors.primary, colors.onPrimary, scale.x(marked.first), scale.x(marked.last), left = axis.width.toFloat())
+                else data.episode?.let { drawFrame(colors.primary, scale.x(it.range.first), scale.x(it.range.last), left = axis.width.toFloat()) }
                 val at = line.place?.takeIf { it in data.window } ?: return@Canvas
                 val x = scale.x(at)
                 drawLine(colors.primary, Offset(x, 0f), Offset(x, size.height), LINE_WIDTH.toPx())

@@ -210,6 +210,7 @@ class PlayLineTest {
         assertLineAt(quiet + 60_000)
         finishPart()
         assertLineAt(nightStart + 4 * HOUR)
+        tap("legend_snoring")
         tap("previous_episode_button")
         assertLineAt(episodes[6].timestamp - 1_000, 3_000)
         assertTrue(isPlaying)

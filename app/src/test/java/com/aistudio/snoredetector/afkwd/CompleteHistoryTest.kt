@@ -213,16 +213,19 @@ class CompleteHistoryTest {
     fun everythingThatIsShownCanBeTicked() {
         val nights = twoNights().nights
         val night: HistoryNight = nights.first()
-        assertEquals(Selection(setOf(1, 2, 3, 4), setOf(1L, 2L, 3L)), Selection.all(nights, running = null))
+        fun quiet(vararg of: HistoryNight) = of.flatMap { it.entries }.filterIsInstance<NightEntry.Quiet>().map { it.startMillis }.toSet()
+        assertEquals(Selection(setOf(1, 2, 3, 4), setOf(1L, 2L, 3L), quiet(*nights.toTypedArray())), Selection.all(nights, running = null))
         assertEquals("The nights stay", Selection(setOf(1, 2, 3, 4)), Selection.all(nights, null, HistoryFilter.SNORING))
-        assertEquals("All of them had snoring", Selection(), Selection.all(nights, null, HistoryFilter.QUIET))
+        assertEquals("All of them had snoring", Selection(quiet = quiet(*nights.toTypedArray())), Selection.all(nights, null, HistoryFilter.QUIET))
 
         val ticked = Selection().toggle(night, running = null)
-        assertEquals(Selection(setOf(2, 3, 4), setOf(2L, 3L)), ticked)
+        assertEquals(Selection(setOf(2, 3, 4), setOf(2L, 3L), quiet(night)), ticked)
         assertTrue(ticked.contains(night, null))
         assertEquals(Selection(), ticked.toggle(night, null))
         assertEquals("The rest of it", ticked, Selection().toggle(night, night.sessions[0]).toggle(night, null))
-        assertEquals("What is still being recorded has to stay", Selection(setOf(2, 3), setOf(2L)), Selection().toggle(night, running = 3))
+        val part = Selection().toggle(night, running = 3)
+        assertEquals("What is still being recorded has to stay", setOf(2, 3) to setOf(2L), part.events to part.sessions)
+        assertEquals(quiet(night).filter { it < night.sessions[1].startMillis - 500 }.toSet(), part.quiet)
     }
 
     private companion object {

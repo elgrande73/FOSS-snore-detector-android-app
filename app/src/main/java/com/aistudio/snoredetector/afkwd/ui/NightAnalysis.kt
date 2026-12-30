@@ -2,8 +2,8 @@ package com.aistudio.snoredetector.afkwd.ui
 
 import android.content.res.Resources
 import android.text.format.DateFormat
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -21,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -30,27 +30,25 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.snoredetector.afkwd.R
-import com.aistudio.snoredetector.afkwd.data.AudioExportManager
-import com.aistudio.snoredetector.afkwd.data.CreateRecording
 import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.HeardEpisode
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
-import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
@@ -109,12 +107,21 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                     Column {
-                        SettingTitle(stringResource(R.string.analysis))
+                        Row {
+                            SettingTitle(stringResource(R.string.analysis), Modifier.weight(1f))
+                            // Here and no higher than the title, so that the charts and the result stay together. Compose makes the area for a finger larger
+                            if (shown != null && visible?.marked == null) Text(
+                                stringResource(R.string.mark_part), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                                    visible?.mark(shown.partAt(viewModel.playPosition.value?.takeIf { it in visible.window } ?: visible.middle))
+                                }
+                                    .padding(horizontal = 12.dp, vertical = 2.dp).testTag("mark_part_button")
+                            )
+                        }
                         SettingText(historyTitle(LocalContext.current, night) + visible?.let { ", " + shownTimes(it) }.orEmpty(), Modifier.testTag("shown_times"))
                     }
                 }
                 if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport)
-                night.sound?.let { SaveButton(viewModel, it, visible) }
             }
             // Not the stored night, because one that is going on is counted as a whole only when it is over
             if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isPartlyHeard != false)
@@ -137,14 +144,15 @@ private fun AnalysisCard(
     val ear by viewModel.ear.state.collectAsState()
     val line = rememberPlayLine(viewModel, stored.sound, night.limits)
     val window = rememberChartWindow(visible, line)
-    val selection = remember(viewModel, night, shown, line, window) { SoundSelection(viewModel, night, shown, line, window) }
+    val markedPart = remember(viewModel, stored, window) { MarkedPart(viewModel, stored, window) }
+    val selection = remember(viewModel, night, shown, line, window, markedPart) { SoundSelection(viewModel, night, shown, line, window, markedPart) }
     DisposableEffect(selection) {
         viewModel.nightPlayers += selection
         onDispose { viewModel.nightPlayers -= selection }
     }
     val sound by remember(selection) { derivedStateOf { selection.sound } }
     val episode by remember(selection) { derivedStateOf { selection.episode } }
-    val data = ChartData(night.points, visible.window, config, sound, night.gaps, night.episodes, episode, night.room, night.loudest)
+    val data = ChartData(night.points, visible.window, config, sound, night.gaps, night.episodes, episode, visible.marked, night.room, night.loudest)
 
     // The charts get what the rest leaves of the screen. Only once: they must not move because a text needs another line.
     // What people can scroll to appears after that, so that it doesn't make the charts smaller
@@ -184,7 +192,7 @@ private fun AnalysisCard(
             }
         }
         val hasCharts = panelHeight != null
-        SelectedSound(
+        if (visible.marked != null) MarkedPartBox(viewModel, markedPart, visible) else SelectedSound(
             selection, sound, config,
             note = listOfNotNull(
                 sound?.let { levelText(currentResources(), night.room.at(it.startMillis), it.loudness) + "." },
@@ -208,13 +216,15 @@ private val HEADER = 56.dp
 /** The sound at the play line, and the ways to another one. */
 @Stable
 private class SoundSelection(
-    private val viewModel: SnoreViewModel, private val night: NightTrace, private val shown: HistoryNight, val line: PlayLine, val window: ChartWindow
+    private val viewModel: SnoreViewModel, private val night: NightTrace, private val shown: HistoryNight, val line: PlayLine, val window: ChartWindow,
+    private val markedPart: MarkedPart
 ) : ChartSelection {
     private val sounds get() = night.points
     val hasSounds: Boolean get() = sounds.isNotEmpty()
     override val hasLine: Boolean get() = line.hasLine
     override val isPlaying: Boolean get() = line.isPlaying
-    override val canPlay: Boolean get() = gap == null && line.place?.let { line.sound?.covers(it) } == true
+    private val isMarking: Boolean get() = window.visible.marked != null
+    override val canPlay: Boolean get() = if (isMarking) markedPart.canPlay else gap == null && line.place?.let { line.sound?.covers(it) } == true
 
     /** The first sound that begins after [millis]. */
     private fun after(millis: Long): Int = sounds.binarySearchBy(millis + 1) { it.startMillis }.let { if (it < 0) -it - 1 else it }
@@ -268,7 +278,7 @@ private class SoundSelection(
     }
 
     override fun playOrPause() {
-        if (line.isPlaying) viewModel.stopAudio() else if (canPlay) line.sound?.let { viewModel.playNight(it, line.place ?: it.start) }
+        if (line.isPlaying) viewModel.stopAudio() else if (isMarking) markedPart.playOrPause() else if (canPlay) line.sound?.let { viewModel.playNight(it, line.place ?: it.start) }
     }
 }
 
@@ -372,30 +382,3 @@ fun rememberTimeFormat(windowMillis: Long): (Long) -> String {
         { time: Long -> format.format(Date(time)) }
     }
 }
-
-/** Saves what can be heard of what the charts show: of the whole night, or of a part that is short enough to share. */
-@Composable
-private fun SaveButton(viewModel: SnoreViewModel, sound: NightSound, visible: VisiblePart?) {
-    val context = LocalContext.current
-    val isExporting by viewModel.exportInProgress.collectAsState()
-    var range by rememberSaveable { mutableStateOf<List<Long>?>(null) }
-    val chooseFile = rememberFilePicker(CreateRecording()) { uri ->
-        val (from, until) = range ?: return@rememberFilePicker
-        if (uri != null) viewModel.exportNight(sound, from..until, uri) { isSaved ->
-            Toast.makeText(context, if (isSaved) R.string.recording_saved else R.string.recording_not_saved, Toast.LENGTH_SHORT).show()
-        }
-        range = null
-    }
-    val whole = sound.parts.first().startMillis..sound.parts.last().endMillis
-    val shown = visible?.takeIf { !it.isAll }?.window ?: whole
-    TextButton(
-        onClick = {
-            range = listOf(shown.first, shown.last)
-            chooseFile(AudioExportManager.nightFileName(sound.parts, shown))
-        },
-        enabled = !isExporting && sound.parts.any { it.startMillis < shown.last && it.endMillis > shown.first },
-        modifier = Modifier.testTag("save_night_button")
-    ) { Text(stringResource(if (shown == whole) R.string.save_recording else R.string.save_visible_part)) }
-    if (isExporting) ExportProgressDialog(stringResource(R.string.writing_files))
-}
-

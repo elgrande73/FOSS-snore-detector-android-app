@@ -144,7 +144,7 @@ class AppBehaviourTest {
     fun theRunningSessionCannotBeDeleted() {
         launch()
         val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
-        compose.onNodeWithTag("delete_section_button").assertExists()
+        compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("delete_section_button")).fetchSemanticsNodes().isNotEmpty() }
         running.value = 3
         compose.waitForIdle()
         compose.onNodeWithTag("delete_section_button").assertDoesNotExist()

@@ -9,7 +9,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasTestTag
@@ -263,7 +262,7 @@ class LongNightTest {
     fun theEntriesOfTheListAreHeardFromTheWholeNight() {
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("autoplay_button")
-        val events = model.hLogs.value
+        val events = model.history.value!!.events
         assertTrue("None has a recording of its own", events.size > 5 && events.all { it.audioFilePath == null })
         fun end(event: SnoreEvent) = event.timestamp + (event.durationSeconds * 1000).toLong() + 1_000
         fun listen(seconds: Long) {
@@ -298,24 +297,37 @@ class LongNightTest {
     @Test
     fun aPartOfTheNightCanBeSaved() {
         openAnalysis()
-        compose.onNodeWithTag("save_night_button").assertTextEquals("Save the recording")
-        tap("zoom_1")
-        compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it(7f * HOUR) }
+        scenario.onActivity { model.movePlayLine(start + 7 * HOUR) }
         compose.waitForIdle()
-        compose.onNodeWithTag("save_night_button").assertTextEquals("Save this part")
-        tap("save_night_button")
+        tap("mark_part_button")
+        // All of it, and then from the end back to a minute after seven o'clock
+        tap("mark_all_button")
+        val analysis = compose.onNodeWithTag("part_title", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+        assertTrue(analysis, analysis.withPlainSpaces().startsWith("9:30:00 PM"))
+        tap("stop_marking_button")
+        assertEquals(emptyList<Any>(), compose.onAllNodes(hasTestTag("save_part_button")).fetchSemanticsNodes())
+        tap("zoom_1")
+        tap("mark_part_button")
+        val (from, until) = marked()
+        tap("save_part_button")
         val uri = Uri.parse("content://test/part.wav")
         val saved = ByteArrayOutputStream()
         shadowOf(app.contentResolver).registerOutputStream(uri, saved)
         scenario.onActivity { activity ->
             val request = shadowOf(activity).nextStartedActivityForResult
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, request.intent.action)
-            val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(start + 7 * HOUR - 30_000))
-            assertEquals("SnoreDetector_Night_$time.wav", request.intent.getStringExtra(Intent.EXTRA_TITLE))
+            val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(from))
+            assertEquals("SnoreDetector_${time}_Part.wav", request.intent.getStringExtra(Intent.EXTRA_TITLE))
             shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
         }
         compose.waitUntil(10_000) { !model.exportInProgress.value && saved.size() > 44 }
-        assertEquals("One minute", 44 + 60 * 32_000, saved.size())
+        assertEquals("Exactly what is between the borders", (until - from) / 1000.0, (saved.size() - 44) / 32_000.0, 0.01)
+    }
+
+    /** What is between the borders in the analysis: the section that the line is in, as the settings see it. */
+    private fun marked(): Pair<Long, Long> {
+        val night = model.history.value!!.nights.first()
+        return night.exactTimes(night.entryAt(start + 7 * HOUR)).let { it.first to it.last }
     }
 
     /** Android puts narrow spaces before AM and PM. */

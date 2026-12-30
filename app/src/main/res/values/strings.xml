@@ -281,10 +281,17 @@
     <string name="false_alarm">It was no snoring</string>
     <string name="false_alarm_text">A false alarm: this time counts as time without snoring. Recordings stay.</string>
     <string name="delete_final">What is deleted can\'t be restored.</string>
+    <string name="mark_part">Mark a part</string>
+    <string name="marked_part">Marked part</string>
+    <string name="stop_marking">Remove the borders</string>
+    <string name="part_start">Start</string>
+    <string name="part_end">End</string>
+    <string name="start_earlier">Start one second earlier</string>
+    <string name="start_later">Start one second later</string>
+    <string name="end_earlier">End one second earlier</string>
+    <string name="end_later">End one second later</string>
     <!-- Shows all of the night again after a part of it was enlarged -->
     <string name="whole_night">Whole night</string>
-    <string name="save_recording">Save the recording</string>
-    <string name="save_visible_part">Save this part</string>
     <!-- Time and length of a sound -->
     <string name="sound_title">%1$s: %2$.1f s</string>
     <string name="not_counted_because">Not counted: %1$s.</string>
@@ -295,6 +302,10 @@
     <string name="play_position">Position of playback</string>
     <string name="previous_episode">Previous episode</string>
     <string name="next_episode">Next episode</string>
+    <string name="previous_quiet">Previous time without snoring</string>
+    <string name="next_quiet">Next time without snoring</string>
+    <string name="previous_gap">Previous time that was not monitored</string>
+    <string name="next_gap">Next time that was not monitored</string>
     <string name="not_recorded_at">%1$s, not recorded</string>
     <!-- Where a recording is being played: "0:07 of 5:02" -->
     <string name="position_of">%1$s of %2$s</string>
@@ -834,10 +845,6 @@
         <item quantity="one">%1$d recording exported.</item>
         <item quantity="other">%1$d recordings exported.</item>
     </plurals>
-    <plurals name="episodes_without_recording">
-        <item quantity="one">%1$d episode had none.</item>
-        <item quantity="other">%1$d episodes had none.</item>
-    </plurals>
     <plurals name="delete_recordings_question">
         <item quantity="one">Delete %1$d recording?</item>
         <item quantity="other">Delete %1$d recordings?</item>
@@ -873,6 +880,10 @@
     <plurals name="entry_count">
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="entries_without_recording">
+        <item quantity="one">%1$d entry had none.</item>
+        <item quantity="other">%1$d entries had none.</item>
     </plurals>
     <plurals name="delete_recording">
         <item quantity="one">Only the recording</item>
@@ -954,13 +965,14 @@
     <string name="picture_twice">Ten more sound twice as loud. That is how long the bars are.</string>
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
-        - Night chart: Shows a night from start to end, the last one on the dashboard and every one in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
+        - Night chart: Shows a night from start to end, the last one on the dashboard and every one in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. The arrows lead to the next section of the same kind. Tap \"No snoring\" below the chart to go through all time without snoring. Tap twice or use two fingers to look closer.\n
         - History: The newest night is open, the others are small and open with a tap. \"List\" shows the same nights as rows, the newest at the top and without a gap from start to stop. There you choose whether to see everything, only the snoring or only the time without it, play all episodes one after another, or select several to delete or export them.\n
         - Episodes: An episode lasts from its first snore to its last one, like its recording. It is over when no snore came for 30 seconds, or for the time you choose in Settings. How many there are says less about a night than how much of it was snoring and how long the longest one was.\n
         - Not monitored: While media plays and during calls, the microphone is off, so nothing is measured or recorded. A tap says how long that was, and why. It doesn\'t count for the score. If the reason is red, something went wrong: the microphone gave no sound, or the app was not running.\n
         - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background, which is lighter where no snore came for ten seconds or more. Tap a sound to see its values, or go from sound to sound with the arrows.\n
         - Trying other settings: The slider below each chart moves its dashed line, and you see at once what that finds in this night. Below them you choose a preset, and when an episode is over. Settings show the same values, and nothing changes until you tap \"Apply\". Then all nights are counted again. \"Undo\" takes that back, and \"Reset\" ends the trial.\n
         - Looking closer: Choose how much of the night the analysis shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the charts to move through the night, or tap a place in the small chart above them.\n
+        - Marking a part: \"Mark a part\" below a chart puts two borders into it. Drag them, or move them by a second with the arrows below. You play, share, save or delete exactly what is between them.\n
         - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there. If you leave the app or change the tab, playback pauses, and you can go on from the line later.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n
         - Snore score: Sums up each night from 0 (none) to 100 (heavy). It depends on how much of the night you snored and how loud. Stats shows the calculation. Time without snoring counts too, or a night would look worse than it was.\n
@@ -1026,7 +1038,7 @@
     <string name="guide_features_text">
         - Autoplay: Plays the recordings in the list of History one after another, the newest first. In the chart, playback follows the course of the night.\n
         - Deleting: You choose what goes. \"Only the recording\" leaves the entry with all its values. \"Recording and entry\" leaves nothing: this time is then \"Not monitored (deleted)\" and counts nowhere. \"It was no snoring\" is for a false alarm. To delete several at once, hold an entry in the list, or choose \"Select entries\" in the menu. Then tick single entries or whole nights.\n
-        - Exporting: Choose \"Export\" in the menu of History for all episodes, or select some entries first. You get a table, the recordings or both. Time without snoring can be selected too if it was recorded, for example with \"Whole nights\".\n
+        - Exporting: Choose \"Export\" in the menu of History for all episodes, or select some entries first. You get a table, the recordings or both. Time without snoring can be selected too.\n
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n
         - Alerts: A notification or your watch can tell you when you snore. This can wake you, so it is off by default.\n

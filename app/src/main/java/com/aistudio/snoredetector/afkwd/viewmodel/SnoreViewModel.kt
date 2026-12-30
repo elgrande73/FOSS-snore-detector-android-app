@@ -135,8 +135,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: SnoreRepository
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
-    // Central state synchronization of DB SnoreEvents & ErrorLogs
-    val hLogs: StateFlow<List<SnoreEvent>>
     val errorLogs: StateFlow<List<ErrorLog>>
     /** Null while it is being worked out, which takes a moment after a year of nights. */
     val history: StateFlow<History?>
@@ -314,13 +312,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             database.snoreDao(), database.errorLogDao(), database.sessionDao(), database.traceDao()
         )
         
-        // Expose db stream directly to view
-        hLogs = repository.allEvents.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
         // Expose error log stream to view (empty during normal, error-free operation)
         errorLogs = repository.allErrorLogs.stateIn(
             scope = viewModelScope,
@@ -689,6 +680,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         play(Playback(night.parts) { stopAudio() }, night.playFrom(line))
     }
 
+    /** Plays only what was marked, from the play line on if that is in it. */
+    fun playPart(sound: EntrySound) {
+        _isAutoplaying.value = false
+        play(Playback(sound.parts) { stopAudio() }, sound.startOr(_playPosition.value))
+    }
+
     /** While a finger holds the play line. [movePlayLine] follows when it lets go. */
     fun dragPlayLine(to: Long) {
         positionJob?.cancel()
@@ -993,10 +990,6 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** Saves the recording of [piece] to a file that the user has chosen. */
     fun exportRecording(piece: NightPiece, targetUri: Uri, onComplete: (Boolean) -> Unit) =
         exportAudio(if (piece.entry == null) "part" else "entry", onComplete) { soundOf(piece)?.let { AudioExportManager.exportEntryToUri(context, it, targetUri) } == true }
-
-    /** Saves the part of a whole night that lies in [range]. */
-    fun exportNight(night: NightSound, range: LongRange, targetUri: Uri, onComplete: (Boolean) -> Unit) =
-        exportAudio("night", onComplete) { AudioExportManager.exportNightToUri(context, night.parts, range, targetUri) }
 
     private fun exportAudio(source: String, onComplete: (Boolean) -> Unit, export: () -> Boolean) {
         viewModelScope.launch(Dispatchers.IO) {

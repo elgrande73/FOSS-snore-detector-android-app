@@ -75,7 +75,7 @@ class AudioExportManagerTest {
         val episode = SnoreEvent(1, start + 20_000, 10.0, 50f, sessionId = 1, snoreCount = 4)
         fun session(id: Long, at: Long, events: List<SnoreEvent>) = MonitoringSession(id, at, at + 60_000, 0.0, detectionSettings = "minLoudness=7.0").withSummary(events)
         val history = History.of(listOf(episode), listOf(session(2, start + 86_400_000, emptyList()), session(1, start, listOf(episode))), SessionRecordingStore.list(recordings))
-        assertEquals("The night without a recording has nothing to export", listOf(1L), Selection.all(history.nights, null).let { history.toExport(it.copy(sessions = emptySet())) }.nights.flatMap { it.sessionIds })
+        assertEquals("Without a recording, it is still a row in the table", listOf(2L, 1L), Selection.all(history.nights, null).let { history.toExport(it.copy(sessions = emptySet())) }.nights.flatMap { it.sessionIds })
 
         val export = history.toExport(Selection.all(history.nights.takeLast(1), null))
         assertEquals("A minute without compression. The episode has a second more on both sides", 62 * 32_000L, export.bytes)
@@ -114,7 +114,7 @@ class AudioExportManagerTest {
         val without = PcmFile(folder.root, "6400").apply { write(ShortArray(102_400) { (it % 30_000).toShort() }) }.file
         val after = blocks("12800")
         val parts = listOf(SoundPart(before, 0, 6_400), SoundPart(without, 6_400, 12_800), SoundPart(after, 12_800, 19_200))
-        assertTrue(AudioExportManager.nightFileName(parts, 0L..19_200L).endsWith(".aac"))
+        assertTrue(AudioExportManager.formatAudioFileName(null, EntrySound(parts)).endsWith("_Part.aac"))
 
         val night = ByteArrayOutputStream().also { SoundFile.join(parts, it) }.toByteArray()
         val length = before.length().toInt()

@@ -122,6 +122,9 @@ class HistoryNight(
         return from..((entries.getOrNull(index + 1) as? NightEntry.Snoring)?.event?.timestamp ?: entry.endMillis)
     }
 
+    /** The exact times of the entry at [millis], for whoever wants to mark a part of it. */
+    fun partAt(millis: Long): LongRange = exactTimes(entryAt(millis.coerceIn(range)))
+
     /** The session that was going on at [millis], or the one before it. Entries begin at whole seconds, sessions don't. */
     fun sessionAt(millis: Long): SnoreSession = sessions.lastOrNull { it.startMillis - 500 <= millis } ?: sessions.first()
 

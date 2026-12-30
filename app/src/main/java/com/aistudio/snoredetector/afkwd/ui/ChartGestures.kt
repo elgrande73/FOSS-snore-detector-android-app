@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -72,6 +73,7 @@ fun Modifier.movesChart(charts: ChartWindow, inset: Int = chartInset()): Modifie
     .movesWindow(charts.visible, inset.toFloat(), onMove = { charts.change { move(it) } })
     .movesPlayLine(charts.line, charts.visible.window, inset.toFloat(), onlyAtLine = !charts.visible.isAll)
     .zoomsWindow(charts.visible, inset.toFloat()) { factor, at, by -> charts.change { zoom(factor, at); move(by) } }
+    .movesBorders(charts, inset.toFloat())
 
 /** One finger moves the charts sideways, and they glide on when it lets go. Up and down still scrolls the page. */
 @Composable
@@ -132,6 +134,30 @@ private fun Modifier.movesPlayLine(line: PlayLine, window: LongRange, inset: Flo
         }
     }
 }
+
+/** Dragging a border of the marked part moves it. Close to the play line, it stops there, so that a part can begin with what was just heard. */
+@Composable
+private fun Modifier.movesBorders(charts: ChartWindow, inset: Float): Modifier = pointerInput(charts, inset) {
+    fun scale() = TimeScale(charts.visible.window, inset, size.width.toFloat())
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val marked = charts.visible.marked ?: return@awaitEachGesture
+        val border = Border.entries.minBy { abs(scale().x(it.of(marked)) - down.position.x) }
+        // Whoever takes hold of it at its side moves it from there
+        val held = scale().x(border.of(marked)) - down.position.x
+        if (abs(held) > REACH.toPx()) return@awaitEachGesture
+        fun move(change: PointerInputChange) {
+            change.consume()
+            val at = scale().millis(change.position.x + held)
+            val line = charts.line.place
+            charts.visible.moveBorder(border, if (line != null && abs(scale().x(line) - scale().x(at)) < SNAP.toPx()) line else at)
+        }
+        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> move(change) } ?: return@awaitEachGesture
+        horizontalDrag(drag.id, ::move)
+    }
+}
+
+private val SNAP = 6.dp
 
 /**
  * Notices the second of two taps at the same place. The first one has its effect at once, instead of

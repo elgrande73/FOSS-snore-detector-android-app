@@ -52,11 +52,12 @@ fun NightDetails(
     val isPlaying by remember(view) { derivedStateOf { view.isPlaying } }
     val section by remember(view) { derivedStateOf { view.section } }
     val text = sectionText(view, section)
+    val marked = view.visible.marked
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // A screen reader would talk into the recording
-        NightChart(view, trace?.points.orEmpty(), state = if (isPlaying) "" else "${sectionTimes(section)}, $text")
-        SelectedSection(viewModel, view, section, text, onAnalyse)
-        NightLegend(night)
+        NightChart(view, trace?.points.orEmpty(), state = if (isPlaying) "" else if (marked != null) "${stringResource(R.string.marked_part)}, ${timesText(marked)}" else "${sectionTimes(section)}, $text")
+        if (marked != null) MarkedPartBox(viewModel, view.markedPart, view.visible) else SelectedSection(viewModel, view, section, text, onAnalyse)
+        NightLegend(view)
         FlowRow {
             night.sound?.let { LoudestSnoreButton(viewModel, it, trace?.points.orEmpty()) }
             if (onAnalyse != null) TextButton(onClick = { onAnalyse(null) }, modifier = Modifier.testTag("try_settings_button")) { Text(stringResource(R.string.try_button)) }
@@ -72,7 +73,7 @@ fun loadTrace(viewModel: SnoreViewModel, sessions: List<SnoreSession>): NightTra
     return trace
 }
 
-/** What the selected section was, and everything that can be done with it. The arrows lead from episode to episode. */
+/** What the selected section was, and everything that can be done with it. The arrows lead to the next one of the same kind. */
 @Composable
 private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, section: NightEntry, text: String, onAnalyse: ((LongRange) -> Unit)?) {
     val actions = rememberSectionActions(viewModel)
@@ -82,7 +83,7 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
     val isPause = pausesForMedia && (section as? NightEntry.NotMonitored)?.reason == Gap.MEDIA
     SelectionBox(
         view, "section", sectionTimes(section), text, NightColor.of(section), isProblem = section.isProblem,
-        arrows = if (view.hasEpisodes) R.string.previous_episode to R.string.next_episode else null, arrowsTo = "episode",
+        arrows = if (view.hasOthersLike(section)) NightColor.of(section).let { it.previous to it.next } else null, arrowsTo = "episode",
         note = if (isPause) stringResource(R.string.steady_sounds_hint) else null
     ) {
         if (onAnalyse != null) SelectionAction(R.string.analysis, "analyse_section_button") { onAnalyse(section.startMillis..section.endMillis) }
@@ -91,6 +92,7 @@ private fun SelectedSection(viewModel: SnoreViewModel, view: NightChartState, se
             SelectionAction(R.string.save, "save_section_button") { actions.save(piece) }
         }
         if (view.night.canDelete(section, runningId)) SelectionAction(R.string.delete, "delete_section_button") { actions.delete(piece) }
+        SelectionAction(R.string.mark_part, "mark_part_button") { view.visible.mark(view.night.exactTimes(section)) }
         if (isPause) SelectionAction(R.string.listen_all_the_time, "keep_listening_button") { viewModel.updatePausesForMedia(false) }
     }
 }
@@ -125,18 +127,21 @@ private fun sectionText(view: NightChartState, entry: NightEntry): String {
     val resources = currentResources()
     val canPlay = view.canPlay(entry)
     val passed by remember(view, canPlay) { derivedStateOf { view.passedSeconds.takeIf { canPlay } } }
-    // No line ends in the middle of it
-    val length = passed?.let { resources.getString(R.string.position_of, formatClock(it), formatClock(entry.seconds.toLong())).replace(' ', '\u00A0') } ?: formatDuration(entry.seconds)
+    val length = passed?.let { positionText(it, entry.seconds.toLong()) } ?: formatDuration(entry.seconds)
     val text = entryText(resources, entry, (entry as? NightEntry.Snoring)?.let { view.history.intensities[it.event.id]?.grade }, length)
     return if (canPlay || entry is NightEntry.NotMonitored) text else resources.getString(R.string.not_recorded_at, text)
 }
 
+/** For example "0:12 of 2:46". No line ends in the middle of it. */
+@Composable
+fun positionText(passedSeconds: Long, seconds: Long): String = stringResource(R.string.position_of, formatClock(passedSeconds), formatClock(seconds)).replace(' ', '\u00A0')
+
 /** What can be done with a piece of a night, in the list as well as below the chart. */
 class SectionActions(val share: (NightPiece) -> Unit, val save: (NightPiece) -> Unit, val delete: (NightPiece) -> Unit)
 
-/** Asks where to save, and what to delete. */
+/** Asks where to save, and what to delete. @param onDelete when that was chosen */
 @Composable
-fun rememberSectionActions(viewModel: SnoreViewModel): SectionActions {
+fun rememberSectionActions(viewModel: SnoreViewModel, onDelete: () -> Unit = {}): SectionActions {
     val context = LocalContext.current
     fun say(@StringRes text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     var toSave by remember { mutableStateOf<NightPiece?>(null) }
@@ -149,7 +154,14 @@ fun rememberSectionActions(viewModel: SnoreViewModel): SectionActions {
     toDelete?.let { piece ->
         val what = remember(piece) { ToDelete.of(piece) }
         val subject = listOfNotNull(piece.entry?.let { entryText(currentResources(), it) }, timesText(piece.times)).joinToString(", ")
-        DeleteDialog(what, subject, onChoose = { viewModel.delete(what, it) }, onDismiss = { toDelete = null })
+        DeleteDialog(
+            what, subject,
+            onChoose = {
+                viewModel.delete(what, it)
+                onDelete()
+            },
+            onDismiss = { toDelete = null }
+        )
     }
     return SectionActions(
         share = { piece -> viewModel.shareRecording(piece) { intent -> if (intent != null) context.startActivity(intent) else say(R.string.recording_gone) } },

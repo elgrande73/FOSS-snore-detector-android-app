@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.BackupManager
@@ -38,6 +41,10 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import org.junit.After
@@ -198,6 +205,143 @@ class NightChartTest {
         assertTrue(chart[SemanticsProperties.StateDescription], "Snoring, " in chart[SemanticsProperties.StateDescription])
     }
 
+    /** Whoever looks for something to delete wants to go through all time without snoring. */
+    @Test
+    fun theArrowsStayWithTheKindThatIsSelected() {
+        open()
+        fun selected() = night.entryAt(model.playPosition.value!!)
+        val quiet = night.entries.filterIsInstance<NightEntry.Quiet>()
+        compose.onNodeWithTag("legend_snoring").performScrollTo().assertIsSelected()
+        press("legend_quiet")
+        compose.onNodeWithTag("legend_quiet").assertIsSelected()
+        assertEquals("The one after the selected episode", quiet[1], selected())
+        for (entry in quiet.drop(2)) {
+            press("next_episode_button")
+            assertEquals(entry, selected())
+        }
+        compose.onNodeWithTag("next_episode_button").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Previous time without snoring").assertExists()
+        screenshot("quiet-selected")
+        press("legend_not_monitored")
+        assertTrue(selected() is NightEntry.NotMonitored)
+        assertFalse("There is only one", exists("next_episode_button"))
+        press("legend_snoring")
+        assertEquals("After the last one, back to it", episodes.last(), selected())
+    }
+
+    /** What is between the borders, from the times below the chart. */
+    private val part: LongRange get() {
+        val (from, until) = text("part_title").split(" – ").map { time -> SimpleDateFormat("h:mm:ss a", Locale.US).parse(time)!!.time }
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).run { parse(format(Date(start)))!!.time }
+        val offset = TimeZone.getDefault().getOffset(0)
+        return day + from + offset..day + until + offset
+    }
+
+    /** Drags what is at [from] to [to], both between 0 and 1. */
+    private fun drag(from: Float, to: Float) {
+        compose.onNodeWithTag("night_chart").performScrollTo().performTouchInput { swipe(Offset(width * from, centerY), Offset(width * to, centerY), durationMillis = 800) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aPartIsMarkedByItsBorders() {
+        open()
+        tap(episodes[0].startMillis)
+        press("mark_part_button")
+        val episode = episodes[0].event
+        assertEquals("At first the selected episode", episode.timestamp / 1000..episode.endMillis / 1000, part.first / 1000..part.last / 1000)
+        assertEquals("Marked part, 2 min 4 s", text("part_text"))
+        // The chart shows twice as much, so the borders are at a quarter and at three quarters of it
+        screenshot("marked")
+        val before = part
+        drag(0.25f, 0.5f)
+        assertEquals("The first border went to the middle", before.first + 62_000L, part.first.toDouble().toLong(), 3_000)
+        assertEquals(before.last, part.last)
+        drag(0.76f, 0.95f)
+        assertEquals("And the second one further out", before.last + 47_000L, part.last, 3_000)
+        val dragged = part
+        press("start_later_button")
+        repeat(2) { press("end_earlier_button") }
+        assertEquals("Exactly to the second", dragged.first + 1_000..dragged.last - 2_000, part)
+        drag(0.95f, 0.1f)
+        assertEquals("They never change their places", 1_000L, part.last - part.first)
+
+        press("mark_all_button")
+        assertEquals(night.range, part)
+        assertFalse(exists("mark_all_button"))
+        press("stop_marking_button")
+        assertFalse(exists("selected_part"))
+        assertTrue(exists("selected_section"))
+    }
+
+    private fun assertEquals(message: String, expected: Long, actual: Long, within: Long) = assertTrue("$message: $actual instead of $expected", abs(actual - expected) <= within)
+
+    @Test
+    fun onlyTheMarkedPartIsHeardSavedAndDeleted() {
+        val folder = SessionRecordingStore.directory(app)
+        val from = 1_790_000_000_000L - 24 * HOUR
+        for (at in from until from + 8 * HOUR step 1_200_000L) PcmFile(SessionRecordingStore.newRecording(folder, from), "$at-1200000").write(ShortArray(1600))
+        open()
+        val quiet = night.entries.last()
+        tap((quiet.startMillis + quiet.endMillis) / 2)
+        press("mark_part_button")
+        // It goes on to the end of the night, so its first border is in the middle
+        drag(0.5f, 0.7f)
+        repeat(3) { press("end_earlier_button") }
+        val marked = part
+        // The line is outside of it, so it is heard from the first border on
+        scenario.onActivity { model.movePlayLine(marked.first - 60_000) }
+        compose.waitForIdle()
+        press("play_night_button")
+        assertEquals("", marked.first, model.playPosition.value!!, 3_000)
+        listen(5)
+        assertTrue(text("part_text"), text("part_text").startsWith("Marked part, 0:0"))
+        press("play_night_button")
+        assertFalse(model.isPlaying.value)
+        // Inside of it, it goes on from the line
+        scenario.onActivity { model.movePlayLine(marked.last - 10_000) }
+        compose.waitForIdle()
+        press("play_night_button")
+        listen(15)
+        assertFalse("And only up to the second border: ${model.playPosition.value!! - marked.last}", model.isPlaying.value)
+        assertEquals("", marked.last, model.playPosition.value!!, 1_500)
+
+        press("save_part_button")
+        scenario.onActivity { activity ->
+            val name = shadowOf(activity).nextStartedActivityForResult.intent.getStringExtra(Intent.EXTRA_TITLE)!!
+            assertEquals("SnoreDetector_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(marked.first))}_Part.wav", name)
+        }
+        press("delete_part_button")
+        assertFalse("It can hold anything", exists("delete_false_alarm"))
+        screenshot("delete-part")
+        press("delete_entry")
+        compose.waitUntil(10_000) { night.entries.any { it is NightEntry.NotMonitored && it.reason == Gap.DELETED } }
+        compose.waitForIdle()
+        assertFalse("The borders are gone with it", exists("selected_part"))
+        assertTrue(section, section.startsWith("Not monitored, ") && section.endsWith(" (deleted)"))
+        val (before, deleted, after) = night.entries.takeLast(3)
+        assertEquals("With the three seconds at its end", listOf(quiet.startMillis, quiet.endMillis), listOf(before.startMillis, after.endMillis))
+        assertEquals("", marked.first, deleted.startMillis, 1_000)
+        assertEquals("", marked.last, deleted.endMillis, 1_000)
+        assertTrue("What is next to it stays", before is NightEntry.Quiet && after is NightEntry.Quiet && before.sound != null && after.sound != null)
+    }
+
+    @Test
+    fun theBordersStayWhenThePhoneIsTurnedAndGoWithBack() {
+        open()
+        tap(episodes[1].startMillis)
+        press("mark_part_button")
+        press("start_later_button")
+        val marked = part
+        scenario.recreate()
+        waitFor("selected_part")
+        assertEquals(marked, part)
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertFalse(exists("selected_part"))
+        assertTrue("The app is still open", exists("night_chart"))
+    }
+
     @Test
     fun theSelectedEpisodeIsHeardAndThenTheNextOne() {
         open()
@@ -244,7 +388,8 @@ class NightChartTest {
         press("play_night_button")
         assertTrue(abs(model.playPosition.value!! - at) < 3 * 60_000)
         assertTrue(model.isPlaying.value)
-        repeat(2) { press("previous_episode_button") }
+        press("legend_snoring")
+        press("previous_episode_button")
         assertEquals("Back to the last but one", episodes[6], night.entryAt(model.playPosition.value!!))
         listen(60)
         assertTrue("It goes on after the episode", night.entryAt(model.playPosition.value!!) is NightEntry.Quiet)

@@ -4,6 +4,7 @@ import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
+import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SoundPart
@@ -342,12 +343,12 @@ class SessionRecorderTest {
         assertEquals(listOf("0 MB", "0.1 MB", "0.4 MB", "9.9 MB", "10 MB", "16 MB", "1.0 GB"), sizes.map(SessionRecordingStore::formatSize))
         assertEquals("1.4 GB", SessionRecordingStore.formatSize(1_382_400_000))
         val parts = listOf(SoundPart(File("0.aac"), 0L, 3_600_000L), SoundPart(File("3600000.aac"), 3_600_000L, 7_200_000L))
-        fun name(range: LongRange) = AudioExportManager.nightFileName(parts, range)
-        assertTrue(name(-5_000L..7_200_000L).matches(Regex("SnoreDetector_Night_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.aac")))
+        fun name(range: LongRange, of: List<SoundPart> = parts) = AudioExportManager.formatAudioFileName(null, NightSound.of(listOf(SessionRecording(0, of)), emptyList(), emptyMap())!!.between(range)!!)
+        assertTrue(name(-5_000L..7_200_000L).matches(Regex("SnoreDetector_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}_Part\\.aac")))
         assertEquals("The time is that of the first sound in the file", name(0L..7_200_000L), name(-5_000L..7_200_000L))
         assertNotEquals("A part has its own time", name(0L..7_200_000L), name(3_600_000L..3_700_000L))
         val episodes = listOf(SoundPart(File("0.aac"), 0L, 60_000L), SoundPart(File("3600000.aac"), 3_600_000L, 3_660_000L))
-        assertEquals("Also if only episodes were recorded", name(3_600_000L..3_700_000L), AudioExportManager.nightFileName(episodes, 1_800_000L..3_700_000L))
+        assertEquals("Also if only episodes were recorded", name(3_600_000L..3_700_000L), name(1_800_000L..3_700_000L, episodes))
     }
 
     private val SessionRecording.seconds get() = (endTimeMillis - parts.first().startMillis) / 1000
