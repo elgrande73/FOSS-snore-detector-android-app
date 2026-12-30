@@ -72,13 +72,14 @@ The SHA-256 digest must be `134e479ce6977d81363dd3696fb1ae4dd714c35792045154b235
 python3 fdroid/same_apk.py app/build/outputs/apk/release/app-release.apk app-release-unsigned.apk
 ```
 
-It must say "The same". This is what F-Droid checks too. If it doesn't:
+It must say "The same". F-Droid's own check is a little stricter, but never accepts an app that this one refuses. If it doesn't:
 
 | Different | Reason |
 | --- | --- |
 | `META-INF/version-control-info.textproto` | Not the same commit |
 | `lib/…/*.so` | An NDK is installed. Android then changes these files. Remove it in the SDK Manager and build again |
-| `classes.dex`, `baseline.prof` | Leftovers or another version of Java. Take a fresh copy and JDK 17 |
+| `classes.dex` | Leftovers or another version of Java. Take a fresh copy and JDK 17 |
+| `baseline.prof` | A commit before the build stopped making this file, because it is not always the same. Take the newest one |
 
 **The update.** On a phone that has 1.1.1 from F-Droid with some recordings:
 
