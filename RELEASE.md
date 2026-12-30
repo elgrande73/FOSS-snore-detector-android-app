@@ -14,7 +14,7 @@ The steps are written for 2.0.0. For a later version, replace the numbers.
 | Loudness (dB) | New values are 20 to 30 dB lower, because they follow human hearing. Old nights keep theirs |
 | Back to 1.1.1 | Only by uninstalling, which deletes everything. Android doesn't install an older version over a newer one |
 
-Nothing is lost, and `e2e/end_to_end.py` checks that with the real 1.1.1. Who wants a copy anyway can make it in 1.1.1: **History, share icon, "Complete Package (.zip)"**. It has the table and all recordings. It is for keeping, 2.0.0 can't read it back in. The text of the version ("What's new") says so in its first line. F-Droid shows it before the update, but people with automatic updates don't see it.
+Nothing is lost, and `e2e/end_to_end.py` checks that with the real 1.1.1. Who wants a copy anyway can make it in 1.1.1: **History, share icon, "Complete Package (.zip)"**. It has the table and all recordings. It is for keeping, 2.0.0 can't read it back in. The text of the version ("What's new") says so in its first line. F-Droid shows it before the update, but people with automatic updates don't see it. So the dashboard says once after the update that everything is still there and that the detection settings were reset.
 
 ## 1. Prepare
 

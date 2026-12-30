@@ -15,6 +15,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -131,7 +133,8 @@ class StoreScreenshots(private val language: String) {
     private fun seed(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
-        context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().putBoolean("dynamicColor", false).commit()
+        context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().putBoolean("dynamicColor", false)
+            .putString(ClipStorage.KEY, KeepRecordings.MONTH.name).commit()
         val (alcohol, side) = context.resources.getStringArray(R.array.suggested_tags)
         val db = AppDatabase.getDatabase(context)
         val recordings = SessionRecordingStore.directory(context).also { it.deleteRecursively() }

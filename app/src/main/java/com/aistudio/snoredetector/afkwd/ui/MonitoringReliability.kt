@@ -137,6 +137,22 @@ private fun ReliabilityCardBody(title: String, body: String, color: Color, actio
     }
 }
 
+/** Once after the update from version 1, see [com.aistudio.snoredetector.afkwd.data.UpdateNote]. */
+@Composable
+internal fun UpdateNoteCard(onClose: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("update_note")
+    ) {
+        ReliabilityCardBody(stringResource(R.string.updated_title), stringResource(R.string.updated_text), MaterialTheme.colorScheme.onSecondaryContainer) {
+            TextButton(onClick = onClose, modifier = Modifier.testTag("close_update_note")) { Text(stringResource(R.string.ok)) }
+        }
+    }
+}
+
 /** Dashboard warnings. Only compose this when [MonitoringReliabilityState.hasBanner] is true. */
 @Composable
 internal fun MonitoringReliabilityBanner(state: MonitoringReliabilityState) {

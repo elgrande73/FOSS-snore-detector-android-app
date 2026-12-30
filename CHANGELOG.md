@@ -52,7 +52,7 @@
 - Snores that follow each other without a break of 30 seconds are now one entry with their number, instead of hundreds of short ones. You can choose 10, 20 or 60 seconds instead, and try them on any night. The analysis shows the breaks inside an episode, and says how many there were and how long the longest one was. It appears with the first snore and grows while the snoring goes on. An episode lasts from its first snore to its last one, and that is exactly what its recording has, with everything in between.
 - Music on wired or USB headphones no longer pauses detection, because the microphone can't hear it.
 - Snoring is noticed with the third snore in a row, about ten seconds after it began. The first ones then count too. With a lower repetition it takes less, and at 1 every single sound counts.
-- Your old detection settings are not carried over, because the filters they belong to no longer exist.
+- Your old detection settings are not carried over, because the filters they belong to no longer exist. After the update, a note on the dashboard says so once.
 - The CSV export has new columns for the new values and no longer contains the old ones.
 - Android's automatic cloud backup now only includes settings, never your history or recordings (#18).
 - The dashboard shows "–" instead of a made-up decibel value while monitoring is off (#36).

@@ -632,6 +632,8 @@
     <string name="battery_settings">Battery settings</string>
     <string name="vendor_tips">Tips for this phone</string>
     <string name="not_now">Not now</string>
+    <string name="updated_title">Updated to 2.0</string>
+    <string name="updated_text">All your nights and recordings are still here. Snore detection is new, so your old detection settings were reset to Balanced.</string>
     <string name="no_app_for_this">No app available to open this</string>
     <string name="no_file_picker">This phone has no app for choosing files</string>
     <string name="interrupted_title">Monitoring was interrupted</string>

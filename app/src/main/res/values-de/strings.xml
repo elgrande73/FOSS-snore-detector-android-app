@@ -548,6 +548,8 @@
     <string name="battery_settings">Akku-Einstellungen</string>
     <string name="vendor_tips">Tipps für dieses Smartphone</string>
     <string name="not_now">Nicht jetzt</string>
+    <string name="updated_title">Auf 2.0 aktualisiert</string>
+    <string name="updated_text">Alle deine Nächte und Aufnahmen sind noch da. Die Schnarcherkennung ist neu, deshalb wurden deine alten Erkennungseinstellungen auf „Normal“ zurückgesetzt.</string>
     <string name="no_app_for_this">Es gibt keine App, die das öffnen kann</string>
     <string name="no_file_picker">Auf diesem Smartphone fehlt eine App zum Auswählen von Dateien</string>
     <string name="interrupted_title">Die Messung wurde unterbrochen</string>

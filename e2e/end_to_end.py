@@ -244,6 +244,13 @@ def update():
     expect("episodes know their recordings", [os.path.basename(event[2]) for event in events], [f"snore_{start}.wav" for start in times])
     settings = shell(f"cat {DATA}/shared_prefs/snore_detector_preferences.xml")
     expect("settings", ("DARK" in settings, 'name="keepRecordings">ALWAYS' in settings), (True, True))
+    wait("the note about the update", lambda: find("Updated to 2.0"))
+    tap("OK")
+    wait("the note is closed", lambda: find("(?i)start monitoring") and not find("Updated to 2.0"))
+    shell(f"am force-stop {APP}")
+    launch()
+    wait("the dashboard", lambda: find("(?i)start monitoring"))
+    expect("the note does not come back", find("Updated to 2.0"), None)
 
 
 def night():

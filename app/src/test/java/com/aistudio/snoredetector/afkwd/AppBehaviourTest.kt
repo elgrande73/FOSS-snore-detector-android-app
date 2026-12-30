@@ -131,6 +131,21 @@ class AppBehaviourTest {
     }
 
     @Test
+    fun theNoteAfterTheUpdateFromVersion1AppearsOnce() {
+        launch()
+        compose.onNodeWithTag("update_note").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard_start_button").assertIsDisplayed()
+        compose.onNodeWithTag("monitoring_reliability_banner").assertDoesNotExist()
+        compose.onNodeWithTag("close_update_note").performClick()
+        compose.onNodeWithTag("update_note").assertDoesNotExist()
+        scenario.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitForIdle()
+        compose.onNodeWithTag("dashboard_start_button").assertIsDisplayed()
+        compose.onNodeWithTag("update_note").assertDoesNotExist()
+    }
+
+    @Test
     fun choosingHistoryAgainLeadsBackToTheList() {
         launch()
         openHistory()

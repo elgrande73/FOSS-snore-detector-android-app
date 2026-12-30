@@ -62,6 +62,7 @@ import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.SoundPart
 import com.aistudio.snoredetector.afkwd.data.ToDelete
+import com.aistudio.snoredetector.afkwd.data.UpdateNote
 import com.aistudio.snoredetector.afkwd.data.hasResult
 import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.data.upToDate
@@ -135,6 +136,8 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application.applicationContext
     // A new setting must also be added to the lists in BackupManager to survive a backup.
     private val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).also { RecordingMode.chooseAtFirstStart(context, it) }
+    private val _showsUpdateNote = MutableStateFlow(UpdateNote.isDue(prefs))
+    val showsUpdateNote: StateFlow<Boolean> = _showsUpdateNote.asStateFlow()
     private val repository: SnoreRepository
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
@@ -373,6 +376,11 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         ScheduleAlarms.reschedule(context)
 
         DetectionSettings.removeOutdated(prefs)
+    }
+
+    fun closeUpdateNote() {
+        UpdateNote.close(prefs)
+        _showsUpdateNote.value = false
     }
 
     // --- SERVICE CONTROLS ---

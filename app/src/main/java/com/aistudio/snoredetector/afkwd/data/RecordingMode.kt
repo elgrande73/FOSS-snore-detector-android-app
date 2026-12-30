@@ -44,10 +44,10 @@ enum class RecordingMode {
 
         /**
          * For the first start of a new installation. Whole nights take a lot of space, so they are only kept for a week. Whoever
-         * already has the app keeps what they have.
+         * already has the app keeps what they have, and [UpdateNote] tells them so if it was version 1.
          */
         fun chooseAtFirstStart(context: Context, prefs: SharedPreferences) {
-            if (prefs.all.isNotEmpty() || context.getDatabasePath(AppDatabase.DATABASE_NAME).exists()) return
+            if (prefs.all.isNotEmpty() || context.getDatabasePath(AppDatabase.DATABASE_NAME).exists()) return UpdateNote.prepare(prefs)
             DEFAULT.saveTo(prefs)
             prefs.edit { putString(ClipStorage.KEY, KeepRecordings.WEEK.name) }
         }

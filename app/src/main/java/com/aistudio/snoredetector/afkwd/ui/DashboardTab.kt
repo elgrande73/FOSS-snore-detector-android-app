@@ -85,6 +85,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
     val ear by viewModel.ear.state.collectAsState()
     val lacksModel = config.listener.usesNetwork && ear !is EarState.Ready
     val oldNights by viewModel.ear.oldNights.collectAsState()
+    val showsUpdateNote by viewModel.showsUpdateNote.collectAsState()
     val context = LocalContext.current
 
     LaunchedEffect(error) { error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
@@ -111,7 +112,9 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
             }
             if (oldNights?.isPlanned == true) item(key = "old_nights") { OldNightsLine(viewModel.ear) }
         } else {
-            if (reliability.hasBanner) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
+            // One thing at a time: the hint about the battery can wait, a night that was interrupted can't
+            if (showsUpdateNote) item(key = "update_note") { UpdateNoteCard(viewModel::closeUpdateNote) }
+            if (reliability.notice != null || (reliability.hasBanner && !showsUpdateNote)) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
             item(key = "start") { StartSection(viewModel) }
             if (lacksModel) item(key = "model") { ModelMissing(viewModel.ear) }
             if (oldNights?.isPlanned == true) item(key = "old_nights") { OldNightsLine(viewModel.ear) }

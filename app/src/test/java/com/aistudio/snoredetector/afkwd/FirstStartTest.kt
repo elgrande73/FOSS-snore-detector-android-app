@@ -9,8 +9,11 @@ import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
+import com.aistudio.snoredetector.afkwd.data.UpdateNote
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +49,24 @@ class FirstStartTest {
         assertEquals("The second start changes nothing", expected, start())
         RecordingMode.OFF.saveTo(prefs)
         assertEquals("Nor does it undo a choice", RecordingMode.OFF, start().first)
+    }
+
+    @Test
+    fun onlyTheUpdateFromVersion1IsAnnouncedAndOnlyOnce() {
+        start()
+        start()
+        assertFalse("A new installation", UpdateNote.isDue(prefs))
+        prefs.edit().clear().commit()
+        database.parentFile!!.mkdirs()
+        database.createNewFile()
+        start()
+        prefs.edit { putString(ClipStorage.KEY, KeepRecordings.ALWAYS.name) }
+        start()
+        assertTrue("Until somebody has seen it", UpdateNote.isDue(prefs))
+        UpdateNote.close(prefs)
+        prefs.edit { remove(ClipStorage.KEY) }
+        start()
+        assertFalse(UpdateNote.isDue(prefs))
     }
 
     @Test
