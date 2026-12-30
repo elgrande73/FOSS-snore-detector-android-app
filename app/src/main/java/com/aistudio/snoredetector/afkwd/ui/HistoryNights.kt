@@ -197,7 +197,8 @@ fun SectionRow(
     /** Null unless entries are being selected. */
     isSelected: Boolean? = null,
     onSelect: () -> Unit = {},
-    onStartSelecting: () -> Unit = {}
+    /** Null if it can't be selected. */
+    onStartSelecting: (() -> Unit)? = null
 ) {
     val time = entryTime(entry)
     val sound = (entry as? NightEntry.Quiet)?.sound
@@ -209,10 +210,10 @@ fun SectionRow(
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (isSelected == true) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .then(
-                    if (isSelected != null && entry.canBeSelected) Modifier.toggleable(isSelected, role = Role.Checkbox) { onSelect() }.testTag("select_quiet_${entry.startMillis}")
+                    if (isSelected != null) Modifier.toggleable(isSelected, role = Role.Checkbox) { onSelect() }.testTag("select_quiet_${entry.startMillis}")
                     else Modifier.combinedClickable(
-                        enabled = onOpen != null, onClickLabel = stringResource(R.string.show_in_analysis),
-                        onLongClick = onStartSelecting.takeIf { entry.canBeSelected }, onLongClickLabel = stringResource(R.string.select)
+                        enabled = onOpen != null || onStartSelecting != null, onClickLabel = stringResource(R.string.show_in_analysis),
+                        onLongClick = onStartSelecting, onLongClickLabel = stringResource(R.string.select)
                     ) { onOpen?.invoke() }
                 )
                 .heightIn(min = 44.dp)
@@ -228,7 +229,7 @@ fun SectionRow(
             }
             if (onOpen != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
             // Below those of the episodes
-            if (isSelected != null && entry.canBeSelected) Checkbox(checked = isSelected, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp, end = 60.dp))
+            if (isSelected != null) Checkbox(checked = isSelected, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp, end = 60.dp))
         }
         if (sound != null && playPosition != null) Column(Modifier.padding(start = 20.dp, end = 16.dp)) {
             EntryPlayer(sound.startMillis..sound.endMillis, playPosition, isPlaying, onDrag, onMove)

@@ -144,12 +144,10 @@ class AppBehaviourTest {
     fun theRunningSessionCannotBeDeleted() {
         launch()
         val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
-        openHistory()
-        compose.onNodeWithTag("open_analysis_3").performClick()
-        compose.onNodeWithTag("delete_night_button").assertExists()
+        compose.onNodeWithTag("delete_section_button").assertExists()
         running.value = 3
         compose.waitForIdle()
-        compose.onNodeWithTag("delete_night_button").assertDoesNotExist()
+        compose.onNodeWithTag("delete_section_button").assertDoesNotExist()
         running.value = null
     }
 
@@ -428,16 +426,19 @@ class AppBehaviourTest {
         compose.onNodeWithTag("episode_list").assertIsDisplayed()
     }
 
+    private fun newestNight() = runBlocking { AppDatabase.getDatabase(app).sessionDao().getAllSessionsOnce().maxOf { it.startTime } }
+
     @Test
     fun aSessionCanBeDeleted() {
         launch()
         openHistory()
         val nights = { compose.onAllNodes(hasText("Analysis")).fetchSemanticsNodes().size }
         val before = nights()
-        compose.onAllNodes(hasText("Analysis"))[0].performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("chart_likeness")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("delete_night_button").performScrollTo().performClick()
-        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.onNodeWithTag("history_menu_button").performClick()
+        compose.onNodeWithTag("multi_select_toggle_button").performClick()
+        compose.onAllNodes(hasTestTag("select_night_${newestNight()}"))[0].performClick()
+        compose.onNodeWithTag("delete_selected_button").performClick()
+        compose.onNodeWithTag("delete_entry").performClick()
         runBlocking {
             val db = AppDatabase.getDatabase(app)
             compose.waitUntil(10_000) { runBlocking { db.sessionDao().getAllSessionsOnce().size } == AppTestData.NIGHTS - 1 }

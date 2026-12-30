@@ -111,6 +111,17 @@ class HistoryNight(
         entries.firstOrNull { it is NightEntry.Snoring && millis in it.startMillis - CLOSE_MILLIS..it.endMillis + CLOSE_MILLIS }
             ?: entries.lastOrNull { it.startMillis <= millis } ?: entries.first()
 
+    /** Whether [entry] can be deleted, and ticked for that. The night that is going on has to stay until it is over. @param running see [SnoreSession.isRunning] */
+    fun canDelete(entry: NightEntry, running: Long?): Boolean = entry.canBeSelected && !sessionAt(entry.startMillis).isRunning(running)
+
+    /** When [entry] began and ended, not rounded to whole seconds: what belongs to the episodes next to it is not a part of it. */
+    fun exactTimes(entry: NightEntry): LongRange {
+        if (entry is NightEntry.Snoring) return entry.event.timestamp..entry.event.endMillis
+        val index = entries.indexOf(entry)
+        val from = (entries.getOrNull(index - 1) as? NightEntry.Snoring)?.event?.endMillis ?: entry.startMillis
+        return from..((entries.getOrNull(index + 1) as? NightEntry.Snoring)?.event?.timestamp ?: entry.endMillis)
+    }
+
     /** The session that was going on at [millis], or the one before it. Entries begin at whole seconds, sessions don't. */
     fun sessionAt(millis: Long): SnoreSession = sessions.lastOrNull { it.startMillis - 500 <= millis } ?: sessions.first()
 
@@ -187,7 +198,7 @@ class History(
                 ExportedEntry(entry, session.startMillis, intensities[event?.id]?.grade, if (event != null) sounds[event.id] else (entry as? NightEntry.Quiet)?.sound)
             }
         }
-        val chosen = if (selection == null) nights else nights.filter { night -> night.entries.any(selection::contains) || night.sessions.any(selection::contains) }
+        val chosen = if (selection == null) nights else nights.filter { night -> night.entries.any(selection::contains) || night.sessions.any(selection::isWhole) }
         return HistoryExport(entries, chosen.mapNotNull { it.summary })
     }
 

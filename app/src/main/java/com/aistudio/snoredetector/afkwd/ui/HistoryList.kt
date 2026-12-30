@@ -40,6 +40,7 @@ import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightPiece
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -109,6 +110,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
     val nowhere = remember { mutableStateOf<Long?>(null) }
     val EpisodeCard: @Composable (HistoryNight, NightEntry.Snoring, (() -> Unit)?) -> Unit = { night, entry, onAnalyse ->
         val event = entry.event
+        val canDelete = night.canDelete(entry, runningId)
         SnoreEventCard(
             event = event,
             intensity = intensities[event.id],
@@ -120,13 +122,13 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
             playPosition = if (playedQuiet == null) playPosition else nowhere,
             onDrag = viewModel::dragPlayLine,
             onMove = viewModel::movePlayLine,
-            onShare = { actions.share(entry) },
-            onSave = { actions.save(entry) },
-            onDelete = { actions.delete(event) },
+            onShare = { actions.share(NightPiece(night, entry)) },
+            onSave = { actions.save(NightPiece(night, entry)) },
+            onDelete = if (canDelete) ({ actions.delete(NightPiece(night, entry)) }) else null,
             onAnalyse = onAnalyse,
-            isSelected = selected?.contains(entry),
+            isSelected = if (canDelete) selected?.contains(entry) else null,
             onSelect = { viewModel.toggleSelected(night, entry) },
-            onStartSelecting = { viewModel.startSelecting(entry) }
+            onStartSelecting = if (canDelete && selected == null) ({ viewModel.startSelecting(entry) }) else null
         )
     }
 
@@ -144,12 +146,12 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                         isRunning = row.night.sessions.any { it.isRunning(runningId) }, ear = viewModel.ear,
                         onToggle = { viewModel.toggleNight(row.night) },
                         onAnalyse = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openAnalysis(ids) } },
-                        isSelected = selected?.contains(row.night, runningId),
+                        isSelected = selected?.contains(row.night, runningId, filter),
                         canBeSelected = row.night.sessions.any { !it.isRunning(runningId) },
                         onSelect = { viewModel.toggleSelected(row.night) },
                         onStartSelecting = { viewModel.startSelecting(row.night) }
                     )
-                    is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.session) == true, isRunning = row.session.isRunning(runningId)) { viewModel.toggleSelected(row.night, row.session) }
+                    is HistoryRow.Session -> SessionRow(row.session, selected?.contains(row.night, row.session, filter) == true, isRunning = row.session.isRunning(runningId)) { viewModel.toggleSelected(row.night, row.session) }
                     is HistoryRow.Entry -> {
                         // Whoever is ticking entries doesn't want to go anywhere else
                         val ids = if (selected == null) row.night.tracedSessions.ifEmpty { null } else null
@@ -159,10 +161,12 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                             is NightEntry.Snoring -> EpisodeCard(row.night, entry, onAnalyse)
                             is NightEntry.Quiet -> {
                                 val isPlayed = entry.sound != null && playedQuiet == entry.sound.startMillis
+                                val canDelete = row.night.canDelete(entry, runningId)
                                 SectionRow(
                                     entry, onAnalyse, isPlaying = isPlaying && isPlayed, onPlay = { entry.sound?.let(viewModel::togglePlayback) },
                                     playPosition = playPosition.takeIf { isPlayed }, onDrag = viewModel::dragPlayLine, onMove = viewModel::movePlayLine,
-                                    isSelected = selected?.contains(entry), onSelect = { viewModel.toggleSelected(row.night, entry) }, onStartSelecting = { viewModel.startSelecting(entry) }
+                                    isSelected = if (canDelete) selected?.contains(entry) else null, onSelect = { viewModel.toggleSelected(row.night, entry) },
+                                    onStartSelecting = if (canDelete && selected == null) ({ viewModel.startSelecting(entry) }) else null
                                 )
                             }
                             is NightEntry.NotMonitored -> SectionRow(entry, onAnalyse)

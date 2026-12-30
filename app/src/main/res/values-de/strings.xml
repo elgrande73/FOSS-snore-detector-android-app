@@ -115,7 +115,7 @@
     <string name="episode_over">Danach %1$d s kein Schnarchen.</string>
     <string name="episode_cut">Sie endete, weil nicht mehr gemessen wurde.</string>
     <string name="counted_in_episode">Zählt als Schnarchen, weil es zu einer Schnarchphase gehört.</string>
-    <string name="episode_deleted">Du hast die Schnarchphase gelöscht</string>
+    <string name="episode_deleted">Du hast angegeben, dass es kein Schnarchen war</string>
     <string name="not_a_snore_because">Kein Schnarchen: %1$s.</string>
     <string name="could_have_been_snore">Könnte Schnarchen gewesen sein, aber innerhalb von %1$d s folgte kein ähnliches Geräusch.</string>
     <string name="met">Erfüllt</string>
@@ -142,7 +142,6 @@
     <string name="show_in_analysis">In der Analyse anzeigen</string>
     <string name="select_night">Ganze Nacht auswählen</string>
     <string name="whole_session">Ganze Messung, %1$s</string>
-    <string name="deleted_time_text">Die Zeit gelöschter Schnarchphasen zählt danach als Zeit ohne Schnarchen.</string>
     <string name="of_snoring">%1$s geschnarcht</string>
     <string name="still_running">%1$s, läuft noch</string>
     <string name="autoplay">Alle abspielen</string>
@@ -155,8 +154,6 @@
     <string name="selected_count">%1$d ausgewählt</string>
     <string name="select_all">Alle</string>
     <string name="select">Auswählen</string>
-    <string name="delete_selected_question">Ausgewählte Einträge löschen?</string>
-    <string name="delete_selected_text">Gelöscht werden: %1$s, jeweils mit Aufnahmen. Das kann nicht rückgängig gemacht werden.</string>
     <string name="both_of">%1$s und %2$s</string>
     <string name="delete_history">Gesamten Verlauf löschen</string>
     <string name="delete_history_question">Gesamten Verlauf löschen?</string>
@@ -169,6 +166,7 @@
     <string name="share_recording">Aufnahme teilen</string>
     <string name="share_text">Schnarchen vom %1$s, bis zu %2$d dB, aufgenommen mit Snore Detector.</string>
     <string name="share_text_quiet">Zeit ohne Schnarchen vom %1$s, aufgenommen mit Snore Detector.</string>
+    <string name="share_text_part">Ton vom %1$s, aufgenommen mit Snore Detector.</string>
     <string name="light">Leicht</string>
     <string name="moderate">Mittel</string>
     <string name="strong">Stark</string>
@@ -211,9 +209,6 @@
     <string name="night_partly_heard">Die KI hat nicht die ganze Nacht gehört. Den Rest beurteilt „Klassisch“, egal wen du auswählst.</string>
     <string name="reset">Zurücksetzen</string>
     <string name="no_sounds">Kein Geräusch war deutlich lauter als die Umgebung.</string>
-    <string name="delete_night">Diese Nacht löschen</string>
-    <string name="delete_night_question">Diese Nacht löschen?</string>
-    <string name="delete_night_text">Schnarchphasen, Aufnahmen und Messwerte werden gelöscht. Das kann nicht rückgängig gemacht werden.</string>
     <string name="zoom_all">Alles</string>
     <string name="show_line">Anzeigen</string>
     <string name="night_overview">Übersicht der ganzen Nacht</string>
@@ -225,10 +220,15 @@
     <string name="because_switched_off">ausgeschaltet</string>
     <string name="because_microphone">kein Ton vom Mikrofon</string>
     <string name="because_interrupted">App lief nicht</string>
+    <string name="because_deleted">gelöscht</string>
+    <string name="delete_what">Was soll gelöscht werden?</string>
+    <string name="delete_recording_text">Diese Zeit ist nicht mehr zu hören. Einträge bleiben, mit allen Werten. Das macht %1$s frei.</string>
+    <string name="delete_entry_text">Diese Zeit ist danach „Nicht gemessen (gelöscht)“ und zählt nirgends mehr mit.</string>
+    <string name="delete_sessions_text">Ganze Messungen verschwinden vollständig.</string>
+    <string name="false_alarm">Es war kein Schnarchen</string>
+    <string name="false_alarm_text">Ein Fehlalarm: Diese Zeit zählt als Zeit ohne Schnarchen. Aufnahmen bleiben.</string>
+    <string name="delete_final">Gelöschtes lässt sich nicht wiederherstellen.</string>
     <string name="whole_night">Ganze Nacht</string>
-    <string name="delete_episode_question">Diese Schnarchphase löschen?</string>
-    <string name="delete_episode_text">Ihre Zeit zählt danach als Zeit ohne Schnarchen. Das kann nicht rückgängig gemacht werden.</string>
-    <string name="delete_episode_with_recording">Dabei wird auch die Aufnahme gelöscht, und ihre Zeit zählt danach als Zeit ohne Schnarchen. Das kann nicht rückgängig gemacht werden.</string>
     <string name="save_recording">Aufnahme speichern</string>
     <string name="save_visible_part">Ausschnitt speichern</string>
     <string name="sound_title">%1$s: %2$.1f s</string>
@@ -780,8 +780,24 @@
         <item quantity="other">Sicherung mit %1$d Schnarchphasen wiederhergestellt</item>
     </plurals>
     <plurals name="whole_session_count">
-        <item quantity="one">%1$d Messung mit allen Schnarchphasen</item>
-        <item quantity="other">%1$d Messungen mit allen Schnarchphasen</item>
+        <item quantity="one">%1$d ganze Messung</item>
+        <item quantity="other">%1$d ganze Messungen</item>
+    </plurals>
+    <plurals name="entry_count">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <plurals name="delete_recording">
+        <item quantity="one">Nur die Aufnahme</item>
+        <item quantity="other">Nur die Aufnahmen</item>
+    </plurals>
+    <plurals name="delete_recording_and_entry">
+        <item quantity="one">Aufnahme und Eintrag</item>
+        <item quantity="other">Aufnahmen und Einträge</item>
+    </plurals>
+    <plurals name="delete_entry">
+        <item quantity="one">Den Eintrag</item>
+        <item quantity="other">Die Einträge</item>
     </plurals>
 
     <!-- Offered as tags for a night -->
@@ -922,7 +938,7 @@
     <string name="guide_features">Weitere Funktionen</string>
     <string name="guide_features_text">
         - Alle abspielen: Spielt die Aufnahmen in der Liste des Verlaufs nacheinander ab, die neueste zuerst. Im Diagramm folgt die Wiedergabe dem Ablauf der Nacht.\n
-        - Löschen: Was du löschst, bleibt gelöscht, auch mit anderen Einstellungen. Halte im Verlauf einen Eintrag gedrückt oder wähle im Menü „Einträge auswählen“. Dann markierst du, was gelöscht werden soll: einzelne Schnarchphasen oder ganze Nächte.\n
+        - Löschen: Du wählst, was wegfällt. „Nur die Aufnahme“ lässt den Eintrag mit allen Werten stehen. „Aufnahme und Eintrag“ lässt nichts übrig: Diese Zeit ist danach „Nicht gemessen (gelöscht)“ und zählt nirgends mit. „Es war kein Schnarchen“ ist für Fehlalarme. Um mehreres auf einmal zu löschen, halte einen Eintrag in der Liste gedrückt oder wähle „Einträge auswählen“ im Menü. Hake dann einzelne Einträge oder ganze Nächte an.\n
         - Exportieren: Wähle im Menü des Verlaufs „Exportieren“ für alle Schnarchphasen, oder markiere vorher einzelne Einträge. Du bekommst eine Tabelle, die Aufnahmen oder beides. Auch Zeit ohne Schnarchen kannst du markieren, wenn sie aufgenommen wurde, zum Beispiel mit „Ganze Nächte“.\n
         - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen automatisch. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten. Deshalb musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n

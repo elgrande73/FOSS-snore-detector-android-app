@@ -8,7 +8,6 @@ import androidx.activity.viewModels
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -28,14 +27,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.Deletion
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightPiece
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.SessionTrace
 import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.ToDelete
 import com.aistudio.snoredetector.afkwd.data.Trace
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.withSummary
@@ -358,9 +360,9 @@ class HistoryScreenTest {
         compose.waitForIdle()
         assertEquals(Selection(quiet = setOf(first.startMillis)), model.selection.value)
         compose.onNodeWithTag("export_selected_button").assertIsEnabled()
-        compose.onNodeWithTag("delete_selected_button").assertIsNotEnabled()
+        compose.onNodeWithTag("delete_selected_button").assertIsEnabled()
         scrollTo("not_monitored_${pause.startMillis}")
-        assertFalse("There is nothing to export", exists("select_quiet_${pause.startMillis}"))
+        assertFalse("There is nothing to export or to delete", exists("select_quiet_${pause.startMillis}"))
         tap("select_quiet_${second.startMillis}")
         compose.onNodeWithTag("select_quiet_${second.startMillis}").assertIsOn()
         assertTrue(shows("2 selected"))
@@ -419,7 +421,7 @@ class HistoryScreenTest {
         compose.waitUntil(15_000) { model.history.value?.nights?.size == 12 }
         // Their sessions go with the last episode, but a moment later
         for (left in 11 downTo 6) {
-            model.deleteEvent(nights.first().events.single())
+            model.delete(ToDelete.of(NightPiece(nights.first(), nights.first().entries.single())), Deletion.ENTRY)
             compose.waitUntil(15_000) { nights.size == left }
         }
         model.clearAllHistory()
@@ -441,7 +443,7 @@ class HistoryScreenTest {
         assertEquals(setOf(second), model.selection.value!!.sessions)
         screenshot("selecting")
         tap("delete_selected_button")
-        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.onNodeWithTag("delete_entry").performClick()
         compose.waitUntil(10_000) { nights.singleOrNull()?.sessions?.size == 1 }
         assertEquals(first, nights.single().sessions.single().recorded!!.id)
     }

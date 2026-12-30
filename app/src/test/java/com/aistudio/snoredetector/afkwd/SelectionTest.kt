@@ -20,10 +20,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.MonitoringSession
 import com.aistudio.snoredetector.afkwd.data.NightCounter
+import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.Selection
 import com.aistudio.snoredetector.afkwd.data.SessionRecording
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
@@ -113,11 +115,12 @@ class SelectionTest {
 
     private fun night(id: Long) = "select_night_${sessions().first { it.id == id }.startTime}"
 
-    private fun delete(): String {
+    /** @return what it is about */
+    private fun delete(choice: String = "delete_entry"): String {
         tap("delete_selected_button")
-        val text = compose.onAllNodes(hasText("This deletes", substring = true))[0].fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+        val text = compose.onNodeWithTag("delete_subject").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
         screenshot("dialog", isDialog = true)
-        tap("confirm_delete_button")
+        tap(choice)
         return text
     }
 
@@ -128,14 +131,14 @@ class SelectionTest {
     }
 
     @Test
-    fun singleEpisodesGoWithTheirRecordings() {
+    fun singleEntriesGoWithTheirRecordings() {
         startSelecting()
         compose.onNodeWithTag("delete_selected_button").assertIsNotEnabled()
         tap("event_checkbox_24")
         tap("event_checkbox_22")
         compose.onNode(hasText("2 selected")).assertExists()
         screenshot("episodes")
-        assertEquals("This deletes 2 episodes, with the recordings. It can't be undone. The time of deleted episodes then counts as time without snoring.", delete())
+        assertEquals("2 entries", delete())
         waitUntil { events().size == 22 }
         assertEquals((events.map { it.id } - setOf(22, 24)).toSet(), events().map { it.id }.toSet())
         // Every third one has none
@@ -147,8 +150,33 @@ class SelectionTest {
         val left = events.filter { it.sessionId == 3L && it.id !in setOf(22, 24) }
         assertEquals(6, night.snoreEventCount)
         assertEquals(left.sumOf { it.durationSeconds } / 60, night.totalSnoreMinutes, 0.05)
-        assertEquals("The time of the others counts as time without snoring", 385.0, night.monitoredMinutes, 0.001)
+        val deleted = events.filter { it.id in setOf(22, 24) }.sumOf { it.durationSeconds } / 60
+        assertEquals("The time of the others counts nowhere", 385.0 - deleted, night.monitoredMinutes, 0.03)
+        waitUntil { model().history.value!!.nights.first().entries.count { it is NightEntry.NotMonitored && it.reason == Gap.DELETED } == 2 }
         assertEquals(3, SessionRecordingStore.list(recordings).count { it.isWhole })
+    }
+
+    @Test
+    fun onlyTheRecordingsOfAllSnoringCanGo() {
+        tap("filter_snoring")
+        startSelecting()
+        tap("select_all_button")
+        compose.onNode(hasText("24 selected")).assertExists()
+        assertEquals("Not whole sessions, because nobody sees them here", "24 entries", delete("delete_recording"))
+        waitUntil { events().none(::hasRecording) }
+        assertEquals("The entries stay", events, events())
+        assertEquals("And so do the nights", 3, sessions().size)
+        waitUntil { model().history.value!!.sounds.isEmpty() }
+    }
+
+    @Test
+    fun aFalseAlarmStaysAsTimeWithoutSnoring() {
+        startSelecting()
+        tap("event_checkbox_24")
+        delete("delete_false_alarm")
+        waitUntil { events().size == 23 }
+        assertEquals(385.0, sessions().single { it.id == 3L }.monitoredMinutes, 0.001)
+        assertTrue("Its recording is still there", hasRecording(events.single { it.id == 24 }) || 23 % 8 % 3 == 2)
     }
 
     private fun hasRecording(event: SnoreEvent) = SessionRecordingStore.list(recordings).any { !it.isWhole && listOf(it).soundBetween(event.timestamp, event.endMillis) != null }
@@ -157,12 +185,12 @@ class SelectionTest {
     fun aWholeSessionGoesWithEverythingThatBelongsToIt() {
         startSelecting()
         tap(night(3))
-        // The first half hour of a night was recorded, so it can be exported too
-        compose.onNode(hasText("9 selected")).assertExists()
+        // Eight episodes, what is between them, and one pause that can't be ticked
+        compose.onNode(hasText("18 selected")).assertExists()
         tap("toggle_night_${sessions().first { it.id == 2L }.startTime}")
         tap("event_checkbox_16")
         screenshot("session")
-        assertEquals("This deletes 1 episode and 1 session with all its episodes, with the recordings. It can't be undone. The time of deleted episodes then counts as time without snoring.", delete())
+        assertEquals("1 entry and 1 whole session", delete())
         waitUntil { sessions().size == 2 && events().size == 15 }
         assertEquals((1..15).toSet(), events().map { it.id }.toSet())
         runBlocking { assertNull(db.traceDao().get(3)); assertNotNull(db.traceDao().get(2)) }
@@ -174,11 +202,11 @@ class SelectionTest {
     fun everythingCanBeSelectedAndUnselected() {
         startSelecting()
         tap("select_all_button")
-        compose.onNode(hasText("27 selected")).assertExists()
+        compose.onNode(hasText("52 selected")).assertExists()
         tap("select_all_button")
         compose.onNode(hasText("0 selected")).assertExists()
         tap("select_all_button")
-        assertTrue("3 sessions with all their episodes" in delete())
+        assertEquals("3 whole sessions", delete())
         waitUntil { sessions().isEmpty() && events().isEmpty() }
         waitUntil { SessionRecordingStore.list(recordings).isEmpty() }
     }
@@ -194,8 +222,7 @@ class SelectionTest {
         startSelecting()
         tap(night(quiet))
         compose.onNode(hasText("1 selected")).assertExists()
-        compose.onNodeWithTag("export_selected_button").assertIsNotEnabled()
-        assertEquals("This deletes 1 session with all its episodes, with the recordings. It can't be undone.", delete())
+        assertEquals("1 whole session", delete())
         waitUntil { sessions().size == 3 }
         assertEquals(24, events().size)
     }
@@ -236,9 +263,9 @@ class SelectionTest {
         compose.onNodeWithTag(night(3)).assertIsNotEnabled()
         tap("select_all_button")
         delete()
-        waitUntil { events().isEmpty() && sessions().size == 1 }
-        assertEquals("Its episodes can go", listOf(3L), sessions().map { it.id })
-        assertEquals(0, sessions().single().snoreEventCount)
+        waitUntil { sessions().size == 1 }
+        assertEquals(listOf(3L), sessions().map { it.id })
+        assertEquals("With all its episodes", (17..24).toSet(), events().map { it.id }.toSet())
     }
 
     private fun model(): SnoreViewModel {
@@ -267,26 +294,26 @@ class SelectionTest {
         assertEquals("Without one of the others neither", Selection(setOf(1, 2), emptySet(), times - 0), whole.toggle(night, quiet))
         assertEquals(Selection(), whole.toggle(night, session))
         val each = night.entries.fold(Selection()) { all, entry -> all.toggle(night, entry) }
-        assertFalse("The night stays, now without snoring", each.contains(session))
+        assertFalse("The night itself stays", each.contains(night, session))
         assertEquals(whole, each.toggle(night, session))
         assertEquals(5, whole.count(listOf(night)))
-        // Only what is on the screen
-        assertEquals(Selection(emptySet(), setOf(1), times), Selection().toggle(night, null, HistoryFilter.QUIET))
-        assertEquals(Selection(setOf(1, 2), setOf(1)), Selection().toggle(night, null, HistoryFilter.SNORING))
     }
 
     @Test
-    fun timeWithoutSnoringCanOnlyBeExportedAndOnlyIfItCanBeHeard() {
-        val quiet = Selection.all(listOf(minute(isRecorded = true)), running = null, HistoryFilter.QUIET)
-        assertEquals(Selection(quiet = setOf(0L, 25_000L, 45_000L)), quiet)
-        assertTrue(quiet.canExport)
-        assertFalse(quiet.canDelete)
-
-        val silent = minute(isRecorded = false)
-        assertEquals(Selection(), Selection.all(listOf(silent), running = null, HistoryFilter.QUIET))
-        assertEquals(Selection(setOf(1, 2), setOf(1)), Selection().toggle(silent, running = null))
-        val session = Selection().toggle(silent, null, HistoryFilter.QUIET)
-        assertEquals("It is one entry then", 1, session.count(listOf(silent)))
+    fun onlyWhatIsOnTheScreenIsTicked() {
+        for (night in listOf(minute(isRecorded = true), minute(isRecorded = false))) {
+            val quiet = Selection(quiet = setOf(0L, 25_000L, 45_000L))
+            assertEquals(quiet, Selection.all(listOf(night), running = null, HistoryFilter.QUIET))
+            assertEquals(quiet, Selection().toggle(night, null, HistoryFilter.QUIET))
+            assertTrue("The night looks ticked nevertheless", quiet.contains(night, null, HistoryFilter.QUIET))
+            assertFalse(quiet.contains(night, null, HistoryFilter.ALL))
+            assertEquals(Selection(), quiet.toggle(night, null, HistoryFilter.QUIET))
+            assertEquals(Selection(setOf(1, 2)), Selection().toggle(night, null, HistoryFilter.SNORING))
+            assertTrue(quiet.canExport && quiet.canDelete)
+        }
+        val paused = HistoryNight.of(listOf(SnoreSession(emptyList(), MonitoringSession(id = 1, startTime = 0, endTime = 60_000, monitoredMinutes = 0.0, gaps = "0-60000 MEDIA"))), emptyList())
+        val session = Selection().toggle(paused, null)
+        assertEquals("It is one entry then", 1, session.count(listOf(paused)))
         assertFalse(session.canExport)
         assertTrue(session.canDelete)
     }

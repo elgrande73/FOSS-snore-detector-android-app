@@ -55,13 +55,11 @@ import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
-import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 /** With less room, a slider is below its chart instead of next to it. */
 private val WIDE = 600.dp
@@ -87,8 +85,6 @@ private const val REACH_MILLIS = 5_000L
 fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRange?, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val trace = loadTrace(viewModel, night.sessions)
     val visible = trace?.let { rememberVisiblePart(night.key, it.limits, focus) }
-    val runningId by SnoreDetectionService.activeSessionId.collectAsState()
-    val ids = night.sessions.mapNotNull { it.recorded?.id }
     val inUse by viewModel.detection.collectAsState()
     val tried by viewModel.tried.collectAsState()
     val config = tried ?: inUse
@@ -118,14 +114,7 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                     }
                 }
                 if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    night.sound?.let { SaveButton(viewModel, it, visible) }
-                    // What is still being recorded would lose its session
-                    if (runningId !in ids) DeleteButton {
-                        onBack()
-                        viewModel.deleteSessions(ids)
-                    }
-                }
+                night.sound?.let { SaveButton(viewModel, it, visible) }
             }
             // Not the stored night, because one that is going on is counted as a whole only when it is over
             if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isPartlyHeard != false)
@@ -410,16 +399,3 @@ private fun SaveButton(viewModel: SnoreViewModel, sound: NightSound, visible: Vi
     if (isExporting) ExportProgressDialog(stringResource(R.string.writing_files))
 }
 
-@Composable
-private fun DeleteButton(onDelete: () -> Unit) {
-    var asks by remember { mutableStateOf(false) }
-    TextButton(onClick = { asks = true }, modifier = Modifier.testTag("delete_night_button")) {
-        Text(stringResource(R.string.delete_night), color = MaterialTheme.colorScheme.error)
-    }
-    if (asks) ConfirmDeleteDialog(
-        title = stringResource(R.string.delete_night_question),
-        text = stringResource(R.string.delete_night_text),
-        onConfirm = onDelete,
-        onDismiss = { asks = false }
-    )
-}

@@ -84,20 +84,6 @@ class NightCounter(private val context: Context, private val database: AppDataba
         return true
     }
 
-    private fun HeardEpisode.toEvent(night: NightTrace, sessionId: Long): SnoreEvent {
-        val levels = snores.map(night::level)
-        return SnoreEvent(
-            timestamp = range.first,
-            durationSeconds = (range.last - range.first) / 1000.0,
-            maxDb = levels.average().toFloat(),
-            sessionId = sessionId,
-            peakDb = levels.max(),
-            aboveRoomDb = snores.map { it.loudness }.average().toFloat(),
-            likeness = snores.map { it.likeness }.average().toFloat(),
-            snoreCount = snores.size
-        )
-    }
-
     /** In betas before 23, a recording belonged to an episode. Now it belongs to its time, so that it stays when the episodes change. */
     private suspend fun moveRecordings() {
         val events = database.snoreDao().getEventsOfBetas()
@@ -121,4 +107,19 @@ class NightCounter(private val context: Context, private val database: AppDataba
         /** Tells that a session is counted as a whole. While it is going on, it only has the settings, which can change. */
         fun markOf(config: DetectionConfig): String = "${config.toSnapshot()};rule=$RULE"
     }
+}
+
+/** For the database, with the values of its snores in [night]. */
+fun HeardEpisode.toEvent(night: NightTrace, sessionId: Long): SnoreEvent {
+    val levels = snores.map(night::level)
+    return SnoreEvent(
+        timestamp = range.first,
+        durationSeconds = (range.last - range.first) / 1000.0,
+        maxDb = levels.average().toFloat(),
+        sessionId = sessionId,
+        peakDb = levels.max(),
+        aboveRoomDb = snores.map { it.loudness }.average().toFloat(),
+        likeness = snores.map { it.likeness }.average().toFloat(),
+        snoreCount = snores.size
+    )
 }

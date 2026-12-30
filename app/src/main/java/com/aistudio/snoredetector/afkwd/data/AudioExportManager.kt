@@ -63,14 +63,15 @@ object AudioExportManager {
 
     /**
      * A name that tells when it was and whether it was snoring, and works on every system, for example
-     * SnoreDetector_2026-08-18_23-41-12.aac or SnoreDetector_2026-08-18_23-43-58_NoSnoring.aac. It is the
-     * time at which [entry] begins, or its [sound] if that is later, because only a part of it was recorded.
+     * SnoreDetector_2026-08-18_23-41-12.aac, SnoreDetector_2026-08-18_23-43-58_NoSnoring.aac or, for a part that was
+     * marked, SnoreDetector_2026-08-18_23-52-03_Part.aac. It is the time at which [entry] begins, or its [sound] if that
+     * is later, because only a part of it was recorded.
      * @param number tells recordings of the same second apart.
      */
-    fun formatAudioFileName(entry: NightEntry, sound: EntrySound, number: Int = 0): String {
+    fun formatAudioFileName(entry: NightEntry?, sound: EntrySound, number: Int = 0): String {
         val event = (entry as? NightEntry.Snoring)?.event
-        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(maxOf(event?.timestamp ?: entry.startMillis, sound.startMillis)))
-        val kind = if (event == null) "_NoSnoring" else ""
+        val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(maxOf(event?.timestamp ?: entry?.startMillis ?: 0, sound.startMillis)))
+        val kind = if (entry == null) "_Part" else if (event == null) "_NoSnoring" else ""
         val suffix = if (number > 0) "_$number" else ""
         return "SnoreDetector_$date$kind$suffix.${SoundFile.typeOf(sound.parts)}"
     }
@@ -161,19 +162,23 @@ object AudioExportManager {
         return csvBuilder.toString()
     }
 
-    /** For sharing the recording of an entry with another app. Null if it is not there any more. */
-    fun createShareAudioIntent(context: Context, entry: NightEntry, sound: EntrySound): Intent? = try {
+    /** For sharing the recording of [piece] with another app. Null if it is not there any more. */
+    fun createShareAudioIntent(context: Context, piece: NightPiece, sound: EntrySound): Intent? = try {
         if (sound.file.length() == 0L) null else {
-            val file = exportFile(context, formatAudioFileName(entry, sound)).also { file ->
+            val file = exportFile(context, formatAudioFileName(piece.entry, sound)).also { file ->
                 file.outputStream().buffered().use { write(sound, it) }
             }
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "audio/*"
                 putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
                 putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
-                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.startMillis))
-                val event = (entry as? NightEntry.Snoring)?.event
-                putExtra(Intent.EXTRA_TEXT, if (event == null) context.getString(R.string.share_text_quiet, time) else context.getString(R.string.share_text, time, event.loudestDb.roundToInt()))
+                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(piece.times.first))
+                val event = (piece.entry as? NightEntry.Snoring)?.event
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    if (event != null) context.getString(R.string.share_text, time, event.loudestDb.roundToInt())
+                    else context.getString(if (piece.entry == null) R.string.share_text_part else R.string.share_text_quiet, time)
+                )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             Intent.createChooser(shareIntent, context.getString(R.string.share_recording))

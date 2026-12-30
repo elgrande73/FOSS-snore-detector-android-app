@@ -232,8 +232,12 @@ class QuietNightTest {
         compose.onNodeWithTag("play_night_button").performScrollTo().performClick()
         compose.waitUntil(5_000) { model.isPlaying.value }
 
-        compose.onNodeWithTag("delete_night_button").performScrollTo().performClick()
-        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
+        waitFor("delete_section_button")
+        compose.onNodeWithTag("play_night_button").performScrollTo().performClick()
+        compose.waitUntil(5_000) { model.isPlaying.value }
+        compose.onNodeWithTag("delete_section_button").performScrollTo().performClick()
+        compose.onNodeWithTag("delete_entry").performClick()
         compose.waitUntil(10_000) { SessionRecordingStore.list(recordings).isEmpty() && model.history.value!!.sessions.isEmpty() }
         assertFalse(model.isPlaying.value)
     }

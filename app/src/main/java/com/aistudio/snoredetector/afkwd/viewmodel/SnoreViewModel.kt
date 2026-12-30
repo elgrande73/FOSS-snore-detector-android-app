@@ -29,8 +29,11 @@ import com.aistudio.snoredetector.afkwd.data.BackupContent
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.Deletion
+import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.EntrySound
+import com.aistudio.snoredetector.afkwd.data.Eraser
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
@@ -40,9 +43,9 @@ import com.aistudio.snoredetector.afkwd.data.HistoryFilter
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
-import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.NightCounter
 import com.aistudio.snoredetector.afkwd.data.NightEntry
+import com.aistudio.snoredetector.afkwd.data.NightPiece
 import com.aistudio.snoredetector.afkwd.data.NightSound
 import com.aistudio.snoredetector.afkwd.data.NightStats
 import com.aistudio.snoredetector.afkwd.data.NightSummary
@@ -56,13 +59,13 @@ import com.aistudio.snoredetector.afkwd.data.SnoreEvent
 import com.aistudio.snoredetector.afkwd.data.SnoreRepository
 import com.aistudio.snoredetector.afkwd.data.SnoreSession
 import com.aistudio.snoredetector.afkwd.data.SoundPart
+import com.aistudio.snoredetector.afkwd.data.ToDelete
 import com.aistudio.snoredetector.afkwd.data.hasResult
-import com.aistudio.snoredetector.afkwd.data.quietBetween
 import com.aistudio.snoredetector.afkwd.data.soundIn
+import com.aistudio.snoredetector.afkwd.data.upToDate
 import com.aistudio.snoredetector.afkwd.data.usesHearingScale
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Listener
-import com.aistudio.snoredetector.afkwd.dsp.SnoreMonitor
 import com.aistudio.snoredetector.afkwd.keyboard.KeyChord
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleAlarms
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
@@ -586,14 +589,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         return if (known != null && known.parts.all { it.file.exists() }) known else event.soundIn(SessionRecordingStore.list(nightRecordings))
     }
 
-    /** What can be heard of [entry], wherever its files are by now: the recording of a night that is going on changes. */
-    private fun soundOf(entry: NightEntry): EntrySound? = when (entry) {
-        is NightEntry.Snoring -> soundOf(entry.event)
-        is NightEntry.Quiet -> entry.sound?.let { known ->
-            if (known.parts.all { it.file.exists() }) known else SessionRecordingStore.list(nightRecordings).quietBetween(entry.startMillis, entry.endMillis)
-        }
-        is NightEntry.NotMonitored -> null
-    }
+    private fun soundOf(piece: NightPiece): EntrySound? = piece.sound?.upToDate(piece.entry) { SessionRecordingStore.list(nightRecordings) }
 
     private fun hasSound(event: SnoreEvent) = history.value?.sounds?.containsKey(event.id) == true
 
@@ -814,40 +810,21 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- DELETE LOGS ---
 
-    fun deleteEvent(event: SnoreEvent) {
-        if (_playingEventId.value == event.id || _playPosition.value?.let { it in event.timestamp..event.endMillis } == true) stopAudio()
-        viewModelScope.launch(Dispatchers.IO) { deleteWithSound(listOf(event)) }
-    }
-
-    private suspend fun deleteWithSound(events: List<SnoreEvent>) {
-        SessionRecordingStore.cutOut(nightRecordings, events.map { it.timestamp - SnoreMonitor.MARGIN_MILLIS..it.endMillis + SnoreMonitor.MARGIN_MILLIS })
-        repository.deleteEvents(events)
-    }
-
-    /** Whether deleting [event] deletes a recording too. That of a whole night stays. */
-    fun hasOwnRecording(event: SnoreEvent): Boolean = history.value?.sounds?.get(event.id)?.parts.orEmpty().any { !it.isOfWholeNight }
-
-    /** Sessions with everything that belongs to them. The one that is going on can't be deleted. */
-    fun deleteSessions(ids: Collection<Long>) = delete(Selection(sessions = ids.toSet()))
-
-    /** What is ticked in History, and nothing else. */
-    fun deleteSelected() {
-        delete(_selection.value ?: return)
-        clearSelection()
-    }
-
-    private fun delete(selection: Selection) {
+    fun delete(what: ToDelete, how: Deletion) {
         stopAudio()
-        val events = hLogs.value.filter { it.id in selection.events && it.sessionId !in selection.sessions }
+        // The line stands a bit before an episode, but what is left of it is not
+        if (how == Deletion.ENTRY) what.times.singleOrNull()?.let { _playPosition.value = minOf(it.first + 2_000, (it.first + it.last) / 2) }
         viewModelScope.launch(Dispatchers.IO) {
-            for (id in selection.sessions - setOfNotNull(SnoreDetectionService.activeSessionId.value)) {
-                val session = repository.getSession(id) ?: continue
-                SessionRecordingStore.of(nightRecordings, session).forEach { SessionRecordingStore.delete(nightRecordings, it) }
-                repository.deleteSession(id)
-            }
-            deleteWithSound(events)
+            Eraser(context).delete(what, how)
+            deletions.update { it + 1 }
             refreshClipStorage()
         }
+    }
+
+    /** @param what is ticked in History */
+    fun deleteSelected(what: ToDelete, how: Deletion) {
+        delete(what, how)
+        clearSelection()
     }
 
     fun clearAllHistory() {
@@ -1003,19 +980,19 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     // --- AUDIO & CSV EXPORT ENGINE ---
 
     /** Prepares the recording of an entry for another app. [onReady] gets null if it is not there any more. */
-    fun shareRecording(entry: NightEntry, onReady: (Intent?) -> Unit) {
+    fun shareRecording(piece: NightPiece, onReady: (Intent?) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val intent = soundOf(entry)?.let { AudioExportManager.createShareAudioIntent(context, entry, it) }
+            val intent = soundOf(piece)?.let { AudioExportManager.createShareAudioIntent(context, piece, it) }
             withContext(Dispatchers.Main) { onReady(intent) }
         }
     }
 
-    /** The name to offer for the recording of an entry. */
-    fun recordingName(entry: NightEntry): String? = soundOf(entry)?.let { AudioExportManager.formatAudioFileName(entry, it) }
+    /** The name to offer for the recording of [piece]. */
+    fun recordingName(piece: NightPiece): String? = soundOf(piece)?.let { AudioExportManager.formatAudioFileName(piece.entry, it) }
 
-    /** Saves the recording of an entry to a file that the user has chosen. */
-    fun exportRecording(entry: NightEntry, targetUri: Uri, onComplete: (Boolean) -> Unit) =
-        exportAudio("entry", onComplete) { soundOf(entry)?.let { AudioExportManager.exportEntryToUri(context, it, targetUri) } == true }
+    /** Saves the recording of [piece] to a file that the user has chosen. */
+    fun exportRecording(piece: NightPiece, targetUri: Uri, onComplete: (Boolean) -> Unit) =
+        exportAudio(if (piece.entry == null) "part" else "entry", onComplete) { soundOf(piece)?.let { AudioExportManager.exportEntryToUri(context, it, targetUri) } == true }
 
     /** Saves the part of a whole night that lies in [range]. */
     fun exportNight(night: NightSound, range: LongRange, targetUri: Uri, onComplete: (Boolean) -> Unit) =
@@ -1044,7 +1021,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** The same, wherever the files are by now. */
-    private fun HistoryExport.upToDate() = HistoryExport(entries.map { it.copy(sound = soundOf(it.entry)) }, nights)
+    private fun HistoryExport.withPresentFiles() = HistoryExport(entries.map { it.copy(sound = it.sound?.upToDate(it.entry) { SessionRecordingStore.list(nightRecordings) }) }, nights)
 
     /**
      * Export CSV file directly to a user-chosen Document Uri.
@@ -1054,7 +1031,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             _exportInProgress.value = true
             _exportProgressText.value = context.getString(R.string.writing_files)
             val result = try {
-                AudioExportManager.exportCsvToUri(context, export.upToDate().entries, targetUri)
+                AudioExportManager.exportCsvToUri(context, export.withPresentFiles().entries, targetUri)
             } catch (e: Exception) {
                 Log.e("SnoreVM", "CSV export failed", e)
                 ErrorLogger.log(
@@ -1095,7 +1072,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             _exportProgressText.value = context.getString(R.string.writing_files)
 
             val summary = try {
-                AudioExportManager.exportZipArchiveToUri(context, export.upToDate(), targetUri, includeTables) { current, total ->
+                AudioExportManager.exportZipArchiveToUri(context, export.withPresentFiles(), targetUri, includeTables) { current, total ->
                     _exportProgressText.value = context.getString(R.string.exporting_recording, current, total)
                 }
             } catch (e: Exception) {
@@ -1124,7 +1101,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             _exportInProgress.value = true
             _exportProgressText.value = context.getString(R.string.writing_files)
-            val intent = AudioExportManager.createShareTableIntent(context, export.upToDate().entries)
+            val intent = AudioExportManager.createShareTableIntent(context, export.withPresentFiles().entries)
             withContext(Dispatchers.Main) {
                 _exportInProgress.value = false
                 _exportProgressText.value = null

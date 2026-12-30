@@ -54,13 +54,15 @@ fun SnoreEventCard(
     onMove: (Long) -> Unit = {},
     onShare: () -> Unit,
     onSave: () -> Unit,
-    onDelete: () -> Unit,
+    /** Null while its night is still going on. */
+    onDelete: (() -> Unit)?,
     /** Null if nobody knows what else was heard. */
     onAnalyse: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
     isSelected: Boolean? = null,
     onSelect: () -> Unit = {},
-    onStartSelecting: () -> Unit = {}
+    /** Null if it can't be selected. */
+    onStartSelecting: (() -> Unit)? = null
 ) {
     var isExpanded by rememberSaveable(event.id) { mutableStateOf(false) }
     val hasAudio = sound != null
@@ -98,7 +100,7 @@ fun SnoreEventCard(
                 onAnalyse?.let { Triple(stringResource(R.string.analysis), "show_in_analysis_${event.id}", it) },
                 if (hasAudio) Triple(stringResource(R.string.share), "share_audio_button_${event.id}", onShare) else null,
                 if (hasAudio) Triple(stringResource(R.string.save), "export_audio_button_${event.id}", onSave) else null,
-                Triple(stringResource(R.string.delete), "delete_button_${event.id}", onDelete)
+                onDelete?.let { Triple(stringResource(R.string.delete), "delete_button_${event.id}", it) }
             )
             EntryActions(*actions.toTypedArray())
         }

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
 import com.aistudio.snoredetector.afkwd.data.HistoryView
 import com.aistudio.snoredetector.afkwd.data.NightEntry
@@ -149,13 +150,14 @@ class NightChartTest {
         tap(episodes.last().endMillis + 20 * 60_000)
         assertEquals("No snoring, 1 h, not recorded", section)
         compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
-        assertFalse("There is nothing to delete", exists("delete_section_button"))
-        assertFalse("Or to save", exists("save_section_button"))
+        assertTrue(exists("delete_section_button"))
+        assertFalse("There is nothing to save", exists("save_section_button"))
         screenshot("no-snoring")
 
         val gap = night.entries.filterIsInstance<NightEntry.NotMonitored>().single()
         tap((gap.startMillis + gap.endMillis) / 2)
         assertEquals("Not monitored, 1 h 35 min (paused for media)", section)
+        assertFalse("Nothing is known about it that could be deleted", exists("delete_section_button"))
         screenshot("not-monitored")
         press("keep_listening_button")
         assertFalse(model.pausesForMedia.value)
@@ -230,9 +232,9 @@ class NightChartTest {
         val at = (quiet.startMillis + quiet.endMillis) / 2
         tap(at)
         assertTrue(section, section.startsWith("No snoring, 4") && section.endsWith(" of 1:25:00"))
-        // It can be shared and saved like an episode, but not deleted
+        // It can be shared, saved and deleted like an episode
         assertTrue(exists("share_section_button"))
-        assertFalse(exists("delete_section_button"))
+        assertTrue(exists("delete_section_button"))
         screenshot("whole-night-quiet")
         press("save_section_button")
         scenario.onActivity { activity ->
@@ -250,17 +252,55 @@ class NightChartTest {
     }
 
     @Test
-    fun aDeletedEpisodeBecomesTimeWithoutSnoring() {
+    fun aFalseAlarmBecomesTimeWithoutSnoring() {
         open()
         tap(episodes[1].startMillis)
         val before = night.monitoredSeconds
         press("delete_section_button")
         screenshot("delete")
-        compose.onNodeWithTag("confirm_delete_button").performClick()
+        press("delete_false_alarm")
         compose.waitUntil(10_000) { night.events.size == 7 }
         compose.waitForIdle()
-        assertEquals("No snoring, 58 min, not recorded", section)
+        assertTrue(section, section.startsWith("No snoring, ") && section.endsWith(" of 57:56"))
         assertEquals("The night is as long as before", before, night.monitoredSeconds, 0.0)
+    }
+
+    @Test
+    fun whatIsDeletedIsNotMonitored() {
+        open()
+        tap(episodes[1].startMillis)
+        val deleted = night.entries.single { it.startMillis == episodes[1].startMillis }
+        press("delete_section_button")
+        press("delete_entry")
+        compose.waitUntil(10_000) { night.events.size == 7 }
+        compose.waitForIdle()
+        assertEquals("Not monitored, 1 min 24 s (deleted)", section)
+        assertFalse(exists("delete_section_button"))
+        screenshot("deleted")
+
+        // The time without snoring after it, which was not recorded
+        tap(deleted.endMillis + 10 * 60_000)
+        press("delete_section_button")
+        assertFalse(exists("delete_recording") || exists("delete_false_alarm"))
+        press("delete_entry")
+        compose.waitUntil(10_000) { night.entries.none { it.startMillis == deleted.endMillis } }
+        compose.waitForIdle()
+        assertTrue(section, section.startsWith("Not monitored, ") && section.endsWith(" (deleted)"))
+        assertEquals("Next to each other, it is one time", 1, night.entries.count { it is NightEntry.NotMonitored && it.reason == Gap.DELETED })
+    }
+
+    @Test
+    fun onlyTheRecordingOfAnEpisodeCanGo() {
+        open()
+        tap(episodes[1].startMillis)
+        val before = night.sounds.size
+        press("delete_section_button")
+        press("delete_recording")
+        compose.waitUntil(10_000) { night.sounds.size == before - 1 }
+        compose.waitForIdle()
+        assertTrue(section, section.startsWith("Snoring, ") && section.endsWith(", 1 min 24 s, not recorded"))
+        compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
+        assertEquals(8, night.events.size)
     }
 
     @Test

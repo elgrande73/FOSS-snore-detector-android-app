@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
+import java.io.File
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.math.roundToLong
 
 /** @param used by all recordings, @param backups by those that a backup has, for each choice */
 data class RecordingSpace(val used: Long = 0, val backups: Map<BackupContent, Long> = emptyMap(), val free: Long = 0)
@@ -69,6 +69,8 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
         val events = snoreDao.getAllEventsOnce()
         fun isKnown(recording: SessionRecording) = sessions.any { SessionRecordingStore.isOf(it, recording) } ||
             events.any { it.timestamp < recording.endTimeMillis && it.endMillis > recording.startTimeMillis }
+        // The app can have been ended in the middle of it, see [Eraser]
+        SessionRecordingStore.cutOut(directory, sessions.flatMap { SessionGap.decode(it.gaps) }.filter { it.reason == Gap.DELETED }.map { it.startMillis..it.endMillis })
         SessionRecordingStore.list(directory).filter { now - it.endTimeMillis > MILLIS_PER_DAY && !isKnown(it) }.forEach { SessionRecordingStore.delete(directory, it) }
         SessionRecordingStore.deleteLeftovers(directory, before = now - MILLIS_PER_DAY)
     }

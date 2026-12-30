@@ -48,10 +48,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
+import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryExport
 import com.aistudio.snoredetector.afkwd.data.HistoryView
-import com.aistudio.snoredetector.afkwd.data.Selection
-import com.aistudio.snoredetector.afkwd.data.SnoreEvent
+import com.aistudio.snoredetector.afkwd.data.ToDelete
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
@@ -62,7 +62,6 @@ import kotlinx.coroutines.delay
 /** Every night, as charts or as a list. Problems have a list of their own, if there were any. */
 @Composable
 fun HistoryTab(viewModel: SnoreViewModel) {
-    val events by viewModel.hLogs.collectAsState()
     val history by viewModel.history.collectAsState()
     val analysis by viewModel.openedAnalysis.collectAsState()
     val view by viewModel.historyView.collectAsState()
@@ -187,12 +186,10 @@ fun HistoryTab(viewModel: SnoreViewModel) {
         onDismiss = { asksToDeleteAll = false }
     )
     val selected = selection
-    if (asksToDeleteSelected && selected != null) ConfirmDeleteDialog(
-        title = stringResource(R.string.delete_selected_question),
-        text = deletionText(currentResources(), selected, events),
-        onConfirm = viewModel::deleteSelected,
-        onDismiss = { asksToDeleteSelected = false }
-    )
+    if (asksToDeleteSelected && selected != null) {
+        val what = remember(history, selected) { ToDelete.of(history ?: History(), selected) }
+        DeleteDialog(what, countText(currentResources(), what), onChoose = { viewModel.deleteSelected(what, it) }, onDismiss = { asksToDeleteSelected = false })
+    }
     // Worked out only if somebody wants to export, because a year has thousands of entries
     val export = remember(history, selection) { lazy { history?.toExport(selection) ?: HistoryExport() } }
     ExportFlow(viewModel, export, isOpen = asksForExport, onClose = { asksForExport = false })
@@ -258,16 +255,12 @@ private fun HistoryMenu(onExport: () -> Unit, onSelect: () -> Unit, onDeleteAll:
     }
 }
 
-/** What will be gone, for example "3 episodes and 1 session with all its episodes". */
-private fun deletionText(resources: Resources, selection: Selection, events: List<SnoreEvent>): String {
-    val single = events.count { it.id in selection.events && it.sessionId !in selection.sessions }
+/** For example "3 entries and 1 whole session". */
+private fun countText(resources: Resources, what: ToDelete): String {
     val parts = listOfNotNull(
-        single.takeIf { it > 0 }?.let { resources.count(R.plurals.episode_count, it) },
-        selection.sessions.size.takeIf { it > 0 }?.let { resources.count(R.plurals.whole_session_count, it) }
+        what.entries.takeIf { it > 0 }?.let { resources.count(R.plurals.entry_count, it) }, what.sessions.size.takeIf { it > 0 }?.let { resources.count(R.plurals.whole_session_count, it) }
     )
-    val text = resources.getString(R.string.delete_selected_text, if (parts.size == 2) resources.getString(R.string.both_of, parts[0], parts[1]) else parts.joinToString())
-    // The time stays, so that the night remains complete
-    return if (single > 0) text + " " + resources.getString(R.string.deleted_time_text) else text
+    return if (parts.size == 2) resources.getString(R.string.both_of, parts[0], parts[1]) else parts.joinToString()
 }
 
 /** Asks what to export and where to, shows the progress and says how it went. */

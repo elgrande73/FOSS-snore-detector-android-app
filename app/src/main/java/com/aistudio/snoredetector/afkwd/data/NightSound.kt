@@ -32,6 +32,16 @@ data class EntrySound(val parts: List<SoundPart>) {
 /** What can be heard of an episode: whatever was recorded in its time. Only in version 1 it had a recording of its own. */
 fun SnoreEvent.soundIn(recordings: List<SessionRecording>): EntrySound? =
     ownSound()?.let { EntrySound(listOf(it)) } ?: recordings.soundBetween(timestamp - MARGIN_MILLIS, endMillis + MARGIN_MILLIS)
+        // If its recording was deleted, there is still what was before and after it
+        ?.takeIf { sound -> sound.parts.any { it.startMillis < endMillis && it.endMillis > timestamp } }
+
+/** The same sound of [entry], or of a part that was marked, wherever its files are by now: the recording of a night that is going on changes. */
+fun EntrySound.upToDate(entry: NightEntry?, recordings: () -> List<SessionRecording>): EntrySound? = when {
+    parts.all { it.file.exists() } -> this
+    entry is NightEntry.Snoring -> entry.event.soundIn(recordings())
+    entry is NightEntry.Quiet -> recordings().quietBetween(entry.startMillis, entry.endMillis)
+    else -> recordings().soundBetween(startMillis, endMillis)
+}
 
 /** What was recorded between two moments, or null if nothing was. */
 fun List<SessionRecording>.soundBetween(from: Long, until: Long): EntrySound? = partsBetween(from, until).toSound()
@@ -93,6 +103,10 @@ class NightSound private constructor(
         else ranges += part.startMillis..part.endMillis
         ranges
     }
+
+    /** What can be heard between two moments, or null if there is nothing. */
+    fun between(times: LongRange): EntrySound? =
+        parts.filter { it.startMillis < times.last && it.endMillis > times.first }.map { it.between(times.first, times.last) }.takeIf { it.isNotEmpty() }?.let(::EntrySound)
 
     /** Whether some of it holds everything, not only the episodes. */
     val isWholeNight: Boolean = parts.any { it.isOfWholeNight }

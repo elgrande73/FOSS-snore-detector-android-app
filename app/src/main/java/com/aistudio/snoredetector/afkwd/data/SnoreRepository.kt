@@ -1,9 +1,9 @@
 package com.aistudio.snoredetector.afkwd.data
 
 import android.util.Log
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import java.io.File
 
 /**
  * Repository Pattern separating data layers from VM & Service logic.
@@ -30,7 +30,7 @@ class SnoreRepository(
         if (sessionId != null) sessionDao?.refreshSession(sessionId, null)
     }
 
-    /** Deletes [events], in version 1 with their recordings. Their sessions stay, with new values. For others see [SessionRecordingStore.cutOut]. */
+    /** Their time then counts as time without snoring. In version 1, their recordings belonged to them and go too. For everything else see [Eraser]. */
     suspend fun deleteEvents(events: List<SnoreEvent>) {
         for (event in events) event.audioFilePath?.let { File(it).delete() }
         // SQLite limits the number of values in one statement
@@ -43,13 +43,6 @@ class SnoreRepository(
         snoreDao.deleteAllEvents()
         sessionDao?.deleteSessionsExcept(activeSessionId)
         if (activeSessionId != null) sessionDao?.refreshSession(activeSessionId, null)
-        traceDao?.deleteOrphans()
-    }
-
-    /** Deletes a session with everything that belongs to it. */
-    suspend fun deleteSession(id: Long) {
-        deleteEvents(sessionDao?.getEventsForSession(id).orEmpty())
-        sessionDao?.deleteSessionById(id)
         traceDao?.deleteOrphans()
     }
 

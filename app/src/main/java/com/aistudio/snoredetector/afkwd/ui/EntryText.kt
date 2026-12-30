@@ -36,6 +36,7 @@ private fun notMonitoredText(resources: Resources, reason: Gap?, length: String)
             null -> R.string.because_switched_off
             Gap.MICROPHONE -> R.string.because_microphone
             Gap.INTERRUPTED -> R.string.because_interrupted
+            Gap.DELETED -> R.string.because_deleted
         }
     )
 )

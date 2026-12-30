@@ -138,7 +138,7 @@
     <string name="episode_over">After it, no snore came for %1$d s.</string>
     <string name="episode_cut">It ended because the app stopped listening.</string>
     <string name="counted_in_episode">Counted as a snore, because it belongs to an episode.</string>
-    <string name="episode_deleted">You deleted its episode</string>
+    <string name="episode_deleted">You said that it was no snoring</string>
     <string name="not_a_snore_because">Not a snore: %1$s.</string>
     <string name="could_have_been_snore">Could have been a snore, but no similar sound came within %1$d s.</string>
     <string name="met">Met</string>
@@ -171,7 +171,6 @@
     <string name="select_night">Select the whole night</string>
     <!-- With the time from its start to its end -->
     <string name="whole_session">Whole session, %1$s</string>
-    <string name="deleted_time_text">The time of deleted episodes then counts as time without snoring.</string>
     <string name="of_snoring">%1$s of snoring</string>
     <string name="still_running">%1$s, still running</string>
     <string name="autoplay">Autoplay</string>
@@ -184,8 +183,6 @@
     <string name="selected_count">%1$d selected</string>
     <string name="select_all">All</string>
     <string name="select">Select</string>
-    <string name="delete_selected_question">Delete the selected entries?</string>
-    <string name="delete_selected_text">This deletes %1$s, with the recordings. It can\'t be undone.</string>
     <string name="both_of">%1$s and %2$s</string>
     <string name="delete_history">Delete the history</string>
     <string name="delete_history_question">Delete the whole history?</string>
@@ -198,6 +195,7 @@
     <string name="share_recording">Share the recording</string>
     <string name="share_text">Snoring on %1$s, up to %2$d dB, recorded with Snore Detector.</string>
     <string name="share_text_quiet">Time without snoring on %1$s, recorded with Snore Detector.</string>
+    <string name="share_text_part">Sound from %1$s, recorded with Snore Detector.</string>
     <string name="light">Light</string>
     <string name="moderate">Moderate</string>
     <string name="strong">Strong</string>
@@ -254,9 +252,6 @@
     <!-- Back to the settings in use -->
     <string name="reset">Reset</string>
     <string name="no_sounds">Nothing stood out from the room.</string>
-    <string name="delete_night">Delete this night</string>
-    <string name="delete_night_question">Delete this night?</string>
-    <string name="delete_night_text">This deletes the episodes, recordings and values. It can\'t be undone.</string>
     <!-- Shows the whole night, next to "1 h" and "10 min" -->
     <string name="zoom_all">All</string>
     <!-- Next to a time that lies outside of the chart. Moves the chart there -->
@@ -277,11 +272,17 @@
     <string name="because_microphone">no sound from the microphone</string>
     <!-- In brackets after "Not monitored, 40 min" -->
     <string name="because_interrupted">the app was not running</string>
+    <!-- In brackets after "Not monitored, 40 min": the user deleted this time -->
+    <string name="because_deleted">deleted</string>
+    <string name="delete_what">What should be deleted?</string>
+    <string name="delete_recording_text">This time can no longer be heard. Entries stay, with all their values. That frees %1$s.</string>
+    <string name="delete_entry_text">This time is then \"Not monitored (deleted)\" and no longer counts anywhere.</string>
+    <string name="delete_sessions_text">Whole sessions disappear completely.</string>
+    <string name="false_alarm">It was no snoring</string>
+    <string name="false_alarm_text">A false alarm: this time counts as time without snoring. Recordings stay.</string>
+    <string name="delete_final">What is deleted can\'t be restored.</string>
     <!-- Shows all of the night again after a part of it was enlarged -->
     <string name="whole_night">Whole night</string>
-    <string name="delete_episode_question">Delete this episode?</string>
-    <string name="delete_episode_text">Its time then counts as time without snoring. This can\'t be undone.</string>
-    <string name="delete_episode_with_recording">This deletes its recording too, and its time then counts as time without snoring. This can\'t be undone.</string>
     <string name="save_recording">Save the recording</string>
     <string name="save_visible_part">Save this part</string>
     <!-- Time and length of a sound -->
@@ -866,8 +867,24 @@
         <item quantity="other">Backup restored with %1$d episodes</item>
     </plurals>
     <plurals name="whole_session_count">
-        <item quantity="one">%1$d session with all its episodes</item>
-        <item quantity="other">%1$d sessions with all their episodes</item>
+        <item quantity="one">%1$d whole session</item>
+        <item quantity="other">%1$d whole sessions</item>
+    </plurals>
+    <plurals name="entry_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="delete_recording">
+        <item quantity="one">Only the recording</item>
+        <item quantity="other">Only the recordings</item>
+    </plurals>
+    <plurals name="delete_recording_and_entry">
+        <item quantity="one">Recording and entry</item>
+        <item quantity="other">Recordings and entries</item>
+    </plurals>
+    <plurals name="delete_entry">
+        <item quantity="one">The entry</item>
+        <item quantity="other">The entries</item>
     </plurals>
 
     <!-- Offered as tags for a night -->
@@ -1008,7 +1025,7 @@
     <string name="guide_features">More features</string>
     <string name="guide_features_text">
         - Autoplay: Plays the recordings in the list of History one after another, the newest first. In the chart, playback follows the course of the night.\n
-        - Deleting: What you delete stays deleted, whatever the settings are. Hold an entry in History, or choose \"Select entries\" in the menu. Then tick what should go, single episodes or whole nights.\n
+        - Deleting: You choose what goes. \"Only the recording\" leaves the entry with all its values. \"Recording and entry\" leaves nothing: this time is then \"Not monitored (deleted)\" and counts nowhere. \"It was no snoring\" is for a false alarm. To delete several at once, hold an entry in the list, or choose \"Select entries\" in the menu. Then tick single entries or whole nights.\n
         - Exporting: Choose \"Export\" in the menu of History for all episodes, or select some entries first. You get a table, the recordings or both. Time without snoring can be selected too if it was recorded, for example with \"Whole nights\".\n
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n
         - Schedule: Reminds you in the evening and stops by itself in the morning. Android doesn\'t let apps switch on the microphone by themselves, so starting needs your tap. Every session ends after 12 hours at the latest.\n

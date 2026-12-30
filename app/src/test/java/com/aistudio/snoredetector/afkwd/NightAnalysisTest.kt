@@ -210,7 +210,7 @@ class NightAnalysisTest {
         val episode = trace.points.indexOfFirst { it.isSnore }
         scenario.onActivity { model.movePlayLine(trace.points[episode - 4].startMillis - 250, night.sound) }
         compose.waitForIdle()
-        compose.onNodeWithTag("delete_night_button").performScrollTo()
+        compose.onNodeWithTag("save_night_button").performScrollTo()
         fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
         val results = ArrayList<Float>()
         val isInEpisode = HashSet<Boolean>()

@@ -1,55 +1,54 @@
 package com.aistudio.snoredetector.afkwd.data
 
 /**
- * Entries that are ticked in History, see "Selecting and exporting" in CONCEPT.md. A session is ticked with all its
- * entries that are shown. The other way round, a session whose entries are all ticked stays when they are deleted: a
- * night without snoring is a result too.
+ * Entries that are ticked in History, see "Selecting and exporting" in CONCEPT.md. Whoever sees all of a session ticks it
+ * with everything that belongs to it. Whoever sees only a part of it, ticks only that.
  */
 data class Selection(
     /** Episodes, by their IDs. */
     val events: Set<Int> = emptySet(),
+    /** Those that disappear completely when they are deleted. */
     val sessions: Set<Long> = emptySet(),
-    /** Time without snoring that can be heard, by its start. */
+    /** Time without snoring, by its start. */
     val quiet: Set<Long> = emptySet()
 ) {
     val canExport: Boolean get() = events.isNotEmpty() || quiet.isNotEmpty()
-
-    /** Time without snoring can't be deleted, because a night has every moment from its start to its end. */
-    val canDelete: Boolean get() = events.isNotEmpty() || sessions.isNotEmpty()
+    val canDelete: Boolean get() = canExport || sessions.isNotEmpty()
 
     fun contains(entry: NightEntry): Boolean = when (entry) {
         is NightEntry.Snoring -> entry.event.id in events
-        is NightEntry.Quiet -> entry.canBeSelected && entry.startMillis in quiet
+        is NightEntry.Quiet -> entry.startMillis in quiet
         is NightEntry.NotMonitored -> false
     }
 
-    fun contains(session: SnoreSession): Boolean {
-        val id = session.recorded?.id
-        return if (id != null) id in sessions else session.events.all { it.id in events }
-    }
+    /** Whether all of [session] is ticked. */
+    fun isWhole(session: SnoreSession): Boolean = session.recorded?.let { it.id in sessions } == true
 
-    fun contains(night: HistoryNight, running: Long?): Boolean = night.sessions.filterNot { it.isRunning(running) }.let { it.isNotEmpty() && it.all(::contains) }
+    /** Whether everything that [filter] shows of [session] is ticked. */
+    fun contains(night: HistoryNight, session: SnoreSession, filter: HistoryFilter = HistoryFilter.ALL): Boolean =
+        if (canBeWhole(session, filter)) isWhole(session) else night.shown(session, filter).let { it.isNotEmpty() && it.all(::contains) }
 
-    /** How many entries are ticked. A session counts as one if none of its entries is, for example a night without snoring that was not recorded. */
+    /** @param running the session that is going on, which has to stay */
+    fun contains(night: HistoryNight, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Boolean =
+        night.sessions.filterNot { it.isRunning(running) }.let { it.isNotEmpty() && it.all { session -> contains(night, session, filter) } }
+
+    /** How many entries are ticked. A session counts as one if none of its entries is, for example if there was nothing but a pause. */
     fun count(nights: List<HistoryNight>): Int = nights.sumOf { night ->
         val ticked = night.entries.filter(::contains)
-        ticked.size + night.sessions.count { session -> contains(session) && ticked.none { night.sessionAt(it.startMillis) === session } }
+        ticked.size + night.sessions.count { session -> isWhole(session) && ticked.none { night.sessionAt(it.startMillis) === session } }
     }
 
     fun toggle(night: HistoryNight, entry: NightEntry): Selection =
         if (contains(entry)) minus(listOf(entry), night.sessionAt(entry.startMillis)) else plus(listOf(entry))
 
-    /** @param filter what is shown. Whatever else a session has is deleted with it, but not exported */
     fun toggle(night: HistoryNight, session: SnoreSession, filter: HistoryFilter = HistoryFilter.ALL): Selection {
-        // Without a stored session, its episodes are all there is of it
-        val entries = night.entries.filter { it.canBeSelected && (filter.shows(it) || session.recorded == null) && night.sessionAt(it.startMillis) === session }
-        return if (contains(session)) minus(entries, session) else plus(entries, session)
+        val entries = night.shown(session, filter)
+        return if (contains(night, session, filter)) minus(entries, session) else plus(entries, session.takeIf { canBeWhole(it, filter) })
     }
 
-    /** @param running the session that is going on, which has to stay */
     fun toggle(night: HistoryNight, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Selection {
-        val isTicked = contains(night, running)
-        return night.sessions.filter { !it.isRunning(running) && contains(it) == isTicked }.fold(this) { all, session -> all.toggle(night, session, filter) }
+        val isTicked = contains(night, running, filter)
+        return night.sessions.filter { !it.isRunning(running) && contains(night, it, filter) == isTicked }.fold(this) { all, session -> all.toggle(night, session, filter) }
     }
 
     private fun plus(entries: List<NightEntry>, session: SnoreSession? = null) =
@@ -60,14 +59,16 @@ data class Selection(
 
     companion object {
         /** Whatever [filter] shows and can be ticked. */
-        fun all(nights: List<HistoryNight>, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Selection {
-            val entries = nights.flatMap { it.entries }.filter { filter.shows(it) && it.canBeSelected }
-            // Whoever sees only a part of the nights doesn't want to delete the rest of them
-            val sessions = nights.flatMap { it.sessions }.filter { filter == HistoryFilter.ALL || filter == HistoryFilter.QUIET && it.events.isEmpty() }
-            return Selection(entries.events(), sessions.mapNotNull { it.recorded?.id }.filter { it != running }.toSet(), entries.quiet())
-        }
+        fun all(nights: List<HistoryNight>, running: Long?, filter: HistoryFilter = HistoryFilter.ALL): Selection =
+            nights.flatMap { night -> night.sessions.filterNot { it.isRunning(running) }.map { night to it } }
+                .fold(Selection()) { all, (night, session) -> all.plus(night.shown(session, filter), session.takeIf { canBeWhole(it, filter) }) }
 
         fun of(entry: NightEntry?): Selection = Selection().plus(listOfNotNull(entry))
+
+        /** Nobody wants to delete what they don't see. */
+        private fun canBeWhole(session: SnoreSession, filter: HistoryFilter) = filter == HistoryFilter.ALL && session.recorded != null
+        private fun HistoryNight.shown(session: SnoreSession, filter: HistoryFilter) =
+            entries.filter { it.canBeSelected && filter.shows(it) && sessionAt(it.startMillis) === session }
 
         private fun List<NightEntry>.events(): Set<Int> = mapNotNullTo(HashSet()) { (it as? NightEntry.Snoring)?.event?.id }
         private fun List<NightEntry>.quiet(): Set<Long> = mapNotNullTo(HashSet()) { (it as? NightEntry.Quiet)?.startMillis }

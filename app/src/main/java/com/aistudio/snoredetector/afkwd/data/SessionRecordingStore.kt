@@ -37,6 +37,12 @@ object SessionRecordingStore {
     /** Less than this is only the edge of a recording. */
     private const val SHORTEST_REST_MILLIS = 2_000L
 
+    /**
+     * A block of AAC also has something of the block before it, and an encoder is late by about two of them. So this much
+     * more is cut out, and nothing is left of what was deleted.
+     */
+    private const val EDGE_MILLIS = 200L
+
     private const val DIRECTORY_NAME = "session_recordings"
     private const val WHOLE = "session_"
     private const val EPISODES = "episodes_"
@@ -84,18 +90,17 @@ object SessionRecordingStore {
         if (recording.isWhole) File(directory, "$WHOLE${recording.startTimeMillis}$OLD_SUFFIX").delete()
     }
 
-    /**
-     * Takes what was recorded in these [times] out of the recordings of episodes. What else is in the same file
-     * stays, and so does the recording of a whole night.
-     */
+    /** Takes what was recorded in these [times] out of all recordings. What else is in the same file stays. */
     fun cutOut(directory: File, times: List<LongRange>) {
-        for (part in list(directory).filter { !it.isWhole }.flatMap { it.parts }) {
-            val cuts = times.filter { it.first < part.endMillis && it.last > part.startMillis }.sortedBy { it.first }
-            if (cuts.isEmpty()) continue
-            val starts = listOf(part.startMillis) + cuts.map { it.last }
-            val ends = cuts.map { it.first } + part.endMillis
-            for ((from, until) in starts zip ends) if (until - from >= SHORTEST_REST_MILLIS) savePart(part.file.parentFile!!, EntrySound(listOf(part.between(from, until))))
+        val cuts = times.map { it.first - EDGE_MILLIS..it.last + EDGE_MILLIS }
+        for (part in list(directory).flatMap { it.parts }) {
+            val whole = part.startMillis..part.endMillis
+            if (times.none { it.overlaps(whole) }) continue
+            val folder = part.file.parentFile!!
+            for (rest in whole.without(cuts)) if (rest.last - rest.first >= SHORTEST_REST_MILLIS) savePart(folder, EntrySound(listOf(part.between(rest.first, rest.last))))
             part.file.delete()
+            // Only an empty folder can be deleted like this
+            folder.delete()
         }
     }
 

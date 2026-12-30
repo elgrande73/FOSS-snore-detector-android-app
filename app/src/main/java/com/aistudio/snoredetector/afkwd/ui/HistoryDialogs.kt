@@ -27,10 +27,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.Deletion
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
 import com.aistudio.snoredetector.afkwd.data.HistoryExport
 import com.aistudio.snoredetector.afkwd.data.NightEntry
 import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
+import com.aistudio.snoredetector.afkwd.data.ToDelete
 
 /** @param text with a place for the size of the recordings, if they are a part of it */
 enum class ExportKind(@param:StringRes val title: Int, @param:StringRes val text: Int, val testTag: String) {
@@ -53,20 +55,7 @@ fun ExportDialog(export: HistoryExport, onChoose: (ExportKind) -> Unit, onDismis
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                for (kind in ExportKind.entries) {
-                    Card(
-                        onClick = { onChoose(kind) },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(kind.testTag)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(stringResource(kind.title), fontWeight = FontWeight.Bold)
-                            SettingText(stringResource(kind.text, size))
-                        }
-                    }
-                }
+                for (kind in ExportKind.entries) ChoiceCard(stringResource(kind.title), stringResource(kind.text, size), kind.testTag) { onChoose(kind) }
                 SettingText(stringResource(R.string.export_privacy))
             }
         },
@@ -109,6 +98,51 @@ fun ExportSummaryDialog(summary: ExportSummary, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } }
     )
+}
+
+/** Asks what to delete, see "Deleting" in CONCEPT.md. @param subject what it is about */
+@Composable
+fun DeleteDialog(what: ToDelete, subject: String, onChoose: (Deletion) -> Unit, onDismiss: () -> Unit) {
+    val count = maxOf(1, what.entries + what.sessions.size)
+    val isRecorded = Deletion.RECORDING in what.choices
+    val size = SessionRecordingStore.formatSize(what.bytes)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_what)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(subject, modifier = Modifier.testTag("delete_subject"))
+                for (choice in what.choices) ChoiceCard(
+                    title = when (choice) {
+                        Deletion.RECORDING -> pluralStringResource(R.plurals.delete_recording, count)
+                        Deletion.ENTRY -> pluralStringResource(if (isRecorded) R.plurals.delete_recording_and_entry else R.plurals.delete_entry, count)
+                        Deletion.FALSE_ALARM -> stringResource(R.string.false_alarm)
+                    },
+                    text = when (choice) {
+                        Deletion.RECORDING -> stringResource(R.string.delete_recording_text, size).withWholeNumbers()
+                        Deletion.ENTRY -> listOfNotNull(
+                            if (what.times.isNotEmpty()) stringResource(R.string.delete_entry_text) else null, if (what.sessions.isNotEmpty()) stringResource(R.string.delete_sessions_text) else null
+                        ).joinToString(" ")
+                        Deletion.FALSE_ALARM -> stringResource(R.string.false_alarm_text)
+                    },
+                    testTag = "delete_${choice.name.lowercase()}"
+                ) {
+                    onChoose(choice)
+                    onDismiss()
+                }
+                SettingText(stringResource(R.string.delete_final))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+@Composable
+private fun ChoiceCard(title: String, text: String, testTag: String, onClick: () -> Unit) = Card(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag(testTag)) {
+    Column(modifier = Modifier.padding(14.dp)) {
+        Text(title, fontWeight = FontWeight.Bold)
+        SettingText(text)
+    }
 }
 
 @Composable
