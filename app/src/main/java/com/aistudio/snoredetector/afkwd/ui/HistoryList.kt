@@ -47,8 +47,8 @@ import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 private val FILTERS = listOf(HistoryFilter.ALL to R.string.filter_all, HistoryFilter.SNORING to R.string.filter_snoring, HistoryFilter.QUIET to R.string.section_quiet)
 
 /**
- * Every night as a list, the newest one first. The rows of an open night are its sections, from top to
- * bottom like in a diary. Several entries can be selected.
+ * Every night as a list. The rows of an open night are its sections, the newest one first as everywhere.
+ * Several entries can be selected.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

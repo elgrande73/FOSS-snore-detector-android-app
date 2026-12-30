@@ -91,7 +91,7 @@ class CompleteHistoryTest {
         val everything = history.nights.associate { it.key to true }
         fun entries(filter: HistoryFilter) = historyRows(history, filter, everything).filterIsInstance<HistoryRow.Entry>().map { it.entry }
         val all = entries(HistoryFilter.ALL)
-        assertEquals(name, history.nights.flatMap { it.entries }, all)
+        assertEquals("$name: the newest first", history.nights.flatMap { it.entries.asReversed() }, all)
         assertEquals(name, all.filter { it !is NightEntry.NotMonitored }.toSet(), entries(HistoryFilter.SNORING).toSet() + entries(HistoryFilter.QUIET))
         for (filter in HistoryFilter.entries) for (selecting in listOf(false, true)) {
             val rows = historyRows(history, filter, everything, selecting)
@@ -152,20 +152,21 @@ class CompleteHistoryTest {
     }
 
     @Test
-    fun theNewestNightIsOpenAndReadsLikeADiary() {
+    fun theNewestIsAlwaysAtTheTop() {
         val history = twoNights()
         assertEquals(2, history.nights.size)
         val rows = historyRows(history, HistoryFilter.ALL, emptyMap())
-        assertEquals(listOf("night open", "quiet", "episode 2", "quiet", "episode 3", "quiet", "break", "quiet", "episode 4", "quiet", "night"), rows.map(::describe))
-        assertEquals(listOf("night open", "episode 2", "episode 3", "episode 4", "night"), historyRows(history, HistoryFilter.SNORING, emptyMap()).map(::describe))
+        assertEquals(listOf("night open", "quiet", "episode 4", "quiet", "break", "quiet", "episode 3", "quiet", "episode 2", "quiet", "night"), rows.map(::describe))
+        assertEquals(listOf("night open", "episode 4", "episode 3", "episode 2", "night"), historyRows(history, HistoryFilter.SNORING, emptyMap()).map(::describe))
         assertEquals(listOf("night", "night open", "quiet", "quiet"), historyRows(history, HistoryFilter.QUIET, mapOf(history.nights[0].key to false, history.nights[1].key to true)).map(::describe))
         assertEquals(
-            "With a break, every part can be ticked", listOf("night open", "session 2", "episode 2", "episode 3", "session 3", "episode 4", "night"),
+            "With a break, every part can be ticked", listOf("night open", "session 3", "episode 4", "session 2", "episode 3", "episode 2", "night"),
             historyRows(history, HistoryFilter.SNORING, emptyMap(), isSelecting = true).map(::describe)
         )
-        assertEquals(4, rows.indexOfEvent(3))
+        assertEquals("Autoplay goes on in the same order", listOf(4, 3, 2, 1), history.events.map { it.id })
+        assertEquals(6, rows.indexOfEvent(3))
         assertNull("In a night that is closed", rows.indexOfEvent(1))
-        assertEquals(listOf(2, 2, 2, 3, 3, 4, 4, 4, 4, 1, 1), rows.indices.map { rows.eventFrom(it)?.id })
+        assertEquals(listOf(4, 4, 4, 3, 3, 3, 3, 2, 2, 1, 1), rows.indices.map { rows.eventFrom(it)?.id })
     }
 
     @Test

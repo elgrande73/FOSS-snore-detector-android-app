@@ -50,7 +50,7 @@ private fun String.asSentence() = replaceFirstChar { it.titlecase(Locale.getDefa
 
 /**
  * Who judged a night and what was recorded of it, for example "Judged by Together, whole night recorded". An open night
- * also says it of each of its sessions if they differ, and why the chosen one could not judge. See "Who listens" in
+ * also says it of each of its sessions if they differ, the newest first, and why the chosen one could not judge. See "Who listens" in
  * CONCEPT.md.
  */
 @Composable
@@ -63,7 +63,7 @@ fun NightOrigin(night: HistoryNight, ear: EarController, isOpen: Boolean) {
     SettingText(originOf(resources, night, namesJudge), Modifier.testTag("night_origin"))
     if (!isOpen) return
     val time = rememberTimeFormat(Long.MAX_VALUE)
-    if (parts.distinctBy { it.recording to (if (namesJudge) it.judge else null) }.size > 1) for (part in parts) {
+    if (parts.distinctBy { it.recording to (if (namesJudge) it.judge else null) }.size > 1) for (part in parts.asReversed()) {
         SettingText(originOf(resources, part, namesJudge, time), Modifier.testTag("night_part"))
     }
     val missing = parts.filter { it.lacksNetwork }.map { it.sessionId }

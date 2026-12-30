@@ -276,8 +276,8 @@ class AppBehaviourTest {
             finishClip()
         }
 
-        // The newest night first, and every night from its start on. Every third event has no recording. Closed nights open by themselves
-        val expected = ((17..24) + (9..16) + (1..8)).filter { (it - 1) % 8 % 3 != 2 }.map { "snore_event_card_$it" }
+        // The newest first. Every third event has no recording. Closed nights open by themselves
+        val expected = (24 downTo 1).filter { (it - 1) % 8 % 3 != 2 }.map { "snore_event_card_$it" }
         assertEquals(expected.joinToString().replace("snore_event_card_", ""), played.joinToString().replace("snore_event_card_", ""))
         compose.onNodeWithTag("autoplay_button").assertTextContains("Autoplay")
     }
@@ -297,8 +297,8 @@ class AppBehaviourTest {
 
         compose.onNodeWithTag("back_to_current_button").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("snore_event_card_18").assertIsDisplayed()
-        assertEquals("snore_event_card_18", playingTag())
+        compose.onNodeWithTag("snore_event_card_23").assertIsDisplayed()
+        assertEquals("snore_event_card_23", playingTag())
     }
 
     @Test
@@ -307,7 +307,7 @@ class AppBehaviourTest {
         openHistory()
         press(KeyEvent.KEYCODE_SPACE)
         val first = playingTag()
-        assertEquals("snore_event_card_17", first)
+        assertEquals("snore_event_card_24", first)
         press(KeyEvent.KEYCODE_N)
         val second = playingTag()
         assertNotEquals(first, second)

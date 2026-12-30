@@ -12,6 +12,9 @@ sealed interface HistoryRow {
     /** Different for every row of the list. */
     val key: String
 
+    /** The episode in this row, if it is one. */
+    val event: SnoreEvent? get() = null
+
     data class Night(val night: HistoryNight, val isOpen: Boolean) : HistoryRow {
         override val key get() = "night_${night.key}"
     }
@@ -21,13 +24,15 @@ sealed interface HistoryRow {
         override val key get() = "whole_${session.key}"
     }
 
-    data class Entry(val night: HistoryNight, val entry: NightEntry, override val key: String) : HistoryRow
+    data class Entry(val night: HistoryNight, val entry: NightEntry, override val key: String) : HistoryRow {
+        override val event get() = (entry as? NightEntry.Snoring)?.event
+    }
 }
 
-/** The newest night comes first. In each night, time runs from top to bottom, as in a diary. */
+/** The newest comes first, also within a night. See "The newest first" in CONCEPT.md. */
 fun historyRows(history: History, filter: HistoryFilter, chosen: Map<String, Boolean>, isSelecting: Boolean = false): List<HistoryRow> = buildList {
     for (night in history.nights) {
-        val shown = night.entries.withIndex().filter { (_, entry) -> filter.shows(entry) }
+        val shown = night.entries.withIndex().filter { (_, entry) -> filter.shows(entry) }.asReversed()
         if (shown.isEmpty()) continue
         val isOpen = history.isOpen(night, chosen)
         add(HistoryRow.Night(night, isOpen))
@@ -49,13 +54,9 @@ fun List<HistoryRow>.indexOfNight(night: HistoryNight?): Int = indexOfFirst { it
 fun List<HistoryRow>.nightAt(index: Int): HistoryNight? = take(index + 1).filterIsInstance<HistoryRow.Night>().lastOrNull()?.night
 
 /** Where the episode is in the list, or null if it is not shown. */
-fun List<HistoryRow>.indexOfEvent(id: Int): Int? = indexOfFirst { ((it as? HistoryRow.Entry)?.entry as? NightEntry.Snoring)?.event?.id == id }.takeIf { it >= 0 }
+fun List<HistoryRow>.indexOfEvent(id: Int): Int? = indexOfFirst { it.event?.id == id }.takeIf { it >= 0 }
 
 /** The first episode at or below [index], also in a night whose entries are hidden. */
 fun List<HistoryRow>.eventFrom(index: Int): SnoreEvent? = drop(index).firstNotNullOfOrNull { row ->
-    when (row) {
-        is HistoryRow.Night -> row.night.events.firstOrNull().takeUnless { row.isOpen }
-        is HistoryRow.Entry -> (row.entry as? NightEntry.Snoring)?.event
-        is HistoryRow.Session -> null
-    }
+    if (row is HistoryRow.Night) row.night.events.lastOrNull().takeUnless { row.isOpen } else row.event
 }

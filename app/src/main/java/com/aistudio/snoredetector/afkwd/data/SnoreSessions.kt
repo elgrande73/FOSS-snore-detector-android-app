@@ -171,16 +171,16 @@ class History(
     /** Newest first. */
     val sessions: List<SnoreSession> = nights.flatMap { it.sessions.asReversed() }
 
-    /** All episodes as they follow each other on the screen: the newest night first, and each night from its start on. */
-    val events: List<SnoreEvent> = nights.flatMap { it.events }
+    /** All episodes as they follow each other in the list: newest first. */
+    val events: List<SnoreEvent> = nights.flatMap { it.events.asReversed() }
 
     /**
      * What an export has: the ticked entries and the nights of everything that is ticked. If nothing is being selected,
-     * it is every episode and every night.
+     * it is every episode and every night. Newest first, as in the list.
      */
     fun toExport(selection: Selection?): HistoryExport {
         val entries = nights.flatMap { night ->
-            night.entries.filter { selection?.contains(it) ?: (it is NightEntry.Snoring) }.map { entry ->
+            night.entries.filter { selection?.contains(it) ?: (it is NightEntry.Snoring) }.asReversed().map { entry ->
                 val event = (entry as? NightEntry.Snoring)?.event
                 // The clock of the phone can be corrected in a night. An episode knows its session nevertheless
                 val session = night.sessions.firstOrNull { event?.sessionId != null && it.recorded?.id == event.sessionId } ?: night.sessionAt(entry.startMillis)
@@ -188,7 +188,7 @@ class History(
             }
         }
         val chosen = if (selection == null) nights else nights.filter { night -> night.entries.any(selection::contains) || night.sessions.any(selection::contains) }
-        return HistoryExport(entries, chosen.mapNotNull { it.summary }.asReversed())
+        return HistoryExport(entries, chosen.mapNotNull { it.summary })
     }
 
     /** Whether the entries of [night] are shown. At first only those of the newest one are. [chosen] has the nights that somebody has opened or closed, by their keys. */

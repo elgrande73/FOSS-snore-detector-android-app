@@ -41,7 +41,6 @@ data class ExportedEntry(
 /** See [History.toExport]. */
 class HistoryExport(
     val entries: List<ExportedEntry> = emptyList(),
-    /** Oldest first. */
     val nights: List<NightSummary> = emptyList()
 ) {
     /** What the recordings take, about. */

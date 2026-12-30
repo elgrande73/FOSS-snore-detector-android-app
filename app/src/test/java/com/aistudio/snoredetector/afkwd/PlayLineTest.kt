@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -128,6 +129,12 @@ class PlayLineTest {
     private fun openHistory() {
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("autoplay_button")
+    }
+
+    /** The first episodes of a night are at the bottom of the list. */
+    private fun scrollTo(event: SnoreEvent) {
+        compose.onNodeWithTag("episode_list").performScrollToNode(hasTestTag("play_button_${event.id}"))
+        compose.waitForIdle()
     }
 
     private fun moveTo(millis: Long, tag: String = "night_chart", from: Long = night.range.first) {
@@ -279,6 +286,7 @@ class PlayLineTest {
     fun anEntryOfTheListHasTheLineToo() {
         openHistory()
         val event = episodes.first()
+        scrollTo(event)
         compose.onNodeWithTag("play_track").assertDoesNotExist()
         compose.onNodeWithTag("play_button_${event.id}").performClick()
         listen(7)
@@ -303,17 +311,18 @@ class PlayLineTest {
         openHistory()
         compose.onNodeWithTag("autoplay_button").performClick()
         listen(1)
-        val event = episodes.first()
+        val (event, next) = episodes.asReversed()
         moveTo(event.heardFrom + 100_000_000, "play_track", event.heardFrom)
         assertTrue("Not even at the very end", isPlaying)
         finishPart()
-        assertEquals(episodes[1].id, model.playingEventId.value)
+        assertEquals(next.id, model.playingEventId.value)
         assertTrue(model.isAutoplaying.value)
     }
 
     @Test
     fun theHandleInTheListCanBeMovedWithKeysAndByScreenReaders() {
         openHistory()
+        scrollTo(episodes[0])
         tap("play_button_${episodes[0].id}")
         tap("play_button_${episodes[0].id}")
         moveTo(episodes[0].heardFrom + 10_000, "play_track", episodes[0].heardFrom)

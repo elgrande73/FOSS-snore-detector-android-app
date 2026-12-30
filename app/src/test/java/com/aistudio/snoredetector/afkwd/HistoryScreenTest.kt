@@ -272,8 +272,8 @@ class HistoryScreenTest {
         launch()
         openHistory()
         compose.onNodeWithTag("filter_all").assertIsSelected()
-        val snoring = nights.first().events.first().id
-        val quiet = nights.first().entries.first { it is NightEntry.Quiet }.startMillis
+        val snoring = nights.first().events.last().id
+        val quiet = nights.first().entries.last { it is NightEntry.Quiet }.startMillis
 
         tap("filter_snoring")
         assertTrue(exists("snore_event_card_$snoring") && !exists("quiet_$quiet"))

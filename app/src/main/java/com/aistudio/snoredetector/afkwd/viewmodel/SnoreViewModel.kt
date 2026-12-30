@@ -1030,12 +1030,12 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Export the one-row-per-night summary to a user-chosen Document Uri.
+     * Export the one-row-per-night summary to a user-chosen Document Uri, newest first.
      */
     fun exportNightSummaries(targetUri: Uri, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val sessions = repository.getAllSessions()
-            val result = AudioExportManager.exportNightCsvToUri(context, NightStats.summarize(sessions), targetUri)
+            val result = AudioExportManager.exportNightCsvToUri(context, NightStats.summarize(sessions).asReversed(), targetUri)
             withContext(Dispatchers.Main) { onComplete(result) }
         }
     }

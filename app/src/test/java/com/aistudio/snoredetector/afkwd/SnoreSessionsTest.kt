@@ -97,8 +97,8 @@ class SnoreSessionsTest {
 
         assertTrue(lines[0].endsWith(",AudioClip,Session_Start"))
         assertEquals(4, lines.size)
-        // As in the list: the newest night first, and each night from its start on
-        assertEquals(listOf(nextNight, nextNight + hour, night).map { "$it" }, lines.drop(1).map { it.substringBefore(",") })
+        // As in the list, the newest first
+        assertEquals(listOf(nextNight + hour, nextNight, night).map { "$it" }, lines.drop(1).map { it.substringBefore(",") })
         assertEquals(
             listOf(secondNight, secondNight, firstNight),
             lines.drop(1).map { it.substringAfterLast(",") }

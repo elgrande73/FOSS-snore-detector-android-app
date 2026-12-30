@@ -84,14 +84,14 @@ class AudioExportManagerTest {
         val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
         val names = listOf("${time.format(Date(start))}_NoSnoring", time.format(Date(start + 20_000)), "${time.format(Date(start + 30_000))}_NoSnoring").map { "SnoreDetector_$it.wav" }
         ZipFile(file).use { zip ->
-            assertEquals(listOf("snoring_events.csv", "nightly_summaries.csv") + names.map { "audio/$it" }, zip.entries().asSequence().map { it.name }.toList())
+            assertEquals("The newest first", listOf("snoring_events.csv", "nightly_summaries.csv") + names.asReversed().map { "audio/$it" }, zip.entries().asSequence().map { it.name }.toList())
             fun samples(name: String) = File(folder.root, name).apply { outputStream().use { zip.getInputStream(zip.getEntry("audio/$name")).copyTo(it) } }.samples()
             assertArrayEquals(night.copyOfRange(0, 20 * 16_000), samples(names[0]))
             assertArrayEquals("With a second before and after it", night.copyOfRange(19 * 16_000, 31 * 16_000), samples(names[1]))
             assertArrayEquals(night.copyOfRange(30 * 16_000, 60 * 16_000), samples(names[2]))
             val rows = zip.getInputStream(zip.getEntry("snoring_events.csv")).bufferedReader().readLines().drop(1).map { it.split(',') }
-            assertEquals("Every file has its row", names.map { "\"$it\"" }, rows.map { it[9] })
-            assertEquals(listOf("$start", "20.0", "", "", "", "", "0", "No snoring"), rows[0].filterIndexed { index, _ -> index in listOf(0, 2, 3, 4, 5, 6, 7, 8) })
+            assertEquals("Every file has its row", names.asReversed().map { "\"$it\"" }, rows.map { it[9] })
+            assertEquals(listOf("$start", "20.0", "", "", "", "", "0", "No snoring"), rows[2].filterIndexed { index, _ -> index in listOf(0, 2, 3, 4, 5, 6, 7, 8) })
             assertEquals("4", rows[1][7])
             assertEquals("Every row says when its session began", 1, rows.map { it[10] }.toSet().size)
             assertEquals("And only the night of these entries", 2, zip.getInputStream(zip.getEntry("nightly_summaries.csv")).bufferedReader().readLines().size)
@@ -100,8 +100,9 @@ class AudioExportManagerTest {
         // Only what is ticked, and without the tables
         val onlyQuiet = history.toExport(Selection.all(history.nights.takeLast(1), null, HistoryFilter.QUIET))
         assertEquals(2, AudioExportManager.exportZipArchiveToUri(app, onlyQuiet, Uri.fromFile(file), includeTables = false).exportedAudioCount)
-        ZipFile(file).use { zip -> assertEquals(listOf(names[0], names[2]), zip.entries().asSequence().map { it.name }.toList()) }
+        ZipFile(file).use { zip -> assertEquals(listOf(names[2], names[0]), zip.entries().asSequence().map { it.name }.toList()) }
         assertEquals("Without a selection, all episodes", listOf(episode), history.toExport(null).entries.map { (it.entry as NightEntry.Snoring).event })
+        assertEquals("And all nights, the newest first", listOf(start + 86_400_000, start), history.toExport(null).nights.map { it.startTime })
         recordings.deleteRecursively()
     }
 

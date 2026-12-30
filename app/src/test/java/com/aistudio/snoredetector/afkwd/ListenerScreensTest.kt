@@ -473,11 +473,11 @@ class ListenerScreensTest {
         compose.waitUntil(15_000) { "Judged by Together, whole night recorded" in origin(evening) }
         assertEquals(listOf("Judged by Classic, no recording"), origin(evening + day))
         assertEquals(listOf("Judged by Classic, only episodes recorded"), origin(evening + 2 * day))
-        // The newest one is open, and lists its sessions
+        // The newest one is open, and lists its sessions, also with the newest first
         val times = "\\d+:\\d\\d [AP]M – \\d+:\\d\\d [AP]M"
         val mixed = origin(evening + 3 * day)
         assertEquals("Judged by Together and Classic, partly recorded", mixed.first())
-        assertTrue("$mixed", mixed.size == 3 && Regex("$times: Classic, no recording").matches(mixed[1]) && Regex("$times: Together, everything recorded").matches(mixed[2]))
+        assertTrue("$mixed", mixed.size == 3 && Regex("$times: Together, everything recorded").matches(mixed[1]) && Regex("$times: Classic, no recording").matches(mixed[2]))
         scrollTo("night_${evening + 2 * day}")
         press("toggle_night_${evening + 2 * day}")
         compose.waitUntil(15_000) { origin(evening + 2 * day).last() == "The AI has not heard this night. It could only judge it now if the whole night had been recorded." }
