@@ -108,7 +108,7 @@ class MonitoringNightTest {
      * @param pauses must be in the order in which they come. The time goes on without the microphone.
      */
     private fun record(
-        samples: ShortArray, recording: RecordingMode = RecordingMode.DEFAULT, config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
+        samples: ShortArray, recording: RecordingMode = RecordingMode.EPISODES, config: DetectionConfig = DetectionConfig(), failAt: Int? = null, outage: Int = 0,
         beforeRead: (Int) -> Unit = {}, beforeStop: () -> Unit = {}, switchNightAt: List<Int> = emptyList(), pauses: List<Pause> = emptyList(),
         /** From here on, nothing comes any more until the microphone is stopped. */
         hangsAt: Int? = null,

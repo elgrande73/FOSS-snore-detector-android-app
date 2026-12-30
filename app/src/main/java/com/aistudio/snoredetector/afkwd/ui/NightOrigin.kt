@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,13 +100,13 @@ fun NotHeard(ear: EarController, sessions: List<Long>, isAll: Boolean, recording
     val progress by OldNightsJob.progress.collectAsState()
     if (recording == Recorded.EVERYTHING || recording == Recorded.PARTLY) {
         // Again when a night is done
-        LaunchedEffect(progress?.night) { ear.lookForOldNights() }
+        LaunchedEffect(progress?.nights) { ear.lookForOldNights() }
         if (plan == null) return
     }
     val waiting = plan?.takeIf { it.nights.canHear(sessions) }
     if (waiting == null && !isAll) return
     Text(
-        progress?.takeIf { waiting != null }?.let { progressText(it) } ?: stringResource(
+        waiting?.takeIf { progress != null }?.let { oldNightsText(it, progress) } ?: stringResource(
             when {
                 waiting != null -> if (waiting.isPlanned) R.string.night_will_be_heard else R.string.night_can_be_heard
                 recording == Recorded.EVERYTHING -> R.string.night_hardly_heard
@@ -120,7 +121,7 @@ fun NotHeard(ear: EarController, sessions: List<Long>, isAll: Boolean, recording
 /** How well the AI knows the nights so far, and the way to change that. Nothing if it has heard all of them. */
 @Composable
 fun NightsSoFar(ear: EarController) {
-    val ready = ear.state.collectAsState().value as? EarState.Ready ?: return
+    if (ear.state.collectAsState().value !is EarState.Ready) return
     val plan = ear.oldNights.collectAsState().value ?: return
     val nights = plan.nights
     if (nights.heard == nights.all) return
@@ -132,7 +133,10 @@ fun NightsSoFar(ear: EarController) {
         if (nights.waiting > 0) OldNightsAction(ear, plan)
         SettingText(
             listOfNotNull(
-                if (nights.waiting > 0) stringResource(R.string.old_nights_duration, formatDuration(ready.minutes(nights.work) * 60.0)) else null,
+                if (nights.waiting == 0 || plan.isPlanned) null
+                else if (plan.minutesLeft != null) stringResource(R.string.old_nights_duration, roughly(plan.minutesLeft))
+                // Nobody knows how fast this phone is while it charges. It is several times slower than while somebody uses it
+                else stringResource(R.string.old_nights_effort, formatDuration(nights.recordedSeconds)),
                 if (nights.left > 0) stringResource(R.string.only_whole_nights) else null
             ).joinToString(" ").withWholeNumbers()
         )
@@ -147,7 +151,7 @@ private fun OldNightsAction(ear: EarController, plan: OldNightsPlan) {
     if (!plan.isPlanned) FilledTonalButton(onClick = ear::listenToOldNights, modifier = Modifier.testTag("old_nights_button")) { Text(stringResource(R.string.old_nights_button)) }
     else FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
-            progress?.let { progressText(it) } ?: stringResource(R.string.old_nights_waiting),
+            oldNightsText(plan, progress),
             fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.align(Alignment.CenterVertically).testTag("old_nights_progress")
         )
@@ -155,6 +159,30 @@ private fun OldNightsAction(ear: EarController, plan: OldNightsPlan) {
     }
 }
 
+/** For the dashboard, as long as the AI is busy with older nights or waits for the charger. */
 @Composable
-private fun progressText(progress: OldNightsProgress): String =
-    stringResource(R.string.old_nights_progress, progress.night, progress.nights, (progress.done * 100).toInt())
+fun OldNightsLine(ear: EarController) {
+    val plan = ear.oldNights.collectAsState().value ?: return
+    val progress by OldNightsJob.progress.collectAsState()
+    // Again when a night is done, and when nothing is left
+    LaunchedEffect(progress?.nights) { ear.lookForOldNights() }
+    Column(Modifier.testTag("old_nights_line"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SettingText(oldNightsText(plan, progress))
+        LinearProgressIndicator(progress = { (progress?.percent ?: plan.percent) / 100f }, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** How far it is, and what it waits for. How long it still takes is only said after that was measured. */
+@Composable
+private fun oldNightsText(plan: OldNightsPlan, progress: OldNightsProgress?): String {
+    if (progress == null) return if (plan.percent == 0) stringResource(R.string.old_nights_will_start) else stringResource(R.string.old_nights_waiting, plan.percent)
+    val left = progress.minutesLeft ?: return stringResource(R.string.old_nights_progress, progress.percent)
+    return stringResource(R.string.old_nights_progress_left, progress.percent, roughly(left)).withWholeNumbers()
+}
+
+/** Nobody can know it to the minute. */
+@Composable
+private fun roughly(minutes: Int): String {
+    val step = if (minutes < 10) 1 else if (minutes < 60) 5 else 30
+    return formatDuration((minutes + step - 1) / step * step * 60.0)
+}

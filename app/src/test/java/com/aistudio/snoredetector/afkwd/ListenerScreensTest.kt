@@ -38,10 +38,12 @@ import com.aistudio.snoredetector.afkwd.dsp.Hearing
 import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.SoundWord
 import com.aistudio.snoredetector.afkwd.schedule.OldNightsJob
+import com.aistudio.snoredetector.afkwd.schedule.OldNightsProgress
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,6 +58,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 /** The choice of who listens, the way to the AI model, and what the app says about nights that the AI has heard or not. */
 @RunWith(RobolectricTestRunner::class)
@@ -400,7 +403,8 @@ class ListenerScreensTest {
         assertEquals(
             listOf(
                 "Your nights so far", "The AI has heard", "0", "It can still listen to", "1", "Stay with Classic", "2", "Listen to older nights",
-                "That takes about 1 min. The AI can only judge a night afterwards if the whole night was recorded."
+                "8 h were recorded of them. Depending on the phone, the AI often needs 10 to 60 minutes for a night, and the phone has to be charging. Please be patient. " +
+                    "The AI can only judge a night afterwards if the whole night was recorded."
             ),
             textsIn("nights_so_far")
         )
@@ -412,11 +416,34 @@ class ListenerScreensTest {
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithTag("old_nights_button").performScrollTo().performClick()
         waitFor("old_nights_progress")
-        assertEquals("Waits until the phone is charging.", text("old_nights_progress"))
+        assertEquals("The AI listens to the older nights as soon as the phone is charging.", text("old_nights_progress"))
         assertTrue(OldNightsJob.isPlanned(app))
+        // The dashboard says the same, also while it goes on
+        compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
+        waitFor("old_nights_line")
+        val progress = ReflectionHelpers.getStaticField<MutableStateFlow<OldNightsProgress?>>(OldNightsJob::class.java, "_progress")
+        fun line() = textsIn("old_nights_line").joinToString().replace(Regex("[\\u202f\\u00a0]"), " ")
+        assertEquals("The AI listens to the older nights as soon as the phone is charging.", line())
+        progress.value = OldNightsProgress(nights = 1, percent = 34, minutesLeft = null)
+        compose.waitForIdle()
+        assertEquals("The AI is listening to older nights: 34% done.", line())
+        progress.value = OldNightsProgress(nights = 1, percent = 41, minutesLeft = 131)
+        compose.waitForIdle()
+        assertEquals("Nobody knows it to the minute", "The AI is listening to older nights: 41% done, about 2 h 30 min left.", line())
+        screenshot("old-nights")
+        AppTestData.pretendMonitoring(true)
+        waitFor("live_chart")
+        assertTrue("Also while a night is measured", exists("old_nights_line") || runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("old_nights_line")) }.isSuccess)
+        AppTestData.pretendMonitoring(false)
+        progress.value = null
+        openDetection()
+        waitFor("old_nights_stop")
         compose.onNodeWithTag("old_nights_stop").performScrollTo().performClick()
         waitFor("old_nights_button")
         assertFalse(OldNightsJob.isPlanned(app))
+        compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
+        waitFor("dashboard_start_button")
+        assertFalse(exists("old_nights_line"))
     }
 
     private val evening = RecordedNight.START
@@ -460,7 +487,7 @@ class ListenerScreensTest {
         assertEquals("Together judges every new night. The AI will listen to 2 older nights while the phone is charging. Classic judges the rest.", message())
         assertTrue("Nobody has to look for a button", OldNightsJob.isPlanned(app))
         assertEquals(listOf("0", "2", "2"), nightsSoFar())
-        assertEquals("Waits until the phone is charging.", text("old_nights_progress"))
+        assertEquals("The AI listens to the older nights as soon as the phone is charging.", text("old_nights_progress"))
         press(AppTab.HISTORY.testTag)
         val waits = "The AI will listen to this night as soon as the phone is charging."
         compose.waitUntil(15_000) { waits in origin(evening + 3 * day) }

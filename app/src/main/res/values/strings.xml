@@ -76,8 +76,8 @@
     <string name="listen_all_the_time">Switch the pause off</string>
     <string name="last_two_minutes">Last two minutes</string>
     <string name="live_chart_text">Every dot is a sound. It turns red when it reaches all three dashed lines.</string>
-    <!-- Microphone, who listens and the preset, for example "Phone microphone. Detection: together, balanced" -->
-    <string name="start_summary">%1$s. Detection: %2$s</string>
+    <!-- Microphone, who listens with the preset, and what is recorded, for example "Phone microphone. Detection: together, balanced. Recording: whole nights, kept for 1 week" -->
+    <string name="start_summary">%1$s. Detection: %2$s. Recording: %3$s</string>
     <string name="no_nights_title">No nights yet</string>
     <string name="no_nights_text">Put the phone near your bed, connect it to power and start monitoring before you go to sleep. In the morning you\'ll see here how the night was.</string>
     <string name="last_night">Last night</string>
@@ -559,12 +559,16 @@
     <string name="nights_audible">It can still listen to</string>
     <string name="nights_left">Stay with Classic</string>
     <!-- For example "about 21 min" -->
-    <string name="old_nights_duration">That takes about %1$s.</string>
+    <string name="old_nights_duration">That takes about %1$s on the charger.</string>
+    <!-- %1$s is a time, for example "22 h" -->
+    <string name="old_nights_effort">%1$s were recorded of them. Depending on the phone, the AI often needs 10 to 60 minutes for a night, and the phone has to be charging. Please be patient.</string>
     <string name="only_whole_nights">The AI can only judge a night afterwards if the whole night was recorded.</string>
     <string name="model_from_then_on">From then on, the AI listens along every night, whatever is recorded.</string>
     <string name="old_nights_button">Listen to older nights</string>
-    <string name="old_nights_waiting">Waits until the phone is charging.</string>
-    <string name="old_nights_progress">Listening to night %1$d of %2$d, %3$d%% done.</string>
+    <string name="old_nights_waiting">Older nights: %1$d%% done. It goes on as soon as the phone is charging.</string>
+    <string name="old_nights_will_start">The AI listens to the older nights as soon as the phone is charging.</string>
+    <string name="old_nights_progress">The AI is listening to older nights: %1$d%% done.</string>
+    <string name="old_nights_progress_left">The AI is listening to older nights: %1$d%% done, about %2$s left.</string>
     <string name="remove_model">Remove</string>
     <string name="remove_model_question">Remove the AI model?</string>
     <string name="remove_model_text">What the AI has heard so far stays. From now on, Classic judges new nights.</string>
@@ -961,7 +965,7 @@
         - Trained ear: Only the AI.\n
         In our tests, both with AI found clearly more of the light snoring. They also took other sounds for snoring less often, Together about three times less often than Classic. But only two of these tests were whole nights, so compare all three on your own: tap \"Try other settings\" below the chart of a night. The analysis shows how much snoring each of them finds, and what the AI and Classic say about every sound.\n
         - AI model: The AI is one file of 4 MB. Your browser loads it once, and you choose it in Settings. After that, everything happens on this phone. While the file is here, the AI always listens along, so you can switch at any time.\n
-        - Older nights: The AI has not heard the nights from before. In History, every night says who judged it and what was recorded of it. If the whole night was recorded, the AI can still listen to it. That starts when you choose Together or Trained ear and tap \"Apply\", and goes on while the phone is charging. If only episodes were recorded, Classic keeps judging the night, because the AI could not find what Classic has missed.\n
+        - Older nights: The AI has not heard the nights from before. In History, every night says who judged it and what was recorded of it. If the whole night was recorded, the AI can still listen to it. That starts when you choose Together or Trained ear and tap \"Apply\", and goes on while the phone is charging. That often takes 10 to 60 minutes for a night, and the dashboard says how far it is. If you unplug the phone, close the app or restart the phone, it goes on by itself later. You can monitor at the same time: the night that is being measured always comes first. If only episodes were recorded, Classic keeps judging the night, because the AI could not find what Classic has missed.\n
         - Other sounds: If a sound doesn\'t count, the AI often says what it sounds like, for example talking or movement. That is right in about four of five cases.
     </string>
     <string name="picture_episode">From single sounds to an episode</string>
@@ -1006,7 +1010,8 @@
         - Only episodes: From the first to the last snore, with everything in between.\n
         - Whole nights: Everything from start to stop, except for pauses. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore.\n
         - Nothing: Only times and values are kept.\n
-        In the analysis you can save what was recorded of the part it shows, or of the whole night, as one file.\n
+        A new installation starts with whole nights and keeps them for a week, because the AI can only listen to a night afterwards if all of it was recorded. A night of 8 hours takes about 120 MB.\n
+        Recordings are played louder than they were made, because a phone records snoring much weaker than music is. How loud it really was is only said by the dB.\n
         Recordings stay when you change the settings of the snore detection. Snoring that is only found afterwards has no recording, unless the whole night was recorded.\n
         You also choose for how long recordings are kept. The history always stays.
     </string>

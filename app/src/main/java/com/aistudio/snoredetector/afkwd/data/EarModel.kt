@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
 import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.LiteNetwork
 import com.aistudio.snoredetector.afkwd.audio.Network
@@ -150,6 +151,22 @@ class EarModel(private val context: Context) {
         get() = prefs.getStringSet(INAUDIBLE, null).orEmpty()
         set(value) = prefs.edit().putStringSet(INAUDIBLE, value).apply()
 
+    /**
+     * Whether the user wants the network to listen to older nights. It is only stored here: Android forgets the job when
+     * the user ends the app with "Force stop".
+     */
+    var wantsOldNights: Boolean
+        get() = prefs.getBoolean(WANTS_OLD_NIGHTS, false)
+        set(value) = prefs.edit { if (value) putBoolean(WANTS_OLD_NIGHTS, true) else remove(WANTS_OLD_NIGHTS).remove(OLD_NIGHTS_WORK) }
+
+    /** What there was to do at the start, see [OldNight.work]. More, if there are more nights by now. */
+    fun allWork(left: Int): Int = maxOf(prefs.getInt(OLD_NIGHTS_WORK, 0), left).also { prefs.edit { putInt(OLD_NIGHTS_WORK, it) } }
+
+    /** How much of [OldNight.work] this phone does in a minute, measured while it did that. Null until then. */
+    var workPerMinute: Float?
+        get() = prefs.getFloat(WORK_PER_MINUTE, 0f).takeIf { it > 0 }
+        set(value) = prefs.edit { if (value == null) remove(WORK_PER_MINUTE) else putFloat(WORK_PER_MINUTE, value) }
+
     companion object {
         /** From the project that made it. */
         const val URL = "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite"
@@ -160,6 +177,9 @@ class EarModel(private val context: Context) {
         private const val PREFERENCES = "ear_model"
         private const val WINDOW_MILLIS = "windowMillis"
         private const val INAUDIBLE = "inaudible"
+        private const val WANTS_OLD_NIGHTS = "wantsOldNights"
+        private const val OLD_NIGHTS_WORK = "oldNightsWork"
+        private const val WORK_PER_MINUTE = "workPerMinute"
         private const val TRIALS = 15
         private const val ENOUGH_MILLIS = 3_000f
 

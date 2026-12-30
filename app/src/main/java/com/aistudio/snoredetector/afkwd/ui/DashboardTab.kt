@@ -84,6 +84,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
     val config by viewModel.detection.collectAsState()
     val ear by viewModel.ear.state.collectAsState()
     val lacksModel = config.listener.usesNetwork && ear !is EarState.Ready
+    val oldNights by viewModel.ear.oldNights.collectAsState()
     val context = LocalContext.current
 
     LaunchedEffect(error) { error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
@@ -108,10 +109,12 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
                 item(key = "microphone_silent") { MicrophoneSilent() }
                 item(key = "live") { LiveSession(viewModel) }
             }
+            if (oldNights?.isPlanned == true) item(key = "old_nights") { OldNightsLine(viewModel.ear) }
         } else {
             if (reliability.hasBanner) item(key = "reliability") { MonitoringReliabilityBanner(reliability) }
             item(key = "start") { StartSection(viewModel) }
             if (lacksModel) item(key = "model") { ModelMissing(viewModel.ear) }
+            if (oldNights?.isPlanned == true) item(key = "old_nights") { OldNightsLine(viewModel.ear) }
             item(key = "last_night") { LastNight(viewModel, onOpenHistory) }
         }
     }
@@ -329,12 +332,15 @@ private fun LastSound(config: DetectionConfig) {
 private fun StartSection(viewModel: SnoreViewModel) {
     val microphone by viewModel.selectedAudioInputName.collectAsState()
     val config by viewModel.detection.collectAsState()
+    val recording by viewModel.recording.collectAsState()
+    val keep by viewModel.keepRecordings.collectAsState()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BigButton(stringResource(R.string.start_monitoring_button), "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
         Text(
             text = stringResource(
-                R.string.start_summary, microphoneName(microphone), listenerAndPreset(config).afterColon()
-            ),
+                R.string.start_summary, microphoneName(microphone), listenerAndPreset(config).afterColon(), recordingsState(recording, keep).afterColon()
+            ).withWholeNumbers(),
+            textAlign = TextAlign.Center,
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

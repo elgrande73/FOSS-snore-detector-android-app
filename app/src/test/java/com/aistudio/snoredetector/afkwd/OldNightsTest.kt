@@ -16,15 +16,21 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.EarWindows
 import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.Yamnet
 import com.aistudio.snoredetector.afkwd.schedule.OldNightsJob
+import com.aistudio.snoredetector.afkwd.schedule.OldNightsProgress
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 import java.io.File
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -92,7 +98,7 @@ class OldNightsTest {
         assertEquals(id, found.session.id)
         assertTrue("Every sound, and the reading: ${found.work} for ${sounds.size}", found.work in sounds.size + 120..3 * sounds.size + 120)
         val progress = ArrayList<Float>()
-        nights.listenTo(found, FakeNetwork(), progress::add)
+        nights.listenTo(found, FakeNetwork(), onProgress = progress::add)
         assertTrue("$progress", progress.last() == 1f && 0.5f in progress && progress == progress.sorted())
 
         // Here, the night goes by much faster than a network on another thread could answer
@@ -186,7 +192,7 @@ class OldNightsTest {
         val often = night(later = 86_400_000)
         nights.listenTo(nights.find().last(), FakeNetwork()) {}
         val steps = ArrayList<Float>()
-        OldNights(app, stepMillis = 0).listenTo(nights.find().single(), FakeNetwork(), steps::add)
+        OldNights(app, stepMillis = 0).listenTo(nights.find().single(), FakeNetwork(), onProgress = steps::add)
         assertEquals("Stored after every sound", points(often).count { it.hearing != null }, steps.distinct().size)
         assertEquals(points(once).map { it.hearing }, points(often).map { it.hearing })
         assertEquals(session(once).totalSnoreMinutes, session(often).totalSnoreMinutes, 0.0)
@@ -225,14 +231,72 @@ class OldNightsTest {
         val job = (app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).allPendingJobs.single()
         assertTrue(job.isRequireCharging && job.isPersisted)
         assertTrue(OldNightsJob.isPlanned(app))
-        val told = HashSet<Int>()
-        val teller = async(Dispatchers.Default) { OldNightsJob.progress.collect { progress -> progress?.let { told += it.night } } }
-        OldNightsJob.listenToAll(app)
+        val told = ArrayList<OldNightsProgress>()
+        val teller = async(Dispatchers.Default) { OldNightsJob.progress.collect { progress -> progress?.let { told += it } } }
+        assertTrue("Nothing is left", OldNightsJob.listenToAll(app))
         teller.cancel()
         assertTrue(ids.all { session(it).isHeardByNetwork })
-        assertTrue("$told", told.isNotEmpty() && told.all { it in 1..2 })
+        assertTrue("$told", told.isNotEmpty() && told.all { it.nights in 1..2 } && told.map { it.percent } == told.map { it.percent }.sorted())
+        assertTrue("After such a short time, nobody can say how long it takes", told.all { it.minutesLeft == null })
         OldNightsJob.stop(app)
         assertEquals(false, OldNightsJob.isPlanned(app))
+    }
+
+    /** Android can stop a job after ten minutes, and lets those wait that it has stopped. So it ends by itself before that. */
+    @Test
+    fun whatIsLeftGoesOnFromWhereItWas(): Unit = runBlocking {
+        night()
+        night(later = 86_400_000)
+        val model = EarModel(app)
+        model.wantsOldNights = true
+        val all = nights.find().sumOf { it.work }
+        assertEquals("No time for anything", false, OldNightsJob.listenToAll(app, untilNanos = System.nanoTime()))
+        assertTrue("The user still wants it", model.wantsOldNights)
+        assertEquals(all, model.allWork(nights.find().sumOf { it.work }))
+        // Until the first of the two nights is done
+        nights.listenTo(nights.find().first(), FakeNetwork()) {}
+        val left = nights.find().sumOf { it.work }
+        assertEquals("The percentage counts everything that there was", (100 * (1 - left / all.toFloat())).toInt(), OldNightsJob.percentDone(left.toFloat(), model.allWork(left)))
+        assertTrue("$left of $all", OldNightsJob.percentDone(left.toFloat(), model.allWork(left)) in 40..60)
+        assertEquals("With what was measured", 12, OldNightsJob.minutesFor(115f, 10f))
+        assertTrue(OldNightsJob.listenToAll(app))
+        assertEquals("Then nobody has to wait for anything any more", false, model.wantsOldNights)
+        assertEquals("And the next ones begin at zero", 0, OldNightsJob.percentDone(50f, model.allWork(50)))
+    }
+
+    /** "Force stop" also takes the job away. */
+    @Test
+    fun openingTheAppStartsWhatAndroidHasForgotten(): Unit = runBlocking {
+        night()
+        val scope = CoroutineScope(Dispatchers.Default)
+        EarController(app, scope)
+        assertEquals("Nobody has asked for it", false, OldNightsJob.isPlanned(app))
+        EarController(app, scope).listenToOldNights()
+        OldNightsJob.stop(app)
+        val opened = EarController(app, scope)
+        assertTrue(OldNightsJob.isPlanned(app))
+        val plan = opened.oldNights.first { it != null }!!
+        assertEquals(listOf(true, 0, null), listOf(plan.isPlanned, plan.percent, plan.minutesLeft))
+        opened.stopListening()
+        assertEquals(false, OldNightsJob.isPlanned(app))
+        EarController(app, scope)
+        assertEquals("Whoever stops it means it", false, OldNightsJob.isPlanned(app))
+        scope.cancel()
+    }
+
+    /** The night that is going on can't wait, and the older ones can. */
+    @Test
+    fun soundsOfThisNightComeFirst() {
+        val isHeard = CountDownLatch(1)
+        val live = TrainedEar({ FakeNetwork { isHeard.await(); FakeNetwork.snoringIfLoud(it) } }) {}
+        val answer = live.listen(listOf(FloatArray(EarWindows.SIZE)))
+        val old = CompletableFuture.runAsync { TrainedEar.letLiveSoundsGoFirst() }
+        Thread.sleep(200)
+        assertEquals("It waits", false, old.isDone)
+        isHeard.countDown()
+        old.get(10, TimeUnit.SECONDS)
+        assertTrue(answer.isDone)
+        live.close()
     }
 
     @Test

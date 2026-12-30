@@ -5,7 +5,6 @@ import com.aistudio.snoredetector.afkwd.dsp.Ear
 import com.aistudio.snoredetector.afkwd.dsp.EarWindows
 import com.aistudio.snoredetector.afkwd.dsp.Hearing
 import com.aistudio.snoredetector.afkwd.dsp.Yamnet
-import org.tensorflow.lite.Interpreter
 import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
@@ -17,6 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicInteger
+import org.tensorflow.lite.Interpreter
 
 /** Lets everything else go first. Many phones have slower processor cores for that, which need less power. */
 fun lowPriorityThread(name: String, work: Runnable) = Thread({
@@ -46,11 +46,13 @@ class TrainedEar(private val open: () -> Network, private val onFailure: (Throwa
     override fun listen(windows: List<FloatArray>): Future<Hearing?> {
         if (windows.isEmpty() || executor.isShutdown || unanswered.get() >= MAX_UNANSWERED) return NO_ANSWER
         unanswered.incrementAndGet()
+        live.incrementAndGet()
         return executor.submit(Callable {
             try {
                 hear(windows)
             } finally {
                 unanswered.decrementAndGet()
+                live.decrementAndGet()
             }
         })
     }
@@ -89,6 +91,14 @@ class TrainedEar(private val open: () -> Network, private val onFailure: (Throwa
         /** More than that means that the phone can't keep up. */
         private const val MAX_UNANSWERED = 20
         private val NO_ANSWER: Future<Hearing?> = FutureTask<Hearing?> { null }.also { it.run() }
+
+        /** Sounds of this moment that a network still has to listen to, or is listening to. */
+        private val live = AtomicInteger()
+
+        /** For whoever listens to something that can wait. The night that is going on can't. */
+        fun letLiveSoundsGoFirst() {
+            while (live.get() > 0) Thread.sleep(20)
+        }
 
         /** The highest score of every kind of sound in all [windows]. */
         fun highest(network: Network, windows: List<FloatArray>): FloatArray {

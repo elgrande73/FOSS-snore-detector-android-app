@@ -65,7 +65,7 @@
     <string name="listen_all_the_time">Pause ausschalten</string>
     <string name="last_two_minutes">Die letzten zwei Minuten</string>
     <string name="live_chart_text">Jeder Punkt ist ein Geräusch. Rot sind die Geräusche, die alle drei gestrichelten Linien erreichen.</string>
-    <string name="start_summary">%1$s. Erkennung: %2$s</string>
+    <string name="start_summary">%1$s. Erkennung: %2$s. Aufnahme: %3$s</string>
     <string name="no_nights_title">Noch keine Nacht gemessen</string>
     <string name="no_nights_text">Lege das Smartphone neben dein Bett, schließe es an das Ladegerät an und starte vor dem Einschlafen die Messung. Am nächsten Morgen siehst du hier das Ergebnis.</string>
     <string name="last_night">Letzte Nacht</string>
@@ -478,12 +478,15 @@
     <string name="nights_heard">Von der KI gehört</string>
     <string name="nights_audible">Kann sie noch anhören</string>
     <string name="nights_left">Bleiben bei „Klassisch“</string>
-    <string name="old_nights_duration">Das dauert etwa %1$s.</string>
+    <string name="old_nights_duration">Das dauert am Ladegerät etwa %1$s.</string>
+    <string name="old_nights_effort">Davon sind %1$s aufgenommen. Je nach Smartphone braucht die KI für eine Nacht oft 10 bis 60 Minuten, und das Smartphone muss dabei laden. Bitte hab etwas Geduld.</string>
     <string name="only_whole_nights">Nachträglich kann die KI nur Nächte beurteilen, die ganz aufgenommen wurden.</string>
     <string name="model_from_then_on">Von da an hört die KI jede Nacht mit, egal was aufgenommen wird.</string>
     <string name="old_nights_button">Ältere Nächte anhören</string>
-    <string name="old_nights_waiting">Wartet, bis das Smartphone lädt.</string>
-    <string name="old_nights_progress">Nacht %1$d von %2$d wird angehört, %3$d %% sind fertig.</string>
+    <string name="old_nights_waiting">Ältere Nächte: %1$d %% fertig. Es geht weiter, sobald das Smartphone lädt.</string>
+    <string name="old_nights_will_start">Die KI hört die älteren Nächte an, sobald das Smartphone lädt.</string>
+    <string name="old_nights_progress">Die KI hört ältere Nächte an: %1$d %% fertig.</string>
+    <string name="old_nights_progress_left">Die KI hört ältere Nächte an: %1$d %% fertig, noch etwa %2$s.</string>
     <string name="remove_model">Entfernen</string>
     <string name="remove_model_question">KI-Modell entfernen?</string>
     <string name="remove_model_text">Was die KI bisher gehört hat, bleibt erhalten. Neue Nächte beurteilt ab jetzt „Klassisch“.</string>
@@ -871,7 +874,7 @@
         - Geschultes Ohr: Nur die KI.\n
         In unseren Tests fanden beide mit KI deutlich mehr leises Schnarchen. Sie hielten auch seltener andere Geräusche für Schnarchen, „Gemeinsam“ etwa dreimal seltener als „Klassisch“. Nur zwei dieser Tests waren aber ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen: Tippe unter dem Diagramm einer Nacht auf „Andere Einstellungen testen“. Die Analyse zeigt, wie viel Schnarchen alle drei finden und was KI und „Klassisch“ zu jedem Geräusch sagen.\n
         - KI-Modell: Die KI ist eine Datei mit 4 MB. Dein Browser lädt sie einmal herunter, und du wählst sie in den Einstellungen aus. Danach geschieht alles auf diesem Smartphone. Solange die Datei da ist, hört die KI immer mit. Deshalb kannst du jederzeit wechseln.\n
-        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. Im Verlauf steht bei jeder Nacht, wer sie beurteilt hat und was aufgenommen wurde. Wurde die ganze Nacht aufgenommen, kann die KI sie noch anhören. Das beginnt, wenn du „Gemeinsam“ oder „Geschultes Ohr“ auswählst und „Übernehmen“ antippst, und läuft, während das Smartphone lädt. Wurden nur Schnarchphasen aufgenommen, bleibt die Nacht bei „Klassisch“, denn die KI könnte nicht finden, was „Klassisch“ überhört hat.\n
+        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. Im Verlauf steht bei jeder Nacht, wer sie beurteilt hat und was aufgenommen wurde. Wurde die ganze Nacht aufgenommen, kann die KI sie noch anhören. Das beginnt, wenn du „Gemeinsam“ oder „Geschultes Ohr“ auswählst und „Übernehmen“ antippst, und läuft, während das Smartphone lädt. Für eine Nacht dauert das oft 10 bis 60 Minuten, und die Übersicht zeigt, wie weit es ist. Wenn du das Smartphone vom Ladegerät nimmst, die App schließt oder das Smartphone neu startest, geht es später von selbst weiter. Du kannst gleichzeitig messen: Die Nacht, die gerade gemessen wird, hat immer Vorrang. Wurden nur Schnarchphasen aufgenommen, bleibt die Nacht bei „Klassisch“, denn die KI könnte nicht finden, was „Klassisch“ überhört hat.\n
         - Andere Geräusche: Wenn ein Geräusch nicht zählt, sagt die KI oft, wonach es klingt, zum Beispiel nach Sprechen oder Bewegung. In etwa vier von fünf Fällen stimmt das.
     </string>
     <string name="picture_episode">Vom einzelnen Geräusch zur Schnarchphase</string>
@@ -916,7 +919,8 @@
         - Nur Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
         - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden.\n
         - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
-        In der Analyse kannst du als Datei speichern, was vom angezeigten Ausschnitt oder von der ganzen Nacht aufgenommen wurde.\n
+        Wenn du die App neu installierst, nimmt sie ganze Nächte auf und behält sie eine Woche lang. Denn nachträglich kann die KI eine Nacht nur anhören, wenn sie ganz aufgenommen wurde. Eine Nacht von 8 Stunden belegt etwa 120 MB.\n
+        Aufnahmen werden lauter abgespielt, als sie sind, weil ein Smartphone Schnarchen viel leiser aufnimmt, als Musik ist. Wie laut es wirklich war, sagen nur die dB.\n
         Wenn du die Einstellungen der Schnarcherkennung änderst, bleiben die Aufnahmen erhalten. Zu Schnarchen, das erst danach erkannt wird, gibt es keine Aufnahme, außer wenn die ganze Nacht aufgenommen wurde.\n
         Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.
     </string>

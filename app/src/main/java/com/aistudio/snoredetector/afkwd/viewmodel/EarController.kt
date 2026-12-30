@@ -17,8 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** @property isPlanned whether the AI listens to older nights as soon as the phone is charging */
-data class OldNightsPlan(val nights: NightsSoFar, val isPlanned: Boolean)
+/**
+ * @property isPlanned whether the AI listens to older nights as soon as the phone is charging
+ * @property percent of that work which is done
+ * @property minutesLeft how long it still takes, or null as long as nobody knows how fast this phone is with it
+ */
+data class OldNightsPlan(val nights: NightsSoFar, val isPlanned: Boolean, val percent: Int = 0, val minutesLeft: Int? = null)
 
 /** The AI model on this phone: how it gets here, and what else can be done with it. */
 class EarController(private val context: Context, private val scope: CoroutineScope) {
@@ -59,6 +63,14 @@ class EarController(private val context: Context, private val scope: CoroutineSc
         _state.value = model.state()
     }
 
+    init {
+        // It can be gone, for example after "Force stop"
+        if (model.wantsOldNights) {
+            if (!OldNightsJob.isPlanned(context)) OldNightsJob.start(context)
+            lookForOldNights()
+        }
+    }
+
     fun lookForOldNights() {
         scope.launch { survey() }
     }
@@ -66,17 +78,21 @@ class EarController(private val context: Context, private val scope: CoroutineSc
     /** Finds out how well the AI knows the nights so far. */
     suspend fun survey(): OldNightsPlan {
         val nights = withContext(Dispatchers.IO) { OldNights(context).survey() }
-        return OldNightsPlan(nights, OldNightsJob.isPlanned(context)).also { _oldNights.value = it }
+        val isPlanned = model.wantsOldNights && nights.waiting > 0
+        val percent = if (isPlanned) OldNightsJob.percentDone(nights.work.toFloat(), model.allWork(nights.work)) else 0
+        return OldNightsPlan(nights, isPlanned, percent, OldNightsJob.minutesFor(nights.work.toFloat(), model.workPerMinute)).also { _oldNights.value = it }
     }
 
     /** The AI listens to all older nights that it can still hear, while the phone is charging. */
     fun listenToOldNights() {
+        model.wantsOldNights = true
         // Another start would interrupt it
         if (!OldNightsJob.isPlanned(context)) OldNightsJob.start(context)
         _oldNights.value = _oldNights.value?.copy(isPlanned = true)
     }
 
     fun stopListening() {
+        model.wantsOldNights = false
         OldNightsJob.stop(context)
         _oldNights.value = _oldNights.value?.copy(isPlanned = false)
     }

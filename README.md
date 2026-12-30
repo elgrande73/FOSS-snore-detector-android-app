@@ -52,7 +52,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Its result follows the sliders. Nothing is saved.
 
 * **Recordings the Way You Want Them**
-  Only the episodes, from the first to the last snore, whatever interrupts them (about 15 MB per hour), whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment. The analysis saves what was recorded of any part as `.aac`.
+  Only the episodes, from the first to the last snore, whatever interrupts them (about 15 MB per hour), whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. A new installation starts with whole nights and keeps them for a week. With whole nights you can listen from any moment. Mark any part in the chart to save it as `.aac`, or to delete it.
 
 * **Play Line**
   A line in the charts shows which moment of the night you hear. Drag it, or tap somewhere, to listen from there: in the night chart, in the analysis and in the list. A recording only plays while you see it. If you leave the app or change the tab, it pauses, and you can go on where you were.
@@ -73,7 +73,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months, and a comparison with the period before. If you stop monitoring and go on later, it is still one night. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
 
 * **Data Export & Sovereignty**
-  Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation: all episodes, or just what you select. That can also be time without snoring, if it was recorded. A full backup saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. It has your history, your settings and the recordings you choose: none, those of all episodes, or everything including whole nights. Android's cloud backup only ever receives your settings.
+  Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation: all episodes, or just what you select. That can also be time without snoring. A full backup saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. It has your history, your settings and the recordings you choose: none, those of all episodes, or everything including whole nights. Android's cloud backup only ever receives your settings.
 
 * **Modern Material 3 UI**
   Built with Jetpack Compose following the Sleek Interface theme, edge-to-edge layout, and dark/light adaptive design.

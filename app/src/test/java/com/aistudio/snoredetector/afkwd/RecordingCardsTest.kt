@@ -30,7 +30,7 @@ class RecordingCardsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var recording by mutableStateOf(RecordingMode.DEFAULT)
+    private var recording by mutableStateOf(RecordingMode.EPISODES)
 
     private fun mode(mode: RecordingMode) = compose.onNodeWithTag("recording_mode_${mode.name.lowercase()}")
 

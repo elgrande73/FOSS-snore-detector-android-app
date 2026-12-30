@@ -133,7 +133,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     private val context = application.applicationContext
     // A new setting must also be added to the lists in BackupManager to survive a backup.
-    private val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).also { RecordingMode.chooseAtFirstStart(context, it) }
     private val repository: SnoreRepository
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 

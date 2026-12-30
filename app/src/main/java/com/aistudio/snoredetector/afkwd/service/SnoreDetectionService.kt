@@ -90,7 +90,7 @@ class SnoreDetectionService : Service() {
     private lateinit var repository: SnoreRepository
 
     // Service parameters
-    @Volatile private var recording = RecordingMode.DEFAULT
+    @Volatile private var recording = RecordingMode.EPISODES
     private var isNotifyOnSnoreEnabled: Boolean = false
     private var selectedAudioInputId: Int = -1
     private var selectedAudioInputName: String = ""

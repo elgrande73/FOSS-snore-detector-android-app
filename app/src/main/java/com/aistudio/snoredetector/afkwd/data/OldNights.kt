@@ -55,6 +55,9 @@ class NightsSoFar(val audible: List<OldNight>, val waiting: Int, val heard: Int,
 
     /** What there is to do, see [OldNight.work]. */
     val work: Int = audible.sumOf { it.work }
+
+    /** How much was recorded of the nights that it can still listen to. */
+    val recordedSeconds: Double = audible.sumOf { night -> night.parts.sumOf { it.endMillis - it.startMillis } } / 1000.0
     private val ids = audible.map { it.session.id }.toSet()
 
     /** Whether it can still listen to one of these [sessions]. */
@@ -111,9 +114,11 @@ class OldNights(
     /**
      * Listens to one night, on the thread of the caller. What is done stays, also if this is cancelled.
      *
+     * @param isOver whether it is time to stop. What is left is there again in [find]
      * @param onProgress how much of the night is done, from 0 to 1
+     * @return whether all of it is done
      */
-    suspend fun listenTo(night: OldNight, network: Network, onProgress: (Float) -> Unit) {
+    suspend fun listenTo(night: OldNight, network: Network, isOver: () -> Boolean = { false }, onProgress: (Float) -> Unit): Boolean {
         val job = currentCoroutineContext()
         val id = night.session.id
         for ((index, part) in night.parts.withIndex()) {
@@ -122,6 +127,7 @@ class OldNights(
             var failures = 0
             // It can be deleted in the meantime
             while (next < points.size && part.file.isFile) {
+                if (isOver()) return false
                 try {
                     val step = hear(part, points, next, network, job::ensureActive)
                     save(id, step.heard)
@@ -144,6 +150,7 @@ class OldNights(
         }
         countAgain(id)
         if (database.sessionDao().getSession(id)?.isHeardByNetwork == false) model.inaudible += id.toString()
+        return true
     }
 
     /** @property heard what the network says about the sounds that begin at these times, @property next where it goes on */
@@ -158,6 +165,7 @@ class OldNights(
         var next = first
         fun hearNext() {
             val point = points[next++]
+            TrainedEar.letLiveSoundsGoFirst()
             checkActive()
             val room = EarWindows.roomLevel(audio, point.startMillis, point.endMillis, point.loudness, spectrum)
             val windows = EarWindows.cut(audio, point.startMillis, point.endMillis, room)

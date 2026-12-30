@@ -101,7 +101,7 @@ fun ListenerCard(ear: EarController, config: DetectionConfig, onChange: (Detecti
 
     val progress by OldNightsJob.progress.collectAsState()
     // Again when a night is done
-    LaunchedEffect(progress?.night) { ear.lookForOldNights() }
+    LaunchedEffect(progress?.nights) { ear.lookForOldNights() }
     if (isGetting) GetModelDialog(ear, onReady = {
         isGetting = false
         if (wanted != config.listener) onChange(config.copy(listener = wanted))
