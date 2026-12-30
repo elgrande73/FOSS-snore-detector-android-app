@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.util.Properties
 
 val keystoreProperties = Properties()
@@ -98,7 +99,16 @@ android {
         if (!project.hasProperty("allProcessors")) excludes += listOf("lib/x86/libtensorflowlite_jni.so", "lib/x86_64/libtensorflowlite_jni.so")
     }
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all {
+        // Hundreds of tests share one process, many of them with whole screens. Gradle would give it 512 MB
+        it.maxHeapSize = "2g"
+        it.testLogging.exceptionFormat = TestExceptionFormat.FULL
+      }
+    }
+  }
 
   // Lets people choose the app's language in Android's settings, from the ones in res/values-xx
   androidResources { generateLocaleConfig = true }
