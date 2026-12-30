@@ -78,18 +78,18 @@ private fun GuideText(text: String) {
     }
 }
 
+/** In the order in which people need it: the first evening, the first morning, what is behind it, better settings, and the rest. */
 val GUIDE = listOf(
     GuideSection(R.string.guide_first_steps, R.string.guide_first_steps_text),
+    GuideSection(R.string.guide_results, R.string.guide_results_text),
     GuideSection(R.string.guide_recognition, R.string.guide_recognition_text) { EpisodePicture() },
     GuideSection(R.string.guide_listeners, R.string.guide_listeners_text),
-    GuideSection(R.string.guide_decibels, R.string.guide_decibels_text) { DecibelPicture() },
-    GuideSection(R.string.guide_results, R.string.guide_results_text),
     GuideSection(R.string.guide_recordings, R.string.guide_recordings_text),
     GuideSection(R.string.guide_tuning, R.string.guide_tuning_text),
+    GuideSection(R.string.guide_decibels, R.string.guide_decibels_text) { DecibelPicture() },
     GuideSection(R.string.guide_headsets, R.string.guide_headsets_text),
     GuideSection(R.string.guide_advice, R.string.guide_advice_text),
     GuideSection(R.string.guide_doctor, R.string.guide_doctor_text),
-    GuideSection(R.string.guide_limits, R.string.guide_limits_text),
     GuideSection(R.string.guide_features, R.string.guide_features_text),
     GuideSection(R.string.guide_privacy, R.string.guide_privacy_text)
 )

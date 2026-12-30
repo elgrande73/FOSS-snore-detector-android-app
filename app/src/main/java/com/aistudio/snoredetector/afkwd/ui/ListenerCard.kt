@@ -1,7 +1,6 @@
 package com.aistudio.snoredetector.afkwd.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -109,7 +107,6 @@ fun ListenerCard(ear: EarController, config: DetectionConfig, onChange: (Detecti
     if (isAbout) AboutModelDialog(ear) { isAbout = false }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListenerChoice(listener: Listener, isChosen: Boolean, isEnabled: Boolean, onChoose: () -> Unit) {
     Row(
@@ -123,14 +120,7 @@ private fun ListenerChoice(listener: Listener, isChosen: Boolean, isEnabled: Boo
     ) {
         RadioButton(selected = isChosen, onClick = null, enabled = isEnabled)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingTitle(stringResource(listener.title))
-                if (listener.usesNetwork) Text(
-                    stringResource(R.string.ai),
-                    fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.align(Alignment.CenterVertically).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp)
-                )
-            }
+            SettingTitle(stringResource(listener.title))
             SettingText(stringResource(listener.text))
         }
     }

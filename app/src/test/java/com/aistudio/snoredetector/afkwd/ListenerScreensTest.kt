@@ -199,12 +199,12 @@ class ListenerScreensTest {
         apply()
         assertEquals(Listener.TOGETHER, DetectionSettings.load(prefs).listener)
         assertEquals(
-            "\"Classic + AI\" judges every new night. Classic still judges your 3 older nights, because the AI has not heard them.",
-            textsIn("applied_settings").first { "Classic + AI" in it }
+            "\"Classic with AI\" judges every new night. Classic still judges your 3 older nights, because the AI has not heard them.",
+            textsIn("applied_settings").first { "Classic with AI" in it }
         )
         assertFalse("There is nothing to listen to", OldNightsJob.isPlanned(app))
         press(AppTab.DASHBOARD.testTag)
-        compose.onNode(hasText("Detection: classic + AI, balanced", substring = true)).assertExists()
+        compose.onNode(hasText("Detection: classic with AI, balanced", substring = true)).assertExists()
         assertFalse(exists("model_missing_card"))
     }
 
@@ -295,7 +295,7 @@ class ListenerScreensTest {
         openAnalysis()
         compose.waitUntil(15_000) { textsIn("finds_trained_ear").last() != "–" }
         val found = listOf("classic", "together", "trained_ear").map { textsIn("finds_$it") }
-        assertEquals(listOf("Classic", "Classic + AI", "AI only"), found.map { it.first() })
+        assertEquals(listOf("Classic", "Classic with AI", "AI"), found.map { it.first() })
         assertEquals("As on every other screen", "8 min 32 s", found[0].last())
         assertEquals("${found.map { it.last() }}", 3, found.map { it.last() }.distinct().size)
         compose.onNodeWithTag("finds_classic").performScrollTo().assertIsSelected()
@@ -484,7 +484,7 @@ class ListenerScreensTest {
         waitFor("nights_so_far")
         press("listener_together")
         apply()
-        assertEquals("\"Classic + AI\" judges every new night. The AI will listen to 2 older nights while the phone is charging. Classic judges the rest.", message())
+        assertEquals("\"Classic with AI\" judges every new night. The AI will listen to 2 older nights while the phone is charging. Classic judges the rest.", message())
         assertTrue("Nobody has to look for a button", OldNightsJob.isPlanned(app))
         assertEquals(listOf("0", "2", "2"), nightsSoFar())
         assertEquals("The AI listens to the older nights when the phone is charging.", text("old_nights_progress"))
@@ -497,14 +497,14 @@ class ListenerScreensTest {
         runBlocking { OldNightsJob.listenToAll(app) }
         // Android forgets a job that is done
         OldNightsJob.stop(app)
-        compose.waitUntil(15_000) { "Judged by \"Classic + AI\", whole night recorded" in origin(evening) }
+        compose.waitUntil(15_000) { "Judged by \"Classic with AI\", whole night recorded" in origin(evening) }
         assertEquals(listOf("Judged by \"Classic\", no recording"), origin(evening + day))
         assertEquals(listOf("Judged by \"Classic\", only episodes recorded"), origin(evening + 2 * day))
         // The newest one is open, and lists its sessions, also with the newest first
         val times = "\\d+:\\d\\d [AP]M – \\d+:\\d\\d [AP]M"
         val mixed = origin(evening + 3 * day)
-        assertEquals("Judged by \"Classic + AI\" and \"Classic\", partly recorded", mixed.first())
-        assertTrue("$mixed", mixed.size == 3 && Regex("$times: \"Classic \\+ AI\", everything recorded").matches(mixed[1]) && Regex("$times: \"Classic\", no recording").matches(mixed[2]))
+        assertEquals("Judged by \"Classic with AI\" and \"Classic\", partly recorded", mixed.first())
+        assertTrue("$mixed", mixed.size == 3 && Regex("$times: \"Classic with AI\", everything recorded").matches(mixed[1]) && Regex("$times: \"Classic\", no recording").matches(mixed[2]))
         scrollTo("night_${evening + 2 * day}")
         press("toggle_night_${evening + 2 * day}")
         compose.waitUntil(15_000) { origin(evening + 2 * day).last() == "The AI has not heard this night. It could only judge it now if the whole night had been recorded." }
@@ -520,7 +520,7 @@ class ListenerScreensTest {
         assertEquals("The AI can only judge a night afterwards if the whole night was recorded.", textsIn("nights_so_far").last())
         press("listener_trained_ear")
         apply()
-        assertEquals("\"AI only\" judges 2 of 4 nights now. Classic judges the other 2, because the AI has not heard them.", message())
+        assertEquals("\"AI\" judges 2 of 4 nights now. Classic judges the other 2, because the AI has not heard them.", message())
         assertFalse(OldNightsJob.isPlanned(app))
     }
 
@@ -572,7 +572,7 @@ class ListenerScreensTest {
         press("preset_SENSITIVE")
         apply()
         assertFalse("Another limit is no reason to start again", OldNightsJob.isPlanned(app))
-        assertEquals("\"Classic + AI\" judges every new night. Classic still judges your 4 older nights, because the AI has not heard them.", message())
+        assertEquals("\"Classic with AI\" judges every new night. Classic still judges your 4 older nights, because the AI has not heard them.", message())
     }
 
     /** For example with the settings from another phone. */

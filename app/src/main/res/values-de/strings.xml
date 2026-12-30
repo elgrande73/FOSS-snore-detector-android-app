@@ -412,7 +412,7 @@
     <string name="test_unavailable">Das Mikrofon ist nicht verfügbar. Möglicherweise wird es von einer anderen App verwendet.</string>
 
     <!-- Settings: microphone -->
-    <string name="microphone_text">Die Einstellungen der Schnarcherkennung passen für jedes Mikrofon. Wenn du das Mikrofon eines Headsets verwendest, läuft Musik darauf weiter.</string>
+    <string name="microphone_text">Die Einstellungen der Schnarcherkennung passen für jedes Mikrofon. Musik auf einem Headset läuft weiter.</string>
     <string name="microphone_not_connected">„%1$s“ ist nicht verbunden. Stattdessen wird das interne Mikrofon verwendet.</string>
     <string name="microphone_in_use">Aktuell verwendet: %1$s</string>
     <string name="microphone_connect_hint">Verbinde ein Headset, bevor du es hier auswählst. Bluetooth-Headsets verbindest du in den Einstellungen von Android.</string>
@@ -422,25 +422,24 @@
     <string name="type_usb">USB</string>
 
     <!-- Settings: snore detection -->
-    <string name="criteria_intro">Ein Geräusch zählt als Schnarchen, wenn es alle drei Kriterien erfüllt. Sie gelten für alle Nächte. Wenn du etwas änderst, siehst du zuerst, wie es sich auf deine letzte Nacht auswirkt.</string>
+    <string name="criteria_intro">Ein Geräusch zählt als Schnarchen, wenn es alle drei Kriterien erfüllt. Wenn du etwas änderst, siehst du zuerst, wie es sich auf deine letzte Nacht auswirkt.</string>
     <string name="sensitive">Empfindlich</string>
-    <string name="sensitive_text">Findet auch leises und unregelmäßiges Schnarchen. Dafür werden öfter andere Geräusche mitgezählt, zum Beispiel Sprache oder Bewegungen.</string>
+    <string name="sensitive_text">Findet auch leises und unregelmäßiges Schnarchen, zählt aber öfter andere Geräusche mit.</string>
     <string name="balanced">Normal</string>
-    <string name="balanced_text">Findet das meiste Schnarchen und ignoriert die meisten anderen Geräusche. Passt für die meisten Schlafzimmer.</string>
+    <string name="balanced_text">Findet das meiste Schnarchen und passt für die meisten Schlafzimmer.</string>
     <string name="loud_only">Nur Lautes</string>
-    <string name="loud_only_text">Zählt lautes und regelmäßiges Schnarchen und fast nichts anderes. Gut, wenn es nachts unruhig ist oder du nicht allein schläfst.</string>
+    <string name="loud_only_text">Zählt nur lautes und regelmäßiges Schnarchen. Gut, wenn es nachts unruhig ist oder du nicht allein schläfst.</string>
     <string name="own_values_text">Eigene Werte. Wähle eine der Voreinstellungen, um sie zu ersetzen.</string>
 
     <!-- Settings: who listens. The three names appear everywhere, also inside of sentences -->
     <string name="who_listens">Wer hört zu?</string>
     <string name="classic">Klassisch</string>
-    <string name="together">Klassisch + KI</string>
-    <string name="trained_ear">Nur KI</string>
-    <string name="ai">KI</string>
-    <string name="classic_text">Klare Regeln, die jede Entscheidung erklären, ohne Download. Überhört manchmal leises oder ungleichmäßiges Schnarchen.</string>
-    <string name="together_text">„Klassisch“ und ein neuronales Netz (KI) beurteilen jedes Geräusch, und die KI zählt doppelt. Machte in unseren Tests die wenigsten Fehler, zum Beispiel bei Gesprächen, Haustieren und Husten.</string>
-    <string name="trained_ear_text">Nur die KI entscheidet. Fand in unseren Tests etwas mehr leises Schnarchen, lässt sich aber von Husten oder einer schnurrenden Katze täuschen.</string>
-    <string name="listeners_and_limits">Für alle drei gelten dieselben Grenzwerte. Wie sehr ein Geräusch nach Schnarchen klingt und was als Wiederholung zählt, hängt davon ab, wen du auswählst.</string>
+    <string name="together">Klassisch mit KI</string>
+    <string name="trained_ear">KI</string>
+    <string name="classic_text">Klare Regeln, ohne Download. Überhört manchmal leises oder ungleichmäßiges Schnarchen.</string>
+    <string name="together_text">Beide beurteilen jedes Geräusch, und die KI zählt doppelt. Machte in unseren Tests die wenigsten Fehler.</string>
+    <string name="trained_ear_text">Nur das neuronale Netz (KI) entscheidet. Fand etwas mehr leises Schnarchen, lässt sich aber von Husten oder einer schnurrenden Katze täuschen.</string>
+    <string name="listeners_and_limits">Für alle drei gelten dieselben Grenzwerte.</string>
     <string name="which_listener">Was passt zu dir? Die Analyse einer Nacht zeigt, was alle drei darin finden.</string>
     <string name="likeness_together">Die KI sagt, wie sehr ein Geräusch dem Schnarchen ähnelt, mit dem sie gelernt hat. Das zählt zwei Drittel, und die Regeln von „Klassisch“ ein Drittel:</string>
     <string name="likeness_trained_ear">Die KI sagt, wie sehr ein Geräusch dem Schnarchen ähnelt, mit dem sie gelernt hat.</string>
@@ -453,7 +452,7 @@
     <string name="model_unsupported">Die KI funktioniert mit dem Prozessor dieses Smartphones nicht.</string>
     <string name="about_model">Über das KI-Modell</string>
     <string name="get_model">KI-Modell holen</string>
-    <string name="get_model_text">„Klassisch + KI“ und „Nur KI“ brauchen es. Es ist eine einzige Datei, YAMNet von Google, unter einer freien Lizenz. Was die App hört, bleibt wie immer auf diesem Smartphone.</string>
+    <string name="get_model_text">„Klassisch mit KI“ und „KI“ brauchen es. Es ist eine einzige Datei, YAMNet von Google, unter einer freien Lizenz. Was die App hört, bleibt wie immer auf diesem Smartphone.</string>
     <string name="model_step_download">Herunterladen</string>
     <string name="model_step_download_text">Dein Browser lädt die Datei einmal herunter, %1$s. Snore Detector selbst hat weiterhin keinen Internetzugriff.</string>
     <string name="open_in_browser">Im Browser öffnen</string>
@@ -464,7 +463,7 @@
     <string name="model_wrong_file">Das ist eine andere Datei, oder der Download war unvollständig. Die richtige heißt %1$s und hat %2$s.</string>
     <string name="model_not_working">Die KI funktioniert auf diesem Smartphone nicht. „Klassisch“ funktioniert auf jedem.</string>
     <string name="model_too_slow">Dieses Smartphone ist zu langsam für die KI. „Klassisch“ funktioniert auf jedem.</string>
-    <string name="about_model_text">YAMNet von Google, ein freies neuronales Netz, das 521 Arten von Geräuschen kennt. Es arbeitet auf diesem Smartphone, ohne Internet. Solange es da ist, hört es immer mit. So kannst du jederzeit wechseln.</string>
+    <string name="about_model_text">YAMNet von Google, ein freies neuronales Netz, das 521 Arten von Geräuschen kennt. Es arbeitet auf diesem Smartphone, ohne Internet, und hört immer mit. So kannst du jederzeit wechseln.</string>
     <string name="model_storage">Speicherplatz</string>
     <string name="model_memory">Arbeitsspeicher beim Zuhören</string>
     <string name="model_memory_value">etwa 25 MB</string>
@@ -494,14 +493,14 @@
     <string name="model_failed">Die KI ist ausgefallen. Seitdem urteilt „Klassisch“ allein.</string>
     <string name="old_nights_failed">Die KI konnte eine ältere Nacht nicht anhören.</string>
     <string name="loudness_purpose">Wie viel lauter als die Umgebung ein Geräusch sein muss.</string>
-    <string name="loudness_details">Die App misst laufend, wie laut es in deinem Zimmer ist, und vergleicht jedes Geräusch damit. Deshalb passt derselbe Wert für ein stilles Zimmer, für eines mit Ventilator und für ein Smartphone, das weiter weg liegt.</string>
+    <string name="loudness_details">Die App vergleicht jedes Geräusch mit der Lautstärke in deinem Zimmer. Deshalb passt derselbe Wert für ein stilles Zimmer, für eines mit Ventilator und für ein Smartphone, das weiter weg liegt.</string>
     <string name="loudness_last_night">In deiner letzten Nacht war das ab %1$d dB.</string>
     <string name="likeness_purpose">Wie sehr ein einzelnes Geräusch nach Schnarchen klingen muss.</string>
     <string name="likeness_details" formatted="false">Jedes Geräusch beginnt bei 100 % und verliert Punkte für alles, was gegen Schnarchen spricht:\n• Lautstärke und Klang wechseln schnell, wie bei Sprache oder Bewegungen: bis zu 100\n• Klare Tonhöhe, wie bei einer Stimme oder beim Summen: bis zu 60\n• Viel länger als ein Atemzug: bis zu 80, viel kürzer: bis zu 40\n• Leise und ohne tiefe Töne, wie beim Atmen: bis zu 60</string>
     <string name="repetition_purpose">Wie viele ähnliche Geräusche aufeinander folgen müssen.</string>
-    <string name="repetition_details">Schnarchen wiederholt sich mit jedem Atemzug und klingt dabei ähnlich. Bei Husten, Knarren oder einzelnen Wörtern ist das nicht so. Jedes Geräusch muss innerhalb von %1$d Sekunden nach dem vorherigen beginnen. Sobald es genug sind, zählen alle, auch die ersten, und mit ihnen alles in der Nähe, was wie Schnarchen klingt.\n\nMit jeder Stufe wird nur noch etwa ein Viertel der anderen Geräusche mitgezählt, und es dauert einen Atemzug länger, bis Schnarchen erkannt wird.</string>
+    <string name="repetition_details">Schnarchen wiederholt sich mit jedem Atemzug, Husten oder einzelne Wörter nicht. Jedes Geräusch muss innerhalb von %1$d Sekunden nach dem vorherigen beginnen. Sobald es genug sind, zählen alle und auch alles in der Nähe, was wie Schnarchen klingt.\n\nMit jeder Stufe wird nur noch etwa ein Viertel der anderen Geräusche mitgezählt.</string>
     <string name="episode_end">Ende einer Schnarchphase</string>
-    <string name="episode_end_text">Kommt so lange kein Schnarchen mehr, ist eine Schnarchphase zu Ende. Nach einer kürzeren Unterbrechung geht sie weiter, und die Unterbrechung ist in der Aufnahme zu hören. Das ändert, wie viele Schnarchphasen es gibt und wie lange sie dauern, aber kaum, wie viele Geräusche zählen.</string>
+    <string name="episode_end_text">Kommt so lange kein Schnarchen mehr, ist eine Schnarchphase zu Ende. Das ändert, wie viele Schnarchphasen es gibt, aber kaum, wie viele Geräusche zählen.</string>
     <string name="episode_over_after">Eine Schnarchphase endet nach</string>
     <string name="seconds">%1$d s</string>
     <string name="default_value">Standard</string>
@@ -517,11 +516,11 @@
 
     <!-- Settings: during the night -->
     <string name="snore_alerts">Hinweis beim Schnarchen</string>
-    <string name="snore_alerts_text">Sendet eine Benachrichtigung, wenn du anfängst zu schnarchen, auch an eine verbundene Smartwatch. Sie kommt einige Atemzüge später, sobald genug ähnliche Geräusche aufeinander gefolgt sind.</string>
+    <string name="snore_alerts_text">Sendet eine Benachrichtigung, wenn du anfängst zu schnarchen, auch an eine verbundene Smartwatch. Sie kommt einige Atemzüge später.</string>
     <string name="snore_alerts_warning">⚠ Kann den Schlaf stören. Die Hinweise können dich oder andere im Raum wecken. Sie sind keine Behandlung gegen Schnarchen.</string>
     <string name="alerts_need_permission">Für die Hinweise müssen Benachrichtigungen erlaubt sein. Das kannst du in den Einstellungen von Android ändern.</string>
     <string name="media_switch">Bei Medienwiedergabe pausieren</string>
-    <string name="media_switch_text">Solange dieses Smartphone Musik, einen Podcast oder ein Video abspielt, ist das Mikrofon aus. Danach läuft die Messung automatisch weiter. Bei Anrufen pausiert sie immer.</string>
+    <string name="media_switch_text">Solange Musik, ein Podcast oder ein Video läuft, ist das Mikrofon aus. Bei Anrufen ist es das immer.</string>
     <string name="reminder_switch">An die Messung erinnern</string>
     <string name="reminder_text">Zu dieser Uhrzeit bekommst du eine Benachrichtigung. Tippe darauf, um die Messung zu starten. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten.</string>
     <string name="reminder_time">Uhrzeit der Erinnerung</string>
@@ -543,7 +542,7 @@
     <string name="quick_start_text_old">Halte das App-Symbol gedrückt, um die Messung direkt zu starten, oder füge den Schnelleinstellungen von Android die Kachel „%1$s“ hinzu: Ziehe sie herunter, tippe auf den Stift und ziehe die Kachel nach oben.</string>
     <string name="add_tile">Kachel hinzufügen</string>
     <string name="keep_running">Die ganze Nacht aktiv bleiben</string>
-    <string name="battery_ok">Die Akku-Optimierung ist für diese App ausgeschaltet. So soll es sein. Bei manchen Smartphones gibt es zusätzliche Beschränkungen des Herstellers.</string>
+    <string name="battery_ok">Die Akku-Optimierung ist für diese App ausgeschaltet. So soll es sein. Manche Smartphones haben zusätzliche Beschränkungen.</string>
     <string name="battery_on">Die Akku-Optimierung ist eingeschaltet. Deshalb kann Android die App nachts beenden. Zeige in den Akku-Einstellungen alle Apps an, wähle Snore Detector und dann „Nicht optimieren“.</string>
     <string name="battery_hint">Android kann die App nachts beenden, um Strom zu sparen. Zeige in den Akku-Einstellungen alle Apps an, wähle Snore Detector und dann „Nicht optimieren“.</string>
     <string name="battery_settings">Akku-Einstellungen</string>
@@ -558,13 +557,13 @@
     <!-- Settings: recordings -->
     <string name="record_what">Was aufgenommen wird</string>
     <string name="record_episodes">Nur Schnarchphasen</string>
-    <string name="record_episodes_text">Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen, auch Gesprochenem. Eine Stunde Ton belegt etwa %1$s.</string>
+    <string name="record_episodes_text">Vom ersten bis zum letzten Schnarchgeräusch, auch Gesprochenes dazwischen. Etwa %1$s für eine Stunde Ton.</string>
     <string name="record_nights">Ganze Nächte</string>
-    <string name="record_nights_text">Alles vom Start bis zum Ende, auch Gesprochenes. Im Diagramm kannst du jede Stelle der Nacht anhören. Eine Nacht von 8 Stunden belegt etwa %1$s.</string>
+    <string name="record_nights_text">Alles, auch Gesprochenes. Du kannst jede Stelle anhören. Etwa %1$s für 8 Stunden.</string>
     <string name="record_nothing">Nichts</string>
     <string name="record_nothing_text">Die App speichert nur, wann, wie lange und wie laut du geschnarcht hast.</string>
     <string name="record_with_ai">Die KI auf diesem Smartphone hört jede Nacht mit, egal was du hier auswählst.</string>
-    <string name="record_without_ai">Die KI (siehe „Schnarcherkennung“) kann eine Nacht nur dann nachträglich beurteilen, wenn die ganze Nacht aufgenommen wurde. Sobald sie auf diesem Smartphone ist, hört sie jede Nacht mit, egal was du hier auswählst.</string>
+    <string name="record_without_ai">Nachträglich kann die KI nur Nächte beurteilen, die ganz aufgenommen wurden.</string>
     <string name="recordings_state">%1$s, %2$s lang</string>
     <string name="recordings_state_always">%1$s, unbegrenzt</string>
     <string name="keep_recordings">Aufnahmen aufbewahren</string>
@@ -572,11 +571,11 @@
     <string name="keep_month">1 Monat</string>
     <string name="keep_quarter">3 Monate</string>
     <string name="keep_always">Immer</string>
-    <string name="recordings_size">Sie belegen aktuell %1$s, frei sind noch %2$s. Der Verlauf mit allen Werten bleibt immer erhalten.</string>
+    <string name="recordings_size">Sie belegen aktuell %1$s, frei sind noch %2$s. Der Verlauf bleibt immer erhalten.</string>
     <string name="delete_old_text">Sie sind älter als %1$s. Die Einträge im Verlauf bleiben erhalten.</string>
 
     <!-- Settings: backup -->
-    <string name="backup_text">Speichert deinen Verlauf und deine Einstellungen in einer Datei, zum Beispiel für ein neues Smartphone oder eine Neuinstallation. Dazu kommen die Aufnahmen, die du hier auswählst. Die Datei ist nicht verschlüsselt, bewahre sie deshalb an einem sicheren Ort auf.</string>
+    <string name="backup_text">Speichert deinen Verlauf, deine Einstellungen und die Aufnahmen, die du hier auswählst, in einer Datei. Sie ist nicht verschlüsselt, bewahre sie deshalb an einem sicheren Ort auf.</string>
     <string name="backup_no_recordings">Keine Aufnahmen</string>
     <string name="backup_episodes">Schnarchphasen</string>
     <string name="backup_everything">Alles, auch ganze Nächte</string>
@@ -847,50 +846,80 @@
     <string name="guide_intro">Die App erkennt nachts dein Schnarchen und zeigt dir, wann, wie lange und wie stark du geschnarcht hast. Alles geschieht auf diesem Smartphone. Sie ist kein Medizinprodukt.</string>
     <string name="guide_first_steps">Erste Schritte</string>
     <string name="guide_first_steps_text">
-        - Standort: Lege das Smartphone neben das Kopfende deines Betts, etwa eine Armlänge entfernt. Decke es nicht ab und lege es nicht unter das Kissen.\n
+        - Standort: Lege das Smartphone neben das Kopfende deines Betts, etwa eine Armlänge entfernt, nicht zugedeckt und nicht unter das Kissen.\n
         - Strom: Schließe es an das Ladegerät an.\n
         - Test: Der Funktionstest in den Einstellungen zeigt dir, ob Schnarchen von deinem Bett aus erkannt wird.\n
         - Abends: Tippe auf MESSUNG STARTEN. Den Bildschirm kannst du ausschalten.\n
-        - Morgens: Tippe auf MESSUNG BEENDEN. Die Übersicht zeigt dir das Ergebnis der Nacht, und im Verlauf kannst du dir die Aufnahmen anhören.\n
-        - Medien und Anrufe: Solange Musik, ein Podcast oder ein Video läuft und während eines Anrufs macht die App eine Pause. Danach misst sie automatisch weiter.\n
-        - Weitermachen: Wenn du die Messung beendest und später weitermachst, zählt trotzdem alles als eine Nacht.\n
-        Eine einzelne Nacht sagt wenig aus. Lass das Smartphone immer am selben Platz liegen und vergleiche mehrere Nächte.
+        - Morgens: Tippe auf MESSUNG BEENDEN. Die Übersicht zeigt dir das Ergebnis der Nacht, und im Verlauf kannst du sie dir anhören.\n
+        Bei Anrufen und solange Musik oder ein Video läuft, macht die App eine Pause und misst danach automatisch weiter. Wenn du die Messung beendest und später weitermachst, bleibt es eine Nacht.\n
+        Eine einzelne Nacht sagt wenig aus. Lass das Smartphone am selben Platz liegen und vergleiche mehrere.
+    </string>
+    <string name="guide_results">Die Ergebnisse verstehen</string>
+    <string name="guide_results_text">
+        - Diagramm der Nacht: Die Höhe zeigt, wie laut es war, die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, schraffiert heißt nicht gemessen. Tippe auf einen Abschnitt, um zu sehen, was es war und was du damit machen kannst. Die Pfeile führen zum nächsten derselben Art, und ein Tippen auf „Schnarchen“ oder „Kein Schnarchen“ unter dem Diagramm wechselt die Art. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
+        - Anhören: Die Linie im Diagramm ist die Stelle, die du hörst. Ziehe sie oder tippe woandershin. Wenn du die App verlässt oder den Bereich wechselst, hält die Wiedergabe an.\n
+        - Ausschnitt wählen: „Ausschnitt wählen“ setzt zwei Grenzen in das Diagramm. Du hörst, teilst, speicherst oder löschst genau das, was dazwischen liegt.\n
+        - Verlauf: Die neueste Nacht steht oben. „Liste“ zeigt dieselben Nächte als Zeilen. Dort kannst du nur das Schnarchen oder nur die Zeit ohne Schnarchen anzeigen, alles abspielen und mehrere Einträge auswählen.\n
+        - Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch. Nach 30 Sekunden ohne Schnarchen ist eine Schnarchphase zu Ende. Der Anteil des Schnarchens sagt mehr über die Nacht aus als die Zahl der Schnarchphasen.\n
+        - Kein Schnarchen: Hier steht, was stattdessen zu hören war, mit der KI zum Beispiel Sprechen, oder warum die meisten Geräusche nicht zählen.\n
+        - Nicht gemessen: Das Mikrofon war aus, zum Beispiel bei einem Anruf. Für den Score zählt diese Zeit nicht. Ist der Grund rot, hat etwas nicht funktioniert.\n
+        - Intensität: Von leicht bis sehr stark, im Vergleich zur Umgebung und zu deinem übrigen Schnarchen der letzten Nächte.\n
+        - Schnarch-Score: Von 0 (kein Schnarchen) bis 100 (sehr viel), je nachdem, wie viel Zeit der Nacht du geschnarcht hast und wie laut. In der Statistik siehst du die Berechnung.\n
+        - Einflüsse: Notiere in der Statistik zu einer Nacht zum Beispiel „Alkohol“, und die App vergleicht Nächte mit und ohne. Ein Unterschied ist ein Hinweis, aber kein Beweis.\n
+        - Analyse: Zeigt, warum ein Geräusch zählt oder nicht. Jeder Punkt ist ein Geräusch, die gestrichelte Linie ist die Grenze, und rote zählen. Tippe auf einen Punkt, um seine Werte zu sehen.
     </string>
     <string name="guide_recognition">So wird Schnarchen erkannt</string>
     <string name="guide_recognition_text">
         Ein Geräusch zählt als Schnarchen, wenn es drei Kriterien erfüllt:\n
-        - Lautstärke: Es ist deutlich lauter als die Umgebung. Die App misst laufend, wie laut es im Zimmer ist. Ein Ventilator oder ein größerer Abstand zum Smartphone machen daher wenig Unterschied.\n
-        - Ähnlichkeit: Es klingt gleichmäßig und dauert etwa so lange wie ein Atemzug. Sprache, Summen, Bewegungen und Atmen bekommen hier Abzüge.\n
-        - Wiederholung: Drei ähnliche Geräusche folgen aufeinander, jedes innerhalb von zehn Sekunden nach dem vorherigen, so wie bei jedem Atemzug. Mit dem dritten zählen alle drei. Dazu zählt auch alles andere, was wie Schnarchen klingt, solange höchstens zehn Sekunden dazwischen liegen.\n
-        Während der Messung zeigt die Übersicht, wie das letzte Geräusch bei jedem Kriterium abgeschnitten hat. Erfüllt es alle drei, zählt es sofort als Schnarchen. Darunter siehst du die Geräusche der letzten zwei Minuten.\n
-        In den Einstellungen gibt es unter „Schnarcherkennung“ drei Voreinstellungen: „Empfindlich“ findet auch leises Schnarchen, „Normal“ passt für die meisten, und „Nur Lautes“ zählt nur lautes und regelmäßiges Schnarchen. Jedes Kriterium hat auch einen eigenen Regler. Werden andere Geräusche mitgezählt, erhöhe zuerst die Wiederholung: Mit jeder Stufe bleibt nur etwa ein Viertel davon übrig.\n
-        Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder im Verlauf auf „Andere Einstellungen testen“.\n
-        Für alle Nächte gelten dieselben Einstellungen. Jedes Geräusch ist mit seinen Werten gespeichert. Wenn du auf „Übernehmen“ tippst, werden deshalb alle Nächte neu ausgewertet, und Übersicht, Verlauf und Statistik passen immer zusammen. Nächte vor Version 2.0 bleiben, wie sie sind.
-    </string>
-    <string name="guide_listeners">Klassisch, Klassisch + KI oder Nur KI</string>
-    <string name="guide_listeners_text">
-        In den Einstellungen unter „Schnarcherkennung“ wählst du, wer beurteilt, wie sehr ein Geräusch nach Schnarchen klingt und was als Wiederholung zählt:\n
-        - Klassisch: Klare Regeln, wie oben beschrieben. Sie erklären jede Entscheidung und brauchen keinen Download.\n
-        - Klassisch + KI: „Klassisch“ und ein neuronales Netz (KI), das aus vielen Aufnahmen gelernt hat, wie Schnarchen klingt. Die KI zählt doppelt.\n
-        - Nur KI: Nur die KI.\n
-        In unseren Tests fanden beide mit KI deutlich mehr leises Schnarchen. Sie hielten auch seltener andere Geräusche für Schnarchen, „Klassisch + KI“ etwa dreimal seltener als „Klassisch“. Nur zwei dieser Tests waren aber ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen: Tippe unter dem Diagramm einer Nacht auf „Andere Einstellungen testen“. Die Analyse zeigt, wie viel Schnarchen alle drei finden und was KI und „Klassisch“ zu jedem Geräusch sagen.\n
-        - KI-Modell: Die KI ist eine Datei mit 4 MB. Dein Browser lädt sie einmal herunter, und du wählst sie in den Einstellungen aus. Danach geschieht alles auf diesem Smartphone. Solange die Datei da ist, hört die KI immer mit. Deshalb kannst du jederzeit wechseln.\n
-        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. Im Verlauf steht bei jeder Nacht, wer sie beurteilt hat und was aufgenommen wurde. Wurde die ganze Nacht aufgenommen, kann die KI sie noch anhören. Das beginnt, wenn du „Klassisch + KI“ oder „Nur KI“ auswählst und „Übernehmen“ antippst, und läuft, während das Smartphone lädt. Für eine Nacht dauert das oft 10 bis 60 Minuten, und die Übersicht zeigt, wie weit es ist. Wenn du das Smartphone vom Ladegerät nimmst, die App schließt oder das Smartphone neu startest, geht es später von selbst weiter. Du kannst gleichzeitig messen: Die Nacht, die gerade gemessen wird, hat immer Vorrang. Wurden nur Schnarchphasen aufgenommen, bleibt die Nacht bei „Klassisch“, denn die KI könnte nicht finden, was „Klassisch“ überhört hat.\n
-        - Andere Geräusche: Wenn ein Geräusch nicht zählt, sagt die KI oft, wonach es klingt, zum Beispiel nach Sprechen oder Bewegung. In etwa vier von fünf Fällen stimmt das.
+        - Lautstärke: Es ist deutlich lauter als die Umgebung. Ein Ventilator oder ein größerer Abstand zum Smartphone machen wenig Unterschied.\n
+        - Ähnlichkeit: Es klingt gleichmäßig und dauert etwa so lange wie ein Atemzug, anders als Sprache, Summen oder Bewegungen.\n
+        - Wiederholung: Drei ähnliche Geräusche folgen aufeinander, so wie bei jedem Atemzug. Dann zählen alle drei und auch alles in der Nähe, was wie Schnarchen klingt.\n
+        In den Einstellungen wählst du unter „Schnarcherkennung“ zwischen „Empfindlich“, „Normal“ und „Nur Lautes“ oder stellst jedes Kriterium selbst ein. „Andere Einstellungen testen“ unter dem Diagramm einer Nacht zeigt sofort, was damit erkannt würde.\n
+        Für alle Nächte gelten dieselben Einstellungen. Wenn du auf „Übernehmen“ tippst, werden alle neu ausgewertet, und „Rückgängig“ macht das ungeschehen. Nächte vor Version 2.0 bleiben, wie sie sind.
     </string>
     <string name="picture_episode">Vom einzelnen Geräusch zur Schnarchphase</string>
     <string name="picture_near">Geräusche, die wie Schnarchen klingen, gehören zusammen, wenn jedes innerhalb von 10 Sekunden nach dem vorherigen beginnt.</string>
     <string name="picture_repeated">Drei ähnliche hintereinander sind Schnarchen. Dann zählen alle, auch diese ersten.</string>
     <string name="picture_break">Eine Unterbrechung. Ist sie kürzer als 30 Sekunden, geht die Schnarchphase weiter.</string>
-    <string name="picture_over">Nach 30 Sekunden ohne Schnarchen ist die Schnarchphase zu Ende. Sie dauert vom ersten bis zum letzten Schnarchgeräusch. In den Einstellungen kannst du eine andere Zeit wählen.</string>
+    <string name="picture_over">Nach 30 Sekunden ohne Schnarchen ist die Schnarchphase zu Ende. In den Einstellungen kannst du eine andere Zeit wählen.</string>
+    <string name="guide_listeners">Klassisch, Klassisch mit KI oder KI</string>
+    <string name="guide_listeners_text">
+        In den Einstellungen wählst du unter „Schnarcherkennung“, wer die Geräusche beurteilt:\n
+        - Klassisch: Die klaren Regeln, die oben beschrieben sind, ohne Download.\n
+        - Klassisch mit KI: Beide, und die KI zählt doppelt. Die KI ist ein neuronales Netz, das aus vielen Aufnahmen gelernt hat, wie Schnarchen klingt.\n
+        - KI: Die KI allein.\n
+        In unseren Tests fanden die beiden mit KI deutlich mehr leises Schnarchen, und „Klassisch mit KI“ machte die wenigsten Fehler. Nur zwei dieser Tests waren ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen Nächten: Die Analyse zeigt, was sie jeweils finden.\n
+        - KI-Modell: Eine Datei mit 4 MB, die dein Browser einmal herunterlädt. Alles geschieht auf diesem Smartphone. Solange die Datei da ist, hört die KI jede Nacht mit. Deshalb kannst du jederzeit wechseln.\n
+        - Ältere Nächte: Nächte, die ganz aufgenommen wurden, kann die KI noch anhören. Das beginnt mit „Übernehmen“, braucht das Ladegerät und dauert für eine Nacht oft 10 bis 60 Minuten. Nach einer Unterbrechung geht es von selbst weiter, und du kannst gleichzeitig messen. Alle anderen Nächte bleiben bei „Klassisch“.
+    </string>
+    <string name="guide_recordings">Aufnahmen</string>
+    <string name="guide_recordings_text">
+        In den Einstellungen wählst du unter „Aufnahmen“, was aufgenommen und wie lange es aufbewahrt wird:\n
+        - Nur Schnarchphasen: Das Schnarchen mit allem dazwischen.\n
+        - Ganze Nächte: Alles außer den Pausen, etwa 120 MB für 8 Stunden. Du kannst jede Stelle anhören, und die KI kann die Nacht später noch beurteilen.\n
+        - Nichts: Nur Zeiten und Werte.\n
+        Wenn du die App neu installierst, nimmt sie ganze Nächte auf und behält sie eine Woche lang. Der Verlauf bleibt immer erhalten.\n
+        Aufnahmen werden lauter abgespielt, als sie sind, weil ein Smartphone Schnarchen viel leiser aufnimmt, als Musik ist. Wie laut es wirklich war, sagen nur die dB.\n
+        Zu Schnarchen, das erst nach einer Änderung der Einstellungen erkannt wird, gibt es keine Aufnahme, außer wenn die ganze Nacht aufgenommen wurde.
+    </string>
+    <string name="guide_tuning">Zu wenig oder zu viel erkannt?</string>
+    <string name="guide_tuning_text">
+        Wenn Schnarchen fehlt:\n
+        - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt.\n
+        - Lege das Smartphone näher ans Bett und decke es nicht ab.\n
+        - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“.\n
+        - Wenn du leise oder ungleichmäßig schnarchst, probiere „Klassisch mit KI“ oder „KI“ aus.\n
+        Wenn andere Geräusche mitgezählt werden:\n
+        - Höre sie dir im Verlauf an. Bei Fehlalarmen wähle „Löschen“ und dann „Es war kein Schnarchen“.\n
+        - Erhöhe die Wiederholung: Mit jeder Stufe bleibt nur etwa ein Viertel davon übrig. Oder probiere „Klassisch mit KI“ aus.\n
+        Die App kann Personen nicht unterscheiden. Schnarcht jemand neben dir oder ein Hund, zählt das mit.
+    </string>
     <string name="guide_decibels">Dezibel</string>
     <string name="guide_decibels_text">
         Die App zeigt die Lautstärke so an, wie das Ohr sie wahrnimmt, in dB(A).\n
-        - Die Umgebung: Das, was immer da ist, also die leisesten Momente der letzten 25 Sekunden. Ein Ventilator, Regen oder ein CPAP-Gerät gehören dazu. Schnarchen nicht, weil es zwischen zwei Atemzügen still ist.\n
-        - Was zählt: Ein Geräusch muss um eine bestimmte Zahl von dB lauter sein als die Umgebung. In den Diagrammen ist die Umgebung der graue Boden, und die gestrichelte Linie darüber geht mit ihr mit.\n
-        - Eine laute Umgebung: Ab etwa 46 dB hebt sich leises Schnarchen nicht mehr ab. Die App sagt dir, wann das so war, denn dann sieht eine Nacht ruhiger aus, als sie war.\n
-        Smartphones sind unterschiedlich empfindlich. In ruhigen Momenten hört die App das leise Eigenrauschen des Mikrofons, das bei allen Smartphones ähnlich ist, und gleicht damit ihre Messwerte ab. Trotzdem können sie um etwa 5 dB abweichen, und um mehr, solange die Umgebung noch nicht einmal ruhig war.\n
-        Für die Schnarcherkennung spielt das keine Rolle, weil sie jedes Geräusch nur mit der Umgebung vergleicht.
+        - Die Umgebung: Das, was immer da ist, zum Beispiel ein Ventilator, Regen oder ein CPAP-Gerät. In den Diagrammen ist sie der graue Boden. Ein Geräusch muss um eine bestimmte Zahl von dB lauter sein.\n
+        - Eine laute Umgebung: Ab etwa 46 dB hebt sich leises Schnarchen nicht mehr ab, und eine Nacht sieht ruhiger aus, als sie war. Die App sagt dir, wann das so war.\n
+        Die Werte können um etwa 5 dB abweichen, weil Smartphones unterschiedlich sind. Für die Schnarcherkennung spielt das keine Rolle, weil sie jedes Geräusch nur mit der Umgebung vergleicht.
     </string>
     <string name="picture_decibels">Was die Zahlen bedeuten</string>
     <string name="picture_30">ein ruhiges Schlafzimmer in der Nacht</string>
@@ -898,46 +927,6 @@
     <string name="picture_50">leises Sprechen, deutliches Schnarchen</string>
     <string name="picture_60">ein Gespräch, lautes Schnarchen</string>
     <string name="picture_twice">Zehn mehr klingen doppelt so laut. So lang sind auch die Balken.</string>
-    <string name="guide_results">Die Ergebnisse verstehen</string>
-    <string name="guide_results_text">
-        - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende, in der Übersicht die letzte und im Verlauf jede. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächstgelegene Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit den Pfeilen kommst du zum nächsten Abschnitt derselben Art. Tippe unter dem Diagramm auf „Kein Schnarchen“, um die ganze Zeit ohne Schnarchen durchzugehen. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
-        - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, das Neueste oben und lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
-        - Schnarchphasen: Eine Schnarchphase dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme. Sie ist zu Ende, wenn 30 Sekunden lang kein Schnarchen mehr kommt, oder nach der Zeit, die du in den Einstellungen wählst. Wie viele es sind, sagt weniger über eine Nacht aus als der Anteil des Schnarchens und die längste Schnarchphase.\n
-        - Nicht gemessen: Während Medien laufen und bei Anrufen ist das Mikrofon aus. Dann wird nichts gemessen und nichts aufgenommen. Wenn du auf den Abschnitt tippst, siehst du, wie lange und warum. Für den Score zählt diese Zeit nicht. Ist der Grund rot, hat etwas nicht funktioniert: Das Mikrofon lieferte keinen Ton, oder die App lief nicht.\n
-        - Analyse: Zeigt für jeden Teil einer Nacht, warum ein Geräusch zählt oder nicht, auch ohne Aufnahme. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist die Grenze. Rote Geräusche zählen als Schnarchen, und jede Schnarchphase ist rot hinterlegt. Wo zehn Sekunden oder länger kein Schnarchen kam, ist der Hintergrund heller. Tippe auf ein Geräusch, um seine Werte zu sehen, oder gehe mit den Pfeilen von Geräusch zu Geräusch.\n
-        - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was damit in dieser Nacht erkannt wird. Darunter wählst du eine Voreinstellung und wann eine Schnarchphase endet. Die Einstellungen zeigen dieselben Werte, und erst wenn du auf „Übernehmen“ tippst, ändert sich etwas. Dann werden alle Nächte neu ausgewertet. „Rückgängig“ macht das ungeschehen, und „Zurücksetzen“ beendet den Test.\n
-        - Genauer hinsehen: Wähle, wie viel von der Nacht die Analyse zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe die Diagramme zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle im kleinen Diagramm darüber.\n
-        - Kein Schnarchen: Hier steht, was stattdessen zu hören war. Mit der KI kann das Sprechen, Atmen, Husten oder Niesen, gleichmäßiges Rauschen oder Bewegung sein. Sonst ist es der Grund, warum die meisten Geräusche nicht zählen, zum Beispiel weil sie zu leise waren.\n
-        - Ausschnitt wählen: „Ausschnitt wählen“ unter einem Diagramm setzt zwei Grenzen. Ziehe sie oder verschiebe sie mit den Pfeilen darunter um eine Sekunde. Du hörst, teilst, speicherst oder löschst dann genau das, was dazwischen liegt.\n
-        - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören. Wenn du die App verlässt oder zu einem anderen Bereich wechselst, hält die Wiedergabe an, und du kannst später an dieser Stelle weiterhören.\n
-        - Intensität: Leicht, mittel, stark oder sehr stark. Sie richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Smartphone an einem anderen Platz liegt.\n
-        - Schnarch-Score: Fasst jede Nacht in einer Zahl von 0 (kein Schnarchen) bis 100 (sehr viel) zusammen. Er hängt davon ab, wie viel Zeit der Nacht du geschnarcht hast und wie laut. In der Statistik siehst du die Berechnung. Auch die Zeit ohne Schnarchen zählt, sonst sähe eine Nacht schlechter aus, als sie war.\n
-        - Einflüsse: Notiere in der Statistik zu einer Nacht zum Beispiel „Alkohol“. Die App vergleicht Nächte mit und ohne diesen Einfluss. Ein Unterschied ist ein Hinweis, aber kein Beweis.
-    </string>
-    <string name="guide_recordings">Aufnahmen</string>
-    <string name="guide_recordings_text">
-        In den Einstellungen legst du unter „Aufnahmen“ fest, was aufgenommen wird:\n
-        - Nur Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
-        - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden.\n
-        - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
-        Wenn du die App neu installierst, nimmt sie ganze Nächte auf und behält sie eine Woche lang. Denn nachträglich kann die KI eine Nacht nur anhören, wenn sie ganz aufgenommen wurde. Eine Nacht von 8 Stunden belegt etwa 120 MB.\n
-        Aufnahmen werden lauter abgespielt, als sie sind, weil ein Smartphone Schnarchen viel leiser aufnimmt, als Musik ist. Wie laut es wirklich war, sagen nur die dB.\n
-        Wenn du die Einstellungen der Schnarcherkennung änderst, bleiben die Aufnahmen erhalten. Zu Schnarchen, das erst danach erkannt wird, gibt es keine Aufnahme, außer wenn die ganze Nacht aufgenommen wurde.\n
-        Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.
-    </string>
-    <string name="guide_tuning">Zu wenig oder zu viel erkannt?</string>
-    <string name="guide_tuning_text">
-        Wenn Schnarchen fehlt:\n
-        - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt, und sein Ergebnis folgt den Reglern.\n
-        - Lege das Smartphone näher ans Bett und decke es nicht ab.\n
-        - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“. Du siehst sofort, was sie finden.\n
-        - Wenn du leise oder ungleichmäßig schnarchst, probiere in den Einstellungen unter „Schnarcherkennung“ „Klassisch + KI“ oder „Nur KI“ aus.\n
-        - Wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“. Dann kannst du dir jedes Geräusch anhören, auch solche, die nicht gezählt wurden.\n
-        Wenn andere Geräusche mitgezählt werden:\n
-        - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
-        - Teste an dieser Nacht strengere Einstellungen oder „Klassisch + KI“. Damit werden andere Geräusche am seltensten für Schnarchen gehalten.\n
-        Die App kann Personen nicht unterscheiden. Schnarcht jemand neben dir oder ein Hund, zählt das mit.
-    </string>
     <string name="guide_headsets">Headsets, Schlafmasken und Atemmasken</string>
     <string name="guide_headsets_text">
         - Headsets: Wähle das Mikrofon in den Einstellungen aus. Die Schnarcherkennung musst du dafür nicht anpassen, und Musik läuft weiter.\n
@@ -967,21 +956,20 @@
         - Du bist tagsüber sehr müde oder hast morgens häufig Kopfschmerzen\n
         - Du hast Bluthochdruck\n
         - Das Schnarchen ist sehr stark oder hält dauerhaft an\n
-        Wenn du tagsüber müde bist, sei beim Autofahren besonders vorsichtig.
+        Wenn du tagsüber müde bist, sei beim Autofahren besonders vorsichtig.\n
+        Die App hört nur Geräusche. Sie erkennt nicht, ob du eine Schlafapnoe hast, ob deine Atmung ausgesetzt hat, wie viel Sauerstoff in deinem Blut ist, in welchem Schlafstadium du bist oder wie bedenklich dein Schnarchen ist. Auch eine Nacht ohne Einträge schließt ein Problem nicht aus.
     </string>
-    <string name="guide_limits">Was die App nicht erkennen kann</string>
-    <string name="guide_limits_text">Die App hört nur Geräusche. Sie erkennt nicht, ob du eine Schlafapnoe hast, ob deine Atmung ausgesetzt hat, wie viel Sauerstoff in deinem Blut ist, in welchem Schlafstadium du bist oder wie bedenklich dein Schnarchen ist. Auch eine Nacht ohne Einträge schließt ein Problem nicht aus.</string>
     <string name="guide_features">Weitere Funktionen</string>
     <string name="guide_features_text">
-        - Alle abspielen: Spielt die Aufnahmen in der Liste des Verlaufs nacheinander ab, die neueste zuerst. Im Diagramm folgt die Wiedergabe dem Ablauf der Nacht.\n
-        - Notizen: Schreibe etwas zu einem Eintrag, um ihn wiederzufinden, zum Beispiel „Katze, lustig“. In der Liste steht dann ein kleines Zeichen daneben. Die Lupe über der Liste findet Notizen und was zu hören war, und bietet die häufigsten als Schaltflächen an.\n
-        - Löschen: Du wählst, was wegfällt. „Nur die Aufnahme“ lässt den Eintrag mit allen Werten stehen. „Aufnahme und Eintrag“ lässt nichts übrig: Diese Zeit ist danach „Nicht gemessen (gelöscht)“ und zählt nirgends mit. „Es war kein Schnarchen“ ist für Fehlalarme. Um mehreres auf einmal zu löschen, halte einen Eintrag in der Liste gedrückt oder wähle „Einträge auswählen“ im Menü. Hake dann einzelne Einträge oder ganze Nächte an.\n
-        - Exportieren: Wähle im Menü des Verlaufs „Exportieren“ für alle Schnarchphasen, oder markiere vorher einzelne Einträge. Du bekommst eine Tabelle, die Aufnahmen oder beides. Auch Zeit ohne Schnarchen kannst du markieren.\n
-        - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n
+        - Notizen: Schreibe etwas zu einem Eintrag, zum Beispiel „Katze, lustig“. Die Lupe über der Liste findet Notizen und was zu hören war.\n
+        - Löschen: „Nur die Aufnahme“ behält den Eintrag. „Aufnahme und Eintrag“ lässt nichts übrig, und die Zeit zählt nicht mehr. „Es war kein Schnarchen“ ist für Fehlalarme. Um mehreres auf einmal zu löschen, halte einen Eintrag in der Liste gedrückt.\n
+        - Exportieren: „Exportieren“ im Menü des Verlaufs liefert dir eine Tabelle, die Aufnahmen oder beides, für alle Schnarchphasen oder für die Einträge, die du auswählst.\n
+        - Alle abspielen: Spielt die Aufnahmen in der Liste nacheinander ab.\n
+        - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android.\n
         - Zeitplan: Erinnert dich am Abend und beendet die Messung am Morgen automatisch. Android erlaubt Apps nicht, das Mikrofon selbst einzuschalten. Deshalb musst du zum Starten tippen. Jede Messung endet spätestens nach 12 Stunden.\n
         - Hinweise: Eine Benachrichtigung oder deine Smartwatch kann dir melden, dass du schnarchst. Das kann dich wecken und ist deshalb zunächst ausgeschaltet.\n
-        - Sicherung: Speichert den Verlauf und die Einstellungen in einer Datei, von Hand oder jede Woche. Du wählst, ob sie keine Aufnahmen, die aller Schnarchphasen oder alles samt ganzen Nächten enthält.\n
-        - Tastatur: Strg+M startet und beendet die Messung, Strg+1 bis Strg+5 wechseln die Ansicht, und ? zeigt alle Tastenkürzel.\n
+        - Sicherung: Speichert den Verlauf und die Einstellungen in einer Datei, von Hand oder jede Woche, mit oder ohne Aufnahmen.\n
+        - Tastatur: Strg+M startet und beendet die Messung, und ? zeigt alle Tastenkürzel.\n
         - Automatisierung: Apps wie Tasker können die Messung starten und beenden, wenn du es erlaubst.
     </string>
     <string name="guide_privacy">Datenschutz und Lizenz</string>

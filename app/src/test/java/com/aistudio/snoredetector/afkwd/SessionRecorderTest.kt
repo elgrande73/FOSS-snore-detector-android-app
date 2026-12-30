@@ -362,7 +362,7 @@ class SessionRecorderTest {
     fun durationsSizesAndNamesAreReadable() {
         assertEquals("42 min", formatDuration(42 * 60.0))
         assertEquals("Seconds only matter for short times", listOf("59 s", "4 min 10 s", "53 min", "1 h"), listOf(59.0, 250.0, 3173.0, 3590.0).map(::formatDuration))
-        assertEquals("But never an abbreviation", listOf("classic + AI", "AI only", "a clear pitch"), listOf("Classic + AI", "AI only", "A clear pitch").map { it.afterColon() })
+        assertEquals("But never an abbreviation", listOf("classic with AI", "AI", "a clear pitch"), listOf("Classic with AI", "AI", "A clear pitch").map { it.afterColon() })
         assertEquals("No line ends in them", "8:15 PM to 9:05 PM, 4_h_31_min and 8_min_2_s of 12 nights", "8:15 PM to 9:05 PM, 4 h 31 min and 8 min 2 s of 12 nights".withWholeNumbers().replace('\u00A0', '_'))
         assertEquals("120 MB", SessionRecordingStore.formatSize(8 * SessionRecordingStore.BYTES_PER_HOUR))
         val sizes = listOf(0L, 20_000L, 430_000L, 9_940_000L, 9_960_000L, 15_600_000L, 999_600_000L)

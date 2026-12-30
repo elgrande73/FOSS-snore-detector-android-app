@@ -63,8 +63,8 @@ import kotlinx.coroutines.launch
 private enum class SettingsSection(@param:StringRes val title: Int, val icon: ImageVector) {
     MICROPHONE(R.string.section_microphone, AppIcons.Microphone),
     DETECTION(R.string.section_detection, Icons.AutoMirrored.Filled.List),
-    NIGHT(R.string.section_night, Icons.Default.DateRange),
     RECORDINGS(R.string.section_recordings, Icons.Default.PlayArrow),
+    NIGHT(R.string.section_night, Icons.Default.DateRange),
     BACKUP(R.string.section_backup, AppIcons.Save),
     APP(R.string.section_app, Icons.Default.Settings)
 }
@@ -132,8 +132,13 @@ fun SettingsTab(viewModel: SnoreViewModel) {
             section(SettingsSection.DETECTION, detectionState) {
                 detectionCriteria(viewModel.ear, shown, trace?.room?.usual, viewModel::tryDetection)
             }
+            section(SettingsSection.RECORDINGS, recordingsState) {
+                item(key = "recording_mode") { RecordingModeCard(recording, ear, viewModel::updateRecording) }
+                item(key = "keep_recordings") { KeepRecordingsCard(viewModel) }
+            }
             section(SettingsSection.NIGHT, nightState) {
-                item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }
+                // Without that, nothing else helps
+                item(key = "reliability") { MonitoringReliabilityCard() }
                 item(key = "media_pause") {
                     SettingCard("media_coexistence_card") {
                         SwitchRow(
@@ -147,11 +152,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 }
                 item(key = "schedule") { ScheduleSettingsCard(schedule, viewModel::updateScheduleSettings) }
                 item(key = "quick_start") { QuickStartCard() }
-                item(key = "reliability") { MonitoringReliabilityCard() }
-            }
-            section(SettingsSection.RECORDINGS, recordingsState) {
-                item(key = "recording_mode") { RecordingModeCard(recording, ear, viewModel::updateRecording) }
-                item(key = "keep_recordings") { KeepRecordingsCard(viewModel) }
+                item(key = "alerts") { AlertsCard(alerts, viewModel::updateNotifyOnSnore) }
             }
             section(SettingsSection.BACKUP, backupState) {
                 item(key = "backup") { BackupRestoreCard(viewModel) }

@@ -51,10 +51,7 @@ class RecordingCardsTest {
         var ear by mutableStateOf<EarState>(EarState.Missing)
         compose.setContent { MyApplicationTheme { RecordingModeCard(recording, ear) { recording = it } } }
         val text = compose.onNodeWithTag("recordings_and_ai")
-        text.assertTextEquals(
-            "The AI (see \"Snore detection\") can only judge a night afterwards if the whole night was recorded. " +
-                "Once it is on this phone, it listens along every night, whatever you choose here."
-        )
+        text.assertTextEquals("The AI can only judge a night afterwards if the whole night was recorded.")
         ear = EarState.Ready(14f)
         text.assertTextEquals("The AI on this phone listens along every night, whatever you choose here.")
         ear = EarState.Unsupported

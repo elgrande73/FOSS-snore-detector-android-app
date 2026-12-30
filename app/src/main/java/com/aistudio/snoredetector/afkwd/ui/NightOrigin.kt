@@ -50,7 +50,7 @@ fun Listener.nameIn(resources: Resources): String = resources.getString(R.string
 private fun String.asSentence() = replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
 /**
- * Who judged a night and what was recorded of it, for example: Judged by "Classic + AI", whole night recorded. An open night
+ * Who judged a night and what was recorded of it, for example: Judged by "Classic with AI", whole night recorded. An open night
  * also says it of each of its sessions if they differ, the newest first, and why the chosen one could not judge. See "Who listens" in
  * CONCEPT.md.
  */
