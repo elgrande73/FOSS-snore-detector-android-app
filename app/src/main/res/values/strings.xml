@@ -236,10 +236,10 @@
     <string name="like_movement">Sounds like movement</string>
     <!-- A sound -->
     <string name="judged_by_classic">Judged by Classic, because the AI has not heard it.</string>
-    <!-- A night, for example "Judged by Together and Classic, whole night recorded" -->
+    <!-- A night, for example "Judged by Classic + AI and Classic, whole night recorded" -->
     <string name="judged_and_recorded">Judged by %1$s, %2$s</string>
-    <!-- Classic, Together or Trained ear in a sentence. Quotation marks, if your language needs them -->
-    <string name="judge_name">%1$s</string>
+    <!-- Classic, Classic + AI or AI only in a sentence. Quotation marks, if your language needs them -->
+    <string name="judge_name">\"%1$s\"</string>
     <!-- After "Judged by": the rules of a version before 2.0 -->
     <string name="older_version">an older version</string>
     <string name="one_and_other">%1$s and %2$s</string>
@@ -309,7 +309,7 @@
     <string name="not_counted_because">Not counted: %1$s.</string>
     <!-- What both say about a sound, for example "Snore likeness 80%: AI 96%, Classic 50%" and "Repetition 7: AI 10, Classic 1" -->
     <string name="two_opinions">%1$s %2$s: AI %3$s, Classic %4$s</string>
-    <!-- Above Classic, Together and Trained ear with minutes -->
+    <!-- Above Classic, Classic + AI and AI only with minutes -->
     <string name="each_listener_finds">What each of them finds in this night</string>
     <string name="play_position">Position of playback</string>
     <string name="previous_episode">Previous episode</string>
@@ -341,7 +341,7 @@
     <string name="tried_no_change">The result is the same.</string>
     <string name="tried_not_heard">Nothing changes here, because the AI has not heard this night.</string>
     <string name="settings_in_use">These settings are in use now.</string>
-    <!-- After "Apply", if the AI has not heard any night yet. %1$s is Together or Trained ear -->
+    <!-- After "Apply", if the AI has not heard any night yet. %1$s is Classic + AI or AI only -->
     <string name="judges_new_nights">%1$s judges every new night.</string>
     <!-- After "Apply". Can go on with "The AI will listen to 3 older nights" and one of the texts on what Classic judges -->
     <string name="judges_some_nights">%1$s judges %2$d of %3$d nights now.</string>
@@ -507,9 +507,9 @@
     <!-- Fixed rules, without a neural network -->
     <string name="classic">Classic</string>
     <!-- Classic and the neural network judge together -->
-    <string name="together">Together</string>
+    <string name="together">Classic + AI</string>
     <!-- The neural network judges alone -->
-    <string name="trained_ear">Trained ear</string>
+    <string name="trained_ear">AI only</string>
     <!-- Next to the two that need the neural network. It has the same name in every text, never "network", which could be mistaken for the internet -->
     <string name="ai">AI</string>
     <string name="classic_text">Clear rules that explain every decision, without a download. Can miss light or uneven snoring.</string>
@@ -529,7 +529,7 @@
     <string name="model_unsupported">The AI doesn\'t work with the processor of this phone.</string>
     <string name="about_model">About the AI model</string>
     <string name="get_model">Get the AI model</string>
-    <string name="get_model_text">\"Together\" and \"Trained ear\" need it. It is a single file, YAMNet by Google, under a free license. What the app hears stays on this phone, as always.</string>
+    <string name="get_model_text">\"Classic + AI\" and \"AI only\" need it. It is a single file, YAMNet by Google, under a free license. What the app hears stays on this phone, as always.</string>
     <string name="model_step_download">Download it</string>
     <string name="model_step_download_text">Your browser loads the file once, %1$s. Snore Detector itself still has no internet access.</string>
     <string name="open_in_browser">Open in browser</string>
@@ -958,15 +958,15 @@
         To find out what fits, try the presets on your own nights: tap \"Try other settings\" on the dashboard or in History.\n
         There is one set of settings for all nights. Every sound is stored with its values, so when you tap \"Apply\", all nights are counted again, and dashboard, History and Stats always agree. Nights from before version 2.0 stay as they are.
     </string>
-    <string name="guide_listeners">Classic, Together or Trained ear</string>
+    <string name="guide_listeners">Classic, Classic + AI or AI only</string>
     <string name="guide_listeners_text">
         In Settings, Snore detection you choose who judges how much a sound is like a snore, and what counts as repeated:\n
         - Classic: Clear rules, as described above. They explain every decision and need no download.\n
-        - Together: Classic and a neural network (AI), which has learned from many recordings what snoring sounds like. The AI counts double.\n
-        - Trained ear: Only the AI.\n
-        In our tests, both with AI found clearly more of the light snoring. They also took other sounds for snoring less often, Together about three times less often than Classic. But only two of these tests were whole nights, so compare all three on your own: tap \"Try other settings\" below the chart of a night. The analysis shows how much snoring each of them finds, and what the AI and Classic say about every sound.\n
+        - Classic + AI: Classic and a neural network (AI), which has learned from many recordings what snoring sounds like. The AI counts double.\n
+        - AI only: Only the AI.\n
+        In our tests, both with AI found clearly more of the light snoring. They also took other sounds for snoring less often, Classic + AI about three times less often than Classic. But only two of these tests were whole nights, so compare all three on your own: tap \"Try other settings\" below the chart of a night. The analysis shows how much snoring each of them finds, and what the AI and Classic say about every sound.\n
         - AI model: The AI is one file of 4 MB. Your browser loads it once, and you choose it in Settings. After that, everything happens on this phone. While the file is here, the AI always listens along, so you can switch at any time.\n
-        - Older nights: The AI has not heard the nights from before. In History, every night says who judged it and what was recorded of it. If the whole night was recorded, the AI can still listen to it. That starts when you choose Together or Trained ear and tap \"Apply\", and goes on while the phone is charging. That often takes 10 to 60 minutes for a night, and the dashboard says how far it is. If you unplug the phone, close the app or restart the phone, it goes on by itself later. You can monitor at the same time: the night that is being measured always comes first. If only episodes were recorded, Classic keeps judging the night, because the AI could not find what Classic has missed.\n
+        - Older nights: The AI has not heard the nights from before. In History, every night says who judged it and what was recorded of it. If the whole night was recorded, the AI can still listen to it. That starts when you choose Classic + AI or AI only and tap \"Apply\", and goes on while the phone is charging. That often takes 10 to 60 minutes for a night, and the dashboard says how far it is. If you unplug the phone, close the app or restart the phone, it goes on by itself later. You can monitor at the same time: the night that is being measured always comes first. If only episodes were recorded, Classic keeps judging the night, because the AI could not find what Classic has missed.\n
         - Other sounds: If a sound doesn\'t count, the AI often says what it sounds like, for example talking or movement. That is right in about four of five cases.
     </string>
     <string name="picture_episode">From single sounds to an episode</string>
@@ -1022,11 +1022,11 @@
         - Run \"Test your setup\" in Settings. It says what is in the way, and its result follows the sliders.\n
         - Move the phone closer and uncover it.\n
         - Tap \"Try other settings\" below the chart of that night. You see at once what they find.\n
-        - If your snoring is light or uneven, try \"Together\" or \"Trained ear\" in Settings, Snore detection.\n
+        - If your snoring is light or uneven, try \"Classic + AI\" or \"AI only\" in Settings, Snore detection.\n
         - Choose \"Whole nights\" under Settings, Recordings. Then you can listen to every sound, also to those that did not count.\n
         If other sounds are counted:\n
         - Listen to them in History to find out what they are.\n
-        - Try stricter settings on that night, or \"Together\". It takes other sounds for snoring least often.\n
+        - Try stricter settings on that night, or \"Classic + AI\". It takes other sounds for snoring least often.\n
         The app can\'t tell people apart. A partner or a dog that snores counts too.
     </string>
     <string name="guide_headsets">Headsets, sleep masks and breathing masks</string>

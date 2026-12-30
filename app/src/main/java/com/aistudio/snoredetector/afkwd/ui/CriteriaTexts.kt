@@ -81,7 +81,7 @@ val Criterion.stepSize: Float get() = if (this == Criterion.LIKENESS) 5f else 1f
 /** Values between the ends of the slider. */
 val Criterion.steps: Int get() = ((range.endInclusive - range.start) / stepSize).roundToInt() - 1
 
-/** For example "Together, balanced". */
+/** For example "Classic + AI, balanced". */
 @Composable
 fun listenerAndPreset(config: DetectionConfig): String =
     stringResource(config.listener.title) + ", " + stringResource(DetectionPreset.of(config)?.label ?: R.string.own_values).afterColon()

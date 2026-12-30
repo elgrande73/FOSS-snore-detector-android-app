@@ -22,7 +22,7 @@ fun currentResources(): Resources {
 fun Resources.count(@PluralsRes text: Int, number: Int): String = getQuantityString(text, number, number)
 
 /** Limits and reasons are sentences of their own, but go on in lower case after a colon. */
-fun String.afterColon(): String = replaceFirstChar { it.lowercase() }
+fun String.afterColon(): String = if (getOrNull(1)?.isUpperCase() == true) this else replaceFirstChar { it.lowercase() }
 
 /** The phone's own microphone is stored under an English name, so that the choice survives a change of the language. */
 @Composable

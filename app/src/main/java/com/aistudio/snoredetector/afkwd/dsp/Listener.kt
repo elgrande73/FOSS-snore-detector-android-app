@@ -7,10 +7,10 @@ enum class Listener(/** Whether the network has a say. */ val usesNetwork: Boole
     /** The rules of [SnoreLikeness] and [SeriesCounter]. */
     CLASSIC(false),
 
-    /** Both of them. */
+    /** Both of them. On the screens "Classic + AI". */
     TOGETHER(true),
 
-    /** Only the network. */
+    /** Only the network. On the screens "AI only". */
     TRAINED_EAR(true);
 
     /**

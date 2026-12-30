@@ -54,14 +54,14 @@ Whoever says about an episode that it [was no snoring](#deleting) is right, what
 Every sound has to be judged: how much is it like a snore, and how often is it repeated? The user chooses who does that:
 
 - **Classic**: fixed rules. They explain every decision and need no download.
-- **Together**: Classic and a neural network (AI). The network counts twice, Classic once.
-- **Trained ear**: only the neural network.
+- **Classic + AI**: Classic and a neural network (AI). The network counts twice, Classic once.
+- **AI only**: only the neural network.
 
 On the screens the network is called "AI", because "network" could be mistaken for the internet.
 
 1. The choice only changes two criteria, likeness and repetition. Loudness, the limits, the presets, episodes, charts and recordings are the same for all three.
 2. The likeness of the network is its score for snoring, turned into a percentage with which the presets mean the same as with Classic. Its repetition is how many sounds in a row it takes for snoring, each beginning within 10 seconds of the one before. Classic counts sounds that are alike in tone and length.
-3. Together is (2 × network + Classic) / 3, for the likeness and for the repetition. It is rounded down, so that no sound reaches a limit that it has missed.
+3. Classic + AI is (2 × network + Classic) / 3, for the likeness and for the repetition. It is rounded down, so that no sound reaches a limit that it has missed.
 4. As long as the model is on the phone, both listen, whatever is chosen, and every sound keeps both opinions. So the choice is one of the settings for all nights: it can be tried, applied and undone, and all nights are counted again.
 5. The analysis shows both opinions for every sound, and how much snoring each of the three finds in that night. That is how people find out what fits them.
 6. If a sound is not enough like a snore and the network clearly hears something else, the reason says what it sounds like: talking, breathing, coughing or sneezing, steady noise, or movement. Each of these words has its own limit, at which it was right in about four of five cases in tests. Otherwise the reason stays as it is, and with Classic it is always the one of its rules. There is no word for animals, because the network can take quiet snoring for a purring cat. The words only explain. They never decide whether a sound counts.
@@ -69,7 +69,7 @@ On the screens the network is called "AI", because "network" could be mistaken f
 As long as the model is on the phone, the network hears every night, whatever is recorded. It has not heard the nights from before, and those in which it did not work.
 
 1. Every session has one judge. It is the chosen one if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise Classic judges all of them, so that no session is measured in two ways.
-2. In History, every night says who judged it and what was recorded of it, for example "Judged by Together, whole night recorded". If its sessions differ, it names everybody who judged, and once it is open, every session with its time. The dashboard only says so if it was not the chosen one. As long as the AI plays no role on a phone, only the recording is mentioned. A session without a single sound is left out, because there was nothing to judge.
+2. In History, every night says who judged it and what was recorded of it, for example: Judged by "Classic + AI", whole night recorded. If its sessions differ, it names everybody who judged, and once it is open, every session with its time. The dashboard only says so if it was not the chosen one. As long as the AI plays no role on a phone, only the recording is mentioned. A session without a single sound is left out, because there was nothing to judge.
 3. The network can still listen to a session that was recorded as a whole. After that it is a session like any other. See [Listening to older nights](#listening-to-older-nights).
 4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed. In a test night with 26 minutes of light snoring, 11 would have been left of the 19 that Classic had found. From the recording of the whole night, it finds 22.
 5. The app says this before it matters: where people choose what is recorded, before they load the model, and after "Apply". The settings show how many nights the network has heard, how many it can still listen to, and how many stay with Classic.
@@ -83,7 +83,7 @@ The model is one file, and it is always the same one, because other networks nee
 
 ### Listening to older nights
 
-"Apply" starts this, because whoever chooses Together or Trained ear wants it for all nights. It can be stopped and started again.
+"Apply" starts this, because whoever chooses Classic + AI or AI only wants it for all nights. It can be stopped and started again.
 
 1. It needs the charger. Without power it waits, says so, and goes on by itself when the phone is charging again.
 2. What was heard is stored once a minute. So it goes on from there after Android has ended it, after the app was closed and after the phone was restarted. Only after "Force stop" Android waits until the app is opened again.

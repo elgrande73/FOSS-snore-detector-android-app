@@ -434,8 +434,8 @@
     <!-- Settings: who listens. The three names appear everywhere, also inside of sentences -->
     <string name="who_listens">Wer hört zu?</string>
     <string name="classic">Klassisch</string>
-    <string name="together">Gemeinsam</string>
-    <string name="trained_ear">Geschultes Ohr</string>
+    <string name="together">Klassisch + KI</string>
+    <string name="trained_ear">Nur KI</string>
     <string name="ai">KI</string>
     <string name="classic_text">Klare Regeln, die jede Entscheidung erklären, ohne Download. Überhört manchmal leises oder ungleichmäßiges Schnarchen.</string>
     <string name="together_text">„Klassisch“ und ein neuronales Netz (KI) beurteilen jedes Geräusch, und die KI zählt doppelt. Machte in unseren Tests die wenigsten Fehler, zum Beispiel bei Gesprächen, Haustieren und Husten.</string>
@@ -453,7 +453,7 @@
     <string name="model_unsupported">Die KI funktioniert mit dem Prozessor dieses Smartphones nicht.</string>
     <string name="about_model">Über das KI-Modell</string>
     <string name="get_model">KI-Modell holen</string>
-    <string name="get_model_text">„Gemeinsam“ und „Geschultes Ohr“ brauchen es. Es ist eine einzige Datei, YAMNet von Google, unter einer freien Lizenz. Was die App hört, bleibt wie immer auf diesem Smartphone.</string>
+    <string name="get_model_text">„Klassisch + KI“ und „Nur KI“ brauchen es. Es ist eine einzige Datei, YAMNet von Google, unter einer freien Lizenz. Was die App hört, bleibt wie immer auf diesem Smartphone.</string>
     <string name="model_step_download">Herunterladen</string>
     <string name="model_step_download_text">Dein Browser lädt die Datei einmal herunter, %1$s. Snore Detector selbst hat weiterhin keinen Internetzugriff.</string>
     <string name="open_in_browser">Im Browser öffnen</string>
@@ -867,15 +867,15 @@
         Was am besten passt, kannst du an deinen eigenen Nächten testen: Tippe in der Übersicht oder im Verlauf auf „Andere Einstellungen testen“.\n
         Für alle Nächte gelten dieselben Einstellungen. Jedes Geräusch ist mit seinen Werten gespeichert. Wenn du auf „Übernehmen“ tippst, werden deshalb alle Nächte neu ausgewertet, und Übersicht, Verlauf und Statistik passen immer zusammen. Nächte vor Version 2.0 bleiben, wie sie sind.
     </string>
-    <string name="guide_listeners">Klassisch, Gemeinsam oder Geschultes Ohr</string>
+    <string name="guide_listeners">Klassisch, Klassisch + KI oder Nur KI</string>
     <string name="guide_listeners_text">
         In den Einstellungen unter „Schnarcherkennung“ wählst du, wer beurteilt, wie sehr ein Geräusch nach Schnarchen klingt und was als Wiederholung zählt:\n
         - Klassisch: Klare Regeln, wie oben beschrieben. Sie erklären jede Entscheidung und brauchen keinen Download.\n
-        - Gemeinsam: „Klassisch“ und ein neuronales Netz (KI), das aus vielen Aufnahmen gelernt hat, wie Schnarchen klingt. Die KI zählt doppelt.\n
-        - Geschultes Ohr: Nur die KI.\n
-        In unseren Tests fanden beide mit KI deutlich mehr leises Schnarchen. Sie hielten auch seltener andere Geräusche für Schnarchen, „Gemeinsam“ etwa dreimal seltener als „Klassisch“. Nur zwei dieser Tests waren aber ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen: Tippe unter dem Diagramm einer Nacht auf „Andere Einstellungen testen“. Die Analyse zeigt, wie viel Schnarchen alle drei finden und was KI und „Klassisch“ zu jedem Geräusch sagen.\n
+        - Klassisch + KI: „Klassisch“ und ein neuronales Netz (KI), das aus vielen Aufnahmen gelernt hat, wie Schnarchen klingt. Die KI zählt doppelt.\n
+        - Nur KI: Nur die KI.\n
+        In unseren Tests fanden beide mit KI deutlich mehr leises Schnarchen. Sie hielten auch seltener andere Geräusche für Schnarchen, „Klassisch + KI“ etwa dreimal seltener als „Klassisch“. Nur zwei dieser Tests waren aber ganze Nächte. Vergleiche deshalb alle drei an deinen eigenen: Tippe unter dem Diagramm einer Nacht auf „Andere Einstellungen testen“. Die Analyse zeigt, wie viel Schnarchen alle drei finden und was KI und „Klassisch“ zu jedem Geräusch sagen.\n
         - KI-Modell: Die KI ist eine Datei mit 4 MB. Dein Browser lädt sie einmal herunter, und du wählst sie in den Einstellungen aus. Danach geschieht alles auf diesem Smartphone. Solange die Datei da ist, hört die KI immer mit. Deshalb kannst du jederzeit wechseln.\n
-        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. Im Verlauf steht bei jeder Nacht, wer sie beurteilt hat und was aufgenommen wurde. Wurde die ganze Nacht aufgenommen, kann die KI sie noch anhören. Das beginnt, wenn du „Gemeinsam“ oder „Geschultes Ohr“ auswählst und „Übernehmen“ antippst, und läuft, während das Smartphone lädt. Für eine Nacht dauert das oft 10 bis 60 Minuten, und die Übersicht zeigt, wie weit es ist. Wenn du das Smartphone vom Ladegerät nimmst, die App schließt oder das Smartphone neu startest, geht es später von selbst weiter. Du kannst gleichzeitig messen: Die Nacht, die gerade gemessen wird, hat immer Vorrang. Wurden nur Schnarchphasen aufgenommen, bleibt die Nacht bei „Klassisch“, denn die KI könnte nicht finden, was „Klassisch“ überhört hat.\n
+        - Ältere Nächte: Die Nächte davor hat die KI nicht gehört. Im Verlauf steht bei jeder Nacht, wer sie beurteilt hat und was aufgenommen wurde. Wurde die ganze Nacht aufgenommen, kann die KI sie noch anhören. Das beginnt, wenn du „Klassisch + KI“ oder „Nur KI“ auswählst und „Übernehmen“ antippst, und läuft, während das Smartphone lädt. Für eine Nacht dauert das oft 10 bis 60 Minuten, und die Übersicht zeigt, wie weit es ist. Wenn du das Smartphone vom Ladegerät nimmst, die App schließt oder das Smartphone neu startest, geht es später von selbst weiter. Du kannst gleichzeitig messen: Die Nacht, die gerade gemessen wird, hat immer Vorrang. Wurden nur Schnarchphasen aufgenommen, bleibt die Nacht bei „Klassisch“, denn die KI könnte nicht finden, was „Klassisch“ überhört hat.\n
         - Andere Geräusche: Wenn ein Geräusch nicht zählt, sagt die KI oft, wonach es klingt, zum Beispiel nach Sprechen oder Bewegung. In etwa vier von fünf Fällen stimmt das.
     </string>
     <string name="picture_episode">Vom einzelnen Geräusch zur Schnarchphase</string>
@@ -931,11 +931,11 @@
         - Starte den Funktionstest in den Einstellungen. Er zeigt dir, woran es liegt, und sein Ergebnis folgt den Reglern.\n
         - Lege das Smartphone näher ans Bett und decke es nicht ab.\n
         - Tippe unter dem Diagramm der Nacht auf „Andere Einstellungen testen“. Du siehst sofort, was sie finden.\n
-        - Wenn du leise oder ungleichmäßig schnarchst, probiere in den Einstellungen unter „Schnarcherkennung“ „Gemeinsam“ oder „Geschultes Ohr“ aus.\n
+        - Wenn du leise oder ungleichmäßig schnarchst, probiere in den Einstellungen unter „Schnarcherkennung“ „Klassisch + KI“ oder „Nur KI“ aus.\n
         - Wähle in den Einstellungen unter „Aufnahmen“ die Option „Ganze Nächte“. Dann kannst du dir jedes Geräusch anhören, auch solche, die nicht gezählt wurden.\n
         Wenn andere Geräusche mitgezählt werden:\n
         - Höre sie dir im Verlauf an, um herauszufinden, was es ist.\n
-        - Teste an dieser Nacht strengere Einstellungen oder „Gemeinsam“. Damit werden andere Geräusche am seltensten für Schnarchen gehalten.\n
+        - Teste an dieser Nacht strengere Einstellungen oder „Klassisch + KI“. Damit werden andere Geräusche am seltensten für Schnarchen gehalten.\n
         Die App kann Personen nicht unterscheiden. Schnarcht jemand neben dir oder ein Hund, zählt das mit.
     </string>
     <string name="guide_headsets">Headsets, Schlafmasken und Atemmasken</string>

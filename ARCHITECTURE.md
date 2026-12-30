@@ -265,7 +265,7 @@ An episode is stored as soon as there are enough similar sounds, and updated whi
 | Level | The room is brought to -60 dBFS, with -15 to +30 dB | The network was trained with louder sound. On a phone with a quiet microphone it would be nearly deaf. |
 | Likeness | 100 × the fourth root of the score for snoring, rounded down (`Yamnet`) | Many real snores have a low score. In this way the presets fit all three. |
 | Repetition | How many sounds with a likeness of 55% or more come in a row, each starting within ten seconds of the one before, up to 10 | Classic asks for sounds that are alike in tone and length. Light snoring often isn't, but the network has told already that they are snores. |
-| Together | (2 × network + Classic) / 3 for both, rounded down | Tried with weights from 1:2 to 3:1, and with the higher or the lower of both. This one was the best overall. |
+| Classic + AI | (2 × network + Classic) / 3 for both, rounded down | Tried with weights from 1:2 to 3:1, and with the higher or the lower of both. This one was the best overall. |
 
 The answers come about half a second after a sound, because the end of its window has to be there. `SnoreMonitor` lets nobody judge a sound before. After 20 seconds without an answer, Classic does it alone, and after five when monitoring ends. Most phones answer at once. A slow one can need many seconds for a long sound while the next ones wait behind it, and leaves out what has waited for ten seconds. In a simulation with the sounds of two real nights, nearly all of them were heard as long as a window took up to 0.7 seconds, and 84 to 92% at one second. If the phone waited for only five seconds, that would be 26 to 48%. All values are whole numbers, because that is how they are stored. So a night has the same episodes while it is heard and whenever it is counted again (`ListeningTest`).
 
@@ -274,8 +274,8 @@ The answers come about half a second after a sound, because the end of its windo
 | | Much snoring | Light snoring | 720 recordings of snoring | Wrong episodes in 15 h of other sounds |
 | :--- | ---: | ---: | ---: | ---: |
 | Classic | 75% / 38% | 43% / 9% | 86% | 45 |
-| **Together** | **82% / 43%** | **82% / 4%** | **91%** | **16** |
-| Trained ear | 82% / 42% | 85% / 6% | 88% | 29 |
+| **Classic + AI** | **82% / 43%** | **82% / 4%** | **91%** | **16** |
+| AI only | 82% / 42% | 85% / 6% | 88% | 29 |
 
 The other sounds are talking, coughing, movement, pets, traffic and household noise, each at the bed and from across the room. Two nights are few, and the weights were chosen with the same recordings. So the app shows what each of the three finds in the user's own nights.
 
@@ -293,7 +293,7 @@ There is no word for animals. In the first of the two nights, the network heard 
 
 **What it costs.** About 25 MB of memory. A window takes [12 ms on a Pixel 6](https://ai.google.dev/edge/mediapipe/solutions/audio/audio_classifier). A night of eight hours has 9,000 windows if it is quiet and 17,500 with a thousand sounds per hour, so that is 2 to 4 minutes of computing there. Slower phones need more. When the user chooses the file, the app measures how long this phone needs, on a thread with the same low priority as at night. The battery it takes is calculated from that, not measured: with one watt for a processor core, ten minutes are about 1% of a usual battery.
 
-**Older nights.** "Apply" starts them if the listener has changed, and so does the model if it arrives when it was chosen already. `OldNights` reads the recording of a whole night in pieces, cuts out each stored sound and asks the network. The level of the room comes from the recording as well: the loudest moment of a sound is as loud there as it was then, and the night knows how far that rose above the room. For the two nights above, that was right to 1.5 dB for nine of ten sounds. In AAC recordings of them, Together found 81% and 74% of the snoring, instead of 82% while it was heard, and Trained ear 81% and 79%. That Android's encoder puts 128 ms before the sound makes no difference. Android has to decode the whole recording for that, which can take as long as the network itself. What it has heard is stored once a minute, because Android can stop the job at any time. If the decoder fails, for example because another app needs it, it tries again after a while. A night that can't be heard to nine tenths is not offered again.
+**Older nights.** "Apply" starts them if the listener has changed, and so does the model if it arrives when it was chosen already. `OldNights` reads the recording of a whole night in pieces, cuts out each stored sound and asks the network. The level of the room comes from the recording as well: the loudest moment of a sound is as loud there as it was then, and the night knows how far that rose above the room. For the two nights above, that was right to 1.5 dB for nine of ten sounds. In AAC recordings of them, Classic + AI found 81% and 74% of the snoring, instead of 82% while it was heard, and AI only 81% and 79%. That Android's encoder puts 128 ms before the sound makes no difference. Android has to decode the whole recording for that, which can take as long as the network itself. What it has heard is stored once a minute, because Android can stop the job at any time. If the decoder fails, for example because another app needs it, it tries again after a while. A night that can't be heard to nine tenths is not offered again.
 
 `OldNightsJob` needs the charger, because Android only lets a job in the background work without a limit while the phone is charging. It may still [stop every job after ten minutes](https://developer.android.com/reference/android/app/job/JobScheduler), and lets a job that it has stopped wait longer each time. So the job ends by itself after eight minutes and starts a new one. Android can begin that one in the same service while it tells the last one to stop. So stopping only ends what is going on, and the service can still work. That the user wants all this is stored in `EarModel`, because Android forgets the job after "Force stop"; `EarController` starts it again when the app is opened. While monitoring, both can listen at the same time, but `TrainedEar.letLiveSoundsGoFirst()` lets the older night wait as long as a sound of this night has no answer.
 
@@ -301,7 +301,7 @@ How much there is to do is counted in windows of the network, with the reading o
 
 **Why not from episodes.** The recordings of episodes hold what Classic took for snoring, with a second on both sides. In the night with much snoring that is 82% of all sounds, in the other one 16%. If the network listens to them, it takes away nearly everything that is wrong, but what Classic has missed is not there:
 
-| Together, "Balanced" | Much snoring | Light snoring | 720 recordings of snoring | Wrong episodes in 15 h of other sounds |
+| Classic + AI, "Balanced" | Much snoring | Light snoring | 720 recordings of snoring | Wrong episodes in 15 h of other sounds |
 | :--- | ---: | ---: | ---: | ---: |
 | while it is heard | 82% / 43% | 82% / 4% | 91% | 16 |
 | later, from the whole night | 81% / 38% | 74% / 2% | | |
