@@ -95,7 +95,11 @@ class TriedSettingsTest {
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(tag: String) = compose.waitUntil(15_000) { exists(tag) }
     private fun text(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("\n").replace('\u00a0', ' ')
-    private fun open(tab: AppTab) = compose.onNodeWithTag(tab.testTag).performClick()
+    private fun open(tab: AppTab) {
+        // The app can still be opening
+        waitFor(tab.testTag)
+        compose.onNodeWithTag(tab.testTag).performClick()
+    }
 
     private fun openDetection() {
         open(AppTab.SETTINGS)

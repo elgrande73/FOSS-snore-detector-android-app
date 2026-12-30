@@ -1,10 +1,14 @@
 package com.aistudio.snoredetector.afkwd
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.media.MediaFormat
+import android.os.Bundle
+import androidx.activity.viewModels
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
@@ -36,10 +40,15 @@ import com.aistudio.snoredetector.afkwd.dsp.SoundMeasures
 import com.aistudio.snoredetector.afkwd.dsp.findEpisodes
 import com.aistudio.snoredetector.afkwd.dsp.missing
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
+import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowMediaCodec
 import org.robolectric.util.ReflectionHelpers
 
@@ -48,15 +57,46 @@ object AppTestData {
     const val NIGHTS = 3
     const val EVENTS_PER_NIGHT = 8
 
+    /** What the view models of this process are doing. */
+    private val work = CopyOnWriteArrayList<Job>()
+
     /**
      * The database outlives a test in the same process, but its file does not. The factory of the
      * view models keeps the first application for good, and with it the settings of an earlier test.
      */
     fun resetDatabase() {
+        finishWork()
+        rememberWork()
         ReflectionHelpers.setStaticField(ViewModelProvider.AndroidViewModelFactory::class.java, "_instance", null)
         ReflectionHelpers.getStaticField<AppDatabase?>(AppDatabase::class.java, "INSTANCE")?.close()
         ReflectionHelpers.setStaticField(AppDatabase::class.java, "INSTANCE", null)
     }
+
+    /**
+     * A view model whose test is over can still be in the middle of something. Without its database that would fail, and one of
+     * the next tests would be blamed for it.
+     */
+    private fun finishWork() {
+        val end = System.nanoTime() + 20_000_000_000L
+        while (work.any { it.isCancelled && !it.isCompleted } && System.nanoTime() < end) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(2)
+        }
+        work.removeAll { it.isCompleted }
+    }
+
+    private fun rememberWork() = ApplicationProvider.getApplicationContext<Application>().registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStopped(activity: Activity) {
+            if (activity is MainActivity) work += activity.viewModels<SnoreViewModel>().value.viewModelScope.coroutineContext.job
+        }
+
+        override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    })
 
     fun grantPermissions() = shadowOf(ApplicationProvider.getApplicationContext<Application>())
         .grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
