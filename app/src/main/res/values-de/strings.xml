@@ -584,6 +584,7 @@
     <string name="save_backup">Sicherung speichern</string>
     <string name="restore_backup">Sicherung wiederherstellen</string>
     <string name="restore_stop_first">Beende zuerst die Messung, um eine Sicherung wiederherzustellen.</string>
+    <string name="start_after_restore">Eine Sicherung wird gerade wiederhergestellt. Starte die Messung, sobald das fertig ist.</string>
     <string name="restore_question">Sicherung wiederherstellen?</string>
     <string name="restore_text">Dein aktueller Verlauf, deine Aufnahmen, Fehlerberichte und Einstellungen werden durch die Sicherung ersetzt. Aufnahmen, die nicht in der Sicherung enthalten sind, werden gelöscht. Die Datei wird vorher geprüft. Ist sie nicht verwendbar, ändert sich nichts. Das ausgewählte Mikrofon bleibt eingestellt.</string>
     <string name="choose_file">Datei auswählen</string>

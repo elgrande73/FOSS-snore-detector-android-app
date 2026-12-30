@@ -3,8 +3,11 @@ package com.aistudio.snoredetector.afkwd.service
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.aistudio.snoredetector.afkwd.R
 import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
+import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 
 /**
@@ -74,8 +77,14 @@ object MonitorControl {
      * Starts or reconfigures the monitor. Must be called while the app is in the foreground: from
      * the background Android refuses the start on API 31+ and withholds the microphone on API 30+.
      */
-    fun startMonitoring(context: Context) {
+    /** @return false, with a message, if a backup is being restored */
+    fun startMonitoring(context: Context): Boolean {
+        if (BackupManager.isRestoring.value) {
+            Toast.makeText(context.applicationContext, R.string.start_after_restore, Toast.LENGTH_LONG).show()
+            return false
+        }
         ContextCompat.startForegroundService(context, buildStartIntent(context))
+        return true
     }
 
     fun stopMonitoring(context: Context) {

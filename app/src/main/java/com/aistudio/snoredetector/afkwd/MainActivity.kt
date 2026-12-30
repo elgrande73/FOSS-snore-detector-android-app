@@ -145,7 +145,8 @@ class MainActivity : ComponentActivity() {
                 val states = rememberSaveableStateHolder()
                 FocusRing {
                     AppNavigation(selected = selectedTab, onSelect = ::open) {
-                        if (!hasMicPermission) {
+                        // Older nights, their backup and the guide are there without it
+                        if (!hasMicPermission && selectedTab == AppTab.DASHBOARD) {
                             PermissionExplanationScreen(
                                 onTriggerRequest = { permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
                                 onOpenSettings = if (wasMicRefused) ({ openAppSettings(context) }) else null
@@ -243,9 +244,10 @@ class MainActivity : ComponentActivity() {
         val message = when {
             !isGranted(this, Manifest.permission.RECORD_AUDIO) -> R.string.allow_microphone_first
             SnoreDetectionService.isServiceRunning.value -> R.string.monitoring_stopped
+            BackupManager.isRestoring.value -> R.string.start_after_restore
             else -> R.string.monitoring_started
         }
-        if (isGranted(this, Manifest.permission.RECORD_AUDIO)) viewModel.toggleMonitoring()
+        if (isGranted(this, Manifest.permission.RECORD_AUDIO) && !BackupManager.isRestoring.value) viewModel.toggleMonitoring()
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 

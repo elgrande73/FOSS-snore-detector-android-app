@@ -21,6 +21,7 @@ import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -33,10 +34,16 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -89,6 +96,13 @@ object BackupManager {
 
     // A weekly backup can come due while the user makes or restores one; both use the same temporary files
     private val mutex = Mutex()
+
+    private val _isRestoring = MutableStateFlow(false)
+    /** Nothing may be monitored meanwhile, because the history with the new night in it would be replaced. */
+    val isRestoring = _isRestoring.asStateFlow()
+
+    /** How long a night that has just been stopped may take until all of it is stored. */
+    private const val MAX_CLOSING_MILLIS = 30_000L
 
     private const val FORMAT_VERSION = 2
     private const val APP_ID = "snore-detector"
@@ -175,7 +189,11 @@ object BackupManager {
         sourceUri: Uri,
         onProgress: ((bytes: Long) -> Unit)? = null
     ): BackupResult {
+        // First this and then the question, while the service does it the other way round. So one of them always notices
+        _isRestoring.value = true
         return try {
+            withTimeoutOrNull(MAX_CLOSING_MILLIS) { SnoreDetectionService.activeSessionId.first { it == null || SnoreDetectionService.isServiceRunning.value } }
+            if (SnoreDetectionService.isServiceRunning.value) return BackupResult(false, errorMessage = context.getString(R.string.restore_stop_first))
             val input = context.contentResolver.openInputStream(sourceUri)
                 ?: return BackupResult(false, errorMessage = context.getString(R.string.backup_unreadable))
             input.use {
@@ -186,6 +204,8 @@ object BackupManager {
         } catch (e: Exception) {
             Log.e(TAG, "Restore failed", e)
             BackupResult(false, errorMessage = context.getString(R.string.backup_unreadable))
+        } finally {
+            _isRestoring.value = false
         }
     }
 
@@ -369,27 +389,29 @@ object BackupManager {
                     path?.let { File(stagingDir, File(it).name) }?.takeIf { it.isFile }?.absolutePath
                 val restoredEvents = events.map { it.copy(audioFilePath = restoredPath(it.audioFilePath)) }
 
-                database.withTransaction {
-                    database.snoreDao().deleteAllEvents()
-                    database.errorLogDao().deleteAllLogs()
-                    database.sessionDao().deleteSessionsExcept(null)
-                    database.traceDao().deleteOrphans()
-                    database.noteDao().deleteAll()
-                    restoredEvents.forEach { database.snoreDao().insertEvent(it) }
-                    logs.forEach { database.errorLogDao().insertLog(it) }
-                    sessions.forEach { database.sessionDao().insertSession(it) }
-                    copyTraces(sessions, staged, database)
-                    database.noteDao().insert(staged.noteDao().getAllOnce())
+                // From here on, all of it happens, also if the user leaves the app
+                withContext(NonCancellable) {
+                    database.withTransaction {
+                        database.snoreDao().deleteAllEvents()
+                        database.errorLogDao().deleteAllLogs()
+                        database.sessionDao().deleteSessionsExcept(null)
+                        database.traceDao().deleteOrphans()
+                        database.noteDao().deleteAll()
+                        restoredEvents.forEach { database.snoreDao().insertEvent(it) }
+                        logs.forEach { database.errorLogDao().insertLog(it) }
+                        sessions.forEach { database.sessionDao().insertSession(it) }
+                        copyTraces(sessions, staged, database)
+                        database.noteDao().insert(staged.noteDao().getAllOnce())
+                    }
+                    committed = true
+                    // The same night can still be on this phone
+                    for (night in stagedNights.listFiles().orEmpty()) File(nights, night.name).let { it.deleteRecursively(); night.renameTo(it) }
+                    applySettings(prefs, settings)
+                    previousClips.forEach { it.deleteRecursively() }
                 }
             } finally {
                 staged.close()
             }
-            committed = true
-
-            applySettings(prefs, settings)
-            previousClips.forEach { it.deleteRecursively() }
-            // The same night can still be on this phone
-            for (night in stagedNights.listFiles().orEmpty()) File(nights, night.name).let { it.deleteRecursively(); night.renameTo(it) }
             return BackupResult(true, events.size, clipCount + partCount)
         } catch (e: CancellationException) {
             throw e

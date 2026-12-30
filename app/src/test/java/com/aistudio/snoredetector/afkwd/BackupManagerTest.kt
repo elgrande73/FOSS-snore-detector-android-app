@@ -2,6 +2,7 @@ package com.aistudio.snoredetector.afkwd
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
@@ -30,15 +31,26 @@ import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
+import com.aistudio.snoredetector.afkwd.service.MonitorControl
+import com.aistudio.snoredetector.afkwd.service.RunningSessionStore
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FilterInputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -51,9 +63,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import org.xmlpull.v1.XmlPullParser
 
 /** Exercises backup and restore end to end on real ZIP files and real SQLite databases. */
@@ -694,6 +708,65 @@ class BackupManagerTest {
         assertEquals(9f, viewModel.detection.value.minLoudness, 0f)
         assertNull("What was tried belongs to the settings from before", viewModel.tried.value)
         assertEquals(ThemeMode.DARK, viewModel.themeMode.value)
+    }
+
+    @Test
+    fun nothingIsMonitoredWhileABackupIsRestored(): Unit = runBlocking {
+        val application = context as Application
+        shadowOf(application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        val file = File(context.cacheDir, "slow-backup.zip").apply { writeBytes(backupBytes()) }
+        val uri = Uri.parse("content://backups/slow")
+        val isReading = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        shadowOf(context.contentResolver).registerInputStream(uri, object : FilterInputStream(file.inputStream()) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                isReading.countDown()
+                goOn.await(20, TimeUnit.SECONDS)
+                return super.read(b, off, len)
+            }
+        })
+        val restoring = async(Dispatchers.IO) { BackupManager.restoreBackupFromUri(context, uri) }
+        try {
+            assertTrue(isReading.await(20, TimeUnit.SECONDS))
+            // In the app, from the tile, by another app
+            assertFalse(MonitorControl.startMonitoring(context))
+            assertEquals("A backup is being restored. Start monitoring when it is done.", ShadowToast.getTextOfLatestToast())
+            assertNull(shadowOf(application).nextStartedService)
+            // And whatever else gets that far
+            val service = Robolectric.buildService(SnoreDetectionService::class.java, Intent(context, SnoreDetectionService::class.java)).create()
+            service.startCommand(0, 1)
+            assertFalse(SnoreDetectionService.isServiceRunning.value)
+            assertNull(RunningSessionStore(context).activeSession())
+            service.destroy()
+        } finally {
+            goOn.countDown()
+        }
+        assertTrue(restoring.await().success)
+        assertTrue("And then it can start again", MonitorControl.startMonitoring(context))
+    }
+
+    @Test
+    fun whoeverLeavesTheAppDuringTheLastStepStillGetsAllOfIt(): Unit = runBlocking {
+        seedOriginalData()
+        val start = 1771372800000L
+        val night = SessionRecordingStore.newRecording(directory, start)
+        PcmFile(night, "$start-60000").write(ShortArray(1600))
+        val parts = SessionRecordingStore.list(directory).flatMap { it.parts }.map { it.file.name }
+        val backup = backupBytes(BackupContent.EVERYTHING)
+        db.close()
+        directory.deleteRecursively()
+        lateinit var restoring: Job
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries()
+            .setQueryCallback({ sql, _ -> if (sql.startsWith("DELETE FROM snore_events")) restoring.cancel() }, Runnable::run).build()
+        restoring = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { BackupManager.restoreBackup(context, db, prefs, ByteArrayInputStream(backup)) }
+        restoring.join()
+
+        assertTrue(restoring.isCancelled)
+        val events = db.snoreDao().getAllEvents().first()
+        assertEquals(setOf(1, 2), events.map { it.id }.toSet())
+        assertArrayEquals(clipBytes, File(events.single { it.id == 1 }.audioFilePath!!).readBytes())
+        assertEquals(parts, SessionRecordingStore.list(directory).flatMap { it.parts }.map { it.file.name })
+        assertEquals("DARK", prefs.getString("themeMode", null))
     }
 
     @Test

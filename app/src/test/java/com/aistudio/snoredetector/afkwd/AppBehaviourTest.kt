@@ -155,6 +155,12 @@ class AppBehaviourTest {
     fun aRefusedMicrophoneCanBeAllowedInTheSettings() {
         launch(permissions = false)
         compose.onNodeWithTag("request_permission_button").assertExists()
+        // Older nights and their backup are there without it
+        openHistory()
+        compose.onNodeWithTag("request_permission_button").assertDoesNotExist()
+        compose.onNodeWithTag(AppTab.SETTINGS.testTag).performClick()
+        compose.onNodeWithTag("settings_list").assertExists()
+        compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
         scenario.onActivity { activity ->
             // Android answers without asking once it was refused twice
             activity.onRequestPermissionsResult(

@@ -672,6 +672,7 @@
     <string name="save_backup">Save a backup</string>
     <string name="restore_backup">Restore a backup</string>
     <string name="restore_stop_first">Stop monitoring to restore a backup.</string>
+    <string name="start_after_restore">A backup is being restored. Start monitoring when it is done.</string>
     <string name="restore_question">Restore a backup?</string>
     <string name="restore_text">A valid backup replaces your current history, recordings, problem reports and settings. Recordings that aren\'t in the backup are deleted. The file is checked first, and nothing changes if it can\'t be used. Your choice of microphone is kept.</string>
     <string name="choose_file">Choose a file</string>

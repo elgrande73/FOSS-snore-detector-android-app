@@ -32,6 +32,7 @@ import com.aistudio.snoredetector.afkwd.audio.PauseDetector
 import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.audio.TrainedEar
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
+import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EpisodeWriter
@@ -406,6 +407,10 @@ class SnoreDetectionService : Service() {
                 sessionStore.clear()
                 if (!isInForeground) {
                     failForegroundStart()
+                    return false
+                }
+                if (BackupManager.isRestoring.value) {
+                    _serviceError.value = getString(R.string.start_after_restore)
                     return false
                 }
                 sessionStore.begin(now)
