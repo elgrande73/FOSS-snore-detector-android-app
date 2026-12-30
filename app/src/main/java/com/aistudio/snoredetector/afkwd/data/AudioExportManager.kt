@@ -89,7 +89,7 @@ object AudioExportManager {
 
     /** Copies a recording of its own, and cuts out a piece of a whole night. */
     private fun write(sound: EntrySound, output: OutputStream) =
-        SoundFile.join(sound.parts, output)
+        SoundFile.join(sound.parts, output, keepsTimes = false)
 
     /**
      * Generates standard CSV text for entries of the history.
@@ -228,13 +228,13 @@ object AudioExportManager {
     fun exportEntryToUri(context: Context, sound: EntrySound, destinationUri: Uri): Boolean =
         sound.file.length() > 0 && write(context, destinationUri) { output -> output.buffered().let { write(sound, it); it.flush() } }
 
-    /** Saves what was recorded of a night in [range] as one file. */
+    /** Saves what was recorded of a night in [range] as one file. The rest of the time is left out, as in playing. */
     fun exportNightToUri(context: Context, parts: List<SoundPart>, range: LongRange, destinationUri: Uri): Boolean =
-        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(parts, it, range.first, range.last); it.flush() } }
+        write(context, destinationUri) { output -> output.buffered().let { SoundFile.join(parts, it, range.first, range.last, keepsTimes = false); it.flush() } }
 
-    /** The name to offer for it. The time lets the sound be lined up with the times in an exported table. */
+    /** The name to offer for it. It says when the first sound in the file was. */
     fun nightFileName(parts: List<SoundPart>, range: LongRange): String {
-        val start = maxOf(range.first, parts.first().startMillis)
+        val start = maxOf(range.first, (parts.firstOrNull { it.endMillis > range.first } ?: parts.first()).startMillis)
         return "SnoreDetector_Night_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(start))}.${SoundFile.typeOf(parts)}"
     }
 

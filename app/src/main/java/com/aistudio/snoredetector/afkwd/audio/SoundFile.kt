@@ -64,14 +64,19 @@ interface SoundFile {
         }
 
         /**
-         * Writes what [parts] have between two moments as one file. Silence fills what is missing between
-         * them, so that a moment in the file is still the same moment of the night.
+         * Writes what [parts] have between two moments as one file.
+         *
+         * @param keepsTimes whether silence fills what is missing between them, so that a moment in the file is
+         *     still the same moment of the night. The app needs that, but nobody wants to listen to it.
          */
-        fun join(parts: List<SoundPart>, output: OutputStream, fromMillis: Long = parts.first().startMillis, untilMillis: Long = parts.last().endMillis) {
+        fun join(
+            parts: List<SoundPart>, output: OutputStream, fromMillis: Long = parts.first().startMillis, untilMillis: Long = parts.last().endMillis,
+            keepsTimes: Boolean = true
+        ) {
             val type = typeOf(parts)
             val pieces = parts.filter { it.startMillis < untilMillis && it.endMillis > fromMillis }
                 .map { it to maxOf(fromMillis, it.startMillis)..minOf(untilMillis, it.endMillis) }
-            val gaps = pieces.zipWithNext { (_, range), (_, next) -> next.first - range.last } + 0L
+            val gaps = pieces.zipWithNext { (_, range), (_, next) -> if (keepsTimes) next.first - range.last else 0L } + 0L
             if (type == WAV) {
                 val length = pieces.sumOf { (_, range) -> bytes(range.last - range.first) } + gaps.sumOf { bytes(it) }
                 WavWriter.writeHeader(output, 1, SAMPLE_RATE, 16, length.toInt())

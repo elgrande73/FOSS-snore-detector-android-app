@@ -346,6 +346,8 @@ class SessionRecorderTest {
         assertTrue(name(-5_000L..7_200_000L).matches(Regex("SnoreDetector_Night_\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.aac")))
         assertEquals("The time is that of the first sound in the file", name(0L..7_200_000L), name(-5_000L..7_200_000L))
         assertNotEquals("A part has its own time", name(0L..7_200_000L), name(3_600_000L..3_700_000L))
+        val episodes = listOf(SoundPart(File("0.aac"), 0L, 60_000L), SoundPart(File("3600000.aac"), 3_600_000L, 3_660_000L))
+        assertEquals("Also if only episodes were recorded", name(3_600_000L..3_700_000L), AudioExportManager.nightFileName(episodes, 1_800_000L..3_700_000L))
     }
 
     private val SessionRecording.seconds get() = (endTimeMillis - parts.first().startMillis) / 1000

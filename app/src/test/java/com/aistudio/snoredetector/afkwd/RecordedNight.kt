@@ -50,7 +50,7 @@ object RecordedNight {
     private val listened by lazy { listen() }
     val sounds: List<Sound> get() = listened.sounds
 
-    /** What "Whole episodes" records of it, in seconds. */
+    /** What "Only episodes" records of it, in seconds. */
     val episodes: List<Pair<Int, Int>> get() = listened.episodes.map { episode -> ((episode.startMillis - START) / 1000).toInt().let { it - 1 to it + episode.seconds.toInt() + 2 } }
 
     /**

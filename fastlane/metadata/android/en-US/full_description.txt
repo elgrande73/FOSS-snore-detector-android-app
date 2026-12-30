@@ -16,7 +16,7 @@ If your snoring is light or uneven, a neural network can listen too. You downloa
 * Starts with one tap, reminds you in the evening and stops by itself in the morning
 * Goes on after interruptions, and tells you if a part of the night is missing
 * Pauses during calls and, if you like, while media plays
-* Records whole snoring episodes or the whole night. Recordings are kept as long as you choose
+* Records only the snoring episodes or the whole night. Recordings are kept as long as you choose
 
 <b>Your data stays yours</b>
 * Export as table and sound files, backup by hand or every week

@@ -1,12 +1,16 @@
 package com.aistudio.snoredetector.afkwd
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.viewModels
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
@@ -25,6 +29,10 @@ import com.aistudio.snoredetector.afkwd.data.TraceCodec
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -36,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowMediaPlayer
@@ -304,5 +313,35 @@ class NightAnalysisTest {
         assertEquals("Not applied yet. In this night:, The result is the same.", textsIn("tried_settings_text"))
         slide("loudness", 7f)
         assertFalse("Back at what is in use, there is nothing to apply", exists("tried_settings"))
+    }
+
+    /** Of these nights, only the episodes were recorded, and not all of them. */
+    @Test
+    fun whatWasRecordedOfTheVisiblePartCanBeSaved() {
+        val sounds = night.sounds.values.sortedBy { it.startMillis }
+        compose.onNodeWithTag("save_night_button").assertTextEquals("Save the recording").assertIsEnabled()
+
+        fun look(at: Long) {
+            compose.onNodeWithTag("night_overview").performSemanticsAction(SemanticsActions.SetProgress) { it((at - trace.startMillis).toFloat()) }
+            compose.waitForIdle()
+        }
+        press("zoom_1")
+        look(sounds[0].endMillis + 600_000)
+        compose.onNodeWithTag("save_night_button").assertTextEquals("Save this part").assertIsNotEnabled()
+
+        // Its end is in the middle of the minute
+        look(sounds[0].endMillis)
+        compose.onNodeWithTag("save_night_button").assertIsEnabled().performScrollTo().performClick()
+        val uri = Uri.parse("content://test/part.wav")
+        val saved = ByteArrayOutputStream()
+        shadowOf(ApplicationProvider.getApplicationContext<Application>().contentResolver).registerOutputStream(uri, saved)
+        scenario.onActivity { activity ->
+            val request = shadowOf(activity).nextStartedActivityForResult
+            val time = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(sounds[0].endMillis - 30_000))
+            assertEquals("SnoreDetector_Night_$time.wav", request.intent.getStringExtra(Intent.EXTRA_TITLE))
+            shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
+        }
+        compose.waitUntil(10_000) { !model.exportInProgress.value && saved.size() > 44 }
+        assertEquals("Half a minute can be heard, and the rest is left out", 30.0, (saved.size() - 44) / 32_000.0, 0.1)
     }
 }

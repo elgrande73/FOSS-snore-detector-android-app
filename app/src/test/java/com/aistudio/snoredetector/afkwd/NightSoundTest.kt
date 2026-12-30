@@ -48,7 +48,7 @@ class NightSoundTest {
         val night = night(recordings, event(1, 6_000, 8_000), event(2, 16_000, 24_000), event(4, 60_000, 70_000))!!
         assertEquals("No moment is heard twice", listOf(5_000L..9_000L, 15_000L..20_000L, 20_000L..50_000L, 50_000L..80_000L), night.parts.map { it.startMillis..it.endMillis })
         assertEquals("To the eye it is one recording", listOf(5_000L..9_000L, 15_000L..80_000L), night.ranges)
-        assertEquals("Only this can be saved as the night", listOf(20_000L, 50_000L), night.nightParts.map { it.startMillis })
+        assertTrue(night.isWholeNight)
         assertEquals(5_000L, night.start)
     }
 
@@ -107,6 +107,11 @@ class NightSoundTest {
         assertEquals("What is missing stays silent, so that every moment is at its place", 12 * 16_000, across.size)
         assertEquals(listOf(59, 0, 0, 70), listOf(0, 16_000, 175_999, 176_000).map { across[it].toInt() })
         assertEquals("All of it", 100 * 16_000, cut(-5_000, 200_000).size)
+
+        // Nobody wants to wait for the next sound in a file. So it has what playing in the app has
+        fun heard(from: Long, until: Long) = File(folder.root, "heard.wav").also { file -> file.outputStream().use { SoundFile.join(parts, it, from, until, keepsTimes = false) } }.samples()
+        assertEquals(listOf(59, 70), heard(59_000, 71_000).toList().chunked(16_000).map { it.distinct().single().toInt() })
+        assertEquals("Without the ten seconds that are missing", 90 * 16_000, heard(-5_000, 200_000).size)
     }
 
     @Test

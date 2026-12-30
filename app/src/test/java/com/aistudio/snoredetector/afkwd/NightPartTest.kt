@@ -59,6 +59,7 @@ class NightPartTest {
         assertEquals(setOf(Listener.CLASSIC) to true, summary.judges to summary.isLeftToClassic)
         assertEquals("A few sounds are enough", 2, judges(session(1, 0, 5, episodes = 0, sounds = 3), unheard).size)
         assertEquals("Nobody noted the sounds of this one", 2, judges(session(1, 0, 5, sounds = null), unheard).size)
+        assertEquals("It only paused until the phone was switched off", 1, judges(session(1, 0, 5, episodes = 0, monitored = 0.0, sounds = null), unheard).size)
 
         val alone = night(quiet, recordings = listOf(recording(true, 0 to 300)))
         assertEquals(listOf(false), alone.parts.map { it.hasSounds })

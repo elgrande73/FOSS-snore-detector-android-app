@@ -525,7 +525,7 @@
 
     <!-- Settings: recordings -->
     <string name="record_what">Was aufgenommen wird</string>
-    <string name="record_episodes">Ganze Schnarchphasen</string>
+    <string name="record_episodes">Nur Schnarchphasen</string>
     <string name="record_episodes_text">Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen, auch Gesprochenem. Eine Stunde Ton belegt etwa %1$s.</string>
     <string name="record_nights">Ganze Nächte</string>
     <string name="record_nights_text">Alles vom Start bis zum Ende, auch Gesprochenes. Im Diagramm kannst du jede Stelle der Nacht anhören. Eine Nacht von 8 Stunden belegt etwa %1$s.</string>
@@ -852,13 +852,13 @@
     <string name="guide_results">Die Ergebnisse verstehen</string>
     <string name="guide_results_text">
         - Diagramm der Nacht: Zeigt eine Nacht vom Start bis zum Ende, in der Übersicht die letzte und im Verlauf jede. Die Höhe zeigt, wie laut es war, und die Farbe, was es war: Rot steht für Schnarchen, Grau für kein Schnarchen, und schraffiert ist die Zeit, in der nicht gemessen wurde. Der schmale Streifen darunter zeigt genau, wann. Wenn du auf eine Stelle tippst, wählst du den Abschnitt dort oder die nächstgelegene Schnarchphase aus. Was es war und was du damit machen kannst, steht direkt unter dem Diagramm. Mit zwei Fingern oder durch doppeltes Tippen vergrößerst du die Ansicht.\n
-        - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
+        - Verlauf: Die neueste Nacht ist geöffnet, die anderen sind klein und öffnen sich, wenn du sie antippst. „Liste“ zeigt dieselben Nächte als Zeilen, das Neueste oben und lückenlos vom Start bis zum Ende. Dort wählst du, ob du alles, nur das Schnarchen oder nur die Zeit ohne Schnarchen sehen möchtest. Du kannst alle Schnarchphasen nacheinander abspielen oder mehrere auswählen, um sie zu löschen oder zu exportieren.\n
         - Schnarchphasen: Eine Schnarchphase dauert vom ersten bis zum letzten Schnarchgeräusch, genau wie ihre Aufnahme. Sie ist zu Ende, wenn 30 Sekunden lang kein Schnarchen mehr kommt, oder nach der Zeit, die du in den Einstellungen wählst. Wie viele es sind, sagt weniger über eine Nacht aus als der Anteil des Schnarchens und die längste Schnarchphase.\n
         - Nicht gemessen: Während Medien laufen und bei Anrufen ist das Mikrofon aus. Dann wird nichts gemessen und nichts aufgenommen. Wenn du auf den Abschnitt tippst, siehst du, wie lange und warum. Für den Score zählt diese Zeit nicht. Ist der Grund rot, hat etwas nicht funktioniert: Das Mikrofon lieferte keinen Ton, oder die App lief nicht.\n
         - Analyse: Zeigt für jeden Teil einer Nacht, warum ein Geräusch zählt oder nicht, auch ohne Aufnahme. Jeder Punkt ist ein Geräusch mit seinem Wert für ein Kriterium, und die gestrichelte Linie ist die Grenze. Rote Geräusche zählen als Schnarchen, und jede Schnarchphase ist rot hinterlegt. Wo zehn Sekunden oder länger kein Schnarchen kam, ist der Hintergrund heller. Tippe auf ein Geräusch, um seine Werte zu sehen, oder gehe mit den Pfeilen von Geräusch zu Geräusch.\n
         - Andere Einstellungen testen: Mit dem Regler unter jedem Diagramm verschiebst du die gestrichelte Linie und siehst sofort, was damit in dieser Nacht erkannt wird. Darunter wählst du eine Voreinstellung und wann eine Schnarchphase endet. Die Einstellungen zeigen dieselben Werte, und erst wenn du auf „Übernehmen“ tippst, ändert sich etwas. Dann werden alle Nächte neu ausgewertet. „Rückgängig“ macht das ungeschehen, und „Zurücksetzen“ beendet den Test.\n
         - Genauer hinsehen: Wähle, wie viel von der Nacht die Analyse zeigt, bis hin zu einer einzelnen Minute, oder vergrößere sie mit zwei Fingern. Auch doppeltes Tippen vergrößert. Ziehe die Diagramme zur Seite, um dich durch die Nacht zu bewegen, oder tippe auf eine Stelle im kleinen Diagramm darüber.\n
-        - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören.\n
+        - Wiedergabelinie: Die Linie in den Diagrammen zeigt die Stelle, die du gerade hörst. Ziehe sie oder tippe auf eine andere Stelle, um dort weiterzuhören. Wenn du die App verlässt oder zu einem anderen Bereich wechselst, hält die Wiedergabe an, und du kannst später an dieser Stelle weiterhören.\n
         - Intensität: Leicht, mittel, stark oder sehr stark. Sie richtet sich danach, wie viel lauter als die Umgebung du schnarchst, wie lange es dauert und wie es im Vergleich zu deinem übrigen Schnarchen der letzten Nächte ist. So passt sie auch, wenn das Smartphone an einem anderen Platz liegt.\n
         - Schnarch-Score: Fasst jede Nacht in einer Zahl von 0 (kein Schnarchen) bis 100 (sehr viel) zusammen. Er hängt davon ab, wie viel Zeit der Nacht du geschnarcht hast und wie laut. In der Statistik siehst du die Berechnung. Auch die Zeit ohne Schnarchen zählt, sonst sähe eine Nacht schlechter aus, als sie war.\n
         - Einflüsse: Notiere in der Statistik zu einer Nacht zum Beispiel „Alkohol“. Die App vergleicht Nächte mit und ohne diesen Einfluss. Ein Unterschied ist ein Hinweis, aber kein Beweis.
@@ -866,9 +866,10 @@
     <string name="guide_recordings">Aufnahmen</string>
     <string name="guide_recordings_text">
         In den Einstellungen legst du unter „Aufnahmen“ fest, was aufgenommen wird:\n
-        - Ganze Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
-        - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden. In der Analyse kannst du den angezeigten Ausschnitt oder die ganze Nacht als Datei speichern.\n
+        - Nur Schnarchphasen: Vom ersten bis zum letzten Schnarchgeräusch, mit allem dazwischen.\n
+        - Ganze Nächte: Alles vom Start bis zum Ende, außer während einer Pause. Im Diagramm der Nacht kannst du jede Stelle anhören, auch Geräusche, die nicht als Schnarchen gezählt wurden.\n
         - Nichts: Es werden nur Zeiten und Werte gespeichert.\n
+        In der Analyse kannst du als Datei speichern, was vom angezeigten Ausschnitt oder von der ganzen Nacht aufgenommen wurde.\n
         Wenn du die Einstellungen der Schnarcherkennung änderst, bleiben die Aufnahmen erhalten. Zu Schnarchen, das erst danach erkannt wird, gibt es keine Aufnahme, außer wenn die ganze Nacht aufgenommen wurde.\n
         Außerdem bestimmst du, wie lange Aufnahmen aufbewahrt werden. Der Verlauf bleibt immer erhalten.
     </string>
@@ -920,7 +921,7 @@
     <string name="guide_limits_text">Die App hört nur Geräusche. Sie erkennt nicht, ob du eine Schlafapnoe hast, ob deine Atmung ausgesetzt hat, wie viel Sauerstoff in deinem Blut ist, in welchem Schlafstadium du bist oder wie bedenklich dein Schnarchen ist. Auch eine Nacht ohne Einträge schließt ein Problem nicht aus.</string>
     <string name="guide_features">Weitere Funktionen</string>
     <string name="guide_features_text">
-        - Alle abspielen: Spielt die Aufnahmen im Verlauf nacheinander ab.\n
+        - Alle abspielen: Spielt die Aufnahmen in der Liste des Verlaufs nacheinander ab, die neueste zuerst. Im Diagramm folgt die Wiedergabe dem Ablauf der Nacht.\n
         - Löschen: Was du löschst, bleibt gelöscht, auch mit anderen Einstellungen. Halte im Verlauf einen Eintrag gedrückt oder wähle im Menü „Einträge auswählen“. Dann markierst du, was gelöscht werden soll: einzelne Schnarchphasen oder ganze Nächte.\n
         - Exportieren: Wähle im Menü des Verlaufs „Exportieren“ für alle Schnarchphasen, oder markiere vorher einzelne Einträge. Du bekommst eine Tabelle, die Aufnahmen oder beides. Auch Zeit ohne Schnarchen kannst du markieren, wenn sie aufgenommen wurde, zum Beispiel mit „Ganze Nächte“.\n
         - Schnellstart: Starte die Messung direkt über das App-Symbol oder über eine Kachel in den Schnelleinstellungen von Android. Mehr dazu findest du in den Einstellungen unter „Während der Nacht“.\n

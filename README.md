@@ -52,16 +52,16 @@ Designed from the ground up for privacy and performance, all digital signal proc
   A 40-second test in Settings shows how loud your room is and whether snores from your bed are recognized. Its result follows the sliders. Nothing is saved.
 
 * **Recordings the Way You Want Them**
-  Whole episodes from the first to the last snore, whatever interrupts them (about 15 MB per hour), whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment and save any part as `.aac`.
+  Only the episodes, from the first to the last snore, whatever interrupts them (about 15 MB per hour), whole nights (about 120 MB for 8 hours) or nothing. You choose how long recordings are kept. With whole nights you can listen from any moment. The analysis saves what was recorded of any part as `.aac`.
 
 * **Play Line**
-  A line in the charts shows which moment of the night you hear. Drag it, or tap somewhere, to listen from there: in the night chart, in the analysis and in the list.
+  A line in the charts shows which moment of the night you hear. Drag it, or tap somewhere, to listen from there: in the night chart, in the analysis and in the list. A recording only plays while you see it. If you leave the app or change the tab, it pauses, and you can go on where you were.
 
 * **Start With One Tap**
   A tile in Android's quick settings and a shortcut on the app icon start monitoring without opening the app. If it stops by itself in the morning, a silent notification tells how the night was.
 
 * **Autoplay**
-  In a chart, playing goes on with the next episode. The list in History plays all recordings one after another, highlighting the current one and scrolling along.
+  In a chart, playing goes on with the next episode. The list in History plays all recordings one after another, the newest first, highlighting the current one and scrolling along.
 
 * **Keyboard Support**
   Start and stop monitoring, switch screens and play recordings from a keyboard. See [Keyboard Shortcuts](#%EF%B8%8F-keyboard-shortcuts).

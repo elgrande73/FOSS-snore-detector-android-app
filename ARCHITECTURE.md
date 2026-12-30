@@ -157,7 +157,7 @@ graph TB
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
 | **`MicrophoneHiss` / `MicrophoneMemory`** | Pure Kotlin / SharedPreferences | Find out how sensitive a microphone is from its own hiss, and remember it. Only for the dB shown. | `update()`, `correction` |
 | **`SpectrumAnalyzer` / `Bands`** | Pure Kotlin | Power in 19 frequency bands and clearness of a voice pitch, every 32 ms. | `analyze()`, `pitchClarity()` |
-| **`RecordingMode`** | SharedPreferences | What is recorded: whole episodes, whole nights or nothing. Only one at a time. | `load()`, `saveTo()`, `putInto(intent)` |
+| **`RecordingMode`** | SharedPreferences | What is recorded: only episodes, whole nights or nothing. Only one at a time. | `load()`, `saveTo()`, `putInto(intent)` |
 | **`EpisodeWriter`** | Coroutines / Room | Stores the episodes of a running session on its own thread and lets their recordings grow. An episode is stored with its first confirmed snore and again every 15 seconds while it goes on. | `save()`, `finish()` |
 | **`FFT`** | In-place Algorithm | Cooley-Tukey Radix-2 Fast Fourier Transform computing discrete frequency magnitudes across 512 frequency bins. | `fft(real[], imag[])` |
 | **`SoundFile`** | MediaCodec | A recording that grows and can always be played, also after a crash: AAC at 32 kbit/s in ADTS blocks of 64 ms, which can be cut and joined anywhere. If Android takes the encoder away, it asks for another one. While there is none it writes WAV, and joining compresses that later. | `create()`, `write()`, `join()` |
@@ -327,7 +327,7 @@ A recording belongs to a time, not to an episode, because other settings find ot
 
 When an episode is deleted, its time is cut out of the recordings of episodes. The blocks of AAC can be cut without compressing them again. In version 1 an episode had a file of its own, and those stay as they are.
 
-A whole night is recorded in parts of 20 minutes, because Android's player reads through a file to find a moment in it. Whenever half a second or more is missing, a new part begins within five seconds, so that every moment stays at its right time. When such a night or a part of it is saved to a file, silence fills the breaks. Its episodes have no recordings of their own: History plays and exports them out of the night.
+A whole night is recorded in parts of 20 minutes, because Android's player reads through a file to find a moment in it. Whenever half a second or more is missing, a new part begins within five seconds, so that every moment stays at its right time. When a part of a night is saved to a file, what was not recorded is left out, as in playing. Only in a backup, silence fills the gaps, because a file there has the times of the night (`SoundFile.join`). Its episodes have no recordings of their own: History plays and exports them out of the night.
 
 ### Nights
 

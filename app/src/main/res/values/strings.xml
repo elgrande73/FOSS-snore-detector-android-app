@@ -605,7 +605,7 @@
 
     <!-- Settings: recordings -->
     <string name="record_what">What to record</string>
-    <string name="record_episodes">Whole episodes</string>
+    <string name="record_episodes">Only episodes</string>
     <string name="record_episodes_text">From the first to the last snore, with everything in between, also speech. An hour of sound takes about %1$s.</string>
     <string name="record_nights">Whole nights</string>
     <string name="record_nights_text">Everything from start to stop, also speech. In the chart you can listen from any moment of the night. A night of 8 hours takes about %1$s.</string>
@@ -938,13 +938,13 @@
     <string name="guide_results">Reading the results</string>
     <string name="guide_results_text">
         - Night chart: Shows a night from start to end, the last one on the dashboard and every one in History. The height shows how loud it was, and the color what it was: red for snoring, grey for no snoring, hatched for time that was not monitored. The narrow strip below shows exactly when. A tap selects a section or the nearest episode. What it was and what you can do with it is right below the chart. Tap twice or use two fingers to look closer.\n
-        - History: The newest night is open, the others are small and open with a tap. \"List\" shows the same nights as rows, without a gap from start to stop. There you choose whether to see everything, only the snoring or only the time without it, play all episodes one after another, or select several to delete or export them.\n
+        - History: The newest night is open, the others are small and open with a tap. \"List\" shows the same nights as rows, the newest at the top and without a gap from start to stop. There you choose whether to see everything, only the snoring or only the time without it, play all episodes one after another, or select several to delete or export them.\n
         - Episodes: An episode lasts from its first snore to its last one, like its recording. It is over when no snore came for 30 seconds, or for the time you choose in Settings. How many there are says less about a night than how much of it was snoring and how long the longest one was.\n
         - Not monitored: While media plays and during calls, the microphone is off, so nothing is measured or recorded. A tap says how long that was, and why. It doesn\'t count for the score. If the reason is red, something went wrong: the microphone gave no sound, or the app was not running.\n
         - Analysis: Shows for any part of a night why a sound counted or not, also without a recording. Each dot is a sound with its value for a criterion, and the dashed line is the limit. Red sounds count as snores, and every episode has a red background, which is lighter where no snore came for ten seconds or more. Tap a sound to see its values, or go from sound to sound with the arrows.\n
         - Trying other settings: The slider below each chart moves its dashed line, and you see at once what that finds in this night. Below them you choose a preset, and when an episode is over. Settings show the same values, and nothing changes until you tap \"Apply\". Then all nights are counted again. \"Undo\" takes that back, and \"Reset\" ends the trial.\n
         - Looking closer: Choose how much of the night the analysis shows, down to a single minute, or use two fingers. Tapping twice also leads closer. Drag the charts to move through the night, or tap a place in the small chart above them.\n
-        - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there.\n
+        - Play line: The line in the charts is the moment you listen to. Drag it, or tap somewhere, to listen from there. If you leave the app or change the tab, playback pauses, and you can go on from the line later.\n
         - Intensity: Light, moderate, strong or very strong. It depends on how far the snoring rises above the room, how long it goes on and how it compares with your other snoring of recent nights. So it still fits if the phone lies somewhere else.\n
         - Snore score: Sums up each night from 0 (none) to 100 (heavy). It depends on how much of the night you snored and how loud. Stats shows the calculation. Time without snoring counts too, or a night would look worse than it was.\n
         - Tags: Add notes such as \"Alcohol\" to a night in Stats. The app compares nights with and without them. A difference is a hint, not proof.
@@ -952,9 +952,10 @@
     <string name="guide_recordings">Recordings</string>
     <string name="guide_recordings_text">
         Under Settings, Recordings you choose what is recorded:\n
-        - Whole episodes: From the first to the last snore, with everything in between.\n
-        - Whole nights: Everything from start to stop, except for pauses. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore. The analysis has a button that saves the part it shows as a file, or the whole night.\n
+        - Only episodes: From the first to the last snore, with everything in between.\n
+        - Whole nights: Everything from start to stop, except for pauses. In the chart of the night you can listen from any moment, also to what didn\'t count as a snore.\n
         - Nothing: Only times and values are kept.\n
+        In the analysis you can save what was recorded of the part it shows, or of the whole night, as one file.\n
         Recordings stay when you change the settings of the snore detection. Snoring that is only found afterwards has no recording, unless the whole night was recorded.\n
         You also choose for how long recordings are kept. The history always stays.
     </string>
@@ -1006,7 +1007,7 @@
     <string name="guide_limits_text">It only hears sounds. It can\'t tell whether you have sleep apnea, whether your breathing stopped, how much oxygen is in your blood, which sleep stage you are in or how serious your snoring is. A night without entries doesn\'t rule out a problem.</string>
     <string name="guide_features">More features</string>
     <string name="guide_features_text">
-        - Autoplay: Plays the recordings in History one after another.\n
+        - Autoplay: Plays the recordings in the list of History one after another, the newest first. In the chart, playback follows the course of the night.\n
         - Deleting: What you delete stays deleted, whatever the settings are. Hold an entry in History, or choose \"Select entries\" in the menu. Then tick what should go, single episodes or whole nights.\n
         - Exporting: Choose \"Export\" in the menu of History for all episodes, or select some entries first. You get a table, the recordings or both. Time without snoring can be selected too if it was recorded, for example with \"Whole nights\".\n
         - One tap: Start with the shortcut on the app icon, or with a tile in Android\'s quick settings (Settings, During the night).\n

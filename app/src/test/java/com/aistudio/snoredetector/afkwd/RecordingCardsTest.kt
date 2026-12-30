@@ -70,7 +70,7 @@ class RecordingCardsTest {
             texts += recordingsState(RecordingMode.OFF, KeepRecordings.WEEK)
         }
         compose.waitForIdle()
-        assertEquals(listOf("Whole nights, kept for 1 month", "Whole episodes, kept for good", "Nothing"), texts.take(3))
+        assertEquals(listOf("Whole nights, kept for 1 month", "Only episodes, kept for good", "Nothing"), texts.take(3))
     }
 
     @Test

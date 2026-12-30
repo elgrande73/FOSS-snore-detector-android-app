@@ -24,8 +24,8 @@ val MonitoringSession.judge: Listener?
 val MonitoringSession.lacksNetwork: Boolean
     get() = !isHeardByNetwork && parseDetectionSnapshot(detectionSettings)?.listener?.usesNetwork == true
 
-/** Without a single sound, there was nothing to judge. That can happen in a short test. */
-val MonitoringSession.hasSounds: Boolean get() = soundCount != 0
+/** Without a single sound, there was nothing to judge. That can happen in a short test, or if the app had to pause all the time. */
+val MonitoringSession.hasSounds: Boolean get() = soundCount != 0 && (monitoredMinutes > 0 || !usesHearingScale)
 
 /** What [sound], the recording of a night, has of the session [session]. */
 internal fun recordingOf(session: SnoreSession, sound: NightSound?): Recorded {

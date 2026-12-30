@@ -83,8 +83,6 @@ private const val EDGE_MILLIS = MARGIN_MILLIS + 1_000
 class NightSound private constructor(
     /** Oldest first. */
     val parts: List<SoundPart>,
-    /** Those of [parts] that hold everything, not only an episode. */
-    val nightParts: List<SoundPart>,
     /** Where the play line stands until the user puts it somewhere else: at the first snoring. */
     val start: Long
 ) {
@@ -96,7 +94,8 @@ class NightSound private constructor(
         ranges
     }
 
-    val isWholeNight: Boolean get() = nightParts.isNotEmpty()
+    /** Whether some of it holds everything, not only the episodes. */
+    val isWholeNight: Boolean = parts.any { it.isOfWholeNight }
 
     /** Whether something can be heard from [millis] on. The line stands a bit before a sound, also before the first one of a recording. */
     fun covers(millis: Long): Boolean = ranges.any { millis in it.first - JUST_BEFORE_MILLIS..it.last }
@@ -125,7 +124,7 @@ class NightSound private constructor(
             val own = episodes.filter { it.audioFilePath != null }.flatMap { sounds[it.id]?.parts.orEmpty() }
             val parts = (recordings.flatMap { it.parts } + own).eachMomentOnce()
             if (parts.isEmpty()) return null
-            return NightSound(parts, parts.filter { it.isOfWholeNight }, start = sounds.values.minOfOrNull { it.startMillis } ?: parts.first().startMillis)
+            return NightSound(parts, start = sounds.values.minOfOrNull { it.startMillis } ?: parts.first().startMillis)
         }
     }
 }

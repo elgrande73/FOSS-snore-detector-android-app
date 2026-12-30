@@ -1019,7 +1019,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Saves the part of a whole night that lies in [range]. */
     fun exportNight(night: NightSound, range: LongRange, targetUri: Uri, onComplete: (Boolean) -> Unit) =
-        exportAudio("night", onComplete) { AudioExportManager.exportNightToUri(context, night.nightParts, range, targetUri) }
+        exportAudio("night", onComplete) { AudioExportManager.exportNightToUri(context, night.parts, range, targetUri) }
 
     private fun exportAudio(source: String, onComplete: (Boolean) -> Unit, export: () -> Boolean) {
         viewModelScope.launch(Dispatchers.IO) {

@@ -119,7 +119,7 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                 }
                 if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    night.sound?.takeIf { it.isWholeNight }?.let { SaveButton(viewModel, it, visible) }
+                    night.sound?.let { SaveButton(viewModel, it, visible) }
                     // What is still being recorded would lose its session
                     if (runningId !in ids) DeleteButton {
                         onBack()
@@ -384,7 +384,7 @@ fun rememberTimeFormat(windowMillis: Long): (Long) -> String {
     }
 }
 
-/** Saves what the charts show, as far as it was recorded: a whole night, or a part that is short enough to share. */
+/** Saves what can be heard of what the charts show: of the whole night, or of a part that is short enough to share. */
 @Composable
 private fun SaveButton(viewModel: SnoreViewModel, sound: NightSound, visible: VisiblePart?) {
     val context = LocalContext.current
@@ -397,14 +397,14 @@ private fun SaveButton(viewModel: SnoreViewModel, sound: NightSound, visible: Vi
         }
         range = null
     }
-    val whole = sound.nightParts.first().startMillis..sound.nightParts.last().endMillis
+    val whole = sound.parts.first().startMillis..sound.parts.last().endMillis
     val shown = visible?.takeIf { !it.isAll }?.window ?: whole
     TextButton(
         onClick = {
             range = listOf(shown.first, shown.last)
-            chooseFile(AudioExportManager.nightFileName(sound.nightParts, shown))
+            chooseFile(AudioExportManager.nightFileName(sound.parts, shown))
         },
-        enabled = !isExporting && shown.first < whole.last && shown.last > whole.first,
+        enabled = !isExporting && sound.parts.any { it.startMillis < shown.last && it.endMillis > shown.first },
         modifier = Modifier.testTag("save_night_button")
     ) { Text(stringResource(if (shown == whole) R.string.save_recording else R.string.save_visible_part)) }
     if (isExporting) ExportProgressDialog(stringResource(R.string.writing_files))

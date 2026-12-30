@@ -16,7 +16,7 @@ Wenn du leise oder ungleichmäßig schnarchst, kann zusätzlich ein neuronales N
 * Startet mit einem Tippen, erinnert dich am Abend und beendet die Messung am Morgen automatisch
 * Läuft nach Unterbrechungen weiter und zeigt dir, wenn ein Teil der Nacht fehlt
 * Pausiert bei Anrufen und auf Wunsch, solange Musik oder Videos laufen
-* Nimmt ganze Schnarchphasen auf oder die ganze Nacht. Du bestimmst, wie lange Aufnahmen aufbewahrt werden
+* Nimmt nur die Schnarchphasen auf oder die ganze Nacht. Du bestimmst, wie lange Aufnahmen aufbewahrt werden
 
 <b>Deine Daten gehören dir</b>
 * Export als Tabelle und Audiodateien, Sicherung von Hand oder jede Woche
