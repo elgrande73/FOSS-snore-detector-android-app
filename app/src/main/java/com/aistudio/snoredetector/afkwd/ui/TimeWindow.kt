@@ -5,7 +5,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import java.util.TimeZone
 import kotlin.math.roundToLong
@@ -86,7 +87,7 @@ class VisiblePart(limits: LongRange) {
         part = null
     }
 
-    private fun show(window: LongRange) {
+    fun show(window: LongRange) {
         part = window.takeIf { it.length < limits.length }
     }
 
@@ -101,8 +102,17 @@ class VisiblePart(limits: LongRange) {
  * @param focus what to show first, if that is not everything
  */
 @Composable
-fun rememberVisiblePart(key: Any, limits: LongRange, focus: LongRange? = null): VisiblePart {
-    val visible = remember(key, focus) { VisiblePart(limits).apply { focus?.let(::focusOn) } }
+fun rememberVisiblePart(key: String, limits: LongRange, focus: LongRange? = null): VisiblePart {
+    val visible = rememberSaveable(
+        key, focus,
+        saver = listSaver<VisiblePart, Any>(
+            save = { listOf(key, focus.toString(), it.isAll, it.window.first, it.window.last) },
+            // The same place on the screen can have another night by then
+            restore = { (of, first, isAll, from, until) ->
+                if (of == key && first == focus.toString()) VisiblePart(limits).apply { if (isAll != true) show((from as Long..until as Long).moved(0, limits)) } else null
+            }
+        )
+    ) { VisiblePart(limits).apply { focus?.let(::focusOn) } }
     SideEffect { visible.limits = limits }
     return visible
 }

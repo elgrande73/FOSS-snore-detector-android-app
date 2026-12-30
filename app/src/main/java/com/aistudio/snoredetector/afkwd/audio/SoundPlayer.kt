@@ -11,14 +11,14 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.data.SoundPart
 
 /**
  * Plays what was recorded of a night, one part after the other, and knows which moment of the night
  * can be heard. Holds the audio focus while playing, so a call or another player stops it, and stops
- * when headphones are unplugged instead of switching to the speaker. For the main thread.
+ * when headphones are unplugged instead of switching to the speaker. For the main thread, and only while
+ * the app is on the screen: Android mutes or freezes apps in the background.
  */
 class SoundPlayer(
     private val context: Context,
@@ -102,7 +102,6 @@ class SoundPlayer(
         mediaPlayer = player
         part = next
         player.setAudioAttributes(attributes)
-        player.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK) // goes on with the screen off
         player.setDataSource(next.file.path)
         player.prepare()
         fun end() = goOn(parts, index + 1, next.endMillis, onFinished)

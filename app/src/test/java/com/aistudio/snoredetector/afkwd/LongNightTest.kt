@@ -270,7 +270,8 @@ class LongNightTest {
             ShadowLooper.idleMainLooper(seconds, TimeUnit.SECONDS)
             compose.waitForIdle()
         }
-        val (first, second) = model.history.value!!.events
+        // The last one of the night is too short for this
+        val (first, second) = model.history.value!!.events.drop(1)
         tap("play_button_${first.id}")
         assertEquals(first.timestamp - 1_000, model.playPosition.value!!, 500)
         assertEquals(first.id, model.playingEventId.value)
@@ -282,7 +283,8 @@ class LongNightTest {
         listen(3)
         assertFalse(model.isPlaying.value)
         assertEquals(end(first), model.playPosition.value!!, 100)
-        // And autoplay goes on with the next one
+        // Autoplay begins where the line is, and goes on with the next one
+        scenario.onActivity { model.movePlayLine(first.timestamp + 5_000) }
         compose.onNodeWithTag("autoplay_button").performClick()
         compose.waitForIdle()
         assertEquals(first.id, model.playingEventId.value)

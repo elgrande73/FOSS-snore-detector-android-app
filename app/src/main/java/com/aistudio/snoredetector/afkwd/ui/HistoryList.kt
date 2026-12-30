@@ -83,7 +83,11 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
         // The last one, so that the others stay in their place when there is nothing to play
         if (selected == null && sounds.isNotEmpty() && filter != HistoryFilter.QUIET) FilterChip(
             selected = isAutoplaying,
-            onClick = { viewModel.toggleAutoplay(rows.eventFrom(listState.firstVisibleItemIndex)) },
+            onClick = {
+                val shown = listState.layoutInfo.visibleItemsInfo.mapNotNull { rows.getOrNull(it.index)?.event }
+                // Where it was paused, if that is still on the screen
+                viewModel.toggleAutoplay(shown.firstOrNull(viewModel::isPausedIn) ?: rows.eventFrom(listState.firstVisibleItemIndex))
+            },
             label = { Text(stringResource(if (isAutoplaying) R.string.stop_autoplay else R.string.autoplay)) },
             leadingIcon = { Icon(if (isAutoplaying) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = null) },
             modifier = Modifier.testTag("autoplay_button")

@@ -93,6 +93,21 @@ fun HistoryTab(viewModel: SnoreViewModel) {
     val nights = history?.nights.orEmpty()
     val chartState = rememberLazyListState()
     val listState = rememberLazyListState()
+    fun showNewest() {
+        wantsProblems = false
+        chartState.requestScrollToItem(0)
+        listState.requestScrollToItem(0)
+    }
+    LaunchedEffect(viewModel) { viewModel.wantsNewestNight.collect { showNewest() } }
+    // Whoever comes back is where they were, until something newer was measured
+    val newest = history?.sessions?.firstOrNull()?.startMillis
+    var lastSeen by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(newest) {
+        val before = lastSeen
+        if (newest == null || before != null && newest <= before) return@LaunchedEffect
+        lastSeen = newest
+        if (before != null) showNewest()
+    }
     var lastShown by remember { mutableStateOf(shown) }
     LaunchedEffect(shown) {
         if (lastShown == shown) return@LaunchedEffect

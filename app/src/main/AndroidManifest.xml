@@ -85,11 +85,13 @@
                 android:value="true" />
         </service>
 
+        <!-- singleTask: there is only one window, whoever opens it. A second one would show old settings. -->
         <activity
             android:name="com.aistudio.snoredetector.afkwd.MainActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.MyApplication">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

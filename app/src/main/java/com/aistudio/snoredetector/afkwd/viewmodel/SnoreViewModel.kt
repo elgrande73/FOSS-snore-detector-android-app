@@ -78,9 +78,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -163,6 +165,18 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     /** What is being played at the moment, so that it can go on from somewhere else. */
     private var played: Playback? = null
+
+    /** Where the play line stands and what was chosen from the list, for the time after Android has closed the app in the background. */
+    val place: LongArray? get() = _playPosition.value?.let { longArrayOf(it, _playedQuiet.value ?: -1, lastPlayedEventId?.toLong() ?: -1) }
+
+    fun restorePlace(place: LongArray) {
+        // After turning the phone, everything is still here
+        if (_playPosition.value != null) return
+        val (position, quiet, event) = place
+        _playPosition.value = position
+        _playedQuiet.value = quiet.takeIf { it >= 0 }
+        lastPlayedEventId = event.toInt().takeIf { it >= 0 }
+    }
 
     private val _isAutoplaying = MutableStateFlow(false)
     val isAutoplaying = _isAutoplaying.asStateFlow()
@@ -274,6 +288,13 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     /** What History shows instead of the list. */
     val openedAnalysis = _openedAnalysis.asStateFlow()
 
+    /** Whether monitoring was started since the analysis was opened. */
+    private var hasNewerNight = false
+
+    private val _wantsNewestNight = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Somebody chose History again. */
+    val wantsNewestNight = _wantsNewestNight.asSharedFlow()
+
     private val _historyView = MutableStateFlow(loadHistoryView())
     val historyView = _historyView.asStateFlow()
 
@@ -312,6 +333,16 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         nights = combine(repository.allSessions, SnoreDetectionService.activeSessionId) { sessions, activeId ->
             NightStats.summarize(sessions.filter { it.id != activeId })
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+        // However it was started, the app must not listen to itself
+        viewModelScope.launch {
+            SnoreDetectionService.isServiceRunning.collect { isRunning ->
+                if (isRunning) {
+                    stopAudio()
+                    hasNewerNight = true
+                }
+            }
+        }
 
         // Enumerate currently available audio input sources
         refreshAvailableInputDevices()
@@ -592,9 +623,13 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         nightPlayer?.skip(step) ?: neighbourOf(lastPlayedEventId, step)?.let(::playEvent)
     }
 
+    /** Whether the play line waits in the middle of [event]. */
+    fun isPausedIn(event: SnoreEvent): Boolean = soundOf(event)?.let { it.startOr(_playPosition.value) != it.startMillis } == true
+
     /**
      * Turns autoplay of the list on or off. It goes on from the recording that is playing, else it starts with
-     * the first one that has audio at or below [startAt], or below the last played one.
+     * the first one that has audio at or below [startAt], or below the last played one. If the play line waits
+     * in it, it goes on from there.
      */
     fun toggleAutoplay(startAt: SnoreEvent? = null) {
         if (_isAutoplaying.value) {
@@ -608,7 +643,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         val start = startAt ?: listed.firstOrNull { it.id == lastPlayedEventId }
         val first = start?.takeIf(::hasSound) ?: neighbourOf(start?.id) ?: return
         _isAutoplaying.value = true
-        playEvent(first)
+        playEvent(first, resumes = true)
     }
 
     /** @param resumes whether to go on where the play line stands, if that is somewhere in [event]. */
@@ -833,11 +868,22 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         // What somebody wants to look at is also what is selected
         if (focus != null && !_isPlaying.value && _playPosition.value?.let { it in focus } != true) _playPosition.value = focus.first
         _openedAnalysis.value = OpenedAnalysis(sessionIds, focus)
+        hasNewerNight = false
     }
 
     /** Back to the nights. */
     fun closeAnalysis() {
         _openedAnalysis.value = null
+    }
+
+    /** History is as it was, but the analysis of an older night is not what people want to see after a new one. */
+    fun comeBackToHistory() {
+        if (hasNewerNight) closeAnalysis()
+    }
+
+    /** Back from an analysis to the nights, and from there to the newest one. */
+    fun toNewestNight() {
+        if (_openedAnalysis.value != null) closeAnalysis() else _wantsNewestNight.tryEmit(Unit)
     }
 
     // --- WHAT HISTORY SHOWS ---

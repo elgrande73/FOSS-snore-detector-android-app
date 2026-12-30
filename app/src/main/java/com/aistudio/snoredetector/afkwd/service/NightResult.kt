@@ -32,9 +32,7 @@ object NightResult {
         ) return
         val text = text(context, night, isSafetyLimit)
         val open = PendingIntent.getActivity(
-            context, 3,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            context, 3, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, SnoreDetectionService.CHANNEL_ID)
             .setContentTitle(context.getString(R.string.your_night))

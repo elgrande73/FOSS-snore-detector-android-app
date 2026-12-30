@@ -82,10 +82,7 @@ object ScheduleAlarms {
             )
         }
 
-        val startIntent = Intent(context, MainActivity::class.java).apply {
-            action = ACTION_START_MONITORING
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
+        val startIntent = Intent(context, MainActivity::class.java).setAction(ACTION_START_MONITORING)
         val contentIntent = PendingIntent.getActivity(
             context,
             2,

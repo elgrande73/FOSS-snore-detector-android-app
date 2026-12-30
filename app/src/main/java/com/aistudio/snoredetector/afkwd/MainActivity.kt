@@ -38,16 +38,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -97,6 +100,7 @@ class MainActivity : ComponentActivity() {
             selectedTab = AppTab.entries.firstOrNull { it.name == name } ?: AppTab.DASHBOARD
         }
         parseDetectionSnapshot(savedInstanceState?.getString(STATE_TRIED))?.let(viewModel::tryDetection)
+        savedInstanceState?.getLongArray(STATE_PLACE)?.let(viewModel::restorePlace)
         enableEdgeToEdge()
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
@@ -136,7 +140,9 @@ class MainActivity : ComponentActivity() {
                     if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
                 }
 
-                BackHandler(enabled = selectedTab != AppTab.DASHBOARD) { selectedTab = AppTab.DASHBOARD }
+                BackHandler(enabled = selectedTab != AppTab.DASHBOARD) { open(AppTab.DASHBOARD) }
+                KeepScreenOnWhilePlaying(viewModel)
+                val states = rememberSaveableStateHolder()
                 FocusRing {
                     AppNavigation(selected = selectedTab, onSelect = ::open) {
                         if (!hasMicPermission) {
@@ -146,8 +152,9 @@ class MainActivity : ComponentActivity() {
                             )
                         } else Box {
                             when (selectedTab) {
+                                // The analysis shows the same night, so what plays can go on
                                 AppTab.DASHBOARD -> DashboardTab(viewModel, onOpenHistory = { selectedTab = AppTab.HISTORY })
-                                AppTab.HISTORY -> HistoryTab(viewModel)
+                                AppTab.HISTORY -> states.SaveableStateProvider(AppTab.HISTORY) { HistoryTab(viewModel) }
                                 AppTab.STATISTICS -> StatisticsTab(viewModel)
                                 AppTab.SETTINGS -> SettingsTab(viewModel)
                                 AppTab.GUIDE -> GuideTab()
@@ -163,9 +170,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Choosing History again leads back from an analysis to the nights. */
+    /** A recording only plays while it is on the screen, see CONCEPT.md. */
     private fun open(tab: AppTab) {
-        if (tab == AppTab.HISTORY && selectedTab == tab) viewModel.closeAnalysis()
+        if (tab != selectedTab) {
+            viewModel.stopAudio()
+            if (tab == AppTab.HISTORY) viewModel.comeBackToHistory()
+        } else if (tab == AppTab.HISTORY) viewModel.toNewestNight()
         selectedTab = tab
     }
 
@@ -176,6 +186,7 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, selectedTab.name)
         outState.putString(STATE_TRIED, viewModel.tried.value?.toSnapshot())
+        outState.putLongArray(STATE_PLACE, viewModel.place)
     }
 
     @SuppressLint("RestrictedApi") // Overriding this framework method is public API; lint reports it by mistake
@@ -238,6 +249,16 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) viewModel.stopAudio()
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (selectedTab == AppTab.HISTORY) viewModel.comeBackToHistory()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -262,7 +283,19 @@ class MainActivity : ComponentActivity() {
         )
 private const val STATE_TAB = "selectedTab"
 private const val STATE_TRIED = "triedSettings"
+private const val STATE_PLACE = "playPlace"
 private const val PREF_NOTIFICATIONS_ASKED = "notificationPermissionAsked"
+
+/** Otherwise Android would switch it off after a while, often after 30 seconds, and that would pause the recording. */
+@Composable
+private fun KeepScreenOnWhilePlaying(viewModel: SnoreViewModel) {
+    val isPlaying by viewModel.isPlaying.collectAsState()
+    val view = LocalView.current
+    DisposableEffect(isPlaying) {
+        view.keepScreenOn = isPlaying
+        onDispose { view.keepScreenOn = false }
+    }
+}
 
 private fun isGranted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
