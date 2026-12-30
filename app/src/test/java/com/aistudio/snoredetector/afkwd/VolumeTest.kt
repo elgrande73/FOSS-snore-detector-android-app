@@ -84,6 +84,28 @@ class VolumeTest {
         assertArrayEquals("A saved recording is as loud as a played one", expected.readBytes(), saved.readBytes())
     }
 
+    /** What was measured while recording is exact. The gain of a block says too little about it. */
+    @Test
+    fun theLevelOfEveryBlockIsStoredWhileRecording() {
+        val levels = List(500) { if (it % 62 < 16) -41.5f else -68.25f }
+        // All were compressed with the same gain
+        val file = File(folder.root, "new.aac").apply { outputStream().use { for (level in levels) { it.write(Adts.header(100, level)); it.write(block(150)) } } }
+        assertEquals(levels, Adts.levels(file).toList())
+        val copy = File(folder.root, "copy.aac").also { SoundFile.raise(file, it) }
+        val steps = Volume.plan(levels.toFloatArray())
+        assertTrue("${steps.toSet()}", steps.first() > 17)
+        assertEquals("Another encoder would have needed other gains", steps.toList(), blocks(copy).map { (it[0].toInt() and 1 shl 7 or (it[1].toInt() and 0xFF shr 1)) - 150 })
+        // Other apps get a file as any encoder makes it
+        val saved = File(folder.root, "saved.aac").apply { outputStream().use { SoundFile.join(listOf(SoundPart(file, 0, SoundFile.millis(file))), it, isForPeople = true) } }
+        assertArrayEquals(Adts.header(100), saved.readBytes().copyOf(7))
+        assertEquals("With the same sound", blocks(copy).map { it.toList() }, blocks(saved).map { it.toList() })
+        // A silent block, and one that is too loud for the scale
+        assertArrayEquals(Adts.header(100, -120f).toList().subList(0, 3).toByteArray(), Adts.header(100).copyOf(3))
+        assertEquals(listOf(0f, -127.875f), listOf(3f, -200f).map { level -> File(folder.root, "one.aac").apply { writeBytes(Adts.header(100, level) + block(150)) }.let { Adts.levels(it).single() } })
+    }
+
+    private fun blocks(file: File): List<ByteArray> = ArrayList<ByteArray>().also { all -> Adts.forEachFrame(file) { input, _, length -> all += ByteArray(length).also { input.read(it) }; true } }
+
     @Test
     fun aRecordingWithoutCompressionIsRaisedToo() {
         fun tone(amplitude: Int, seconds: Int) = ShortArray(seconds * 16_000) { (amplitude * sin(it * 0.1)).toInt().toShort() }

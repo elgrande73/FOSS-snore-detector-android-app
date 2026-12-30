@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd.audio
 
+import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sign
 
@@ -50,6 +51,9 @@ object Volume {
             steps
         }
     }
+
+    /** How loud [count] samples are. @param power the sum of their squares */
+    fun level(power: Double, count: Int): Float = if (power <= 0.0) SILENT else (10 * log10(power / count / (32_768.0 * 32_768.0))).toFloat()
 
     /** What the samples are multiplied with. */
     fun factor(steps: Int): Float = 10f.pow(steps * STEP_DB / 20)

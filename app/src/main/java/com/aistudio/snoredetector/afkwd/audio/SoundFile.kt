@@ -15,7 +15,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.log10
+import kotlin.math.roundToInt
 
 /**
  * A recording that grows piece by piece. What was written so far can always be played, also after a
@@ -116,10 +116,7 @@ interface SoundFile {
             return levels.toFloatArray()
         }
 
-        private fun level(samples: ShortArray): Float {
-            val power = samples.sumOf { it.toDouble() * it } / samples.size / (32_768.0 * 32_768.0)
-            return if (power == 0.0) Volume.SILENT else (10 * log10(power)).toFloat()
-        }
+        private fun level(samples: ShortArray): Float = Volume.level(samples.sumOf { it.toDouble() * it }, samples.size)
 
         private fun samples(bytes: ByteArray): ShortArray = ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
 
@@ -193,16 +190,27 @@ object Adts {
     /** Of a block that is as loud as it can be, in dB. */
     private const val GAIN_AT_FULL_SCALE = 268f
 
-    /** The header for a block of [size] bytes: 16 kHz, one channel. */
-    fun header(size: Int): ByteArray {
+    /** Instead of how full the buffer of a decoder is, which nobody needs for a file. This means that nobody knows it. */
+    private const val NOT_KNOWN = 0x7FF
+
+    /** How exactly the level of a block is stored there. */
+    private const val STEPS_PER_DB = 8
+
+    /**
+     * The header for a block of [size] bytes: 16 kHz, one channel.
+     *
+     * @param level how loud the sound of the block is, in dB below the loudest one there can be. Only for the app itself, see [Volume]
+     */
+    fun header(size: Int, level: Float? = null): ByteArray {
         val length = size + HEADER
+        val fullness = level?.let { (-it * STEPS_PER_DB).roundToInt().coerceIn(0, NOT_KNOWN / 2) } ?: NOT_KNOWN
         return byteArrayOf(
             0xFF.toByte(), 0xF1.toByte(),
             (LOW_COMPLEXITY shl 6 or (RATE_16_KHZ shl 2)).toByte(),
             (1 shl 6 or (length shr 11)).toByte(),
             (length shr 3).toByte(),
-            (length and 7 shl 5 or 0x1F).toByte(),
-            0xFC.toByte()
+            (length and 7 shl 5 or (fullness shr 6)).toByte(),
+            (fullness and 0x3F shl 2).toByte()
         )
     }
 
@@ -221,21 +229,26 @@ object Adts {
         return frames
     }
 
-    /**
-     * How loud every block of [file] is, in dB below the loudest sound there can be. That is estimated from the gain which
-     * it was compressed with. For two encoders and two nights, it was right by 5 dB.
-     */
+    /** How loud every block of [file] is, in dB below the loudest sound there can be. */
     fun levels(file: File): FloatArray {
         val levels = ArrayList<Float>()
         val start = ByteArray(2)
-        forEachFrame(file) { input, _, length ->
-            levels += if (length >= start.size && input.fill(start)) level(start, 0) else Volume.SILENT
+        forEachFrame(file) { input, header, length ->
+            levels += if (length >= start.size && input.fill(start)) level(header, 0, start, 0) else Volume.SILENT
             length < start.size || input.skipAll(length - start.size.toLong())
         }
         return levels.toFloatArray()
     }
 
-    private fun level(bytes: ByteArray, at: Int): Float = gainOf(bytes, at)?.let { it * Volume.STEP_DB - GAIN_AT_FULL_SCALE } ?: Volume.SILENT
+    /**
+     * What was measured while recording. Before beta 28 that was not stored, so it is estimated from the gain which the block was
+     * compressed with. In recordings of real nights that was right by 5 dB, but of a recording without any noise it can be 14 dB too high.
+     */
+    private fun level(header: ByteArray, headerAt: Int, bytes: ByteArray, at: Int): Float {
+        val gain = gainOf(bytes, at) ?: return Volume.SILENT
+        val fullness = (header[headerAt + 5].toInt() and 0x1F shl 6) or (header[headerAt + 6].toInt() and 0xFF shr 2)
+        return if (fullness == NOT_KNOWN) gain * Volume.STEP_DB - GAIN_AT_FULL_SCALE else -fullness / STEPS_PER_DB.toFloat()
+    }
 
     /**
      * The eight bits after the kind of the block and its number. Null if it begins with something else than one channel, or is silent.
@@ -262,7 +275,7 @@ object Adts {
             if (length >= HEADER + 2) starts += at + HEADER
             at += length
         }
-        val gains = Volume.plan(FloatArray(starts.size) { level(recording, starts[it]) })
+        val gains = Volume.plan(FloatArray(starts.size) { level(recording, starts[it] - HEADER, recording, starts[it]) })
         for (i in starts.indices) raise(recording, starts[i], gains[i])
         return recording
     }
@@ -281,7 +294,8 @@ object Adts {
                 val content = ByteArray(length)
                 input.fill(content)
                 if (gains != null && length >= 2) raise(content, 0, gains.getOrElse((frame - 1).toInt()) { 0 })
-                output.write(header)
+                // What only the app understands stays in the app
+                output.write(if (gains == null) header else header(length))
                 output.write(content)
             } else {
                 input.skipAll(length.toLong())
@@ -372,6 +386,12 @@ private class AacFile(override val file: File) : SoundFile {
 
     private inner class Encoder {
         private val info = MediaCodec.BufferInfo()
+
+        /** How loud the sound is that has not come back yet, block by block. An encoder gives back a few blocks more than it got. */
+        private val levels = ArrayDeque<Float>()
+        private var lastLevel: Float? = null
+        private var power = 0.0
+        private var measured = 0
         private var samplesBefore = 0L
         private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
 
@@ -400,11 +420,22 @@ private class AacFile(override val file: File) : SoundFile {
                 val buffer = checkNotNull(codec.getInputBuffer(index)).apply { clear() }.order(ByteOrder.nativeOrder()).asShortBuffer()
                 val size = minOf(buffer.remaining(), samples.size - written)
                 buffer.put(samples, written, size)
+                measure(samples, written, size)
                 codec.queueInputBuffer(index, 0, size * 2, micros(), 0)
                 written += size
                 samplesBefore += size
             }
             save(untilEnd = false)
+        }
+
+        private fun measure(samples: ShortArray, from: Int, count: Int) {
+            for (i in from until from + count) {
+                power += samples[i].toDouble() * samples[i]
+                if (++measured < Volume.BLOCK) continue
+                levels += Volume.level(power, measured)
+                power = 0.0
+                measured = 0
+            }
         }
 
         fun finish() {
@@ -436,7 +467,8 @@ private class AacFile(override val file: File) : SoundFile {
                     if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                         val buffer = checkNotNull(codec.getOutputBuffer(index))
                         buffer.position(info.offset)
-                        output.write(Adts.header(info.size))
+                        lastLevel = levels.removeFirstOrNull() ?: lastLevel
+                        output.write(Adts.header(info.size, lastLevel))
                         output.write(ByteArray(info.size).also(buffer::get))
                     }
                     codec.releaseOutputBuffer(index, false)

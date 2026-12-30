@@ -4,9 +4,11 @@ import android.app.Application
 import android.app.job.JobScheduler
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.audio.SoundReader
 import com.aistudio.snoredetector.afkwd.audio.TrainedEar
+import com.aistudio.snoredetector.afkwd.audio.Volume
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.EarModel
@@ -306,6 +308,18 @@ class OldNightsTest {
         OldNightsJob.listenToAll(app)
         assertEquals(false, session(id).isHeardByNetwork)
         assertEquals(1, nights.find().size)
+    }
+
+    /** For whoever plays it later, see [Volume]. */
+    @Test
+    fun theEncoderNotesHowLoudEveryBlockIs() {
+        AppTestData.useRealBlocks()
+        val folder = File(app.cacheDir, "levels").apply { deleteRecursively() }
+        // A value whose first byte could begin a block of AAC. The pieces don't fit to the blocks, so two more come back than are full
+        val file = SoundFile.create(folder, "sound").apply { repeat(20) { write(ShortArray(3_000) { 0x0A05 }) }; close() }
+        val levels = Adts.levels(file.file)
+        assertEquals("aac", file.file.extension)
+        assertEquals(List(60) { -22.125f }, levels.toList())
     }
 
     /** What a decoder gives back comes in pieces of any size. */
