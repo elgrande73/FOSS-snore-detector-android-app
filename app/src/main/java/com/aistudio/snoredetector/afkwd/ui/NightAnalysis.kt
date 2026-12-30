@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,8 +108,8 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                     Column {
-                        Row {
-                            SettingTitle(stringResource(R.string.analysis), Modifier.weight(1f))
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            SettingTitle(stringResource(R.string.analysis))
                             // Here and no higher than the title, so that the charts and the result stay together. Compose makes the area for a finger larger
                             if (shown != null && visible?.marked == null) Text(
                                 stringResource(R.string.mark_part), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
