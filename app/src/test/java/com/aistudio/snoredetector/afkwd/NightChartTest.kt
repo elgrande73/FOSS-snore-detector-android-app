@@ -32,6 +32,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
@@ -41,12 +42,15 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -447,6 +451,23 @@ class NightChartTest {
         assertTrue(section, section.startsWith("Snoring, ") && section.endsWith(", 1 min 24 s, not recorded"))
         compose.onNodeWithTag("play_night_button").assertIsNotEnabled()
         assertEquals(8, night.events.size)
+    }
+
+    /** For example on a broken memory card. That must not end the app, because monitoring can be going on. */
+    @Test
+    fun whatCannotBeDeletedStaysAndSaysSo() {
+        val from = 1_790_000_000_000L - 24 * HOUR
+        // Nothing can be read from it
+        File(SessionRecordingStore.newRecording(SessionRecordingStore.directory(app), from), "$from-${8 * HOUR}.wav").mkdirs()
+        open()
+        val before = night.entries.map { it.startMillis..it.endMillis }
+        tap(episodes[1].startMillis)
+        press("delete_section_button")
+        press("delete_entry")
+        val problems = AppDatabase.getDatabase(app).errorLogDao().getAllLogs()
+        compose.waitUntil(10_000) { runBlocking { problems.first() }.any { it.message == "Something could not be deleted. It is still there, so please try it again." } }
+        compose.waitForIdle()
+        assertEquals(before, night.entries.map { it.startMillis..it.endMillis })
     }
 
     @Test

@@ -149,6 +149,7 @@ The last one is only there for episodes. It corrects a false alarm and deletes n
 2. Next to a part that was deleted, everything stays what it was until the night is counted again, for example with other settings. So the rest of an episode is still snoring, unless no snore is left in it.
 3. Whole sessions and nights disappear completely, as if they had never been. So does a night of which nothing else is left.
 4. The night that is going on can only be deleted when it is over.
+5. The recording goes first, and then the entry. So nothing that seems to be deleted can still be heard, and it also works when the phone is full. If something can't be deleted, it stays, and the app says so.
 
 ## Playing
 

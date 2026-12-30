@@ -31,8 +31,8 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
     private val folder = File(context.filesDir, "snore_clips")
 
     /**
-     * Null until [chooseDefault] has run. New users start with a month. Somebody who already has
-     * older recordings keeps them until they choose otherwise.
+     * A new installation starts with a week, see [RecordingMode.chooseAtFirstStart]. Null if the app is older than this
+     * choice, until [chooseDefault] has run. Somebody who already has older recordings keeps them until they choose otherwise.
      */
     val keep: KeepRecordings?
         get() = prefs.getString(KEY, null)?.let { name -> KeepRecordings.entries.firstOrNull { it.name == name } }
@@ -69,8 +69,6 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
         val events = snoreDao.getAllEventsOnce()
         fun isKnown(recording: SessionRecording) = sessions.any { SessionRecordingStore.isOf(it, recording) } ||
             events.any { it.timestamp < recording.endTimeMillis && it.endMillis > recording.startTimeMillis }
-        // The app can have been ended in the middle of it, see [Eraser]
-        SessionRecordingStore.cutOut(directory, sessions.flatMap { SessionGap.decode(it.gaps) }.filter { it.reason == Gap.DELETED }.map { it.startMillis..it.endMillis })
         SessionRecordingStore.list(directory).filter { now - it.endTimeMillis > MILLIS_PER_DAY && !isKnown(it) }.forEach { SessionRecordingStore.delete(directory, it) }
         SessionRecordingStore.deleteLeftovers(directory, before = now - MILLIS_PER_DAY)
     }

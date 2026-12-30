@@ -1,5 +1,6 @@
 package com.aistudio.snoredetector.afkwd
 
+import com.aistudio.snoredetector.afkwd.audio.Adts
 import com.aistudio.snoredetector.afkwd.audio.SessionRecorder
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
 import com.aistudio.snoredetector.afkwd.data.AudioExportManager
@@ -12,9 +13,13 @@ import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import com.aistudio.snoredetector.afkwd.ui.formatDuration
 import com.aistudio.snoredetector.afkwd.ui.withWholeNumbers
 import java.io.File
+import java.io.FileOutputStream
+import java.io.FilterOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -328,6 +333,25 @@ class SessionRecorderTest {
         assertEquals("Also a second one, and one that began before the clock was corrected", listOf(150_000L, 98_000L), SessionRecordingStore.of(directory, session).map { it.startTimeMillis })
     }
 
+    /** That happens at the end of every part. Whoever looks right then must not fail, because it would end the app. */
+    @Test
+    fun aRecordingCanGetItsFinalNameWhileAllAreListed() {
+        val directory = tempFolder.newFolder()
+        val folder = SessionRecordingStore.newRecording(directory, 1_000).apply { mkdirs() }
+        val running = File(folder, "1000.aac").apply { outputStream().use { for (n in 1..100) { it.write(Adts.header(50)); it.write(ByteArray(50)) } } }
+        val complete = File(folder, "1000-6400.aac")
+        val isOver = AtomicBoolean()
+        val recorder = Thread { while (!isOver.get()) { running.renameTo(complete); complete.renameTo(running) } }.apply { start() }
+        val found = HashSet<List<LongRange>>()
+        try {
+            repeat(5_000) { found += SessionRecordingStore.list(directory).map { it.startTimeMillis..it.endTimeMillis } }
+        } finally {
+            isOver.set(true)
+            recorder.join()
+        }
+        assertTrue("$found", listOf(1_000L..7_400L) in found && found.all { it.isEmpty() || it == listOf(1_000L..7_400L) })
+    }
+
     @Test
     fun listOfMissingDirectoryIsEmpty() {
         assertTrue(SessionRecordingStore.list(File(tempFolder.root, "missing")).isEmpty())
@@ -415,6 +439,25 @@ class SessionRecorderTest {
         assertEquals(listOf(0..10, 61..69, 80..149, 180..200, 230..299), heard(isWhole = true))
         SessionRecordingStore.cutOut(directory, listOf(time(0, 300)))
         assertEquals("Without empty folders", emptyList<String>(), directory.list()!!.toList())
+    }
+
+    /** That is when people delete something. */
+    @Test
+    fun evenOnAFullDiskOnlyWhatIsDeletedIsGone() {
+        val directory = tempFolder.newFolder()
+        PcmFile(SessionRecordingStore.newRecording(directory, start), "$start-90000").run { for (second in 0 until 90) write(ShortArray(16_000) { second.toShort() }) }
+        fun used() = directory.walk().filter { it.isFile }.sumOf { it.length() }
+        val all = used()
+        class FullDisk(file: File) : FilterOutputStream(FileOutputStream(file)) {
+            override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
+            override fun write(bytes: ByteArray, from: Int, count: Int) {
+                if (used() + count > all) throw IOException("No space left on device")
+                out.write(bytes, from, count)
+            }
+        }
+        SessionRecordingStore.cutOut(directory, listOf(start + 30_000..start + 60_000), open = ::FullDisk)
+        assertEquals(listOf(0..29, 60..89), record(directory).parts.map { it.file.samples().let { samples -> samples.first()..samples.last() } })
+        assertTrue("And there is more room now", used() < all * 7 / 10)
     }
 
     @Test

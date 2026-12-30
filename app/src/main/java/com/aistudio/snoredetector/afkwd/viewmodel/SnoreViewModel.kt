@@ -79,6 +79,7 @@ import com.aistudio.snoredetector.afkwd.service.QuickStart
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -820,7 +821,14 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
         // The line stands a bit before an episode, but what is left of it is not
         if (how == Deletion.ENTRY) what.times.singleOrNull()?.let { _playPosition.value = minOf(it.first + 2_000, (it.first + it.last) / 2) }
         viewModelScope.launch(Dispatchers.IO) {
-            Eraser(context).delete(what, how)
+            try {
+                Eraser(context).delete(what, how)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Whatever could not be deleted is still there, so it can be tried again
+                ErrorLogger.log(context, "NOT_DELETED", context.getString(R.string.not_deleted), e, component = "Eraser")
+            }
             deletions.update { it + 1 }
             refreshClipStorage()
         }

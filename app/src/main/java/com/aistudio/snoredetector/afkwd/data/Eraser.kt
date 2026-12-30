@@ -47,15 +47,16 @@ class Eraser(context: Context, private val database: AppDatabase = AppDatabase.g
         SessionRecordingStore.cutOut(recordings, times)
         // In version 1, a recording belonged to its episode
         val old = database.snoreDao().getAllEventsOnce().filter { it.audioFilePath != null && it.isIn(times) }
-        for (part in old.chunked(MOST_VALUES)) database.snoreDao().removeRecordings(part.map { it.id })
         old.forEach { File(it.audioFilePath!!).delete() }
+        for (part in old.chunked(MOST_VALUES)) database.snoreDao().removeRecordings(part.map { it.id })
     }
 
     private suspend fun deleteEvents(events: List<SnoreEvent>) = SnoreRepository(database.snoreDao(), sessionDao = sessionDao).deleteEvents(events)
 
-    /** The database first: should the app be ended now, [ClipStorage] still knows what has to go. */
+    /** The recordings first: that makes room for the rest, and as long as something is left to hear, there is an entry that says so. */
     private suspend fun deleteTimes(times: List<LongRange>) {
         if (times.isEmpty()) return
+        deleteSound(times)
         database.withTransaction {
             val changed = finished().filter { session -> times.any { it.overlaps(session.startTime - EDGE_MILLIS..session.endTime + EDGE_MILLIS) } }
             changed.forEach { deleteTimes(it, times) }
@@ -65,7 +66,6 @@ class Eraser(context: Context, private val database: AppDatabase = AppDatabase.g
             deleteEvents(database.snoreDao().getAllEventsOnce().filter { it.sessionId == null && it.isIn(times) })
             deleteEmptyNights(changed.map { it.id }.toSet())
         }
-        deleteSound(times)
     }
 
     private suspend fun deleteTimes(session: MonitoringSession, times: List<LongRange>) {

@@ -784,6 +784,7 @@
     <string name="night_recording_skipped">The whole night was not recorded, because less than %1$s of storage is free</string>
     <string name="night_recording_stopped">Recording the whole night ended early, because less than %1$s of storage is free</string>
     <string name="nights_not_counted">The nights could not be counted with your settings. Free some storage and open the app again</string>
+    <string name="not_deleted">Something could not be deleted. It is still there, so please try it again.</string>
     <string name="night_recording_failed">Recording the whole night ended early</string>
     <string name="stopped_unexpectedly">Monitoring stopped unexpectedly</string>
     <string name="start_not_allowed">Android did not allow monitoring to start. Open the app and try again.</string>

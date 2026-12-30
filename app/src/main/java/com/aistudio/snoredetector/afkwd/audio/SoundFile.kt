@@ -11,6 +11,7 @@ import com.aistudio.snoredetector.afkwd.dsp.WavWriter
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
@@ -48,9 +49,13 @@ interface SoundFile {
             }
         }
 
-        /** How long [file] plays. */
+        /** How long [file] plays. Nothing if it is gone by now: it gets another name when it is complete, and it can be deleted. */
         fun millis(file: File): Long = if (file.extension == AAC) {
-            Adts.countFrames(file) * Adts.SAMPLES_PER_FRAME * 1000 / SAMPLE_RATE
+            try {
+                Adts.countFrames(file) * Adts.SAMPLES_PER_FRAME * 1000 / SAMPLE_RATE
+            } catch (_: IOException) {
+                0
+            }
         } else {
             (file.length() - WavWriter.HEADER_SIZE).coerceAtLeast(0) * 1000 / (2 * SAMPLE_RATE)
         }

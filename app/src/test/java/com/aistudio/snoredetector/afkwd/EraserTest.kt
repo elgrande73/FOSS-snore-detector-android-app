@@ -6,7 +6,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
-import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.Deletion
 import com.aistudio.snoredetector.afkwd.data.Eraser
 import com.aistudio.snoredetector.afkwd.data.Gap
@@ -35,6 +34,7 @@ import com.aistudio.snoredetector.afkwd.dsp.Rejection
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,6 +42,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -338,21 +339,18 @@ class EraserTest {
         assertEquals(listOf(false, false), files.map { it.exists() })
     }
 
-    /** The app can be ended at any moment, and nobody would notice a file that is still there. */
+    /** Otherwise nobody would notice a recording that is still there. */
     @Test
-    fun whatWasInterruptedIsFinishedAtTheNextStart(): Unit = runBlocking {
-        val id = session()
-        val copy = File(app.cacheDir, "copy").also { directory.copyRecursively(it, overwrite = true) }
-        delete(NightPiece(night(), start + 110_000..start + 150_000), Deletion.ENTRY)
+    fun anEntryStaysAsLongAsItsRecordingCannotBeDeleted(): Unit = runBlocking {
+        session()
+        val before = entries()
+        // Nothing can be read from it
+        directory.walk().single { it.isFile }.run { delete(); mkdir() }
+        assertThrows(IOException::class.java) { runBlocking { delete(NightPiece(night(), start + 110_000..start + 150_000), Deletion.ENTRY) } }
+        assertEquals(before, entries())
         directory.deleteRecursively()
-        copy.copyRecursively(directory)
-        assertEquals(600, heard().size)
-        ClipStorage(app, db.snoreDao(), db.sessionDao()).cleanUp()
-        assertEquals((0..109).toSet() + (150..599), heard())
-        val files = SessionRecordingStore.list(directory).flatMap { it.parts }.map { it.file.name to it.file.lastModified() }
-        ClipStorage(app, db.snoreDao(), db.sessionDao()).cleanUp()
-        assertEquals("And not again", files, SessionRecordingStore.list(directory).flatMap { it.parts }.map { it.file.name to it.file.lastModified() })
-        assertNotNull(db.sessionDao().getSession(id))
+        delete(NightPiece(night(), start + 110_000..start + 150_000), Deletion.ENTRY)
+        assertTrue("${entries()}", "deleted 110-150" in entries())
     }
 
     @Test

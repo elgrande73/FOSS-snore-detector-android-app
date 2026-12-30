@@ -693,6 +693,7 @@
     <string name="night_recording_skipped">Die ganze Nacht wurde nicht aufgenommen, weil weniger als %1$s Speicher frei sind</string>
     <string name="night_recording_stopped">Die Aufnahme der ganzen Nacht wurde vorzeitig beendet, weil weniger als %1$s Speicher frei sind</string>
     <string name="nights_not_counted">Die Nächte konnten nicht mit deinen Einstellungen ausgewertet werden. Gib etwas Speicher frei und öffne die App noch einmal</string>
+    <string name="not_deleted">Etwas konnte nicht gelöscht werden. Es ist noch da, versuch es bitte noch einmal.</string>
     <string name="night_recording_failed">Die Aufnahme der ganzen Nacht wurde vorzeitig beendet</string>
     <string name="stopped_unexpectedly">Die Messung wurde unerwartet beendet</string>
     <string name="start_not_allowed">Android hat den Start der Messung nicht erlaubt. Öffne die App und versuche es noch einmal.</string>

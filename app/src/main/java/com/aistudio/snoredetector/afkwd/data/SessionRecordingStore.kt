@@ -2,7 +2,11 @@ package com.aistudio.snoredetector.afkwd.data
 
 import android.content.Context
 import com.aistudio.snoredetector.afkwd.audio.SoundFile
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -90,22 +94,33 @@ object SessionRecordingStore {
         if (recording.isWhole) File(directory, "$WHOLE${recording.startTimeMillis}$OLD_SUFFIX").delete()
     }
 
-    /** Takes what was recorded in these [times] out of all recordings. What else is in the same file stays. */
-    fun cutOut(directory: File, times: List<LongRange>) {
+    /**
+     * Takes what was recorded in these [times] out of all recordings. What else is in the same file stays.
+     *
+     * @param open for tests of a full disk
+     */
+    fun cutOut(directory: File, times: List<LongRange>, open: (File) -> OutputStream = ::FileOutputStream) {
         val cuts = times.map { it.first - EDGE_MILLIS..it.last + EDGE_MILLIS }
         for (part in list(directory).flatMap { it.parts }) {
             val whole = part.startMillis..part.endMillis
             if (times.none { it.overlaps(whole) }) continue
             val folder = part.file.parentFile!!
-            for (rest in whole.without(cuts)) if (rest.last - rest.first >= SHORTEST_REST_MILLIS) savePart(folder, EntrySound(listOf(part.between(rest.first, rest.last))))
-            part.file.delete()
+            val rests = whole.without(cuts).filter { it.last - it.first >= SHORTEST_REST_MILLIS }
+                .map { EntrySound(listOf(part.between(it.first, it.last))) }.associateBy { File(folder, partName(it)) }
+            try {
+                for ((file, rest) in rests) open(file).buffered().use { SoundFile.join(rest.parts, it) }
+                part.file.delete()
+            } catch (_: IOException) {
+                rests.keys.forEach { it.delete() }
+                // On a full disk, there is only room for them when the file is gone. Until then, they wait in the memory
+                val waiting = rests.mapValues { (_, rest) -> ByteArrayOutputStream().also { SoundFile.join(rest.parts, it) } }
+                part.file.delete()
+                for ((file, bytes) in waiting) open(file).use(bytes::writeTo)
+            }
             // Only an empty folder can be deleted like this
             folder.delete()
         }
     }
-
-    private fun savePart(folder: File, sound: EntrySound) =
-        File(folder, partName(sound)).outputStream().buffered().use { SoundFile.join(sound.parts, it) }
 
     /** The name of a file with [sound] and nothing else. */
     fun partName(sound: EntrySound) = partName(sound.startMillis, sound.endMillis - sound.startMillis, SoundFile.typeOf(sound.parts))
