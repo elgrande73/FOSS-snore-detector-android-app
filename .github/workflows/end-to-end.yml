@@ -7,6 +7,7 @@ on:
   push:
     tags: ["v*"]
     # When the test itself changes
+    branches: ["**"]
     paths: ["e2e/**", ".github/workflows/end-to-end.yml"]
 
 permissions:
