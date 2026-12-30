@@ -111,7 +111,7 @@ A recording belongs to a time, not to an episode. So it stays when the settings 
 
 | Recordings | Snoring | No snoring | Not monitored |
 | :--- | :--- | :--- | :--- |
-| Whole episodes | all of it, with the settings of that night | nothing | nothing |
+| Only episodes | all of it, with the settings of that night | nothing | nothing |
 | Whole nights | all of it | all of it | nothing |
 | Nothing | nothing | nothing | nothing |
 
@@ -123,17 +123,35 @@ A backup has what the user chooses: no recordings, what can be heard of every ep
 
 When an episode is deleted, its sound goes too. Only the recording of a whole night stays as it is.
 
+## Playing
+
+A recording only plays while it is on the screen. So nobody has to wonder where a sound comes from, and nothing has to be shown outside of the app.
+
+1. Playing pauses when the app is left, when the screen is switched off and when another tab is chosen. While something plays, the screen stays on by itself.
+2. The play line stays where it is. Nothing starts by itself, and nothing asks. Whoever comes back finds History as it was, and playing goes on from the line, in Autoplay too.
+3. If something newer was measured in the meantime, History begins with that. Choosing History again also leads to the newest night, and back from an analysis.
+4. When monitoring starts, playing pauses, because the app must not listen to itself.
+5. A call, another player and unplugged headphones pause it too.
+
+Playing skips what was not recorded.
+
 ## The chart
 
 A night is one chart from its start to its end. The height shows how loud it was, the colour what it was. It looks like the waveform of a recording but needs none: how loud every sound was is always stored. So it looks the same in every recording mode.
 
 - **Dashboard**: the last night.
-- **History**: every night with its judge and its recording, the newest one first, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
+- **History**: every night with its judge and its recording, as a chart or as a list. The list has the same entries for screen readers and keyboards, and for selecting several.
 - **Analysis**: why a sound counted or not, and what other settings would find.
 
 A tap selects what is there, or the nearest episode, because most of them are thinner than a finger. What can be done with it is right below the chart: play, analyse, share, save or delete it.
 
 What is selected is always what the play line stands at. There is only one play line in the app, so the dashboard, History and the analysis show the same moment, and nothing can get out of step.
+
+## The newest first
+
+People want to know about their last night first. So the newest is at the top of every list: nights, the sessions and the entries of a night, problems, and the rows of an exported table.
+
+Only charts are different. In them, time runs from left to right. So playing in a chart goes on with what came next in the night, while Autoplay goes through the list from top to bottom.
 
 ## Selecting and exporting
 
@@ -141,4 +159,6 @@ In the list, several entries can be ticked, to export or to delete them.
 
 1. Every episode can be ticked, and time without snoring if it can be heard. A session or a night is ticked with all its entries that are shown.
 2. What is ticked is exported, and nothing else. Every entry is a row in the table, and what was recorded of it is a file whose name says when it was and whether it was snoring. If nothing is ticked, all episodes are exported.
-3. Episodes and whole sessions can be deleted. Time without snoring can't, because a night has every moment from its start to its end.
+3. The analysis saves what was recorded of the part that it shows as one file.
+4. A saved file has what can be heard, one piece after the other. What was not recorded is left out, as in playing.
+5. Episodes and whole sessions can be deleted. Time without snoring can't, because a night has every moment from its start to its end.
