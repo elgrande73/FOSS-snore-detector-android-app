@@ -156,7 +156,7 @@ def seed_old_version(now):
     expect("1.1.1 has database version 2", database.execute("pragma user_version").fetchone(), (2,))
     clips = os.path.join(folder, "snore_clips")
     os.makedirs(clips)
-    times = [now - days * DAY + minutes * 60_000 for days in (40, 1) for minutes in (0, 25, 90)]
+    times = [now - days * DAY + minutes * 60_000 for days in (20, 1) for minutes in (0, 25, 90)]
     for number, start in enumerate(times):
         path = f"/data/user/0/{APP}/files/snore_clips/snore_{start}.wav"
         with wave.open(f"{clips}/snore_{start}.wav", "wb") as file:

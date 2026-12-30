@@ -32,15 +32,16 @@ class ClipStorage(context: Context, private val snoreDao: SnoreDao, private val 
 
     /**
      * A new installation starts with a week, see [RecordingMode.chooseAtFirstStart]. Null if the app is older than this
-     * choice, until [chooseDefault] has run. Somebody who already has older recordings keeps them until they choose otherwise.
+     * choice, until [chooseDefault] has run. Version 1 never deleted a recording, so whoever has some keeps them until they
+     * choose otherwise.
      */
     val keep: KeepRecordings?
         get() = prefs.getString(KEY, null)?.let { name -> KeepRecordings.entries.firstOrNull { it.name == name } }
 
     fun setKeep(value: KeepRecordings) = prefs.edit { putString(KEY, value.name) }
 
-    suspend fun chooseDefault(now: Long = System.currentTimeMillis()) {
-        if (keep == null) setKeep(if (countOlder(KeepRecordings.MONTH, now) > 0) KeepRecordings.ALWAYS else KeepRecordings.MONTH)
+    suspend fun chooseDefault() {
+        if (keep == null) setKeep(if (snoreDao.getRecordingPaths().isEmpty()) KeepRecordings.MONTH else KeepRecordings.ALWAYS)
     }
 
     /** How many recordings [keep] would delete right now. */

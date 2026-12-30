@@ -1,8 +1,9 @@
-* Neue Erkennung, die sich auf dein Schlafzimmer einstellt und Sprache, Bewegungen und andere Geräusche viel besser aussortiert
-* Optionale KI, die mehr leises Schnarchen findet, ohne Internetzugriff
-* Dezibel, wie das Ohr sie hört: Ein ruhiges Zimmer hat etwa 30 dB
-* Die Nacht als Diagramm mit Analyse
-* Schnarch-Score, Entwicklung, Einflüsse und Intensität
-* Zeitplan, Schnellstart, Sicherung, Tastatur
-* Für große Schrift und alle Bildschirmgrößen
-* Zuverlässige Bluetooth-Mikrofone
+Alle Nächte und Aufnahmen bleiben. Eigene Kopie vor dem Update: History, Teilen-Symbol, „Complete Package“.
+
+* Neue Erkennung, die sich auf dein Schlafzimmer einstellt und mehr Störgeräusche aussortiert. Alte Einstellungen dafür werden zurückgesetzt
+* Optionale KI für leises Schnarchen, weiter ohne Internetzugriff
+* Jede Nacht als Diagramm mit Analyse
+* Schnarch-Score, Entwicklung, Einflüsse
+* Dezibel, wie das Ohr sie hört
+* Sicherung, Zeitplan, Schnellstart
+* Alle Bildschirme, Deutsch

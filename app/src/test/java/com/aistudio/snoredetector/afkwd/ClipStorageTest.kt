@@ -57,22 +57,22 @@ class ClipStorageTest {
     private suspend fun recordings() = dao.getAllEvents().first().mapNotNull { it.audioFilePath }
 
     @Test
-    fun aNewUserStartsWithAMonth(): Unit = runBlocking {
+    fun whoeverHadNoRecordingsStartsWithAMonth(): Unit = runBlocking {
         assertNull(storage.keep)
-        add(daysAgo = 3)
-        storage.chooseDefault(now)
+        storage.chooseDefault()
         assertEquals(KeepRecordings.MONTH, storage.keep)
     }
 
     @Test
     fun nobodyLosesOldRecordingsByUpdating(): Unit = runBlocking {
-        val old = add(daysAgo = 90)
-        storage.chooseDefault(now)
-        storage.deleteOld(now)
+        // Also if it is young on the day of the update
+        val recording = add(daysAgo = 3)
+        storage.chooseDefault()
         assertEquals(KeepRecordings.ALWAYS, storage.keep)
-        assertTrue(old.exists())
+        storage.deleteOld(now + 90 * day)
+        assertTrue(recording.exists())
         storage.setKeep(KeepRecordings.WEEK)
-        storage.chooseDefault(now)
+        storage.chooseDefault()
         assertEquals("A choice is never changed", KeepRecordings.WEEK, storage.keep)
     }
 

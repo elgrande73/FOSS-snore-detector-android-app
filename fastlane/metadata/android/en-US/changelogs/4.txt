@@ -1,9 +1,9 @@
-* New snore detection that adapts to your bedroom and filters out speech, movement and other sounds far better
-* Optional AI that finds more light snoring, without internet access
-* Decibels as the ear hears them: a quiet room reads about 30 dB
-* The night as one chart, with an analysis
-* Snore score, trends, tags and intensity grades
-* Schedule, quick start, autoplay, backup, keyboard support
-* Layouts for large fonts and all screen sizes
-* Reliable Bluetooth microphones
-* German translation
+All nights and recordings stay. For your own copy, before you update: History, share icon, "Complete Package".
+
+* New detection that adapts to your bedroom and filters out far more noise. Your old detection settings don't fit it and are reset
+* Optional AI for light snoring, still without internet access
+* Every night as one chart, with an analysis
+* Snore score, trends, tags
+* Decibels as the ear hears them
+* Backup, schedule, quick start, keyboard
+* All screen sizes, large fonts, German

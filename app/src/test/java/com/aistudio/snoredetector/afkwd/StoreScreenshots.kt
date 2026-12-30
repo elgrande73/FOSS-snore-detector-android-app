@@ -49,6 +49,10 @@ import org.robolectric.annotation.GraphicsMode
  * Makes the screenshots of the store page from the real app, with invented nights. To renew them:
  *
  *     STORE_SCREENSHOTS=1 ./gradlew testDebugUnitTest --tests '*StoreScreenshots' -Proborazzi.test.record=true
+ *
+ * They appear in the order of their names. F-Droid never deletes a picture that it once had
+ * (https://gitlab.com/fdroid/fdroidserver/-/work_items/490), it only replaces one with the same name. So the last three
+ * have the names of those of version 1. Never rename or remove one, only replace it.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -92,15 +96,15 @@ class StoreScreenshots(private val language: String) {
             waitFor("chart_likeness")
             compose.onNodeWithTag("chart_likeness").performTouchInput { click(Offset(width * 0.46f, height * 0.12f)) }
         }
-        inApp("4_history") {
+        inApp("Screenshot_Snore Detector_2") {
             compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
             waitFor("night_charts")
         }
-        inApp("5_statistics") {
+        inApp("Screenshot_Snore Detector_3") {
             compose.onNodeWithTag(AppTab.STATISTICS.testTag).performClick()
             waitFor("score_trend_chart")
         }
-        inApp("6_detection") {
+        inApp("Screenshot_Snore Detector_4") {
             compose.onNodeWithTag(AppTab.SETTINGS.testTag).performClick()
             compose.onNodeWithTag("section_detection").performClick()
             compose.onNodeWithTag("settings_list").performScrollToIndex(2)

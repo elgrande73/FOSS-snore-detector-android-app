@@ -178,6 +178,10 @@ cd FOSS-snore-detector-android-app
 
 All texts are in [`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml). To add a language, copy the file to `values-xx` (`xx` being the language code, `values-de` is German) and translate the texts. Missing ones appear in English, so a translation can grow step by step. `./gradlew testDebugUnitTest --tests '*LanguageTest'` checks that nothing got lost that the app fills in. The texts for the store page are in `fastlane/metadata/android`.
 
+### Releases
+
+[`RELEASE.md`](RELEASE.md) says step by step how a version gets to GitHub and F-Droid, and how to change the texts and pictures there.
+
 ## 📦 All Releases
 
 * **[View All Releases](https://github.com/elgrande73/FOSS-snore-detector-android-app/releases)** on GitHub

@@ -3,13 +3,13 @@ Snore Detector listens while you sleep and tells you when, how long and how stro
 <b>Detection you can follow</b>
 A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come back as they do with every breath. Speech, humming, movement and television are filtered out. The app shows how every sound did on these three criteria, and you can adjust each one. It adapts to your room and works with the phone's microphone, headsets and Bluetooth.
 
-If your snoring is light or uneven, a neural network can listen too. You download its file once with your browser, and it runs on your phone. The app shows what it finds in your own nights, with and without it.
+If your snoring is light or uneven, an AI can listen too, together with these rules or alone. You download its file once with your browser, and it runs on your phone. The app shows what it finds in your own nights, with and without it.
 
 <b>The night at a glance</b>
 * Snore score, time spent snoring and the loudest snore
 * The whole night as one chart: tap the snoring to see how strong it was, and to listen to it
 * Analysis of every sound, down to a single minute. Try other settings and see at once what they find. If you apply them, all nights are counted again
-* Snoring episodes graded from light to very strong
+* Snoring episodes graded from light to very strong. Without snoring, you see what was heard instead
 * Trends over weeks and months, and tags such as "Alcohol" to compare nights
 
 <b>Made for real nights</b>
@@ -19,6 +19,7 @@ If your snoring is light or uneven, a neural network can listen too. You downloa
 * Records only the snoring episodes or the whole night. Recordings are kept as long as you choose
 
 <b>Your data stays yours</b>
+* Mark any part of a night to listen to it, save it or delete it
 * Export as table and sound files, backup by hand or every week
 * Works with a keyboard, large fonts, tablets and automation apps
 

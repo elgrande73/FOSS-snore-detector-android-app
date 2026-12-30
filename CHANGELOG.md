@@ -40,7 +40,7 @@
 - Schedule (#13): a reminder notification on selected days that starts monitoring with one tap, and an automatic stop at a set time or after a duration. Android doesn't allow apps to turn on the microphone from the background, so monitoring can't start without that tap.
 - When monitoring stops by itself, a silent notification tells how the night was. The dashboard shows it too, and you can listen to it right there.
 - Start with one tap: a tile for Android's quick settings and a shortcut on the app icon.
-- Recordings no longer fill the phone: they are compressed to an eighth of their size and kept for a week, a month, three months or for good. If you already have older recordings, nothing is deleted until you choose.
+- Recordings no longer fill the phone: they are compressed to an eighth of their size and kept for a week, a month, three months or for good. If you already have recordings from version 1, nothing is deleted until you choose.
 - Pauses: while media plays, if you want that, and during calls, also those in other apps, the microphone is off. Nothing is measured or recorded then, and monitoring goes on by itself afterwards. The dashboard, the notification, the charts and the list say so in the same words, for example "Not monitored, 4 min (paused for a call)". A problem, such as a microphone that gave no sound, is red.
 - The app speaks German. On Android 13 and later you can choose its language in Android's settings. More languages only need a translated text file, see the README.
 - Themed icon for Android 13 and later.
