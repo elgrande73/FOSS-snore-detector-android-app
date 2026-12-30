@@ -1,0 +1,77 @@
+name: End-to-end test
+
+# The finished app on an emulated phone, see "End-to-end test" in ARCHITECTURE.md. It takes too long for every push.
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    # When the test itself changes
+    paths: ["e2e/**", ".github/workflows/end-to-end.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: end-to-end-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMAGE: system-images;android-34;default;x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # Both with the same signature, or Android refuses the update. This key is only for this run
+      - name: Build version 1.1.1 and this one
+        run: |
+          key="$RUNNER_TEMP/test.jks"
+          keytool -genkeypair -keystore "$key" -storepass testtest -keypass testtest -alias test -keyalg RSA -validity 100 -dname CN=Test
+          git worktree add ../old v1.1.1
+          for app in ../old .; do
+            printf 'storeFile=%s\nstorePassword=testtest\nkeyAlias=test\nkeyPassword=testtest\n' "$key" > "$app/keystore.properties"
+            (cd "$app" && chmod +x gradlew && ./gradlew assembleRelease -PallProcessors)
+          done
+
+      - name: Start the emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -port 5554 -grpc 8554 -no-window -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader_indirect -memory 3072 > emulator.txt 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+
+      - name: Test
+        run: |
+          curl -fsSL --retry 5 -o yamnet.tflite https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite
+          echo "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf  yamnet.tflite" | sha256sum --check
+          python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install --quiet grpcio==1.71.0 grpcio-tools==1.71.0
+          "$RUNNER_TEMP/python/bin/python" e2e/end_to_end.py ../old/app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-release.apk --model yamnet.tflite
+
+      - name: Keep what it looked like
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: end-to-end
+          path: |
+            e2e-result
+            emulator.txt
+          if-no-files-found: ignore
