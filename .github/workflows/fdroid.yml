@@ -22,7 +22,7 @@ jobs:
           java-version: "17"
 
       - name: Build Release
-        run: chmod +x ./gradlew && ./gradlew clean assembleRelease --no-daemon
+        run: chmod +x ./gradlew && ./gradlew clean assembleRelease --no-daemon && sha256sum app/build/outputs/apk/release/*.apk
 
       # To compare it with the signed app before a release, see RELEASE.md
       - name: Keep the app without a signature

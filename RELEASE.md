@@ -11,7 +11,7 @@ The steps are written for 2.0.0. For a later version, replace the numbers.
 | Nights, episodes, recordings | All stay. Recordings from 1.1.1 are kept until the user chooses a time in Settings |
 | Theme and microphone | Stay |
 | Detection settings | Start again with "Balanced", because the old filters no longer exist |
-| Loudness (dB) | New values are about 20 dB lower, because they follow human hearing. Old nights keep theirs |
+| Loudness (dB) | New values are 20 to 30 dB lower, because they follow human hearing. Old nights keep theirs |
 | Back to 1.1.1 | Only by uninstalling, which deletes everything. Android doesn't install an older version over a newer one |
 
 Nothing is lost, and `e2e/end_to_end.py` checks that with the real 1.1.1. Who wants a copy anyway can make it in 1.1.1: **History, share icon, "Complete Package (.zip)"**. It has the table and all recordings. It is for keeping, 2.0.0 can't read it back in. The text of the version ("What's new") says so in its first line. F-Droid shows it before the update, but people with automatic updates don't see it.
