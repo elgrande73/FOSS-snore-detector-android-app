@@ -12,7 +12,7 @@ import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.ui.withThreshold
-import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,12 +29,15 @@ class DetectionSettingsTest {
     private val prefs = app.getSharedPreferences(MonitorControl.PREFS_NAME, Context.MODE_PRIVATE)
     private val custom = DetectionConfig(minLoudness = 12f, minLikeness = 45f, minSeries = 2, maxBreak = 60)
 
+    @After
+    fun endTheViewModels() = AppTestData.resetDatabase()
+
     @Test
     fun valuesSurviveStorageAndTheWayToTheService() {
         assertEquals(DetectionConfig(), DetectionSettings.load(prefs))
-        SnoreViewModel(app).run { tryDetection(custom); applyTried() }
+        AppTestData.viewModel(app).run { tryDetection(custom); applyTried() }
         assertEquals(custom, DetectionSettings.load(prefs))
-        assertEquals(custom, SnoreViewModel(app).detection.value)
+        assertEquals(custom, AppTestData.viewModel(app).detection.value)
         assertEquals(custom, DetectionSettings.readFrom(MonitorControl.buildStartIntent(app)))
         assertEquals("An empty intent means the defaults", DetectionConfig(), DetectionSettings.readFrom(Intent()))
     }
@@ -55,7 +58,7 @@ class DetectionSettingsTest {
     fun theOldFiltersAreRemovedAndDoNotChangeTheNewOnes() {
         prefs.edit().putFloat("rmsDbThreshold", 80f).putBoolean("useZcr", false).putFloat("bluetooth_lowFreqRatioThreshold", 0.1f)
             .putInt("minRepeats", 4).putBoolean("saveAudioClips", false).commit()
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         assertEquals(DetectionConfig(), viewModel.detection.value)
         assertFalse(prefs.contains("minRepeats"))
         assertEquals(setOf("saveAudioClips"), prefs.all.keys.filter { it in setOf("saveAudioClips", "rmsDbThreshold", "useZcr") || it.startsWith("bluetooth_") }.toSet())
@@ -83,7 +86,7 @@ class DetectionSettingsTest {
 
     @Test
     fun restoringDefaultsResetsTheCriteria() {
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         viewModel.tryDetection(custom)
         viewModel.applyTried()
         viewModel.tryDetection(custom.copy(maxBreak = 10))

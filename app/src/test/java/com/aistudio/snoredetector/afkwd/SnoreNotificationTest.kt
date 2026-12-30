@@ -8,7 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
-import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -22,13 +22,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class SnoreNotificationTest {
 
+    @After
+    fun endTheViewModels() = AppTestData.resetDatabase()
+
     @Test
     fun testNotifyOnSnoreDefaultAndToggle() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefs = app.getSharedPreferences("snore_detector_preferences", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
 
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         // Default is disabled
         assertFalse("Real-time snore notifications should default to false", viewModel.notifyOnSnore.value)
 
@@ -83,7 +86,7 @@ class SnoreNotificationTest {
     @Test
     fun testStartServiceIntentCarriesNotifyOnSnoreExtra() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         viewModel.updateNotifyOnSnore(true)
 
         val intent = Intent(app, SnoreDetectionService::class.java).apply {

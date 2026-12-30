@@ -35,7 +35,6 @@ import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.RunningSessionStore
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.theme.ThemeMode
-import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -101,6 +100,7 @@ class BackupManagerTest {
 
     @After
     fun tearDown() {
+        AppTestData.resetDatabase()
         db.close()
         clipsDir.deleteRecursively()
     }
@@ -683,7 +683,7 @@ class BackupManagerTest {
     @Test
     fun viewModelRestore_updatesVisibleSettingsWithoutRestart() {
         val application = context as Application
-        val viewModel = SnoreViewModel(application)
+        val viewModel = AppTestData.viewModel(application)
         val file = File(context.cacheDir, "viewmodel-backup.zip").apply { delete() }
         file.createNewFile()
 
@@ -771,7 +771,7 @@ class BackupManagerTest {
 
     @Test
     fun viewModelRestore_reportsABadFile() {
-        val viewModel = SnoreViewModel(context as Application)
+        val viewModel = AppTestData.viewModel(context as Application)
         val file = File(context.cacheDir, "bad-backup.zip").apply { writeText("nope") }
         var result: BackupResult? = null
 

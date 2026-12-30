@@ -10,7 +10,7 @@ import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.MonitorControl.Decision
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
-import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +26,9 @@ import org.robolectric.annotation.Config
 class MonitorControlTest {
 
     private lateinit var app: Application
+
+    @After
+    fun endTheViewModels() = AppTestData.resetDatabase()
 
     @Before
     fun setUp() {
@@ -73,17 +76,17 @@ class MonitorControlTest {
     fun automationIsOffByDefaultAndPersists() {
         assertFalse(MonitorControl.isAutomationEnabled(app))
 
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         assertFalse(viewModel.automationControlEnabled.value)
 
         viewModel.updateAutomationControlEnabled(true)
         assertTrue(MonitorControl.isAutomationEnabled(app))
-        assertTrue(SnoreViewModel(app).automationControlEnabled.value)
+        assertTrue(AppTestData.viewModel(app).automationControlEnabled.value)
     }
 
     @Test
     fun restoringDefaultsTurnsAutomationOff() {
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         viewModel.updateAutomationControlEnabled(true)
 
         viewModel.resetAllSettingsToDefaults()
@@ -105,7 +108,7 @@ class MonitorControlTest {
 
     @Test
     fun startButtonSendsEverySettingChangedInTheApp() {
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         viewModel.tryDetection(DetectionConfig(minLoudness = 11f, minLikeness = 45f, minSeries = 1))
         assertEquals("Only tried", DetectionConfig(), DetectionSettings.readFrom(MonitorControl.buildStartIntent(app)))
         viewModel.applyTried()

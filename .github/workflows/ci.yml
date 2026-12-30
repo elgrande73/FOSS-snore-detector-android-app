@@ -31,6 +31,11 @@ jobs:
       - name: Run unit tests and lint
         run: chmod +x ./gradlew && ./gradlew testDebugUnitTest lintDebug --no-daemon
 
+      # Gradle leaves out what another test has left behind, which is what matters if a test only fails sometimes
+      - name: Say what is behind a failure
+        if: failure()
+        run: grep -rhE -A 15 "(Suppressed|Caused by):" app/build/test-results --include='*.xml' | head -200 || true
+
       # Room rewrites app/schemas during the build, so a difference here means the database
       # changed without committing the schema (and adding a migration).
       - name: Check the exported Room schema

@@ -252,7 +252,7 @@ class SetupCheckCardTest {
                     }
                 }
             }
-            viewModel = SnoreViewModel(app)
+            viewModel = AppTestData.viewModel(app)
         }
 
         fun awaitRunning() = composeTestRule.waitUntil(5_000) {
@@ -266,6 +266,7 @@ class SetupCheckCardTest {
     fun stopLiveCheck() {
         ShadowAudioRecord.clearSource()
         liveCheck?.viewModel?.setupCheck?.stop()
+        AppTestData.resetDatabase()
     }
 
     @Test

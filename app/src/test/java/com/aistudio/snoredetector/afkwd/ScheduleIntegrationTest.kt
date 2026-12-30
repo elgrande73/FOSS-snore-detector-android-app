@@ -23,7 +23,7 @@ import com.aistudio.snoredetector.afkwd.ui.ScheduleSettingsCard
 import com.aistudio.snoredetector.afkwd.ui.SettingsTab
 import com.aistudio.snoredetector.afkwd.ui.formatDuration
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
-import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -51,6 +51,9 @@ class ScheduleIntegrationTest {
     private val notifications = shadowOf(app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
 
     private val reminderOn = ScheduleSettings(startReminderEnabled = true)
+
+    @After
+    fun endTheViewModels() = AppTestData.resetDatabase()
 
     @Before
     fun setUp() {
@@ -83,7 +86,7 @@ class ScheduleIntegrationTest {
 
     @Test
     fun viewModel_schedulesTheAlarmAndResetClearsIt() {
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         assertNull("Nothing may be scheduled by default", nextAlarm())
 
         viewModel.updateScheduleSettings(reminderOn)
@@ -134,7 +137,7 @@ class ScheduleIntegrationTest {
 
     @Test
     fun settingsSection_isCollapsedByDefaultAndExpands() {
-        val viewModel = SnoreViewModel(app)
+        val viewModel = AppTestData.viewModel(app)
         composeTestRule.setContent {
             MyApplicationTheme {
                 SettingsTab(viewModel)

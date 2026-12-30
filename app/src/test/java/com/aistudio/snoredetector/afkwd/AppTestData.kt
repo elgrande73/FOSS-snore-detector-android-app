@@ -60,6 +60,12 @@ object AppTestData {
     /** What the view models of this process are doing. */
     private val work = CopyOnWriteArrayList<Job>()
 
+    /** Those without a screen, which nobody else ends. */
+    private val ownWork = CopyOnWriteArrayList<Job>()
+
+    /** For a test without [MainActivity], which has to call [resetDatabase] at its end. Otherwise it would go on and miss its database. */
+    fun viewModel(app: Application) = SnoreViewModel(app).also { ownWork += it.viewModelScope.coroutineContext.job }
+
     /**
      * The database outlives a test in the same process, but its file does not. The factory of the
      * view models keeps the first application for good, and with it the settings of an earlier test.
@@ -77,12 +83,15 @@ object AppTestData {
      * the next tests would be blamed for it.
      */
     private fun finishWork() {
+        ownWork.forEach { it.cancel() }
+        work += ownWork
+        ownWork.clear()
         val end = System.nanoTime() + 20_000_000_000L
         while (work.any { it.isCancelled && !it.isCompleted } && System.nanoTime() < end) {
             ShadowLooper.idleMainLooper()
             Thread.sleep(2)
         }
-        work.removeAll { it.isCompleted }
+        work.removeAll { it.isCancelled || it.isCompleted }
     }
 
     private fun rememberWork() = ApplicationProvider.getApplicationContext<Application>().registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {

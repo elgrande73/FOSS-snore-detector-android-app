@@ -22,7 +22,6 @@ import com.aistudio.snoredetector.afkwd.data.SessionRecordingStore.formatSize
 import com.aistudio.snoredetector.afkwd.schedule.WeeklyBackup
 import com.aistudio.snoredetector.afkwd.ui.BackupRestoreCard
 import com.aistudio.snoredetector.afkwd.ui.theme.MyApplicationTheme
-import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -51,7 +50,7 @@ class BackupChoiceTest {
         AppTestData.seed()
         AppTestData.seedLongNight(1_790_100_000_000L)
         app.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().putString("weeklyBackupFolder", "content://cards/tree/1").commit()
-        val model = SnoreViewModel(app)
+        val model = AppTestData.viewModel(app)
         compose.setContent { MyApplicationTheme { Column(Modifier.verticalScroll(rememberScrollState())) { BackupRestoreCard(model) } } }
     }
 
