@@ -117,6 +117,11 @@ android {
   lint { informational += "MissingTranslation" }
 }
 
+// F-Droid only publishes a build that is the same as ours. The list of code that Android prepares in advance is not always:
+// R8 sometimes leaves out an entry, whatever computer it runs on. Without the list, Android learns it by itself.
+// See "baseline.prof not deterministic" on https://f-droid.org/docs/Reproducible_Builds/
+tasks.configureEach { if ("ArtProfile" in name) enabled = false }
+
 // Export Room schemas so every database version is reviewable and migrations can be tested.
 // Commit the generated JSON files under app/schemas/.
 ksp {
