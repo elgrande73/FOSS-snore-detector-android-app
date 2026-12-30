@@ -692,6 +692,16 @@ graph TD
     class OS_Runtime,AppPkg,AudioHAL runtime;
 ```
 
+### End-to-end test
+
+Most tests run on the computer, without a phone. [`e2e/end_to_end.py`](e2e/end_to_end.py) tries the finished app, as it is released, on an emulated phone:
+
+1. The real version 1.1.1 with some nights is updated. All episodes, recordings and settings must still be there.
+2. Snoring is played into the microphone. One episode must appear that can be played, and the network must have heard it.
+3. A backup is saved, all data of the app is deleted, and the backup must bring everything back.
+
+GitHub runs it for pull requests, for the tag of a release, by hand, and when the test changes (`.github/workflows/end-to-end.yml`). It takes about ten minutes. A real microphone, Bluetooth and the battery saving of real phones can only be tried by hand.
+
 ---
 
 ## 10. Failure, Resource, & Degradation Architecture

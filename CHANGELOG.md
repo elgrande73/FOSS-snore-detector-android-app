@@ -44,7 +44,7 @@
 - Pauses: while media plays, if you want that, and during calls, also those in other apps, the microphone is off. Nothing is measured or recorded then, and monitoring goes on by itself afterwards. The dashboard, the notification, the charts and the list say so in the same words, for example "Not monitored, 4 min (paused for a call)". A problem, such as a microphone that gave no sound, is red.
 - The app speaks German. On Android 13 and later you can choose its language in Android's settings. More languages only need a translated text file, see the README.
 - Themed icon for Android 13 and later.
-- Backup: save your history, error logs and settings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. You choose which recordings it has: none, those of the episodes, or everything including whole nights, with the size next to each choice. A damaged or wrong file is refused and leaves your data untouched (#18).
+- Backup: save your history, error logs and settings to a `.zip` file anywhere the system file picker can reach, and restore it after a reinstall or on a new phone. You choose which recordings it has: none, those of the episodes, or everything including whole nights, with the size next to each choice. A damaged or wrong file is refused and leaves your data untouched (#18). Monitoring can't start while a backup is being restored, so no night gets lost.
 
 ### Changes
 

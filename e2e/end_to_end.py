@@ -280,6 +280,7 @@ def backup():
     tap("Settings")
     tap("Backup", scroll=True)
     before = content()
+    expect("the backup has something to prove", [len(before[what]) for what in ("episodes", "sessions", "sounds", "recordings")], [7, 3, 1, 7])
     tap("Save a backup", scroll=True)
     tap("(?i)save")
     zips = lambda: shell("ls /sdcard/Download/SnoreDetector_Backup_*.zip /sdcard/SnoreDetector_Backup_*.zip 2>/dev/null", check=False).split()
