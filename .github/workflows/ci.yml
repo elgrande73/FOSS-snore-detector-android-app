@@ -21,6 +21,13 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      # The Android versions that the tests run on. Without this, every run loads them again, and fails if that fails
+      - name: Keep Android for the tests
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Run unit tests and lint
         run: chmod +x ./gradlew && ./gradlew testDebugUnitTest lintDebug --no-daemon
 

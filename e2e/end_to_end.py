@@ -146,6 +146,8 @@ def push(local, remote):
 def seed_old_version(now):
     """Two nights as 1.1.1 stored them: with the database that it has created itself."""
     launch()
+    # Only there it opens its database
+    tap("(?i)(sleep )?(history|log|logs)")
     wait("database of 1.1.1", lambda: shell(f"ls {DB}", check=False).strip())
     time.sleep(5 * args.patience)
     shell(f"am force-stop {APP}")
