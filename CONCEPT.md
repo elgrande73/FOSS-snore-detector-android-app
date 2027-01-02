@@ -191,6 +191,40 @@ What is selected is always what the play line stands at. There is only one play 
 
 What is framed is what is played, shared, saved and deleted. That is true with borders and without them, so nobody has to guess what a button is about.
 
+## What is shown first
+
+Every place shows what most people want to know. "Details" opens the rest, right there. So there is one app for everybody, and no switch between a simple and an expert view.
+
+| Place | Always there | Below "Details" |
+| :--- | :--- | :--- |
+| A night, on the dashboard and in History | how much snoring there was in how much time, the chart, the loudest snore, what was different | the longest episode, the strong ones, the score, the room, from when to when, and the selected section with everything that can be done with it |
+| While monitoring | since when, who listens, a ring that moves with the sound, STOP | loudness and room in dB, snores and episodes, the last sound, the last two minutes, the microphone |
+| Snore detection in Settings | Classic or Classic with AI, three presets | called "Fine-tuning", because there it changes something: AI alone, the three limits, the end of an episode |
+
+1. What somebody opens stays open, also after a restart, and what is closed stays closed. The dashboard and History share this, because they show the same night.
+2. A new installation begins with everything closed. Whoever updates begins with everything open, so nobody misses something.
+3. A tap in a chart opens the details with exactly that part selected.
+4. Opening and closing only changes what is on the screen. What plays goes on, and what is tried stays tried. Only a marked part and an enlarged chart go back to the whole night, because the way back is below "Details".
+5. If something folded is not at its default, its heading says so.
+6. Never folded: a microphone without sound, another microphone than the chosen one, a night that was interrupted, long gaps, a room that was too loud, an AI that is missing or has stopped, settings that are not applied yet, and [what the app can't tell](#what-the-app-cant-tell).
+7. There is one hint at a time, problems first. "Not now" is final.
+
+## What the app can't tell
+
+The app hears sounds. It can't tell whether somebody is healthy, and it must never look as if it could.
+
+1. A night without snoring is never called a good or a healthy one. Below each of them is the same sentence: that this doesn't rule out sleep apnea, what the warning signs are, and when to see a doctor. It is on the dashboard, in History and in the analysis, and a shorter one is in the notification.
+2. That sentence is always the same. No measured value brings it up or changes it.
+3. There is no praise, no green and no check mark for a quiet night, and no word, score or colour that calls a night healthy or ill.
+4. What may help against snoring is something to try. A difference between nights doesn't prove what caused it.
+
+## What the colours mean
+
+1. One colour is for snoring and for nothing else, in the chart, in the list and while monitoring. Time without snoring is grey, and what was not monitored is hatched.
+2. Red is for problems and for deleting, and amber takes its place in the dark. Starting and stopping are neither.
+3. No colour is alone. Snoring is also higher in the chart, and every problem has words.
+4. A new installation has the colours of the app's icon. The colours of the wallpaper can be chosen instead, and whoever had them keeps them. The colour for snoring is the same with both.
+
 ## What was heard without snoring
 
 Every time without snoring says what was heard in it, in the list as well as below the chart.
