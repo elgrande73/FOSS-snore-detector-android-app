@@ -41,7 +41,7 @@
 
     <!-- First start and messages -->
     <string name="permission_title">Allow the microphone</string>
-    <string name="permission_text">Snore Detector listens for snoring while you sleep, so it needs the microphone. Everything stays on this phone: the app has no internet access.</string>
+    <string name="permission_text">Snore Detector listens for snoring while you sleep, so it needs the microphone. Everything stays on this phone: the app has no internet access.\n\nAndroid may also ask for notifications. They show that the app is listening.</string>
     <string name="continue_button">Continue</string>
     <string name="open_settings">Open the settings of the app</string>
     <string name="allow_microphone_first">Allow the microphone first</string>
@@ -65,6 +65,10 @@
     <string name="figure_snoring">snoring</string>
     <string name="figure_score">snore score</string>
     <string name="recording_with">Recording with: %1$s</string>
+    <!-- Who judges the sounds while monitoring -->
+    <string name="classic_listens">Classic is listening</string>
+    <string name="both_listen">Classic and the AI are listening</string>
+    <string name="ai_listens">The AI is listening</string>
     <string name="microphone_fallback">%1$s is not available. Recording with: %2$s</string>
     <string name="microphone_silent_title">The microphone delivers no sound</string>
     <string name="microphone_silent_text">Another app may be using it, or the microphone is blocked in Android\'s quick settings. The app keeps trying.</string>
@@ -76,8 +80,12 @@
     <string name="listen_all_the_time">Switch the pause off</string>
     <string name="last_two_minutes">Last two minutes</string>
     <string name="live_chart_text">Every dot is a sound. It turns red when it reaches all three dashed lines.</string>
-    <!-- Microphone, who listens with the preset, and what is recorded, for example "Phone microphone. Detection: together, balanced. Recording: whole nights, kept for 1 week" -->
-    <string name="start_summary">%1$s. Detection: %2$s. Recording: %3$s</string>
+    <!-- Below the button that starts monitoring, like the next three -->
+    <string name="records_night">Records the whole night.</string>
+    <!-- For example "1 week" -->
+    <string name="records_night_for">Records the whole night, kept for %1$s.</string>
+    <string name="records_episodes">Records only the episodes.</string>
+    <string name="records_nothing">Records nothing.</string>
     <string name="no_nights_title">No nights yet</string>
     <string name="no_nights_text">Put the phone near your bed, connect it to power and start monitoring before you go to sleep. In the morning you\'ll see here how the night was.</string>
     <string name="last_night">Last night</string>
@@ -86,6 +94,8 @@
     <string name="no_snoring_detected">No snoring was detected.</string>
     <string name="no_snoring_analysis">The analysis shows why, and you can try other settings there.</string>
     <string name="no_snoring_record">To hear the sounds too, choose “Whole nights” in Settings under “Recordings”.</string>
+    <!-- Goes on after "No snoring was detected". Always the same, see "What the app can't tell" in CONCEPT.md -->
+    <string name="health_note">That doesn\'t rule out sleep apnea. Important warning signs are breathing pauses, waking up gasping, and being very sleepy during the day.</string>
     <!-- How loud the bedroom was most of the night, for example "Room: 33 dB, quiet" -->
     <string name="night_room">Room: %1$d dB, %2$s</string>
     <string name="room_quiet">quiet</string>
@@ -256,8 +266,8 @@
     <string name="older_version_short">older version</string>
     <string name="night_never_heard">The AI has not heard this night. It could only judge it now if the whole night had been recorded.</string>
     <!-- With a button -->
-    <string name="night_can_be_heard">The AI has not heard this night yet. The whole night was recorded, so it can still listen to it.</string>
-    <string name="night_will_be_heard">The AI will listen to this night when the phone is charging.</string>
+    <string name="night_can_be_heard">The AI has not heard this night yet. The whole night was recorded, so it can still check it.</string>
+    <string name="night_will_be_heard">The AI will check this night when the phone is charging.</string>
     <string name="night_hardly_heard">The AI could not hear enough of this night in its recording.</string>
     <!-- Below what each of the three finds in a night -->
     <string name="night_partly_heard">The AI has not heard all of this night. Classic judges the rest, whoever you choose.</string>
@@ -343,7 +353,7 @@
     <string name="settings_in_use">These settings are in use now.</string>
     <!-- After "Apply", if the AI has not heard any night yet. %1$s is Classic with AI or AI -->
     <string name="judges_new_nights">%1$s judges every new night.</string>
-    <!-- After "Apply". Can go on with "The AI will listen to 3 older nights" and one of the texts on what Classic judges -->
+    <!-- After "Apply". Can go on with "The AI will check 3 older nights" and one of the texts on what Classic judges -->
     <string name="judges_some_nights">%1$s judges %2$d of %3$d nights now.</string>
     <string name="classic_judges_rest">Classic judges the rest.</string>
     <string name="counting_nights">Counting your nights again…</string>
@@ -494,6 +504,7 @@
 
     <!-- Settings: snore detection -->
     <string name="criteria_intro">A sound counts as a snore when it meets all three criteria below. If you change one, you first see what that does to your last night.</string>
+    <string name="sensitivity">Sensitivity</string>
     <string name="sensitive">Sensitive</string>
     <string name="sensitive_text">Also finds quiet and irregular snoring, but counts other sounds more often.</string>
     <string name="balanced">Balanced</string>
@@ -501,9 +512,13 @@
     <string name="loud_only">Loud only</string>
     <string name="loud_only_text">Counts loud and regular snoring only. Good for noisy nights or a shared room.</string>
     <string name="own_values_text">Your own values. Choose a preset to go back.</string>
+    <!-- Opens what few people need. Below it is "Your own values", "AI alone" or the next text -->
+    <string name="fine_tuning">Fine-tuning</string>
+    <string name="nothing_changed">Nothing changed</string>
 
     <!-- Settings: who listens. The three names appear everywhere, also inside of sentences -->
-    <string name="who_listens">Who listens?</string>
+    <string name="detection">Detection</string>
+    <string name="recommended">Recommended</string>
     <!-- Fixed rules, without a neural network -->
     <string name="classic">Classic</string>
     <!-- Classic and the neural network judge together -->
@@ -513,8 +528,8 @@
     <string name="classic_text">Clear rules, without a download. Can miss light or uneven snoring.</string>
     <string name="together_text">Both judge every sound, and the AI counts double. Made the fewest mistakes in our tests.</string>
     <string name="trained_ear_text">Only the neural network (AI) decides. Found slightly more light snoring, but coughing or a purring cat can fool it.</string>
-    <string name="listeners_and_limits">All three use the same limits.</string>
-    <string name="which_listener">Which one fits you? The analysis of a night shows what each of them finds.</string>
+    <string name="ai_alone">AI alone</string>
+    <string name="ai_alone_needs">Set up \"Classic with AI\" first.</string>
     <string name="likeness_together">The AI says how much a sound is like the snoring it has learned from. That counts for two thirds, and the rules of Classic for one third:</string>
     <string name="likeness_trained_ear">The AI says how much a sound is like the snoring it has learned from.</string>
     <string name="repetition_together">The AI counts all sounds in a row that it takes for snoring, each starting within %1$d seconds of the one before. That counts for two thirds, and the count of Classic for one third:</string>
@@ -554,7 +569,7 @@
     <string name="nights_so_far">Your nights so far</string>
     <!-- With a number behind it, like the next two -->
     <string name="nights_heard">The AI has heard</string>
-    <string name="nights_audible">It can still listen to</string>
+    <string name="nights_audible">It can still check</string>
     <string name="nights_left">Stay with Classic</string>
     <!-- For example "about 21 min" -->
     <string name="old_nights_duration">That takes about %1$s on the charger.</string>
@@ -562,18 +577,18 @@
     <string name="old_nights_effort">%1$s were recorded of them. Depending on the phone, the AI often needs 10 to 60 minutes for a night, and the phone has to be charging. Please be patient.</string>
     <string name="only_whole_nights">The AI can only judge a night afterwards if the whole night was recorded.</string>
     <string name="model_from_then_on">From then on, the AI listens along every night, whatever is recorded.</string>
-    <string name="old_nights_button">Listen to older nights</string>
+    <string name="old_nights_button">Check older nights</string>
     <string name="old_nights_waiting">Older nights: %1$d%% done. It goes on when the phone is charging.</string>
-    <string name="old_nights_will_start">The AI listens to the older nights when the phone is charging.</string>
-    <string name="old_nights_progress">The AI is listening to older nights: %1$d%% done.</string>
-    <string name="old_nights_progress_left">The AI is listening to older nights: %1$d%% done, about %2$s left.</string>
+    <string name="old_nights_will_start">The AI checks the older nights when the phone is charging.</string>
+    <string name="old_nights_progress">The AI is checking older nights: %1$d%% done.</string>
+    <string name="old_nights_progress_left">The AI is checking older nights: %1$d%% done, about %2$s left.</string>
     <string name="remove_model">Remove</string>
     <string name="remove_model_question">Remove the AI model?</string>
     <string name="remove_model_text">What the AI has heard so far stays. From now on, Classic judges new nights.</string>
     <!-- On the dashboard, if one of the two is chosen that need it -->
     <string name="model_gone">The AI model is missing on this phone. Until it is there, Classic judges alone.</string>
     <string name="model_failed">The AI stopped working. Since then, Classic has judged alone.</string>
-    <string name="old_nights_failed">The AI could not listen to an older night.</string>
+    <string name="old_nights_failed">The AI could not check an older night.</string>
     <string name="loudness_purpose">How far a sound has to stand out from the room.</string>
     <string name="loudness_details">The app compares every sound with how loud your room is. So the same value fits a silent room, a room with a fan and a phone farther away.</string>
     <!-- Below "At least 7 dB above the room" -->
@@ -767,7 +782,7 @@
     <string name="tap_to_start">Tap to start monitoring</string>
     <string name="start_monitoring">Start monitoring</string>
     <string name="your_night">Your night</string>
-    <string name="night_without_snoring">No snoring was detected in %1$s.</string>
+    <string name="night_without_snoring">No snoring was detected in %1$s. That doesn\'t rule out sleep apnea.</string>
     <string name="night_with_snoring">%1$s of snoring in %2$s. Snore score: %3$d.</string>
     <string name="ended_at_limit">%1$s Monitoring ended after 12 hours, the longest a session can last.</string>
 
@@ -821,8 +836,8 @@
         <item quantity="other">%1$d nights</item>
     </plurals>
     <plurals name="ai_will_listen">
-        <item quantity="one">The AI will listen to %1$d older night while the phone is charging.</item>
-        <item quantity="other">The AI will listen to %1$d older nights while the phone is charging.</item>
+        <item quantity="one">The AI will check %1$d older night while the phone is charging.</item>
+        <item quantity="other">The AI will check %1$d older nights while the phone is charging.</item>
     </plurals>
     <plurals name="classic_judges_others">
         <item quantity="one">Classic judges the other one, because the AI has not heard it.</item>
@@ -967,7 +982,7 @@
         - Loudness: It stands out from the room. A fan or a distant phone makes little difference.\n
         - Snore likeness: It is steady and about as long as a breath, unlike speech, humming or movement.\n
         - Repetition: Three similar sounds come in a row, as they do with every breath. Then all three count, and so does everything close by that is like a snore.\n
-        In Settings, Snore detection you choose \"Sensitive\", \"Balanced\" or \"Loud only\", or set each criterion yourself. \"Try other settings\" below the chart of a night shows at once what they would find.\n
+        In Settings, Snore detection you choose \"Sensitive\", \"Balanced\" or \"Loud only\", or set each criterion yourself below \"Fine-tuning\". \"Try other settings\" below the chart of a night shows at once what they would find.\n
         All nights share one set of settings. When you tap \"Apply\", all of them are counted again, and \"Undo\" takes that back. Nights from before version 2.0 stay as they are.
     </string>
     <string name="picture_episode">From single sounds to an episode</string>
@@ -979,11 +994,11 @@
     <string name="guide_listeners_text">
         In Settings, Snore detection you choose who judges the sounds:\n
         - Classic: The clear rules described above, without a download.\n
-        - Classic with AI: Both, and the AI counts double. The AI is a neural network that has learned from many recordings what snoring sounds like.\n
-        - AI: The AI alone.\n
+        - Classic with AI: What we recommend. Both judge, and the AI counts double. It is a neural network that has learned from many recordings what snoring sounds like.\n
+        - AI alone: Below \"Fine-tuning\". Then only the AI decides.\n
         In our tests, the two with AI found clearly more light snoring, and \"Classic with AI\" made the fewest mistakes. Only two of these tests were whole nights, so compare all three on your own nights: the analysis shows what each of them finds.\n
         - AI model: One file of 4 MB, which your browser loads once. Everything happens on this phone. While the file is here, the AI hears every night, so you can switch at any time.\n
-        - Older nights: The AI can still listen to nights that were recorded as a whole. That starts with \"Apply\", needs the charger and often takes 10 to 60 minutes for a night. It goes on by itself after an interruption, and you can monitor at the same time. All other nights stay with Classic.
+        - Older nights: The AI can still check nights that were recorded as a whole. That starts with \"Apply\", needs the charger and often takes 10 to 60 minutes for a night. It goes on by itself after an interruption, and you can monitor at the same time. All other nights stay with Classic.
     </string>
     <string name="guide_recordings">Recordings</string>
     <string name="guide_recordings_text">
@@ -1001,7 +1016,7 @@
         - Run \"Test your setup\" in Settings. It says what is in the way.\n
         - Move the phone closer and uncover it.\n
         - Tap \"Try other settings\" below the chart of that night.\n
-        - If your snoring is light or uneven, try \"Classic with AI\" or \"AI\".\n
+        - If your snoring is light or uneven, try \"Classic with AI\".\n
         If other sounds are counted:\n
         - Listen to them in History. For false alarms, choose \"Delete\" and then \"It was no snoring\".\n
         - Raise Repetition: each step lets about four times fewer through. Or try \"Classic with AI\".\n
@@ -1043,14 +1058,15 @@
     </string>
     <string name="guide_doctor">When to see a doctor</string>
     <string name="guide_doctor_text">
-        How loud you snore doesn\'t show whether it is harmful. Some quiet snorers have sleep apnea, and some loud ones don\'t. See a doctor if you snore and one of these applies:\n
+        How loud you snore doesn\'t show whether it is harmful. Some quiet snorers have sleep apnea, and some loud ones don\'t. See a doctor if one of these applies to you, whether you snore or not:\n
         - Somebody has noticed pauses in your breathing\n
         - You wake up choking or gasping\n
         - You are very sleepy during the day, or often have headaches in the morning\n
+        Also if you snore and one of these applies:\n
         - You have high blood pressure\n
         - The snoring is severe or doesn\'t go away\n
         If you are sleepy during the day, take particular care when driving.\n
-        The app only hears sounds. It can\'t tell whether you have sleep apnea, whether your breathing stopped, how much oxygen is in your blood, which sleep stage you are in or how serious your snoring is. A night without entries doesn\'t rule out a problem.
+        The app only hears sounds. It can\'t tell whether you have sleep apnea, whether your breathing stopped, how much oxygen is in your blood, which sleep stage you are in or how serious your snoring is. So a night without snoring doesn\'t rule out a problem.
     </string>
     <string name="guide_features">More features</string>
     <string name="guide_features_text">

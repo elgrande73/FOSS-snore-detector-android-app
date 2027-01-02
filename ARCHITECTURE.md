@@ -152,6 +152,7 @@ graph TB
 | **`EarWindows` / `Yamnet`** | Pure Kotlin | Cut a sound into what the network can listen to, always at the same level, and turn its 521 scores into a likeness and sometimes a word. | `cut()`, `hearing()` |
 | **`TrainedEar` / `LiteNetwork`** | LiteRT | Runs the network on a thread of its own with the lowest priority. If it fails or can't keep up, there is no answer, and Classic goes on alone. | `Ear.listen()`, `Network.scores()` |
 | **`EarModel` / `EarController`** | SAF / SharedPreferences | The file with the network: checks the one that the user has chosen by its SHA-256, tries it out, and knows how long this phone needs. | `install()`, `open()`, `EarState` |
+| **`FirstStart` / `Details`** | SharedPreferences | What a new installation begins with, and the places whose details are open. Nothing is stored about them for whoever updates from 2.0, and then they are open. See "What is shown first" in [CONCEPT.md](CONCEPT.md). | `prepare()`, `isOpen()` |
 | **`OldNights` / `OldNightsJob`** | JobScheduler / MediaCodec | Let the network listen to nights that were recorded as a whole before it was there, while the phone is charging, and count how many it has heard, can still listen to or has to leave to Classic. | `find()`, `listenTo()`, `survey()` |
 | **`NightPart` / `NightOrigin`** | Pure Kotlin / Compose | Who judged each session of a night, and what was recorded of it. The first comes from the session, the second from the files that are there, so it is still true after recordings were deleted or restored. | `HistoryNight.parts`, `recordingOf()` |
 | **`SoundSplitter` / `RoomBackground`** | Pure Kotlin | Follow the background of the room and cut the stream into single sounds with their measurements. | `onSound(Sound)` |
@@ -445,7 +446,7 @@ sequenceDiagram
     participant Storage as Internal Filesystem
 
     User->>UI: Taps "Start Monitoring"
-    UI->>UI: Check RECORD_AUDIO & Notification Permissions
+    UI->>UI: Say what it is for, then ask for RECORD_AUDIO & notifications
     UI->>VM: startService(context)
     VM->>Srv: ContextCompat.startForegroundService(Intent)
     

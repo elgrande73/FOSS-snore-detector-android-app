@@ -29,6 +29,7 @@ import com.aistudio.snoredetector.afkwd.data.soundIn
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.MicrophoneHiss
+import com.aistudio.snoredetector.afkwd.service.AiInSession
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.service.MonitorControl
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
@@ -418,7 +419,12 @@ class MonitoringNightTest {
         FakeNetwork.install(app)
         val samples = TestSounds(40.0).snoring(8.0, 36.0).samples()
         for (mode in RecordingMode.entries) {
-            record(samples, mode, DetectionConfig(listener = Listener.TOGETHER), beforeRead = { Thread.sleep(4) })
+            var isListening = true
+            record(samples, mode, DetectionConfig(listener = Listener.TOGETHER), beforeRead = {
+                Thread.sleep(4)
+                isListening = isListening && SnoreDetectionService.aiInSession.value == AiInSession.LISTENING
+            })
+            assertTrue("$mode", isListening && SnoreDetectionService.aiInSession.value == AiInSession.ABSENT)
             val session = db.sessionDao().getAllSessionsOnce().maxBy { it.id }
             val points = TraceCodec.decode(db.traceDao().get(session.id)!!.data)!!.points
             assertTrue("$mode: ${points.map { it.hearing }}", points.size > 5 && points.count { it.hearing != null } >= points.size * 0.9)
@@ -434,7 +440,12 @@ class MonitoringNightTest {
         var windows = 0
         FakeNetwork.install(app)
         EarModel.openNetwork = { FakeNetwork { if (++windows > 9) error("out of order") else FakeNetwork.snoringIfLoud(it) } }
-        record(TestSounds(130.0).snoring(10.0, 60.0).snoring(95.0, 125.0).samples(), config = DetectionConfig(listener = Listener.TOGETHER), beforeRead = { Thread.sleep(1) })
+        val listened = ArrayList<AiInSession>()
+        record(TestSounds(130.0).snoring(10.0, 60.0).snoring(95.0, 125.0).samples(), config = DetectionConfig(listener = Listener.TOGETHER), beforeRead = {
+            Thread.sleep(1)
+            SnoreDetectionService.aiInSession.value.let { if (listened.lastOrNull() != it) listened += it }
+        })
+        assertEquals("What the dashboard says", listOf(AiInSession.LISTENING, AiInSession.FAILED), listened)
         val session = db.sessionDao().getAllSessionsOnce().single()
         assertEquals(2, session.snoreEventCount)
         assertEquals(false, session.isHeardByNetwork)

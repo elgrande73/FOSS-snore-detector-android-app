@@ -57,6 +57,8 @@ Every sound has to be judged: how much is it like a snore, and how often is it r
 - **Classic with AI**: Classic and a neural network (AI). The network counts twice, Classic once.
 - **AI**: only the neural network.
 
+"Classic with AI" is marked as recommended, because it made the fewest mistakes in the tests. AI alone is below "Fine-tuning", because coughing or a purring cat can fool it.
+
 On the screens the network is called "AI", because "network" could be mistaken for the internet.
 
 1. The choice only changes two criteria, likeness and repetition. Loudness, the limits, the presets, episodes, charts and recordings are the same for all three.
@@ -70,10 +72,11 @@ As long as the model is on the phone, the network hears every night, whatever is
 
 1. Every session has one judge. It is the chosen one if the network heard at least nine of ten sounds. Then Classic only judges the few that are missing. Otherwise Classic judges all of them, so that no session is measured in two ways.
 2. In History, every night says who judged it and what was recorded of it, for example: Judged by "Classic with AI", whole night recorded. If its sessions differ, it names everybody who judged, and once it is open, every session with its time. The dashboard only says so if it was not the chosen one. As long as the AI plays no role on a phone, only the recording is mentioned. A session without a single sound is left out, because there was nothing to judge.
-3. The network can still listen to a session that was recorded as a whole. After that it is a session like any other. See [Listening to older nights](#listening-to-older-nights).
+3. The network can still listen to a session that was recorded as a whole. After that it is a session like any other. See [Checking older nights](#checking-older-nights).
 4. If only episodes were recorded, the night stays with Classic. The network could only take snoring away, but not find what was missed. In a test night with 26 minutes of light snoring, 11 would have been left of the 19 that Classic had found. From the recording of the whole night, it finds 22.
 5. The app says this before it matters: where people choose what is recorded, before they load the model, and after "Apply". The settings show how many nights the network has heard, how many it can still listen to, and how many stay with Classic.
-6. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
+6. While monitoring, the dashboard says who is listening. The AI is only named while it really listens. If it should but doesn't, that is said as well.
+7. Stats use all nights, in every chart, average and comparison. If only some of the nights that are compared were judged by Classic alone, one sentence says how many, and that Classic can find less snoring. It is there once, where it matters first. With Classic there is no such sentence, because Classic has heard every night.
 
 The model is one file, and it is always the same one, because other networks need the sound prepared in other ways.
 
@@ -81,9 +84,9 @@ The model is one file, and it is always the same one, because other networks nee
 2. How loudly a phone records must not matter. So the sound for the network is first brought to the same level, measured by the room.
 3. Without the model the choice stays, Classic judges, and the dashboard says that the model is missing. If the model is removed, the opinions it has given stay.
 
-### Listening to older nights
+### Checking older nights
 
-"Apply" starts this, because whoever chooses "Classic with AI" or "AI" wants it for all nights. It can be stopped and started again.
+On the screens the AI *checks* older nights, because people *listen* to recordings. "Apply" starts this, because whoever chooses "Classic with AI" or "AI" wants it for all nights. It can be stopped and started again.
 
 1. It needs the charger. Without power it waits, says so, and goes on by itself when the phone is charging again.
 2. What was heard is stored once a minute. So it goes on from there after Android has ended it, after the app was closed and after the phone was restarted. Only after "Force stop" Android waits until the app is opened again.

@@ -70,6 +70,7 @@ fun NightHeader(
     isRunning: Boolean,
     ear: EarController,
     onToggle: () -> Unit,
+    onDoctor: () -> Unit,
     /** Null if nobody knows what was heard in it, or if there is another way to it. */
     onAnalyse: (() -> Unit)? = null,
     /** Null unless entries are being selected. */
@@ -115,6 +116,8 @@ fun NightHeader(
             }
             if (hasGlance) NightGlance(night, trace?.points.orEmpty(), Modifier.padding(vertical = 4.dp))
         }
+        // The night that is going on is not over yet
+        if (isOpen && isSelected == null && !isRunning && night.isWithoutSnoring) HealthNote(onDoctor, Modifier.padding(top = 4.dp, bottom = 8.dp))
         if (isOpen && isSelected == null && onAnalyse != null) {
             EntryActions(Triple(stringResource(R.string.analysis), "open_analysis_${night.sessions.last { it.recorded != null }.recorded!!.id}", onAnalyse))
         }

@@ -21,7 +21,7 @@ import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
  * are small, so that nights can be compared at a glance, and open with a tap.
  */
 @Composable
-fun NightCharts(viewModel: SnoreViewModel, history: History, state: LazyListState, modifier: Modifier = Modifier) {
+fun NightCharts(viewModel: SnoreViewModel, history: History, state: LazyListState, onDoctor: () -> Unit, modifier: Modifier = Modifier) {
     val chosen by viewModel.openNights.collectAsState()
     val runningId by SnoreDetectionService.activeSessionId.collectAsState()
     LazyColumn(
@@ -38,6 +38,7 @@ fun NightCharts(viewModel: SnoreViewModel, history: History, state: LazyListStat
                 NightHeader(
                     night, trace, isOpen, showDivider = false, history.intensities, isRunning, viewModel.ear,
                     onToggle = { viewModel.toggleNight(night) },
+                    onDoctor = onDoctor,
                     canBeSelected = night.sessions.any { !it.isRunning(runningId) },
                     // Leads to the list, where the others can be ticked too
                     onStartSelecting = { viewModel.startSelecting(night) },

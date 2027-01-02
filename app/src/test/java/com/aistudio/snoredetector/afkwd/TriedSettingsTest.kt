@@ -205,7 +205,7 @@ class TriedSettingsTest {
         compose.onNodeWithTag("preset_SENSITIVE").performClick()
         apply()
         // Up from under the message
-        scrollTo("criterion_loudness")
+        scrollTo("preset_picker")
         compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty() }
         apply()

@@ -65,6 +65,15 @@ fun recordingsState(recording: RecordingMode, keep: KeepRecordings): String {
     }
 }
 
+/** What is going to be recorded, as a sentence. @param keep for how long, if that is to be said as well */
+@Composable
+fun recordingInWords(recording: RecordingMode, keep: KeepRecordings?): String = when {
+    recording == RecordingMode.OFF -> stringResource(R.string.records_nothing)
+    recording == RecordingMode.EPISODES -> stringResource(R.string.records_episodes)
+    keep == null || keep == KeepRecordings.ALWAYS -> stringResource(R.string.records_night)
+    else -> stringResource(R.string.records_night_for, stringResource(keep.label))
+}
+
 /**
  * What is recorded. Only one at a time, because each of them already has what the one before it has.
  *

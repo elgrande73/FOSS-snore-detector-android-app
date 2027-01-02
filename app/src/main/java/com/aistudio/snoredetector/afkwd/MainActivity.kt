@@ -39,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +91,9 @@ class MainActivity : ComponentActivity() {
     private var selectedTab by mutableStateOf(AppTab.DASHBOARD)
     private var isShortcutListOpen by mutableStateOf(false)
 
+    /** What the Guide shows first, by its title, or null for its beginning. */
+    private var guideTopic: Int? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not on rotation or restore: those bring back the reminder's intent, but no new tap
@@ -130,35 +132,28 @@ class MainActivity : ComponentActivity() {
                     onPauseOrDispose { }
                 }
 
-                // The microphone is needed for everything, notifications only for alerts, so those are
-                // asked for once. Bluetooth is asked for when a Bluetooth microphone is chosen.
-                LaunchedEffect(Unit) {
-                    val missing = buildList {
-                        if (!hasMicPermission) add(Manifest.permission.RECORD_AUDIO)
-                        if (shouldAskForNotifications(context)) add(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
-                }
-
                 BackHandler(enabled = selectedTab != AppTab.DASHBOARD) { open(AppTab.DASHBOARD) }
                 KeepScreenOnWhilePlaying(viewModel)
                 val states = rememberSaveableStateHolder()
                 FocusRing {
-                    AppNavigation(selected = selectedTab, onSelect = ::open) {
+                    AppNavigation(selected = selectedTab, onSelect = { open(it) }) {
                         // Older nights, their backup and the guide are there without it
                         if (!hasMicPermission && selectedTab == AppTab.DASHBOARD) {
                             PermissionExplanationScreen(
-                                onTriggerRequest = { permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
+                                // Only now, because people have read what it is for. Bluetooth is asked for when such a microphone is chosen
+                                onTriggerRequest = {
+                                    permissionLauncher.launch(listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { shouldAskForNotifications(context) }).toTypedArray())
+                                },
                                 onOpenSettings = if (wasMicRefused) ({ openAppSettings(context) }) else null
                             )
                         } else Box {
                             when (selectedTab) {
                                 // The analysis shows the same night, so what plays can go on
-                                AppTab.DASHBOARD -> DashboardTab(viewModel, onOpenHistory = { selectedTab = AppTab.HISTORY })
-                                AppTab.HISTORY -> states.SaveableStateProvider(AppTab.HISTORY) { HistoryTab(viewModel) }
+                                AppTab.DASHBOARD -> DashboardTab(viewModel, onOpenHistory = { selectedTab = AppTab.HISTORY }, onDoctor = ::openDoctor)
+                                AppTab.HISTORY -> states.SaveableStateProvider(AppTab.HISTORY) { HistoryTab(viewModel, onDoctor = ::openDoctor) }
                                 AppTab.STATISTICS -> StatisticsTab(viewModel)
                                 AppTab.SETTINGS -> SettingsTab(viewModel)
-                                AppTab.GUIDE -> GuideTab()
+                                AppTab.GUIDE -> GuideTab(guideTopic)
                             }
                             AppliedSettingsMessage(viewModel, Modifier.align(Alignment.BottomCenter))
                         }
@@ -172,13 +167,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A recording only plays while it is on the screen, see CONCEPT.md. */
-    private fun open(tab: AppTab) {
+    private fun open(tab: AppTab, topic: Int? = null) {
         if (tab != selectedTab) {
             viewModel.stopAudio()
             if (tab == AppTab.HISTORY) viewModel.comeBackToHistory()
         } else if (tab == AppTab.HISTORY) viewModel.toNewestNight()
+        guideTopic = topic
         selectedTab = tab
     }
+
+    private fun openDoctor() = open(AppTab.GUIDE, R.string.guide_doctor)
 
     private var hasChosenFocus = false
     private var isSpaceDown = false
@@ -302,7 +300,7 @@ private fun KeepScreenOnWhilePlaying(viewModel: SnoreViewModel) {
 private fun isGranted(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-/** True the first time only. A "no" is an answer, and the snore alert switch asks again if needed. */
+/** True the first time only. They show that the app listens. A "no" is an answer, and the snore alert switch asks again if needed. */
 private fun shouldAskForNotifications(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
     if (isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) return false

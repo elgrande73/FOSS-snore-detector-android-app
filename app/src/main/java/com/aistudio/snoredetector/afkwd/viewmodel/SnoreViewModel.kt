@@ -30,6 +30,7 @@ import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.BackupResult
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
 import com.aistudio.snoredetector.afkwd.data.Deletion
+import com.aistudio.snoredetector.afkwd.data.Details
 import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.EntryFilter
@@ -38,6 +39,7 @@ import com.aistudio.snoredetector.afkwd.data.Eraser
 import com.aistudio.snoredetector.afkwd.data.ErrorLog
 import com.aistudio.snoredetector.afkwd.data.ErrorLogger
 import com.aistudio.snoredetector.afkwd.data.ExportSummary
+import com.aistudio.snoredetector.afkwd.data.FirstStart
 import com.aistudio.snoredetector.afkwd.data.Heard
 import com.aistudio.snoredetector.afkwd.data.History
 import com.aistudio.snoredetector.afkwd.data.HistoryExport
@@ -135,7 +137,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     private val context = application.applicationContext
     // A new setting must also be added to the lists in BackupManager to survive a backup.
-    private val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).also { RecordingMode.chooseAtFirstStart(context, it) }
+    private val prefs = context.getSharedPreferences(BackupManager.PREFERENCES_NAME, Context.MODE_PRIVATE).also { FirstStart.prepare(context, it) }
     private val _showsUpdateNote = MutableStateFlow(UpdateNote.isDue(prefs))
     val showsUpdateNote: StateFlow<Boolean> = _showsUpdateNote.asStateFlow()
     private val repository: SnoreRepository
@@ -279,6 +281,10 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamicColor", true))
     val dynamicColor = _dynamicColor.asStateFlow()
+
+    private val _openDetails = MutableStateFlow(loadOpenDetails())
+    /** The places whose details are open, on every screen that has them. */
+    val openDetails = _openDetails.asStateFlow()
 
     private val clipStorage: ClipStorage
     private val _keepRecordings = MutableStateFlow(KeepRecordings.MONTH)
@@ -556,6 +562,14 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
     fun updateDynamicColor(enabled: Boolean) {
         _dynamicColor.value = enabled
         prefs.edit().putBoolean("dynamicColor", enabled).apply()
+    }
+
+    private fun loadOpenDetails() = Details.entries.filter { it.isOpen(prefs) }.toSet()
+
+    /** Only changes what is on the screen. */
+    fun showDetails(of: Details, isOpen: Boolean) {
+        _openDetails.update { if (isOpen) it + of else it - of }
+        of.remember(prefs, isOpen)
     }
 
     /** Puts every setting back to its default. */
@@ -1213,6 +1227,7 @@ class SnoreViewModel(application: Application) : AndroidViewModel(application) {
             prefs.getString("themeMode", "SYSTEM") ?: "SYSTEM"
         )
         _historyView.value = loadHistoryView()
+        _openDetails.value = loadOpenDetails()
         _dynamicColor.value = prefs.getBoolean("dynamicColor", true)
         _monitoringShortcut.value = loadMonitoringShortcut()
         _scheduleSettings.value = ScheduleSettings.load(prefs)

@@ -63,7 +63,7 @@ import kotlinx.coroutines.delay
 
 /** Every night, as charts or as a list. Problems have a list of their own, if there were any. */
 @Composable
-fun HistoryTab(viewModel: SnoreViewModel) {
+fun HistoryTab(viewModel: SnoreViewModel, onDoctor: () -> Unit = {}) {
     val history by viewModel.history.collectAsState()
     val analysis by viewModel.openedAnalysis.collectAsState()
     val view by viewModel.historyView.collectAsState()
@@ -119,7 +119,7 @@ fun HistoryTab(viewModel: SnoreViewModel) {
 
     val opened = nights.firstOrNull { night -> night.sessions.any { it.recorded != null && it.recorded.id in analysis?.sessionIds.orEmpty() } }
     if (opened != null) {
-        NightAnalysis(viewModel, opened, analysis?.focus, onBack = viewModel::closeAnalysis)
+        NightAnalysis(viewModel, opened, analysis?.focus, onBack = viewModel::closeAnalysis, onDoctor = onDoctor)
         return
     }
 
@@ -183,8 +183,8 @@ fun HistoryTab(viewModel: SnoreViewModel) {
             )
             known == null -> Unit
             nights.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { SettingText(stringResource(R.string.nothing_recorded)) }
-            shown == HistoryView.CHART -> NightCharts(viewModel, known, chartState, Modifier.weight(1f))
-            else -> NightList(viewModel, known, rows, listState, isSearchOpen, onExport = { asksForExport = true }, onDeleteSelected = { asksToDeleteSelected = true }, Modifier.weight(1f))
+            shown == HistoryView.CHART -> NightCharts(viewModel, known, chartState, onDoctor, Modifier.weight(1f))
+            else -> NightList(viewModel, known, rows, listState, isSearchOpen, onExport = { asksForExport = true }, onDeleteSelected = { asksToDeleteSelected = true }, onDoctor = onDoctor, Modifier.weight(1f))
         }
     }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0
+
+### Changed
+
+- After a night without snoring, the app says that this does not rule out sleep apnea, and leads to the signs for which you should see a doctor. These signs are also described more exactly in the Guide.
+- The choice between "Classic" and "Classic with AI" is now called "Detection", and the app says which one it recommends. The three sliders and "AI alone" are below "Fine-tuning", so Settings starts with what most people need.
+- START says in one line who will listen and what will be recorded. While monitoring, the dashboard says who is listening, and also when the AI could not start.
+- Checking older nights with the AI is called that everywhere.
+- A new installation asks for the microphone only after the app has said what it needs it for.
+
 ## 2.0.0
 
 ### New

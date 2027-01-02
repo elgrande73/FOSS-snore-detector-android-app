@@ -15,8 +15,8 @@ Designed from the ground up for privacy and performance, all digital signal proc
 * **Snore Detection You Can Follow**
   A sound counts as a snore when it stands out from the room, is like a snore, and similar sounds come in a row as they do with breathing. No black box: the dashboard shows how the last sound did on each of the three criteria, and when it meets all of them, it counts at that moment. See [how it works](ARCHITECTURE.md#3-snore-detection).
   
-* **Who Listens? You Decide**
-  "Classic" judges every sound with clear rules. If your snoring is light or uneven, let a neural network listen too: "Classic with AI" combines both, "AI" lets it decide alone. Your browser downloads its file once (4 MB, YAMNet by Google, Apache 2.0), and it runs on your phone. The app itself still has no internet access. The analysis shows what each of the three finds in your own nights, also in older ones that were recorded as a whole. History says of every night who judged it. See [how well it works](ARCHITECTURE.md#who-listens).
+* **Detection With or Without AI**
+  "Classic" judges every sound with clear rules. With "Classic with AI", a neural network judges too. That finds more light and uneven snoring and makes fewer mistakes with talking, pets and movement. Your browser downloads its file once (4 MB, YAMNet by Google, Apache 2.0), and it runs on your phone. The app itself still has no internet access. The analysis shows what each of them finds in your own nights, also in older ones that were recorded as a whole. If you like, the AI can also decide alone. See [how well it works](ARCHITECTURE.md#who-listens).
 
 * **Real-Time Snoring Alerts & Smartwatch Vibration**
   Optional notification when snoring starts, enabling vibration on connected smartwatches and fitness bands via Gadgetbridge or notification sync tools. Off by default: alerts can wake you or your partner, and they are not a treatment for snoring.
@@ -34,7 +34,7 @@ Designed from the ground up for privacy and performance, all digital signal proc
   Zero external network calls or tracking analytics. Your audio and sleep data never leave your device.
 
 * **Simple Settings**
-  Choose "Sensitive", "Balanced" or "Loud only", or set each criterion with its own slider. You see at once what that does to your last night, and "Apply" counts all nights with it. So nights can always be compared. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
+  Choose "Sensitive", "Balanced" or "Loud only". Whoever wants to go further finds a slider for each criterion below "Fine-tuning". You see at once what that does to your last night, and "Apply" counts all nights with it. So nights can always be compared. The same values fit the phone's microphone, headsets and Bluetooth, because sounds are compared with the room.
 
 * **One Night, One Chart**
   A night at a glance, from start to end, as if it were the waveform of a recording: the last one on the dashboard, and every night in History. Red is snoring, grey is no snoring, hatched is time that was not monitored. Tap a section or an episode to see what it was, listen to it, share it or delete it. This needs no recording: how loud every sound was is always stored.
@@ -71,6 +71,9 @@ Designed from the ground up for privacy and performance, all digital signal proc
 
 * **Nightly Score & Trends**
   A snore score for each night, from how much of it you snored and how loud, with the calculation shown in the app. A chart over weeks and months, and a comparison with the period before. If you stop monitoring and go on later, it is still one night. Tag nights, for example "Alcohol", to compare their scores. It summarizes recorded sound and is not a medical diagnosis.
+
+* **Honest About Your Health**
+  The app hears snoring, not your health. After a night without snoring it says that this does not rule out sleep apnea, and for which signs you should see a doctor.
 
 * **Data Export & Sovereignty**
   Export your detection history and recordings as a complete `.zip` bundle (CSV and sound files) or CSV format for personal analysis or medical consultation: all episodes, or just what you select. That can also be time without snoring. A full backup saves to a `.zip` file you can restore after a reinstall or on a new phone, on demand or every week. It has your history, your settings and the recordings you choose: none, those of all episodes, or everything including whole nights. Android's cloud backup only ever receives your settings.

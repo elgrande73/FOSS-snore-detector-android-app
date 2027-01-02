@@ -176,6 +176,7 @@ class AppBehaviourTest {
         compose.onNodeWithTag(AppTab.SETTINGS.testTag).performClick()
         compose.onNodeWithTag("settings_list").assertExists()
         compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
+        compose.onNodeWithTag("request_permission_button").performClick()
         scenario.onActivity { activity ->
             // Android answers without asking once it was refused twice
             activity.onRequestPermissionsResult(
@@ -364,8 +365,10 @@ class AppBehaviourTest {
     }
 
     @Test
-    fun bluetoothIsNeverAskedForAtTheStartAndNotificationsOnlyOnce() {
+    fun androidOnlyAsksAfterTheAppHasSaidWhatItIsFor() {
         launch(permissions = false)
+        assertEquals("Nothing at the start", emptyList<String>(), requestedPermissions())
+        compose.onNodeWithTag("request_permission_button").performClick()
         assertEquals(
             listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), requestedPermissions()
         )
@@ -373,7 +376,8 @@ class AppBehaviourTest {
 
         scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitForIdle()
-        assertEquals(listOf(Manifest.permission.RECORD_AUDIO), requestedPermissions())
+        compose.onNodeWithTag("request_permission_button").performClick()
+        assertEquals("Notifications only once", listOf(Manifest.permission.RECORD_AUDIO), requestedPermissions())
     }
 
     private fun requestedPermissions(): List<String> {

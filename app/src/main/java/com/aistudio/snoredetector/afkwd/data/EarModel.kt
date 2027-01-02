@@ -62,8 +62,9 @@ class EarModel(private val context: Context) {
         else -> EarState.Unsupported
     }
 
-    /** For sounds that are heard now. Null without the file. */
-    fun open(): TrainedEar? = if (!file.isFile) null else TrainedEar({ openNetwork(file) }) { e ->
+    /** For sounds that are heard now. Null without the file. @param onFailure when it can't listen any more */
+    fun open(onFailure: () -> Unit = {}): TrainedEar? = if (!file.isFile) null else TrainedEar({ openNetwork(file) }) { e ->
+        onFailure()
         ErrorLogger.log(context, "NETWORK_FAILED", context.getString(R.string.model_failed), e, component = "TrainedEar")
     }
 

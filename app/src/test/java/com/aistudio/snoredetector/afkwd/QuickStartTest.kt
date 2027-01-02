@@ -89,6 +89,6 @@ class QuickStartTest {
         NightResult.notify(app, listOf(night(480.0)), isSafetyLimit = false)
         assertEquals("48 min of snoring in 8 h. Snore score: 10.", shownText())
         NightResult.notify(app, listOf(night(480.0, episodes = 0)), isSafetyLimit = true)
-        assertTrue(shownText()!!, shownText()!!.startsWith("No snoring was detected in 8 h. Monitoring ended after 12 hours"))
+        assertTrue(shownText()!!, shownText()!!.startsWith("No snoring was detected in 8 h. That doesn't rule out sleep apnea. Monitoring ended after 12 hours"))
     }
 }

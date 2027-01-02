@@ -72,6 +72,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** What the network does in the session that is going on. It is absent if it was not on this phone when the session began. */
+enum class AiInSession { ABSENT, LISTENING, FAILED }
+
 /**
  * Foreground Service that continuously tracks breathing and snoring audio patterns in the background.
  * Optimized for up to 12 hours of offline operation.
@@ -246,6 +249,10 @@ class SnoreDetectionService : Service() {
         private val _isMicrophoneSilent = MutableStateFlow(false)
         /** The microphone failed, or Android lets nothing but silence through. */
         val isMicrophoneSilent = _isMicrophoneSilent.asStateFlow()
+
+        private val _aiInSession = MutableStateFlow(AiInSession.ABSENT)
+        /** Whether the network listens along at the moment. Who judges is another matter, see "Who listens" in CONCEPT.md. */
+        val aiInSession = _aiInSession.asStateFlow()
 
         private val _serviceError = MutableStateFlow<String?>(null)
         val serviceError = _serviceError.asStateFlow()
@@ -773,7 +780,10 @@ class SnoreDetectionService : Service() {
             var microphone = record.routedDevice ?: targetDeviceInfo
             val hiss = MicrophoneHiss(MicrophoneMemory.load(applicationContext, microphone))
             // It listens whoever is chosen, so that the choice can change later
-            if (trainedEar == null && trustsNetwork) trainedEar = EarModel(applicationContext).open()
+            if (trainedEar == null && trustsNetwork) {
+                trainedEar = EarModel(applicationContext).open(onFailure = { _aiInSession.value = AiInSession.FAILED })
+                if (trainedEar != null) _aiInSession.value = AiInSession.LISTENING
+            }
             val monitor = SnoreMonitor(currentConfig, recordsEpisodes = recording == RecordingMode.EPISODES, hiss, trainedEar)
             val writer = EpisodeWriter(applicationContext, repository, sessionCloseScope, startTimeMillis) { sessionId }
             var wasSnoring = false
@@ -1463,6 +1473,7 @@ class SnoreDetectionService : Service() {
         _monitoredSeconds.value = 0L
         _pausedFor.value = null
         _isMicrophoneSilent.value = false
+        _aiInSession.value = AiInSession.ABSENT
         _configuredInputDeviceName.value = AudioInputDevice.DEFAULT_DEVICE.name
         _activeInputDeviceName.value = AudioInputDevice.DEFAULT_DEVICE.name
         _isFallbackActive.value = false

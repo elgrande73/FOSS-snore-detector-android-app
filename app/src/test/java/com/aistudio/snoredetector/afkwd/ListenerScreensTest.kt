@@ -27,6 +27,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
+import com.aistudio.snoredetector.afkwd.data.Details
 import com.aistudio.snoredetector.afkwd.data.EarModel
 import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.NightCounter
@@ -39,7 +40,9 @@ import com.aistudio.snoredetector.afkwd.dsp.Listener
 import com.aistudio.snoredetector.afkwd.dsp.SoundWord
 import com.aistudio.snoredetector.afkwd.schedule.OldNightsJob
 import com.aistudio.snoredetector.afkwd.schedule.OldNightsProgress
+import com.aistudio.snoredetector.afkwd.service.AiInSession
 import com.aistudio.snoredetector.afkwd.service.DetectionSettings
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -136,6 +139,11 @@ class ListenerScreensTest {
         scrollTo("listener_card")
     }
 
+    private fun chooseAiAlone() {
+        scrollTo("ai_alone_card")
+        press("ai_alone_switch")
+    }
+
     private fun openAnalysis() {
         press(AppTab.DASHBOARD.testTag)
         scrollTo("last_night_card")
@@ -204,7 +212,7 @@ class ListenerScreensTest {
         )
         assertFalse("There is nothing to listen to", OldNightsJob.isPlanned(app))
         press(AppTab.DASHBOARD.testTag)
-        compose.onNode(hasText("Detection: classic with AI, balanced", substring = true)).assertExists()
+        assertEquals("Classic with AI. Records only the episodes.", text("start_summary"))
         assertFalse(exists("model_missing_card"))
     }
 
@@ -212,7 +220,11 @@ class ListenerScreensTest {
     fun whoeverGivesUpKeepsClassic() {
         launch()
         openDetection()
-        press("listener_trained_ear")
+        scrollTo("ai_alone_card")
+        compose.onNodeWithTag("ai_alone_switch").assertIsNotEnabled()
+        compose.onNodeWithText("Set up \"Classic with AI\" first.", substring = true).assertExists()
+        scrollTo("listener_card")
+        press("listener_together")
         waitFor("get_model_dialog")
         compose.onNodeWithText("Cancel").performClick()
         waitUntilGone("get_model_dialog")
@@ -226,9 +238,16 @@ class ListenerScreensTest {
         waitUntilGone("get_model_dialog")
         compose.onNodeWithTag("listener_classic").assertIsSelected()
         assertFalse(exists("tried_settings"))
-        press("listener_trained_ear")
-        compose.onNodeWithTag("listener_trained_ear").assertIsSelected()
+        assertFalse("Few people need it, so it is below the fine-tuning", exists("listener_trained_ear"))
+        chooseAiAlone()
         assertTrue("Now it can be chosen at once", exists("tried_settings") && !exists("get_model_dialog"))
+        scrollTo("fine_tuning")
+        compose.onNodeWithTag("fine_tuning").assertTextContains("AI alone")
+        scrollTo("listener_card")
+        compose.onNodeWithTag("listener_trained_ear").assertIsSelected()
+        scrollTo("ai_alone_card")
+        press("ai_alone_switch")
+        assertEquals("Both are left", Listener.TOGETHER, model.tried.value?.listener)
     }
 
     @Test
@@ -243,8 +262,7 @@ class ListenerScreensTest {
         press("listener_together")
         scrollTo("criterion_likeness")
         assertTrue(text("criterion_likeness_details").let { it.startsWith("The AI says how much") && "two thirds" in it && "Every sound starts at 100%" in it })
-        scrollTo("listener_card")
-        press("listener_trained_ear")
+        chooseAiAlone()
         scrollTo("criterion_likeness")
         assertTrue(text("criterion_likeness_details").let { it.startsWith("The AI says how much a sound is like the snoring it has learned from.") && "100%" !in it })
     }
@@ -257,9 +275,11 @@ class ListenerScreensTest {
         assertFalse(exists("get_missing_model_button"))
         openDetection()
         compose.onNodeWithTag("listener_classic").assertIsEnabled()
-        for (listener in listOf("listener_together", "listener_trained_ear")) compose.onNodeWithTag(listener).assertIsNotEnabled()
+        compose.onNodeWithTag("listener_together").assertIsNotEnabled()
         compose.onNodeWithText("The AI doesn't work with the processor of this phone.", substring = true).assertExists()
         assertFalse(exists("get_model_button"))
+        scrollTo("criteria_intro")
+        assertFalse(exists("ai_alone_card"))
     }
 
     @Test
@@ -380,10 +400,10 @@ class ListenerScreensTest {
         launch()
         openAnalysis()
         waitFor("old_nights_button")
-        assertEquals("The AI has not heard this night yet. The whole night was recorded, so it can still listen to it.", text("night_not_heard"))
+        assertEquals("The AI has not heard this night yet. The whole night was recorded, so it can still check it.", text("night_not_heard"))
         screenshot("not-heard")
         compose.onNodeWithTag("old_nights_button").performScrollTo().performClick()
-        compose.waitUntil(15_000) { text("night_not_heard") == "The AI will listen to this night when the phone is charging." }
+        compose.waitUntil(15_000) { text("night_not_heard") == "The AI will check this night when the phone is charging." }
         assertTrue(OldNightsJob.isPlanned(app))
         // What the job does when the phone is charging
         AppTestData.hear(3) { Hearing(88) }
@@ -402,7 +422,7 @@ class ListenerScreensTest {
         waitFor("nights_so_far")
         assertEquals(
             listOf(
-                "Your nights so far", "The AI has heard", "0", "It can still listen to", "1", "Stay with Classic", "2", "Listen to older nights",
+                "Your nights so far", "The AI has heard", "0", "It can still check", "1", "Stay with Classic", "2", "Check older nights",
                 "8 h were recorded of them. Depending on the phone, the AI often needs 10 to 60 minutes for a night, and the phone has to be charging. Please be patient. " +
                     "The AI can only judge a night afterwards if the whole night was recorded."
             ),
@@ -416,20 +436,20 @@ class ListenerScreensTest {
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithTag("old_nights_button").performScrollTo().performClick()
         waitFor("old_nights_progress")
-        assertEquals("The AI listens to the older nights when the phone is charging.", text("old_nights_progress"))
+        assertEquals("The AI checks the older nights when the phone is charging.", text("old_nights_progress"))
         assertTrue(OldNightsJob.isPlanned(app))
         // The dashboard says the same, also while it goes on
         compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
         waitFor("old_nights_line")
         val progress = ReflectionHelpers.getStaticField<MutableStateFlow<OldNightsProgress?>>(OldNightsJob::class.java, "_progress")
         fun line() = textsIn("old_nights_line").joinToString().replace(Regex("[\\u202f\\u00a0]"), " ")
-        assertEquals("The AI listens to the older nights when the phone is charging.", line())
+        assertEquals("The AI checks the older nights when the phone is charging.", line())
         progress.value = OldNightsProgress(nights = 1, percent = 34, minutesLeft = null)
         compose.waitForIdle()
-        assertEquals("The AI is listening to older nights: 34% done.", line())
+        assertEquals("The AI is checking older nights: 34% done.", line())
         progress.value = OldNightsProgress(nights = 1, percent = 41, minutesLeft = 131)
         compose.waitForIdle()
-        assertEquals("Nobody knows it to the minute", "The AI is listening to older nights: 41% done, about 2 h 15 min left.", line())
+        assertEquals("Nobody knows it to the minute", "The AI is checking older nights: 41% done, about 2 h 15 min left.", line())
         screenshot("old-nights")
         AppTestData.pretendMonitoring(true)
         waitFor("live_chart")
@@ -484,12 +504,12 @@ class ListenerScreensTest {
         waitFor("nights_so_far")
         press("listener_together")
         apply()
-        assertEquals("\"Classic with AI\" judges every new night. The AI will listen to 2 older nights while the phone is charging. Classic judges the rest.", message())
+        assertEquals("\"Classic with AI\" judges every new night. The AI will check 2 older nights while the phone is charging. Classic judges the rest.", message())
         assertTrue("Nobody has to look for a button", OldNightsJob.isPlanned(app))
         assertEquals(listOf("0", "2", "2"), nightsSoFar())
-        assertEquals("The AI listens to the older nights when the phone is charging.", text("old_nights_progress"))
+        assertEquals("The AI checks the older nights when the phone is charging.", text("old_nights_progress"))
         press(AppTab.HISTORY.testTag)
-        val waits = "The AI will listen to this night when the phone is charging."
+        val waits = "The AI will check this night when the phone is charging."
         compose.waitUntil(15_000) { waits in origin(evening + 3 * day) }
         assertEquals("Judged by \"Classic\", partly recorded", origin(evening + 3 * day).first())
 
@@ -518,7 +538,7 @@ class ListenerScreensTest {
         compose.waitUntil(15_000) { nightsSoFar() == listOf("2", "0", "2") }
         assertFalse(exists("old_nights_button"))
         assertEquals("The AI can only judge a night afterwards if the whole night was recorded.", textsIn("nights_so_far").last())
-        press("listener_trained_ear")
+        chooseAiAlone()
         apply()
         assertEquals("\"AI\" judges 2 of 4 nights now. Classic judges the other 2, because the AI has not heard them.", message())
         assertFalse(OldNightsJob.isPlanned(app))
@@ -582,7 +602,7 @@ class ListenerScreensTest {
         EarModel(app).remove()
         launch(Listener.TOGETHER)
         openDetection()
-        press("listener_trained_ear")
+        press("get_model_button")
         waitFor("get_model_dialog")
         compose.waitUntil(15_000) { "It can also judge 2 of your 4 older nights, because they were recorded as a whole." in text("what_ai_will_hear") }
         assertFalse(OldNightsJob.isPlanned(app))
@@ -590,6 +610,57 @@ class ListenerScreensTest {
         model.ear.install(FakeNetwork.CHOSEN)
         waitUntilGone("get_model_dialog")
         assertTrue(OldNightsJob.isPlanned(app))
+    }
+
+    /** The AI is only named while it really listens. */
+    @Test
+    fun theDashboardSaysWhoIsListening() {
+        FakeNetwork.install(app)
+        launch(Listener.TOGETHER)
+        fun say(ai: AiInSession) {
+            ReflectionHelpers.getStaticField<MutableStateFlow<AiInSession>>(SnoreDetectionService::class.java, "_aiInSession").value = ai
+            compose.waitForIdle()
+        }
+        AppTestData.pretendMonitoring(true)
+        try {
+            say(AiInSession.LISTENING)
+            assertEquals("Classic and the AI are listening", text("who_listens"))
+            assertFalse(exists("ai_not_listening"))
+            say(AiInSession.ABSENT)
+            assertEquals("It came after this session had begun", "Classic is listening", text("who_listens"))
+            assertFalse(exists("ai_not_listening"))
+            say(AiInSession.FAILED)
+            assertEquals("Classic is listening", text("who_listens"))
+            assertEquals("The AI stopped working. Since then, Classic has judged alone.", text("ai_not_listening"))
+            model.ear.remove()
+            compose.waitForIdle()
+            assertEquals("The AI model is missing on this phone. Until it is there, Classic judges alone.", text("ai_not_listening"))
+        } finally {
+            say(AiInSession.ABSENT)
+            AppTestData.pretendMonitoring(false)
+        }
+    }
+
+    @Test
+    fun whatIsFoldedSaysWhetherItIsAsUsual() {
+        launch()
+        openDetection()
+        scrollTo("fine_tuning")
+        compose.onNodeWithTag("fine_tuning").assertTextContains("Nothing changed")
+        scrollTo("preset_picker")
+        press("preset_SENSITIVE")
+        compose.onNodeWithTag("fine_tuning").assertTextContains("Nothing changed")
+        scrollTo("criterion_loudness")
+        compose.onNodeWithTag("criterion_loudness_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
+        scrollTo("fine_tuning")
+        compose.onNodeWithTag("fine_tuning").assertTextContains("Your own values")
+        press("fine_tuning")
+        for (tag in listOf("criterion_loudness", "ai_alone_card", "episode_end")) assertFalse(tag, exists(tag))
+        assertTrue("What is tried stays tried", exists("tried_settings"))
+        assertFalse("It stays closed", Details.FINE_TUNING.isOpen(prefs))
+        press("reset_tried_button")
+        press("fine_tuning")
+        assertTrue(Details.FINE_TUNING.isOpen(prefs))
     }
 
     /** Without the AI, everybody knows who judged. */

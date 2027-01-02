@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.audio.AudioInputDevice
 import com.aistudio.snoredetector.afkwd.data.EarState
 import com.aistudio.snoredetector.afkwd.data.Gap
 import com.aistudio.snoredetector.afkwd.data.HistoryNight
@@ -66,6 +67,9 @@ import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.dsp.BREATH_SECONDS
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.dsp.Listener
+import com.aistudio.snoredetector.afkwd.service.AiInSession
+import com.aistudio.snoredetector.afkwd.service.DetectionPreset
 import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
@@ -76,7 +80,7 @@ import kotlin.math.roundToInt
 
 /** Starts and stops monitoring. In between it shows what the app hears, and afterwards how the night was. */
 @Composable
-fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
+fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}, onDoctor: () -> Unit = {}) {
     val isRunning by SnoreDetectionService.isServiceRunning.collectAsState()
     val pausedFor by SnoreDetectionService.pausedFor.collectAsState()
     val error by SnoreDetectionService.serviceError.collectAsState()
@@ -106,6 +110,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
             }
             val pause = pausedFor
             if (pause != null) item(key = "pause") { PauseCard(pause, viewModel) } else {
+                item(key = "who_listens") { WhoListens(config.listener, lacksModel) }
                 item(key = "microphone_in_use") { MicrophoneInUse() }
                 item(key = "microphone_silent") { MicrophoneSilent() }
                 item(key = "live") { LiveSession(viewModel) }
@@ -118,7 +123,7 @@ fun DashboardTab(viewModel: SnoreViewModel, onOpenHistory: () -> Unit = {}) {
             item(key = "start") { StartSection(viewModel) }
             if (lacksModel) item(key = "model") { ModelMissing(viewModel.ear) }
             if (oldNights?.isPlanned == true) item(key = "old_nights") { OldNightsLine(viewModel.ear) }
-            item(key = "last_night") { LastNight(viewModel, onOpenHistory) }
+            item(key = "last_night") { LastNight(viewModel, onOpenHistory, onDoctor) }
         }
     }
 }
@@ -247,6 +252,22 @@ private fun Figure(value: String, label: String) {
     }
 }
 
+/**
+ * Who judges what is heard right now. The AI is only named while it really listens, and if it should but doesn't, this says
+ * why.
+ */
+@Composable
+private fun WhoListens(chosen: Listener, lacksModel: Boolean) {
+    val ai by SnoreDetectionService.aiInSession.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SettingText(stringResource(if (ai == AiInSession.LISTENING) chosen.listens else R.string.classic_listens), Modifier.testTag("who_listens"))
+        if (chosen.usesNetwork && (lacksModel || ai == AiInSession.FAILED)) Text(
+            stringResource(if (lacksModel) R.string.model_gone else R.string.model_failed), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ai_not_listening")
+        )
+    }
+}
+
 /** Says which microphone records. Stands out if it isn't the chosen one. */
 @Composable
 private fun MicrophoneInUse() {
@@ -333,21 +354,33 @@ private fun LastSound(config: DetectionConfig) {
 
 @Composable
 private fun StartSection(viewModel: SnoreViewModel) {
-    val microphone by viewModel.selectedAudioInputName.collectAsState()
-    val config by viewModel.detection.collectAsState()
-    val recording by viewModel.recording.collectAsState()
-    val keep by viewModel.keepRecordings.collectAsState()
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BigButton(stringResource(R.string.start_monitoring_button), "dashboard_start_button", MaterialTheme.colorScheme.primary, viewModel::startServiceDetection)
-        Text(
-            text = stringResource(
-                R.string.start_summary, microphoneName(microphone), listenerAndPreset(config).afterColon(), recordingsState(recording, keep).afterColon()
-            ).withWholeNumbers(),
-            textAlign = TextAlign.Center,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(startSummary(viewModel), textAlign = TextAlign.Center, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("start_summary"))
     }
+}
+
+/**
+ * What is going to happen, for example "Classic with AI. Records the whole night." Whatever is not as usual is named too:
+ * another preset and another microphone. Before the first night it also says for how long the recording is kept, because
+ * nobody has chosen that.
+ */
+@Composable
+private fun startSummary(viewModel: SnoreViewModel): String {
+    val microphone by viewModel.selectedAudioInputName.collectAsState()
+    val config by viewModel.detection.collectAsState()
+    val ear by viewModel.ear.state.collectAsState()
+    val recording by viewModel.recording.collectAsState()
+    val keep by viewModel.keepRecordings.collectAsState()
+    val history by viewModel.history.collectAsState()
+    // Without its model, the AI has no say
+    val judge = if (config.listener.usesNetwork && ear !is EarState.Ready) config.copy(listener = Listener.CLASSIC) else config
+    val name = if (DetectionPreset.of(judge) == DetectionPreset.BALANCED) stringResource(judge.listener.title) else listenerAndPreset(judge)
+    return listOfNotNull(
+        "$name.",
+        recordingInWords(recording, keep.takeIf { history?.nights?.isEmpty() == true }),
+        if (microphone.isBlank() || microphone == AudioInputDevice.PHONE_MIC.name) null else stringResource(R.string.title_with_limit, stringResource(R.string.section_microphone), microphone) + "."
+    ).joinToString(" ").withWholeNumbers()
 }
 
 /** The AI was chosen but is not here, for example because the settings come from another phone. */
@@ -365,7 +398,7 @@ private fun ModelMissing(ear: EarController) {
 /** What most people open the app for in the morning. Says the same as the newest night in History, because it is the same. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
+private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit, onDoctor: () -> Unit) {
     // Takes a moment after a year of nights
     val history = viewModel.history.collectAsState().value ?: return
     val night = history.nights.firstOrNull { it.summary != null }
@@ -384,7 +417,10 @@ private fun LastNight(viewModel: SnoreViewModel, onOpenHistory: () -> Unit) {
         NightFigures(night)
         // Whoever got no sound from the microphone can't know whether there was snoring
         if (night.events.isNotEmpty()) SettingText(snoringInWords(currentResources(), night, history.intensities), Modifier.testTag("night_episodes"))
-        else if (night.monitoredSeconds > 0) NoSnoring(night, trace, viewModel)
+        else if (night.isWithoutSnoring) {
+            NoSnoring(night, trace, viewModel)
+            HealthNote(onDoctor)
+        }
         LongGaps(night)
         if (trace != null) RoomText(trace.room)
         // The usual case needs no words here. History always says it

@@ -53,7 +53,7 @@ private val FILTERS = listOf(HistoryFilter.ALL to R.string.filter_all, HistoryFi
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow>, listState: LazyListState, isSearchOpen: Boolean, onExport: () -> Unit, onDeleteSelected: () -> Unit, modifier: Modifier = Modifier) {
+fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow>, listState: LazyListState, isSearchOpen: Boolean, onExport: () -> Unit, onDeleteSelected: () -> Unit, onDoctor: () -> Unit, modifier: Modifier = Modifier) {
     val intensities = history.intensities
     val sounds = history.sounds
     val filter by viewModel.historyFilter.collectAsState()
@@ -151,6 +151,7 @@ fun NightList(viewModel: SnoreViewModel, history: History, rows: List<HistoryRow
                         row.night, loadTrace(viewModel, row.night.sessions), row.isOpen, showDivider = index > 0, intensities,
                         isRunning = row.night.sessions.any { it.isRunning(runningId) }, ear = viewModel.ear,
                         onToggle = { viewModel.toggleNight(row.night) },
+                        onDoctor = onDoctor,
                         onAnalyse = row.night.tracedSessions.ifEmpty { null }?.let { ids -> { viewModel.openAnalysis(ids) } },
                         isSelected = selected?.contains(row.night, runningId, filter),
                         canBeSelected = row.night.sessions.any { !it.isRunning(runningId) },

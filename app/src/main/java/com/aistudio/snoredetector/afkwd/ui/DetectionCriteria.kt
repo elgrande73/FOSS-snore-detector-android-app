@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,13 +29,20 @@ import com.aistudio.snoredetector.afkwd.service.DetectionSettings
 import com.aistudio.snoredetector.afkwd.viewmodel.EarController
 
 /**
- * The whole detection setup: who listens, a preset for most people, and one slider for each criterion.
+ * The whole detection setup: who listens and a preset for most people, and below "Fine-tuning" everything else. See "What
+ * is shown first" in CONCEPT.md.
  *
  * @param roomDb how loud the room was in the last night, if that is known
  */
-fun LazyListScope.detectionCriteria(ear: EarController, config: DetectionConfig, roomDb: Int?, onChange: (DetectionConfig) -> Unit) {
+fun LazyListScope.detectionCriteria(ear: EarController, config: DetectionConfig, roomDb: Int?, showsFineTuning: Boolean, onShowFineTuning: (Boolean) -> Unit, onChange: (DetectionConfig) -> Unit) {
     item(key = "listener") { ListenerCard(ear, config, onChange) }
     item(key = "detection_presets") { PresetPicker(config, onChange) }
+    item(key = "fine_tuning") {
+        SettingsSectionHeader(stringResource(R.string.fine_tuning), fineTuningState(config), Icons.Default.Build, showsFineTuning, onToggle = { onShowFineTuning(!showsFineTuning) }, testTag = "fine_tuning")
+    }
+    if (!showsFineTuning) return
+    item(key = "ai_alone") { AiAloneCard(ear, config, onChange) }
+    item(key = "criteria_intro") { SettingText(stringResource(R.string.criteria_intro), Modifier.testTag("criteria_intro")) }
     item(key = "criterion_loudness") {
         CriterionCard(
             criterion = Criterion.LOUDNESS,
@@ -79,6 +88,13 @@ fun LazyListScope.detectionCriteria(ear: EarController, config: DetectionConfig,
     }
 }
 
+/** What differs from the usual below "Fine-tuning". A preset is chosen above it, so its limits are as expected. */
+@Composable
+private fun fineTuningState(config: DetectionConfig): String = listOfNotNull(
+    if (config.listener == Listener.TRAINED_EAR) stringResource(R.string.ai_alone) else null,
+    if (DetectionPreset.of(config) == null || config.maxBreak != DetectionSettings.DEFAULTS.maxBreak) stringResource(R.string.own_values) else null
+).joinToString(", ").ifEmpty { stringResource(R.string.nothing_changed) }
+
 /** After how many seconds without a snore an episode is over. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,19 +131,10 @@ fun PresetChips(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
 @Composable
 private fun PresetPicker(config: DetectionConfig, onChange: (DetectionConfig) -> Unit) {
     val active = DetectionPreset.of(config)
-    Column(Modifier.testTag("preset_picker"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.criteria_intro),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+    SettingCard("preset_picker") {
+        SettingTitle(stringResource(R.string.sensitivity))
         PresetChips(config, onChange)
-        Text(
-            text = stringResource(active?.description ?: R.string.own_values_text),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("preset_description")
-        )
+        SettingText(stringResource(active?.description ?: R.string.own_values_text), Modifier.testTag("preset_description"))
     }
 }
 

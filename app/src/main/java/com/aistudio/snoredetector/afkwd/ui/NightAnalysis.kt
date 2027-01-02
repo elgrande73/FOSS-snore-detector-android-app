@@ -54,6 +54,7 @@ import com.aistudio.snoredetector.afkwd.data.NightTrace
 import com.aistudio.snoredetector.afkwd.data.TracePoint
 import com.aistudio.snoredetector.afkwd.dsp.Criterion
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,7 +82,7 @@ private const val REACH_MILLIS = 5_000L
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRange?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRange?, onBack: () -> Unit, onDoctor: () -> Unit = {}, modifier: Modifier = Modifier) {
     val trace = loadTrace(viewModel, night.sessions)
     val visible = trace?.let { rememberVisiblePart(night.key, it.limits, focus) }
     val inUse by viewModel.detection.collectAsState()
@@ -122,7 +123,7 @@ fun NightAnalysis(viewModel: SnoreViewModel, night: HistoryNight, focus: LongRan
                         SettingText(historyTitle(LocalContext.current, night) + visible?.let { ", " + shownTimes(it) }.orEmpty(), Modifier.testTag("shown_times"))
                     }
                 }
-                if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport)
+                if (visible != null && counted != null && shown != null) AnalysisCard(viewModel, night, shown, counted, config, visible, isWide, viewport, onDoctor)
             }
             // Not the stored night, because one that is going on is counted as a whole only when it is over
             if (tried != null) TriedSettingsBar(viewModel, stringResource(R.string.not_applied_here), before = remember(night, trace, inUse) { trace?.let { night.with(it.with(inUse)) } }, after = shown, isHeard = trace?.isPartlyHeard != false)
@@ -139,10 +140,11 @@ private fun shownTimes(visible: VisiblePart): String {
 /** @param stored the night as it is stored, [shown] as the settings in [config] see it, and [night] every sound of it */
 @Composable
 private fun AnalysisCard(
-    viewModel: SnoreViewModel, stored: HistoryNight, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp
+    viewModel: SnoreViewModel, stored: HistoryNight, shown: HistoryNight, night: NightTrace, config: DetectionConfig, visible: VisiblePart, isWide: Boolean, viewport: Dp, onDoctor: () -> Unit
 ) {
     val onTry = viewModel::tryDetection
     val ear by viewModel.ear.state.collectAsState()
+    val runningId by SnoreDetectionService.activeSessionId.collectAsState()
     val line = rememberPlayLine(viewModel, stored.sound, night.limits)
     val window = rememberChartWindow(visible, line)
     val markedPart = remember(viewModel, stored, window) { MarkedPart(viewModel, stored, window) }
@@ -206,6 +208,7 @@ private fun AnalysisCard(
             else if (ear is EarState.Ready) NotHeard(viewModel.ear, stored.tracedSessions, isAll = true, stored.recording)
         }
         Found(shown, night)
+        if (hasCharts && shown.isWithoutSnoring && stored.sessions.none { it.isRunning(runningId) }) HealthNote(onDoctor)
         PresetChips(config, onTry)
         if (hasCharts) BreakChips(config, onTry)
     }

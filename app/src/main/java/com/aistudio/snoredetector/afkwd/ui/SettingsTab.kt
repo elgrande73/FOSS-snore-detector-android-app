@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.aistudio.snoredetector.afkwd.BuildConfig
 import com.aistudio.snoredetector.afkwd.R
+import com.aistudio.snoredetector.afkwd.data.Details
 import com.aistudio.snoredetector.afkwd.schedule.AutoStopMode
 import com.aistudio.snoredetector.afkwd.schedule.ScheduleSettings
 import com.aistudio.snoredetector.afkwd.service.QuickStart
@@ -87,6 +88,7 @@ fun SettingsTab(viewModel: SnoreViewModel) {
     val night = history?.nights?.firstOrNull { it.tracedSessions.isNotEmpty() && runningId !in it.tracedSessions }
     val trace = night?.let { loadTrace(viewModel, it.sessions) }
     val themeMode by viewModel.themeMode.collectAsState()
+    val openDetails by viewModel.openDetails.collectAsState()
 
     // What each section says about itself while it is closed
     val microphoneState = microphoneName(microphone)
@@ -130,7 +132,10 @@ fun SettingsTab(viewModel: SnoreViewModel) {
                 item(key = "microphone") { MicrophoneCard(viewModel) }
             }
             section(SettingsSection.DETECTION, detectionState) {
-                detectionCriteria(viewModel.ear, shown, trace?.room?.usual, viewModel::tryDetection)
+                detectionCriteria(
+                    viewModel.ear, shown, trace?.room?.usual, showsFineTuning = Details.FINE_TUNING in openDetails, onShowFineTuning = { viewModel.showDetails(Details.FINE_TUNING, it) },
+                    onChange = viewModel::tryDetection
+                )
             }
             section(SettingsSection.RECORDINGS, recordingsState) {
                 item(key = "recording_mode") { RecordingModeCard(recording, ear, viewModel::updateRecording) }

@@ -86,9 +86,10 @@ class ThresholdAndDetailsUiTest {
     }
 
     @Test
+    @Config(qualifiers = "h1600dp")
     fun aPresetSetsAllCriteriaAndOwnValuesAreRecognised() {
         var config by mutableStateOf(DetectionConfig())
-        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(EarController(RuntimeEnvironment.getApplication(), MainScope()), config, roomDb = null) { config = it } } } }
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(EarController(RuntimeEnvironment.getApplication(), MainScope()), config, roomDb = null, showsFineTuning = true, onShowFineTuning = {}) { config = it } } } }
         compose.onNodeWithTag("criterion_loudness_meaning").assertDoesNotExist()
         compose.onNodeWithTag("preset_BALANCED").assertIsSelected()
         compose.onNodeWithTag("preset_LOUD_ONLY").performClick()
@@ -100,9 +101,10 @@ class ThresholdAndDetailsUiTest {
     }
 
     @Test
+    @Config(qualifiers = "h1600dp")
     fun theLimitOfTheLoudnessSaysWhatItMeantInTheLastNight() {
         var config by mutableStateOf(DetectionConfig())
-        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(EarController(RuntimeEnvironment.getApplication(), MainScope()), config, roomDb = 33) { config = it } } } }
+        compose.setContent { MyApplicationTheme { LazyColumn { detectionCriteria(EarController(RuntimeEnvironment.getApplication(), MainScope()), config, roomDb = 33, showsFineTuning = true, onShowFineTuning = {}) { config = it } } } }
         compose.onNodeWithTag("criterion_loudness_meaning").assertTextContains("In your latest night, that was from 40 dB on.")
         compose.onNodeWithTag("criterion_loudness_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }
         compose.onNodeWithTag("criterion_loudness_meaning").assertTextContains("In your latest night, that was from 45 dB on.")

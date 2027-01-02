@@ -29,9 +29,11 @@ import com.aistudio.snoredetector.afkwd.data.toSnapshot
 import com.aistudio.snoredetector.afkwd.data.withSummary
 import com.aistudio.snoredetector.afkwd.dsp.DetectionConfig
 import com.aistudio.snoredetector.afkwd.dsp.Rejection
+import com.aistudio.snoredetector.afkwd.service.SnoreDetectionService
 import com.aistudio.snoredetector.afkwd.ui.AppTab
 import com.aistudio.snoredetector.afkwd.viewmodel.SnoreViewModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,6 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.util.ReflectionHelpers
 
 /** Measurements without snoring: they have an entry, say what to do, and can be heard if the whole night was recorded. */
 @RunWith(RobolectricTestRunner::class)
@@ -153,6 +156,51 @@ class QuietNightTest {
         screenshot("history")
     }
 
+    /** See "What the app can't tell" in CONCEPT.md. */
+    @Test
+    fun everyNightWithoutSnoringSaysWhatThatDoesNotMean() {
+        measure(8 * HOUR, sounds = 300)
+        launch()
+        waitFor("health_note")
+        val note = "That doesn't rule out sleep apnea. Important warning signs are breathing pauses, waking up gasping, and being very sleepy during the day."
+        assertEquals("On the dashboard", 1, count(note))
+        openAnalysis()
+        waitFor("health_note")
+        assertEquals("In the analysis", 1, count(note))
+        compose.onNodeWithTag("analysis_back_button").performClick()
+        waitFor("episode_list")
+        assertEquals("In the open night", 1, count(note))
+        compose.onNodeWithTag("toggle_night_$start").performClick()
+        compose.waitForIdle()
+        assertEquals("Not in every line of History", 0, count(note))
+        compose.onNodeWithTag("toggle_night_$start").performClick()
+        // It leads to the right place in the Guide
+        waitFor("see_a_doctor_button")
+        compose.onNodeWithTag("see_a_doctor_button").performScrollTo().performClick()
+        waitFor("guide_tab")
+        assertTrue(says("See a doctor if one of these applies to you, whether you snore or not:"))
+        assertFalse("The first steps are closed then", exists("guide_section_0_details"))
+        compose.onNodeWithTag(AppTab.DASHBOARD.testTag).performClick()
+        compose.onNodeWithTag(AppTab.GUIDE.testTag).performClick()
+        waitFor("guide_section_0_details")
+    }
+
+    @Test
+    fun aNightThatIsGoingOnIsNotOverYet() {
+        measure(8 * HOUR, sounds = 300)
+        launch()
+        waitFor("health_note")
+        val running = ReflectionHelpers.getStaticField<MutableStateFlow<Long?>>(SnoreDetectionService::class.java, "_activeSessionId")
+        running.value = 1
+        try {
+            compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
+            waitFor("episode_list")
+            assertFalse(exists("health_note"))
+        } finally {
+            running.value = null
+        }
+    }
+
     @Test
     fun withoutAnySoundFromTheMicrophoneNobodyKnowsWhetherThereWasSnoring() {
         runBlocking {
@@ -168,6 +216,7 @@ class QuietNightTest {
         waitFor("gap_microphone")
         assertEquals("Above the chart and below it", 2, count("Not monitored, 8\u00A0h (no sound from the microphone)"))
         assertFalse(exists("no_snoring_text"))
+        assertFalse(exists("health_note"))
         screenshot("dashboard-no-microphone")
         compose.onNodeWithTag(AppTab.HISTORY.testTag).performClick()
         waitFor("episode_list")

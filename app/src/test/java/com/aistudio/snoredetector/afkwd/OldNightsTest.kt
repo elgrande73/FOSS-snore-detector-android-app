@@ -189,7 +189,7 @@ class OldNightsTest {
         assertEquals(true, session(fine).isHeardByNetwork)
         assertEquals(emptyList<Any>(), nights.find())
         db.errorLogDao().getAllLogs().first { it.isNotEmpty() }
-        assertEquals("Once", listOf("The AI could not listen to an older night."), problems())
+        assertEquals("Once", listOf("The AI could not check an older night."), problems())
         // Whoever removes the model and loads it again can try once more
         FakeNetwork.install(app.also { EarModel(it).remove() })
         assertEquals(listOf(broken), nights.find().map { it.session.id })

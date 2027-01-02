@@ -124,7 +124,7 @@ object BackupManager {
     private val BOOLEAN_SETTINGS = listOf(
         RecordingMode.OLDER_EPISODES, RecordingMode.OLDER_NIGHTS, "notifyOnSnore", MonitorControl.PAUSE_FOR_MEDIA, "dynamicColor",
         ScheduleSettings.KEY_START_ENABLED, ScheduleSettings.KEY_STOP_ENABLED
-    )
+    ) + Details.entries.map { it.key }
     private val FLOAT_SETTINGS = listOf(DetectionSettings.MIN_LOUDNESS, DetectionSettings.MIN_LIKENESS)
     private val INT_SETTINGS = mapOf(
         DetectionSettings.MIN_SERIES to DetectionSettings.SERIES_RANGE,

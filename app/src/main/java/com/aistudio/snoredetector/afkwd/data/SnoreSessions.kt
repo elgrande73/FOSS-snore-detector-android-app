@@ -84,6 +84,9 @@ class HistoryNight(
     val snoringSeconds: Double = entries.snoringSeconds
     val monitoredSeconds: Double = entries.monitoredSeconds
 
+    /** The app listened, and there was no episode. Whoever got no sound from the microphone can't know. See "What the app can't tell" in CONCEPT.md. */
+    val isWithoutSnoring: Boolean = monitoredSeconds > 0 && entries.none { it is NightEntry.Snoring }
+
     /** The sessions of which every sound is known. Older versions did not note them. */
     val tracedSessions: List<Long> get() = sessions.mapNotNull { it.recorded }.filter { it.usesHearingScale }.map { it.id }
 

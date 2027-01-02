@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +31,13 @@ import com.aistudio.snoredetector.afkwd.R
 /** @param text paragraphs. A line that starts with "- " becomes a bullet, and "Word: " at the start of one is set in bold. */
 class GuideSection(@param:StringRes val title: Int, @param:StringRes val text: Int, val picture: (@Composable () -> Unit)? = null)
 
+/** @param topic the title of what to show first. Otherwise it begins with the first steps, which are what most people come for */
 @Composable
-fun GuideTab() {
+fun GuideTab(topic: Int? = null) {
+    // The first item is the introduction
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = GUIDE.indexOfFirst { it.title == topic } + 1)
     LazyColumn(
+        state = list,
         modifier = Modifier
             .fillMaxSize()
             .testTag("guide_tab"),
@@ -46,8 +51,7 @@ fun GuideTab() {
             }
         }
         itemsIndexed(GUIDE, key = { index, _ -> index }) { index, section ->
-            // The first steps are what most people come for
-            var isExpanded by rememberSaveable(index) { mutableStateOf(index == 0) }
+            var isExpanded by rememberSaveable(index) { mutableStateOf(if (topic == null) index == 0 else section.title == topic) }
             ExpandableCard(
                 isExpanded = isExpanded,
                 onToggle = { isExpanded = !isExpanded },

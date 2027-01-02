@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.aistudio.snoredetector.afkwd.data.AppDatabase
 import com.aistudio.snoredetector.afkwd.data.BackupManager
 import com.aistudio.snoredetector.afkwd.data.ClipStorage
+import com.aistudio.snoredetector.afkwd.data.Details
+import com.aistudio.snoredetector.afkwd.data.FirstStart
 import com.aistudio.snoredetector.afkwd.data.KeepRecordings
 import com.aistudio.snoredetector.afkwd.data.RecordingMode
 import com.aistudio.snoredetector.afkwd.data.UpdateNote
@@ -20,7 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A new installation records whole nights for a week. Nobody else's choice changes. See "What can be heard" in CONCEPT.md. */
+/** What a new installation begins with. Nobody else's choice changes. See "What can be heard" and "What is shown first" in CONCEPT.md. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class FirstStartTest {
@@ -36,7 +38,7 @@ class FirstStartTest {
     }
 
     private fun start(): Pair<RecordingMode, String?> {
-        RecordingMode.chooseAtFirstStart(app, prefs)
+        FirstStart.prepare(app, prefs)
         return RecordingMode.load(prefs) to prefs.getString(ClipStorage.KEY, null)
     }
 
@@ -49,6 +51,18 @@ class FirstStartTest {
         assertEquals("The second start changes nothing", expected, start())
         RecordingMode.OFF.saveTo(prefs)
         assertEquals("Nor does it undo a choice", RecordingMode.OFF, start().first)
+    }
+
+    @Test
+    fun detailsAreClosedInANewInstallationAndOpenForEverybodyElse() {
+        start()
+        assertEquals("A new installation", emptyList<Details>(), Details.entries.filter { it.isOpen(prefs) })
+        Details.NIGHT.remember(prefs, true)
+        start()
+        assertEquals("What somebody opens stays open", listOf(Details.NIGHT), Details.entries.filter { it.isOpen(prefs) })
+        prefs.edit().clear().putString(ClipStorage.KEY, KeepRecordings.WEEK.name).commit()
+        start()
+        assertEquals("After an update from 2.0", Details.entries.toList(), Details.entries.filter { it.isOpen(prefs) })
     }
 
     @Test
